@@ -137,6 +137,8 @@ const routers = [
   require("./routes/vehicles"),
   require("./routes/payables"),
   require("./routes/followup"),
+  // 0.2.28 (docs/plans/employees-contracts.md): the Employees page.
+  require("./routes/employees"),
 ];
 for (const router of routers) app.use(router.ccPrefix, router);
 

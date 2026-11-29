@@ -72,6 +72,9 @@ const PAGE_ACCESS = {
   "/reserve.html": ["stock.count", "orders.mark_ordered"],
   // 0.2.7 (docs/plans/m28-contracts.md section 1).
   "/vehicles.html": ["accounts.view", "maintenance.manage"],
+  // 0.2.28 (docs/plans/employees-contracts.md section 4): read access; the page hides writes without users.admin.
+  "/employees.html": "accounts.view",
+  "/employeeprint.html": "accounts.view",
 };
 
 // Department notes (docs/plans/notes-contracts.md): anyone holding any of the five department keys

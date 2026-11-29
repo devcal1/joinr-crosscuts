@@ -100,6 +100,9 @@ const PRIVATE_ENTITY_TYPES = Object.freeze({
   // AMEX has the AMEX page's access (lib/pages.js): either key may read its rows.
   amex_transaction: ["loans.manage", "loans.maintain"],
   amex_repayment: ["loans.manage", "loans.maintain"],
+  // 0.2.28 (docs/plans/employees-contracts.md section 5): the Employees page, for accounts.view holders.
+  employee: "accounts.view",
+  employee_qual_type: "accounts.view",
 });
 
 // The private entity types the user may NOT read (perms: a Set or an array of keys).

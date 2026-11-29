@@ -127,6 +127,12 @@ function accountsLines(db, out, now) {
   if (v) out.push({ key: "vehicleExpiry", text: `${plural(v, "rego or insurance", "regos and insurances")} due within 30 days`, count: v, href: "/vehicles.html" });
 }
 
+// 0.2.28 (docs/plans/employees-contracts.md section 6): qualifications due within 30 days or expired, for users.admin holders.
+function employeeLines(db, out, now) {
+  const n = require("./employees").dueCount(db, sydneyToday(now));
+  if (n) out.push({ key: "employeeQuals", text: `${plural(n, "qualification", "qualifications")} due within 30 days or expired`, count: n, href: "/employees.html?filter=attention" });
+}
+
 // 0.2.7: loan months not checked against the statement, for loans.maintain holders.
 function loanLines(db, out, now) {
   const n = require("./loans").uncheckedCount(db, sydneyToday(now));
@@ -152,6 +158,7 @@ function linesFor(db, req, now = new Date()) {
   if (can(req, "invoices.edit")) accountsLines(db, out, now);
   if (can(req, "loans.maintain")) loanLines(db, out, now);
   if (can(req, "users.admin")) toPayLine(db, out, now);
+  if (can(req, "users.admin")) employeeLines(db, out, now);
   return { date: sydneyToday(now), items: out };
 }
 
