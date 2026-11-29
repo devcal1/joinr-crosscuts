@@ -1,0 +1,532 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Employees A: List and file</title><style>/* Crosscuts house style: the TH Cabinets Brand & Document Style Guide v1.0 on screen.
+   The values match Offcuts (joinr-offcuts/src/styles.css). These tokens are the only
+   colours a page may use; ci/style-check.sh enforces that. The rules are in CLAUDE.md
+   under "Look and feel".
+
+   Ink ground, and teal as the one working accent. Orange means "attend to this". Red is
+   only for overdue and destructive actions. The spectrum appears only as thin rules.
+   Arial, bold and regular only. No shadows, and no icons except the board's. */
+
+
+:root {
+  /* ground and surfaces */
+  --ink: #101019;
+  --surface: #191a24;
+  --raised: #262735;
+  --hairline: #24252f;
+  --na: #2e2f3c;
+  /* The board's Weekend column: a slightly lighter ground between surface and raised
+     (Todd, 2026-11-11; CLAUDE.md non-negotiable 7, Weekend exception). schedule.css and the JPG export only. */
+  --weekend: #1e1f2b;
+
+  /* text */
+  --white: #ffffff;
+  --body: #d3d4dc;
+  --label: #9a9ba8;
+  --muted: #6f7080;
+
+  /* colour roles */
+  --teal: #17c8a0;
+  --teal-tint: #6ee7c9;
+  --violet: #8b5cf6;
+  --violet-tint: #a855f7;
+  --fuchsia: #d946ef;
+  --orange: #f97316;
+  --orange-tint: #fb923c;
+  --go: #22c55e;
+  --go-tint: #4ade80;
+  --stop: #ef4444;
+  --stop-tint: #f87171;
+
+  /* Planner layer markers: the named exception in CLAUDE.md "Look and feel" (Todd, 2026-10-11).
+     Used only by planner.html, planner.css and planner.js; ci/style-check.js enforces that. */
+  --layer-company: var(--teal);
+  --layer-install: var(--orange);
+  --layer-accounts: var(--label);
+  --layer-design: var(--violet);
+  --layer-scheduling: var(--fuchsia);
+  --layer-workshop: var(--muted);
+  --layer-personal: var(--label);  /* drawn as a hollow outline, never a fill; the quiet label grey (M7 · 4.3) */
+
+  /* Notes paper: the named exception in CLAUDE.md "Look and feel" (Todd, 2026-10-16). The cream of
+     a sticky note, with --ink as its text. Used only by notes.html, notes.css and notes.js;
+     ci/style-check.js enforces that. */
+  --paper: #e9e4c9;
+
+  /* Benchtop plan-set paper fills (Todd, 2026-10-25): pale, print-friendly tints, one per material
+     (a light grey when the plan has one material). Used only by benchtopprint.css, on the white
+     paper sheet; black lines print on top. Not screen colours. */
+  --bt-fill-g: #ececec;
+  --bt-fill-0: #dbe8f5;
+  --bt-fill-1: #f6e2cc;
+  --bt-fill-2: #dcefd8;
+  --bt-fill-3: #e8dcf3;
+  --bt-fill-4: #f4eec4;
+  --bt-fill-5: #f3d9dc;
+
+  /* 16% fills, for badges, hovers, selected rows and highlights */
+  --teal-16: rgba(23, 200, 160, 0.16);
+  --orange-16: rgba(249, 115, 22, 0.16);
+  --go-16: rgba(34, 197, 94, 0.16);
+  --stop-16: rgba(239, 68, 68, 0.16);
+  --violet-16: rgba(139, 92, 246, 0.16);
+  --teal-8: rgba(23, 200, 160, 0.08);
+  --orange-8: rgba(249, 115, 22, 0.08);
+  --backdrop: rgba(16, 16, 25, 0.8);
+
+  --spectrum: linear-gradient(90deg, #17c8a0 0%, #8b5cf6 30%, #d946ef 55%, #f97316 100%);
+  --step: linear-gradient(135deg, #8b5cf6, #d946ef);
+
+  /* type and shape */
+  --font: Arial, Helvetica, sans-serif;
+  --mono: Consolas, 'Liberation Mono', 'Courier New', monospace;
+  --r-card: 6px;
+  --r-callout: 5px;
+  --r-control: 4px;
+  --r-badge: 3px;
+  --accent-border: 4px;
+  --rule-h: 5px;
+
+  /* Legacy names, kept as aliases while pages move to the names above.
+     New CSS uses the house names, not these. */
+  --color-surface: var(--surface);
+  --color-text: var(--body);
+  --color-accent: var(--teal);
+  --color-divider: var(--hairline);
+  --color-neutral-500: var(--label);
+  --color-neutral-800: var(--na);
+  --color-neutral-900: var(--raised);
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--ink); }
+
+/* The house components set display (hs-btn is inline-flex), which would otherwise beat
+   the hidden attribute. */
+[hidden] { display: none !important; }
+
+/* One focus ring, everywhere the keyboard can land. Teal, never a shadow. */
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb { background: var(--raised); border-radius: var(--r-badge); }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* House components, shared by every page (loaded through tokens.css). Ported from
+   Offcuts (joinr-offcuts/src/styles.css). The hs- prefix keeps them clear of the
+   board's global classes and the shell's cc- classes.
+
+   Use these instead of writing page-local buttons, badges or inputs:
+     .hs-rule                spectrum rule (5px), at the top and bottom of a page
+     .hs-lockup              "TH CABINETS" wordmark (wrap CABINETS in <b> for teal)
+     .hs-label               small uppercase letterspaced label
+     .hs-btn                 outlined uppercase button. Modifiers: -primary (teal),
+                             -go, -check (orange), -stop (destructive), -quiet (no border)
+     .hs-badge               16% fill + border, uppercase. Modifiers: -teal, -go,
+                             -check, -stop, -violet, -na
+     .hs-pill                outlined rounded tag. Modifiers: -na, -violet, -stop, -check
+     .hs-sectionbar          raised bar with a 4px teal left border; h2 inside.
+                             Modifiers: -orange, -violet
+     .hs-callout             surface panel with a 4px left border; h3 inside.
+                             Modifiers: -orange, -stop
+     .hs-card                surface, hairline border, 6px corners
+     .hs-kvt                 label/value table: alternating .k and .v children
+     .hs-input               text input, select or textarea
+     .hs-disc                numbered disc with the violet-fuchsia gradient
+     .hs-table               plain data table with uppercase label headers */
+
+.hs-rule {
+  display: block;
+  height: var(--rule-h);
+  background: var(--spectrum);
+}
+
+.hs-lockup {
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--white);
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+.hs-lockup b { color: var(--teal); font-weight: 700; }
+
+.hs-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+/* ---------- buttons ---------- */
+
+.hs-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: none;
+  border: 1px solid var(--na);
+  border-radius: var(--r-control);
+  color: var(--body);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 7px 12px;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.hs-btn:hover { border-color: var(--teal); color: var(--teal-tint); }
+.hs-btn-primary { border-color: var(--teal); color: var(--teal-tint); }
+.hs-btn-primary:hover { background: var(--teal-16); }
+.hs-btn-go:hover { border-color: var(--go); color: var(--go-tint); }
+.hs-btn-check { border-color: var(--orange); color: var(--orange-tint); }
+.hs-btn-check:hover { background: var(--orange-16); color: var(--orange-tint); border-color: var(--orange); }
+.hs-btn-stop { color: var(--stop-tint); }
+.hs-btn-stop:hover { border-color: var(--stop); color: var(--stop-tint); background: var(--stop-16); }
+.hs-btn-sm { padding: 5px 10px; font-size: 10px; }
+.hs-btn-quiet { border-color: transparent; color: var(--label); }
+.hs-btn-quiet:hover { border-color: var(--teal); color: var(--teal-tint); }
+.hs-btn:disabled,
+.hs-btn[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+.hs-btn:disabled:hover,
+.hs-btn[aria-disabled="true"]:hover { border-color: var(--na); color: var(--body); background: none; }
+.hs-btn-primary:disabled:hover { border-color: var(--teal); color: var(--teal-tint); }
+
+/* ---------- badges and pills ---------- */
+
+.hs-badge {
+  display: inline-block;
+  border: 1px solid;
+  border-radius: var(--r-badge);
+  padding: 0 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.hs-badge-teal { background: var(--teal-16); border-color: var(--teal); color: var(--teal-tint); }
+.hs-badge-go { background: var(--go-16); border-color: var(--go); color: var(--go-tint); }
+.hs-badge-check { background: var(--orange-16); border-color: var(--orange); color: var(--orange-tint); }
+.hs-badge-stop { background: var(--stop-16); border-color: var(--stop); color: var(--stop-tint); }
+.hs-badge-violet { background: var(--violet-16); border-color: var(--violet); color: var(--violet-tint); }
+.hs-badge-na { background: transparent; border-color: var(--na); color: var(--label); }
+
+.hs-pill {
+  display: inline-block;
+  border: 1px solid var(--teal);
+  color: var(--teal-tint);
+  border-radius: 999px;
+  padding: 0 8px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.hs-pill-na { border-color: var(--na); color: var(--label); }
+.hs-pill-violet { border-color: var(--violet); color: var(--violet-tint); }
+.hs-pill-stop { border-color: var(--stop); color: var(--stop-tint); }
+.hs-pill-check { border-color: var(--orange); color: var(--orange-tint); }
+
+/* ---------- structure ---------- */
+
+.hs-sectionbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--raised);
+  border-left: var(--accent-border) solid var(--teal);
+  border-radius: var(--r-callout);
+  padding: 6px 12px;
+  min-height: 32px;
+}
+.hs-sectionbar-orange { border-left-color: var(--orange); }
+.hs-sectionbar-violet { border-left-color: var(--violet); }
+.hs-sectionbar h2,
+.hs-sectionbar .hs-sectionbar-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--white);
+  white-space: nowrap;
+}
+
+.hs-callout {
+  background: var(--surface);
+  border-left: var(--accent-border) solid var(--teal);
+  border-radius: var(--r-callout);
+  padding: 12px;
+}
+.hs-callout-orange { border-left-color: var(--orange); }
+.hs-callout-stop { border-left-color: var(--stop); }
+.hs-callout h3 {
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--teal-tint);
+}
+.hs-callout-orange h3 { color: var(--orange-tint); }
+.hs-callout-stop h3 { color: var(--stop-tint); }
+
+.hs-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  padding: 12px;
+}
+
+.hs-kvt {
+  display: grid;
+  grid-template-columns: 38% minmax(0, 1fr);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.hs-kvt > div {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+  min-width: 0;
+}
+.hs-kvt > div:nth-last-child(-n + 2) { border-bottom: 0; }
+.hs-kvt .k {
+  display: flex;
+  align-items: center;
+  background: var(--raised);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+.hs-kvt .v { background: var(--surface); color: var(--body); }
+
+.hs-table { width: 100%; border-collapse: collapse; }
+.hs-table th {
+  text-align: left;
+  padding: 8px 10px;
+  background: var(--raised);
+  border-bottom: 1px solid var(--hairline);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--label);
+  white-space: nowrap;
+}
+.hs-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--hairline);
+  color: var(--body);
+  vertical-align: top;
+}
+
+/* ---------- inputs ---------- */
+
+.hs-input {
+  width: 100%;
+  background: var(--ink);
+  border: 1px solid var(--na);
+  border-radius: var(--r-control);
+  color: var(--white);
+  font-family: var(--font);
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.hs-input::placeholder { color: var(--muted); }
+.hs-input:hover { border-color: var(--label); }
+.hs-input:focus { outline: none; border-color: var(--teal); }
+.hs-input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+
+/* ---------- numbered disc ---------- */
+
+.hs-disc {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--step);
+  color: var(--white);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+html, body { margin: 0; min-height: 100%; background: var(--ink); }
+
+body {
+  color: var(--body);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.5;
+}
+[hidden] { display: none !important; }
+
+a { color: var(--teal-tint); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a.hs-btn:hover { text-decoration: none; }
+.mk-bar{height:5px;background:var(--spectrum)}
+.mk-menu{display:flex;flex-wrap:wrap;gap:8px 22px;padding:12px 16px;border-bottom:1px solid var(--hairline);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--label)}
+.mk-menu b{color:var(--white)}.mk-menu b span{color:var(--teal)}.mk-menu .on{color:var(--white);border-bottom:2px solid var(--orange)}
+.mk-note{margin:0;padding:10px 16px;background:var(--raised);font-size:13px}.mk-note b{color:var(--white)}
+.mk-how{margin-top:28px;padding:12px 16px;background:var(--surface);border-left:4px solid var(--violet);border-radius:var(--r-callout);font-size:13px}.mk-how b{color:var(--white)}
+
+.ep-page{max-width:1280px;margin:0 auto;padding:22px 16px 48px}
+.ep-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+.ep-head h1{margin:0;flex:1 1 auto;font-size:22px;color:var(--white)}
+.ep-split{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start}
+.ep-list{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-card);padding:10px}
+.ep-list .hs-input{width:100%;margin-bottom:8px}
+.ep-filt{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.ep-row{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--body);font:inherit;padding:9px 10px;cursor:pointer;border-radius:var(--r-control)}
+.ep-row:hover{background:var(--raised)}
+.ep-row.on{background:var(--teal-8);border-left-color:var(--teal)}
+.ep-row b{display:block;color:var(--white)}
+.ep-row span{font-size:12px;color:var(--label)}
+.ep-row i{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-left:6px}
+.ep-row i.s{color:var(--orange-tint)}.ep-row i.o{color:var(--stop-tint)}
+.ep-file{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-card);min-width:0}
+.ep-fhead{padding:18px 20px 0}
+.ep-fhead h2{margin:0;font-size:22px;color:var(--white)}
+.ep-fhead p{margin:2px 0 0;color:var(--label)}
+.ep-tabs{display:flex;gap:4px;border-bottom:1px solid var(--hairline);padding:14px 20px 0;overflow-x:auto}
+.ep-tab{background:none;border:0;border-bottom:2px solid transparent;color:var(--label);font:inherit;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;padding:8px 12px;cursor:pointer;white-space:nowrap}
+.ep-tab[aria-selected=true]{color:var(--white);border-bottom-color:var(--teal)}
+.ep-body{padding:18px 20px 22px}
+.ep-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.ep-box h3{margin:0 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--label)}
+.ep-kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0}
+.ep-kv dt{color:var(--label)}.ep-kv dd{margin:0;color:var(--white);overflow-wrap:anywhere}
+.ep-tbl{width:100%;border-collapse:collapse}
+.ep-tbl th{text-align:left;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--label);padding:8px 10px;border-bottom:1px solid var(--hairline)}
+.ep-tbl td{padding:9px 10px;border-bottom:1px solid var(--hairline);vertical-align:top}
+.ep-tbl td.n{color:var(--white);font-weight:700}
+.ep-log{list-style:none;margin:0;padding:0}
+.ep-log li{display:grid;grid-template-columns:110px 1fr;gap:4px 14px;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.ep-log .d{color:var(--label);font-size:13px}
+.ep-log .t{color:var(--white);font-weight:700}
+.ep-log .by{font-size:12px;color:var(--muted)}
+.ep-add{display:grid;grid-template-columns:150px 1fr auto;gap:8px;margin-bottom:12px}
+.ep-box{background:var(--ink);border:1px solid var(--hairline);border-radius:var(--r-card);padding:12px 14px}
+.ep-fs{display:flex;align-items:center;gap:8px;padding-left:8px;border-left:4px solid var(--teal);color:var(--white)!important}
+.ep-fs span{font-weight:400;letter-spacing:.08em;color:var(--label)}
+.ep-fs .hs-btn{margin-left:auto}
+.ep-blank{color:var(--muted);font-size:12px}
+.ep-opt{color:var(--muted);margin-right:8px;font-weight:400}
+.ep-pick{color:var(--teal-tint);margin-right:8px}
+.ep-mask{font-family:var(--mono)}
+.ep-one{grid-template-columns:1fr;margin-top:16px}
+.ep-q{margin:0 0 6px;color:var(--label);font-size:13px}
+.ep-ans{margin:0;color:var(--white);white-space:pre-wrap}
+.ep-addacct,.ep-form{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ep-lock{font-size:12px;color:var(--muted);margin:0 0 12px}
+@media (max-width:820px){.ep-split{grid-template-columns:1fr}.ep-grid{grid-template-columns:1fr}.ep-add{grid-template-columns:1fr}.ep-kv{grid-template-columns:120px 1fr}}
+</style></head><body>
+<div class="mk-bar"></div><div class="mk-menu"><b>TH <span>CABINETS</span></b><span>Scheduling</span><span>Projects</span><span>Ordering</span><span>Accounts</span><span>Workshop</span><span>Photos</span><span class="on">Admin</span></div>
+<p class="mk-note"><b>Mockup A, revised: List and file.</b> The Details tab now holds every field on the Employee Details form, in the form's order (Employee, Employment, Next of kin, Emergency contact, Superannuation, Bank details, Health, WorkCover, Comments). Tax file, membership, BSB and account numbers are hidden until Show is pressed. Names are the pay run list; every other detail is made up.</p>
+<main class="ep-page"><div class="ep-head"><h1>Employees</h1><button class="hs-btn hs-btn-primary">Add employee</button></div>
+<div class="ep-split"><aside class="ep-list"><input class="hs-input" id="q" placeholder="Find a person"><div class="ep-filt"><button class="hs-btn hs-btn-sm hs-btn-primary">Current</button><button class="hs-btn hs-btn-sm">Needs attention</button><button class="hs-btn hs-btn-sm">Past</button></div><div id="list"></div></aside>
+<section class="ep-file" id="file"></section></div>
+<div class="mk-how"><b>How it works.</b> Admin &gt; Employees. Admins add and edit; Accounts can read everything but change nothing; employees never see it. Each person is linked to their pay run entry (and board worker, if they have one). Sensitive numbers are masked; pressing Show reveals one and writes "who looked at what, when" to the audit log. Qualifications: the list set in settings shows for everyone, plus extras per person; orange within 60 days, red expired; admins get an alert 30 and 7 days before expiry and a line in Waiting on you. The admin log can only be added to: an entry cannot be edited or deleted (a correction is a new entry). Documents are stored in the uploads folder, so the nightly backup copies them.</div>
+</main><script>// Made-up data for the Employees mockups. Names are the current pay run list (board names;
+// pay surnames are not entered yet). Every other detail is invented.
+const TODAY = '2026-11-30';
+const QUALS = ['White card', 'First aid', 'Forklift', 'Driver licence', 'Working at heights', 'Cert III Cabinet Making'];
+const E = [
+ { id:1, name:'Blay', role:'Cabinet maker (leading hand)', type:'Full time', start:'2014-02-03', dob:'1986-05-14', phone:'0400 000 101', email:'blay@example.com', addr:'12 Example St, Bayside VIC', emerg:'Partner, 0400 000 201', worker:true, award:'Joinery and Building Trades Award, level 6', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':['On file','none'], 'First aid':['HLTAID011','2027-03-02'], 'Forklift':['LF licence','2028-08-19'], 'Driver licence':['Car (C)','2029-04-11'], 'Working at heights':['RIIWHS204E','2026-12-18'], 'Cert III Cabinet Making':['MSF30322','none'] },
+   log:[ ['2026-11-12','Pay rise','Moved to level 6, from the 13 Nov pay run.','Todd'], ['2026-09-04','Toolbox talk','Panel saw guard and push sticks.','Todd'], ['2026-07-01','Review','Annual review done. Wants to lead installs.','Todd'], ['2026-03-20','Equipment issued','Workshop key 3 and alarm code.','Tracey'] ] },
+ { id:2, name:'Sam', role:'Cabinet maker', type:'Full time', start:'2019-06-17', dob:'1994-10-02', phone:'0400 000 102', email:'sam@example.com', addr:'4 Sample Rd, Bayside VIC', emerg:'Mother, 0400 000 202', worker:true, award:'Joinery and Building Trades Award, level 5', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':['On file','none'], 'First aid':['HLTAID011','2026-11-21'], 'Forklift':[], 'Driver licence':['Car (C)','2030-01-30'], 'Working at heights':['RIIWHS204E','2027-06-05'], 'Cert III Cabinet Making':['MSF30322','none'] },
+   log:[ ['2026-11-22','Reminder','First aid lapsed 21 Nov. Course booked for 9 Dec.','Tracey'], ['2026-08-15','Leave','Two weeks annual leave approved, 6 to 17 Oct.','Todd'], ['2026-02-10','Incident','Minor cut, left hand. First aid given, no time lost.','Blay'] ] },
+ { id:3, name:'Darcy', role:'Apprentice, third year', type:'Apprentice', start:'2024-01-22', dob:'2005-03-29', phone:'0400 000 103', email:'darcy@example.com', addr:'88 Model Ave, Bayside VIC', emerg:'Father, 0400 000 203', worker:true, award:'Joinery Award, apprentice year 3', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':['On file','none'], 'First aid':[], 'Forklift':[], 'Driver licence':['Probationary (P2)','2027-01-15'], 'Working at heights':[], 'Cert III Cabinet Making':['In training, 64%','none'] },
+   log:[ ['2026-11-03','TAFE','Block 5 results in. All units competent.','Tracey'], ['2026-06-30','Pay rise','Moved to third-year rate.','Todd'], ['2026-04-14','Warning','Verbal warning: late three times in a fortnight. Talked through, no repeat since.','Todd'] ] },
+ { id:4, name:'Shooter', role:'Installer', type:'Full time', start:'2017-09-04', dob:'1981-12-08', phone:'0400 000 104', email:'shooter@example.com', addr:'3 Placeholder Ct, Bayside VIC', emerg:'Wife, 0400 000 204', worker:true, award:'Joinery and Building Trades Award, level 5', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':['On file','none'], 'First aid':['HLTAID011','2027-08-20'], 'Forklift':['LF licence','2027-02-11'], 'Driver licence':['Light rigid (LR)','2026-12-28'], 'Working at heights':['RIIWHS204E','2028-02-02'], 'Cert III Cabinet Making':['Trade papers','none'] },
+   log:[ ['2026-10-30','Vehicle','Assigned the Hilux. Keys signed for.','Tracey'], ['2026-05-18','Toolbox talk','Working on occupied sites.','Todd'] ] },
+ { id:5, name:'Moo', role:'Machinist (CNC)', type:'Full time', start:'2021-03-08', dob:'1990-07-21', phone:'0400 000 105', email:'moo@example.com', addr:'61 Instance Pde, Bayside VIC', emerg:'Brother, 0400 000 205', worker:true, award:'Joinery and Building Trades Award, level 4', super:'Example Super', tfn:true, bank:false,
+   q:{ 'White card':[], 'First aid':['HLTAID011','2028-01-09'], 'Forklift':['LF licence','2029-05-23'], 'Driver licence':['Car (C)','2028-09-14'], 'Working at heights':[], 'Cert III Cabinet Making':[] },
+   log:[ ['2026-11-25','Paperwork','New bank details form requested. Not back yet.','Tracey'], ['2026-09-29','Training','CNC nesting software course, two days.','Todd'] ] },
+ { id:6, name:'Michael', role:'Workshop manager', type:'Full time', start:'2012-08-13', dob:'1979-01-30', phone:'0400 000 106', email:'michael@example.com', addr:'7 Specimen Way, Bayside VIC', emerg:'Partner, 0400 000 206', worker:true, award:'Award-free, salary', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':['On file','none'], 'First aid':['HLTAID011','2027-05-30'], 'Forklift':['LF licence','2027-10-01'], 'Driver licence':['Car (C)','2031-06-06'], 'Working at heights':['RIIWHS204E','2027-11-19'], 'Cert III Cabinet Making':['MSF30322','none'] },
+   log:[ ['2026-10-01','Review','Annual review. Salary adjusted.','Todd'], ['2026-01-12','Equipment issued','Laptop and phone.','Tracey'] ] },
+ { id:7, name:'Tracey', role:'Accounts', type:'Part time, 3 days', start:'2020-11-02', dob:'1975-04-17', phone:'0400 000 107', email:'tracey@example.com', addr:'19 Mock St, Bayside VIC', emerg:'Husband, 0400 000 207', worker:false, award:'Clerks Award, level 3', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':[], 'First aid':['HLTAID011','2026-12-09'], 'Forklift':[], 'Driver licence':['Car (C)','2029-02-27'], 'Working at heights':[], 'Cert III Cabinet Making':[] },
+   log:[ ['2026-07-07','Hours change','Moved from 2 to 3 days a week.','Todd'] ] },
+ { id:8, name:'Chloe', role:'Design and office', type:'Full time', start:'2023-05-15', dob:'1998-09-05', phone:'0400 000 108', email:'chloe@example.com', addr:'25 Demo Rd, Bayside VIC', emerg:'Mother, 0400 000 208', worker:false, award:'Clerks Award, level 2', super:'Example Super', tfn:true, bank:true,
+   q:{ 'White card':['On file','none'], 'First aid':[], 'Forklift':[], 'Driver licence':['Car (C)','2032-10-10'], 'Working at heights':[], 'Cert III Cabinet Making':[] },
+   log:[ ['2026-11-18','Probation','Not applicable. Added Joinr access.','Todd'], ['2026-05-15','Review','Three-year review.','Todd'] ] },
+];
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmt(d){ if(!d||d==='none') return ''; const [y,m,dd]=d.split('-'); return (+dd)+' '+MON[m-1]+' '+y; }
+function days(d){ return Math.round((Date.parse(d)-Date.parse(TODAY))/864e5); }
+// state of one qualification: none (not held), ok, soon (within 60 days: orange), out (expired: red)
+function qstate(v){ if(!v||!v.length) return 'none'; if(v[1]==='none') return 'ok'; const n=days(v[1]); return n<0?'out':n<=60?'soon':'ok'; }
+function flags(e){ let soon=0,out=0; for(const k of QUALS){const s=qstate(e.q[k]); if(s==='soon')soon++; if(s==='out')out++;} const pw=(!e.tfn||!e.bank)?1:0; return {soon,out,pw}; }
+function years(d){ const n=(Date.parse(TODAY)-Date.parse(d))/(365.25*864e5); return n<1?Math.round(n*12)+' months':Math.floor(n)+' years'; }
+function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+// Details tab: every field on the Employee Details form (J:\Admin\Staff\Employee Details.pdf), in its order.
+// Made-up values only. Sensitive numbers are masked until Show is pressed (each Show is written to the audit log).
+const KIN = { 1:['Jess','Partner'], 2:['Karen','Mother'], 3:['Paul','Father'], 4:['Lisa','Wife'], 5:['Tom','Brother'], 6:['Anna','Partner'], 7:['Greg','Husband'], 8:['Sue','Mother'] };
+function ext(e){ const k=KIN[e.id], n=e.id;
+ return { phone2: n%3?'':'03 9000 01'+(10+n), status: e.type.startsWith('Part')?'Part time':e.type==='Apprentice'?'Other':'Full time', other: e.type==='Apprentice'?'Apprentice, third year':'',
+  hours: e.type.startsWith('Part')?'22.8':'38', kin:[k[0],k[1],'0400 000 2'+(10+n),'',e.addr], emg: n===3?['Mel','Aunt','0400 000 3'+(10+n),'03 9000 0399','5 Other St, Bayside VIC']:[k[0],k[1],'0400 000 2'+(10+n),'',e.addr],
+  tfn:'123 456 7'+(80+n), sup:[e.super,'MBR'+(100400+n),'EXS0000'+n+'AU','11 222 333 44'+n],
+  bank:[[e.name+' (made-up)','Example Bank','Bayside','063-0'+(10+n),'1000 22'+(10+n)]].concat(n===1?[[e.name+' savings','Other Example Bank','Online','633-000','5544 3322','$200','Savings']]:[]),
+  health: n===2?'Mild asthma. Ventolin kept in their bag in the lunch room.':n===5?'Allergic to penicillin.':'None declared.',
+  wc: n===4?'Claim in 2015 with a previous employer: lower back strain lifting a bench. Closed, no ongoing restrictions.':'None declared.',
+  comments: n===3?'Studying at TAFE one day a week in blocks; see the training log.':'' }; }
+function mask(v){ return v?'<span class="ep-mask" data-v="'+esc(v)+'">&bull;&bull;&bull;&bull; '+esc(v.slice(-3))+'</span> <button class="hs-btn hs-btn-sm hs-btn-quiet ep-show">Show</button>':''; }
+function kv(rows){ return '<dl class="ep-kv">'+rows.map(r=>`<dt>${r[0]}</dt><dd>${r[1]===''||r[1]==null?'<span class="ep-blank">Not given</span>':r[1]}</dd>`).join('')+'</dl>'; }
+function sec(t,body,sub){ return `<section class="ep-box"><h3 class="ep-fs">${t}${sub?` <span>${sub}</span>`:''}<button class="hs-btn hs-btn-sm">Edit</button></h3>${body}</section>`; }
+function details(e){ const x=ext(e);
+ const out=[
+ sec('Employee', kv([['Name',esc(e.name)+' <span class="ep-blank">(pay name: surname not set)</span>'],['Address',esc(e.addr)],['Date of birth',fmt(e.dob)],['Date of commencement',fmt(e.start)+' ('+years(e.start)+')'],['Mobile',e.phone],['Phone',x.phone2],['Email',e.email],['Tax file no.',mask(x.tfn)]])),
+ sec('Employment', kv([['Employment status',['Full time','Part time','Casual','Temporary'].map(s=>s===x.status?`<b class="ep-pick">${s}</b>`:`<span class="ep-opt">${s}</span>`).join(' ')],['Other (specify)',esc(x.other)],['Ordinary hours of work',x.hours+' hours a week'],['Payment method','EFT'],['Payment period','Fortnightly'],['Role',esc(e.role)],['Board worker',e.worker?'Yes':'No (pay only)']])),
+ sec('Next of kin details', kv([['Name',x.kin[0]],['Relationship',x.kin[1]],['Mobile',x.kin[2]],['Phone',x.kin[3]],['Address',esc(x.kin[4])]])),
+ sec('Emergency contact', kv([['Name',x.emg[0]],['Relationship',x.emg[1]],['Mobile',x.emg[2]],['Phone',x.emg[3]],['Address',esc(x.emg[4])]])),
+ sec('Superannuation details', kv([['Superannuation fund',x.sup[0]],['Membership number',mask(x.sup[1])],['USI number',x.sup[2]],['Super fund ABN',x.sup[3]]])),
+ sec('Bank details', kv([['Account name',esc(x.bank[0][0])],['Bank name',x.bank[0][1]],['Branch',x.bank[0][2]],['BSB',mask(x.bank[0][3])],['Account number',mask(x.bank[0][4])]]),'Main account'),
+ ...x.bank.slice(1).map(b=>sec('Bank details', kv([['Account name',esc(b[0])],['Bank name',b[1]],['Branch',b[2]],['BSB',mask(b[3])],['Account number',mask(b[4])],['Amount',b[5]],['Description',b[6]]]),'Other account')),
+ ];
+ const two=x.bank.length<3?`<p class="ep-addacct"><button class="hs-btn hs-btn-sm">Add other account</button> <span class="ep-blank">Up to two other accounts, each with an amount and description, as on the form.</span></p>`:'';
+ const text=(t,q,v)=>sec(t,`<p class="ep-q">${q}</p><p class="ep-ans">${v?esc(v):'<span class="ep-blank">Nothing written</span>'}</p>`);
+ return `<div class="ep-grid">${out.join('')}</div>${two}<div class="ep-grid ep-one">${text('Health','Any health or medical condition(s) we should be aware of as your employer, including treatment required.',x.health)}${text('WorkCover','Any current or previous WorkCover claims (workplace, injury and date of injury).',x.wc)}${text('Comments or other information','',x.comments)}</div>
+ <p class="ep-form"><button class="hs-btn">Print as Employee Details form</button> <button class="hs-btn">Blank form for a new starter</button> <span class="ep-blank">Signed paper form kept under Documents.</span></p>`; }
+document.addEventListener('click',ev=>{const s=ev.target.closest('.ep-show');if(!s)return;const m=s.previousElementSibling.previousElementSibling||s.parentNode.querySelector('.ep-mask');const sp=s.parentNode.querySelector('.ep-mask');if(s.textContent==='Show'){sp.textContent=sp.dataset.v;s.textContent='Hide';}else{sp.innerHTML='&bull;&bull;&bull;&bull; '+esc(sp.dataset.v.slice(-3));s.textContent='Show';}});
+
+let cur=1, tab='details';
+function list(){ const q=document.getElementById('q').value.toLowerCase();
+ document.getElementById('list').innerHTML=E.filter(e=>e.name.toLowerCase().includes(q)).map(e=>{const f=flags(e);
+  return `<button class="ep-row${e.id===cur?' on':''}" data-id="${e.id}"><b>${esc(e.name)}${f.out?'<i class="o">Expired</i>':f.soon?'<i class="s">Due soon</i>':''}</b><span>${esc(e.role)}</span></button>`}).join(''); }
+function file(){ const e=E.find(x=>x.id===cur), f=flags(e);
+ const tabs=[['details','Details'],['quals','Qualifications'],['log','Admin log'],['docs','Documents']];
+ let b='';
+ if(tab==="details") b=details(e);
+ if(tab==='quals') b=`<table class="ep-tbl"><thead><tr><th>Qualification</th><th>Number or level</th><th>Expires</th><th>State</th><th></th></tr></thead><tbody>${QUALS.map(k=>{const v=e.q[k]||[],s=qstate(v);
+  const st={none:'<span class="hs-badge hs-badge-na">Not held</span>',ok:'<span class="hs-badge hs-badge-go">Current</span>',soon:'<span class="hs-badge hs-badge-check">Due in '+days(v[1])+' days</span>',out:'<span class="hs-badge hs-badge-stop">Expired</span>'}[s];
+  return `<tr><td class="n">${k}</td><td>${v[0]?esc(v[0]):'<span style="color:var(--muted)">-</span>'}</td><td>${v[1]&&v[1]!=='none'?fmt(v[1]):v[0]?'No expiry':''}</td><td>${st}</td><td><button class="hs-btn hs-btn-sm">${v[0]?'Edit':'Add'}</button></td></tr>`}).join('')}</tbody></table><p><button class="hs-btn">Add another qualification</button></p>`;
+ if(tab==='log') b=`<div class="ep-add"><select class="hs-input"><option>Note</option><option>Review</option><option>Pay rise</option><option>Warning</option><option>Leave</option><option>Incident</option><option>Training</option><option>Equipment issued</option></select><input class="hs-input" placeholder="What happened"><button class="hs-btn hs-btn-primary">Add to log</button></div><p class="ep-lock">Entries can only be added, never edited or deleted. To correct one, add a new entry.</p><ul class="ep-log">${e.log.map(l=>`<li><span class="d">${fmt(l[0])}</span><div><span class="t">${l[1]}</span><div>${esc(l[2])}</div><div class="by">Written by ${l[3]}</div></div></li>`).join('')}</ul>`;
+ if(tab==='docs') b=`<table class="ep-tbl"><thead><tr><th>File</th><th>Added</th><th>By</th></tr></thead><tbody><tr><td class="n">Employment contract.pdf</td><td>${fmt(e.start)}</td><td>Todd</td></tr><tr><td class="n">First aid certificate.jpg</td><td>2 Mar 2024</td><td>Tracey</td></tr><tr><td class="n">Licence front and back.jpg</td><td>11 Apr 2025</td><td>Tracey</td></tr></tbody></table><p class="ep-addacct"><button class="hs-btn">Add file</button> <span class="ep-blank">Kept in the uploads folder, so the backup copies it. Signed forms, contracts, certificates and licences.</span></p>`;
+ document.getElementById('file').innerHTML=`<div class="ep-fhead"><h2>${esc(e.name)}</h2><p>${esc(e.role)} &middot; ${e.type} &middot; started ${fmt(e.start)}</p></div><div class="ep-tabs">${tabs.map(t=>`<button class="ep-tab" data-tab="${t[0]}" aria-selected="${t[0]===tab}">${t[1]}${t[0]==='quals'&&(f.soon||f.out)?' ('+(f.soon+f.out)+')':''}</button>`).join('')}</div><div class="ep-body">${b}</div>`; }
+document.addEventListener('click',ev=>{const r=ev.target.closest('.ep-row');if(r){cur=+r.dataset.id;list();file();}const t=ev.target.closest('.ep-tab');if(t){tab=t.dataset.tab;file();}});
+document.getElementById('q').addEventListener('input',list);list();file();
+</script></body></html>
