@@ -1,0 +1,95 @@
+/* The Employee Details form (/employeeprint.html; docs/plans/employees-contracts.md section 7). Two A4 pages laid
+   out like J:\Admin\Staff\Employee Details.pdf: the same sections, order and labels. On screen: the house-style
+   frame with the pages as white A4 boxes on the ink ground (a document, so dark on white). On paper: only the
+   pages, black on white, on their own named page (ppsheet). Colours come from tokens.css, except in the print
+   block. Page classes are pp-. */
+body.pp-body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--body);
+  font-family: var(--font);
+}
+
+.pp-page { max-width: 226mm; margin: 0 auto; padding: 20px 16px 48px; }
+.pp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 14px; }
+.pp-status { flex: 1 1 260px; margin: 0; color: var(--label); font-size: 13px; overflow-wrap: anywhere; }
+.pp-status:empty { display: none; }
+.pp-scroll { overflow-x: auto; }
+.pp-sheets { display: flex; flex-direction: column; gap: 16px; width: 210mm; }
+.pp-loading, .pp-error { color: var(--body); font-size: 14px; }
+.pp-error { color: var(--orange-tint); font-weight: 700; }
+
+/* ---------- one page of the form ---------- */
+.pp-sheet {
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  height: 297mm;
+  padding: 12mm;
+  background: var(--white);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 9.5pt;
+  line-height: 1.3;
+  overflow: hidden;
+}
+.pp-sheet :where(h1, h2, p, div, span) { margin: 0; }
+
+.pp-top { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 2.5mm; border-bottom: 0.8mm solid var(--ink); }
+.pp-brand { font-size: 15pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pp-title { font-size: 15pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+
+.pp-sec { margin-top: 4.5mm; }
+.pp-sechead {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 4mm;
+  align-items: end;
+  padding: 1.2mm 0 1mm 2.5mm;
+  border-left: 1.8mm solid var(--ink);
+  border-bottom: 0.3mm solid var(--ink);
+}
+.pp-sechead.is-one { grid-template-columns: 1fr; }
+.pp-sech { font-size: 9.5pt; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.pp-sech small { font-size: 7.5pt; font-weight: 700; letter-spacing: 0.14em; margin-left: 2mm; }
+
+.pp-row { display: grid; gap: 0 4mm; }
+.pp-f { min-width: 0; padding: 1.2mm 0 0.8mm; border-bottom: 0.2mm solid var(--ink); min-height: 10.5mm; }
+.pp-f.is-tall { min-height: 18mm; }
+.pp-f.is-head { min-height: 0; border-bottom: 0; padding: 0; }
+.pp-l { display: block; font-size: 7pt; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.pp-v { display: block; margin-top: 0.8mm; font-size: 10.5pt; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pp-u { font-size: 8pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-left: 1.5mm; }
+
+.pp-ticks { display: flex; flex-wrap: wrap; align-items: center; gap: 1mm 6mm; margin-top: 1mm; }
+.pp-tick { display: inline-flex; align-items: center; gap: 2mm; font-size: 9pt; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.pp-box { display: inline-flex; align-items: center; justify-content: center; width: 4.4mm; height: 4.4mm; border: 0.3mm solid var(--ink); font-size: 9pt; font-weight: 700; line-height: 1; }
+
+.pp-q { margin-top: 1.5mm; font-size: 8.5pt; }
+.pp-ans { margin-top: 1.5mm; min-height: 38mm; padding: 1.5mm 2mm; border: 0.3mm solid var(--ink); font-size: 10.5pt; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pp-ans.is-short { min-height: 26mm; }
+.pp-sub { margin-top: 4.5mm; font-size: 9.5pt; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.pp-note { margin-top: 3mm; font-size: 8.5pt; }
+
+.pp-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 6mm; padding-top: 2mm; border-top: 0.3mm solid var(--ink); font-size: 7.5pt; }
+
+@media (max-width: 600px) {
+  .pp-page { padding: 12px 8px 32px; }
+}
+
+/* style-check: print-start (paper colours: pure black on white) */
+.pp-sheet { page: ppsheet; }
+@page ppsheet { size: A4 portrait; margin: 0; }
+@media print {
+  html:has(> body.pp-body), body.pp-body { background: #fff; color: #000; }
+  body.pp-body > :not(main) { display: none !important; }
+  body.pp-body .pp-toolbar { display: none !important; }
+  .pp-page { max-width: none; margin: 0; padding: 0; }
+  .pp-scroll { overflow: visible; }
+  .pp-sheets { display: block; gap: 0; width: auto; }
+  .pp-sheet { margin: 0; break-after: page; page-break-after: always; background: #fff; color: #000; }
+  .pp-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .pp-sheet *:not(img) { color: #000; border-color: #000; background: #fff; }
+  .pp-sheet .pp-sechead { border-left-color: #000; }
+}
+/* style-check: print-end */

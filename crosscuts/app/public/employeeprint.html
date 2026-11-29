@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employee Details form - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="employeeprint.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body class="pp-body">
+  <div id="cc-shell"></div>
+
+  <!-- The Employee Details form, laid out like J:\Admin\Staff\Employee Details.pdf (two pages), black on
+       white. ?id=N is filled in (employeeprint.js posts to /api/employees/N/print, which audits it);
+       ?blank=1 is the empty form with tick boxes and makes no data call. Doesn't print on its own. -->
+  <main class="pp-page">
+    <div class="pp-toolbar">
+      <button id="ppPrint" class="hs-btn hs-btn-primary" type="button" disabled>Print</button>
+      <a id="ppBack" class="hs-btn" href="/employees.html">Back to Employees</a>
+      <p id="ppStatus" class="pp-status" role="status" aria-live="polite"></p>
+    </div>
+    <div class="pp-scroll">
+      <div id="ppSheets" class="pp-sheets" aria-label="Employee Details form">
+        <p class="pp-loading">Loading...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shell/shell.js"></script>
+  <script src="employeeprint.js"></script>
+</body>
+</html>

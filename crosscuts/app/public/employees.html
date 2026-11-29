@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Employees - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="employees.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body class="em-body">
+  <div id="cc-shell"></div>
+
+  <!-- The Employees page (0.2.28, docs/plans/employees-plan.md and employees-contracts.md). List on the
+       left, the chosen person's file on the right (Details, Qualifications, Admin log, Documents).
+       employees.js talks to /api/employees. Admins (users.admin) write; Accounts (accounts.view) reads. -->
+  <div class="em" id="emRoot">
+    <aside class="em-list" id="emList" aria-label="Employees">
+      <div class="em-listhead">
+        <h1 class="em-h1">Employees</h1>
+        <button id="emAdd" class="hs-btn hs-btn-primary hs-btn-sm" type="button" hidden>Add employee</button>
+      </div>
+      <input id="emQ" class="hs-input" type="search" placeholder="Find a person" aria-label="Find a person" autocomplete="off">
+      <div id="emFilters" class="em-filt" role="group" aria-label="Show employees">
+        <button type="button" class="hs-btn hs-btn-sm" data-filter="current" aria-pressed="false">Current</button>
+        <button type="button" class="hs-btn hs-btn-sm" data-filter="attention" aria-pressed="false">Needs attention</button>
+        <button type="button" class="hs-btn hs-btn-sm" data-filter="past" aria-pressed="false">Past</button>
+      </div>
+      <div id="emRows" class="em-rows"></div>
+      <p id="emCount" class="em-count"></p>
+    </aside>
+    <main class="em-main">
+      <p id="emStatus" class="em-status" role="status" aria-live="polite"></p>
+      <section id="emFile" class="em-file" aria-live="polite">
+        <p class="em-pick">Choose a person from the list.</p>
+      </section>
+    </main>
+  </div>
+
+  <script src="/shell/shell.js"></script>
+  <script src="employees.js"></script>
+</body>
+</html>

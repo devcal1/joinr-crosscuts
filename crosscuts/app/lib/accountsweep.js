@@ -1,11 +1,13 @@
 // The 7:00 weekday accounts sweep (0.2.7, docs/plans/m28-contracts.md sections 1 and 3):
 // - rego and insurance bells to invoices.edit holders, 30 and 7 days before expiry (lib/vehicles.js);
+// - qualification expiry bells to users.admin holders, 30 and 7 days before expiry (lib/employees.js, 0.2.28);
 // - one "N invoices need follow-up" bell to invoices.edit holders when any overdue invoice has had no
 //   contact within its own interval.
 // Checked every minute; runs once a weekday from 7:00 Sydney (ACCOUNTS_SWEEP_DISABLED=1 turns it off).
 const settings = require("./settings");
 const notify = require("./notify");
 const vehicles = require("./vehicles");
+const employees = require("./employees");
 const followup = require("./followup");
 const { sydneyParts, sydneyToday } = require("./time");
 
@@ -23,10 +25,11 @@ function due(now, lastRun) {
 function run(db, { force = false, today, now = new Date() } = {}) {
   const day = today || sydneyToday(now);
   if (!force) {
-    if (!due(now, settings.get(db, LAST))) return { date: day, ran: false, vehicleBells: 0, followUp: 0, belled: 0 };
+    if (!due(now, settings.get(db, LAST))) return { date: day, ran: false, vehicleBells: 0, employeeBells: 0, followUp: 0, belled: 0 };
     settings.set(db, LAST, day, null, { audit: false });
   }
   const vehicleBells = vehicles.bellExpiries(db, day);
+  const employeeBells = employees.bellExpiries(db, day);
   const n = followup.needingFollowUp(db, day).length;
   let belled = 0;
   if (n > 0) {
@@ -37,7 +40,7 @@ function run(db, { force = false, today, now = new Date() } = {}) {
       link: "/accounts.html?view=overdue",
     });
   }
-  return { date: day, ran: true, vehicleBells, followUp: n, belled };
+  return { date: day, ran: true, vehicleBells, employeeBells, followUp: n, belled };
 }
 
 let started = false;
@@ -53,7 +56,7 @@ function start(db) {
   const timer = setInterval(() => {
     try {
       const out = run(db);
-      if (out.ran) console.log(`[accounts] sweep for ${out.date}: ${out.vehicleBells} vehicle bell(s), ${out.followUp} to follow up`);
+      if (out.ran) console.log(`[accounts] sweep for ${out.date}: ${out.vehicleBells} vehicle bell(s), ${out.employeeBells} qualification bell(s), ${out.followUp} to follow up`);
     } catch (e) {
       console.error("[accounts] sweep failed:", e && e.message ? e.message : e);
     }

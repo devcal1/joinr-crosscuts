@@ -1,5 +1,7 @@
 # Employees page plan (0.2.28, migration 069)
 
+**Built 2026-11-30 (Todd approved the plan the same day); not pushed.** Small calls made in the build: a future finish date stays Current; next of kin and emergency addresses take 2,000 characters; archived board workers with a pay row stay on the list.
+
 Raised by Todd on 2026-11-30. **This is a plan only. Nothing is built yet, and building waits for Todd's approval of this plan, `employees-contracts.md` and the mockup.** Mockup: `docs/plans/mockups/employees-A.html` (Todd chose A, List and file; B and C were the other two styles and are kept for reference).
 
 ## Todd's words (2026-11-30, in substance)
@@ -36,7 +38,7 @@ In the Admin section, add an Employees page. It collects the personal informatio
 - Three filters:
   - **Current**: no finish date set.
   - **Needs attention**: a qualification is expired or due within 60 days, or the tax file number or main bank account is missing.
-  - **Past**: a finish date is set.
+  - **Past**: the finish date has arrived (a future finish date stays Current until that day; built 2026-11-30).
 - Tags on each row: **Expired** (red), **Due soon** (orange), **Paperwork missing** (orange).
 - **Add employee** (admins only) has two ways in. Pick a board worker who has no `pay_people` row yet (this creates one through `ensureWorkerRow`), or type a name for a new pay-only person. Either way they appear on the pay run list too, which is where they already belong.
 - On a phone, as on the Jobs page, the list fills the screen and a person's file opens full screen.
