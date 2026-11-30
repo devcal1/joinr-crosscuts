@@ -590,3 +590,7 @@ a.hs-btn:hover { text-decoration: none; }
 .su-p-ind .su-p-tick { text-align: center; }
 /* style-check: print-end */
 @media print { .su-ind { display: none; } }
+
+/* A paid line is greyed out so only outstanding lines stand out (Todd 2026-12-01). */
+.su-row.su-row-paid > th, .su-row.su-row-paid > td { opacity: 0.4; }
+.su-row.su-row-paid:hover > th, .su-row.su-row-paid:hover > td, .su-row.su-row-paid.su-row-open > th, .su-row.su-row-paid.su-row-open > td { opacity: 0.75; }

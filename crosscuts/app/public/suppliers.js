@@ -348,6 +348,15 @@
         const tidy = v == null ? "" : P.dollars(v);
         if (tidy !== R.totalIn.value) R.totalIn.value = tidy;
       }
+      // Confirm a changed total before saving (Todd 2026-12-01); Cancel puts the old one back.
+      if (R.totalIn.value !== R.committed.total) {
+        const was = R.committed.total || "nothing";
+        const now = R.totalIn.value || "nothing";
+        if (!confirm(`Change the total for ${R.name} from ${was} to ${now}?`)) {
+          R.totalIn.value = R.committed.total;
+          return;
+        }
+      }
       R.committed.total = R.totalIn.value;
       commit(R);
     });
@@ -368,7 +377,15 @@
         input.disabled = true;
         input.title = "Admin ticks paid";
       }
-      input.addEventListener("change", () => commit(R));
+      // Confirm every Paid, Reconciled and MYOB change (Todd 2026-12-01); Cancel undoes the click.
+      input.addEventListener("change", () => {
+        const on = input.checked;
+        if (!confirm(`${on ? "Mark" : "Unmark"} ${R.name} as ${label.toLowerCase().replace("entered in myob", "entered in MYOB")}?`)) {
+          input.checked = !on;
+          return;
+        }
+        commit(R);
+      });
       R.ticks[k] = input;
       if (k === "paid") R.tickTds[k].replaceChildren(el("label", { class: "su-paid", title: input.title || label }, input, el("span", { class: "su-paid-word", text: "Paid" })));
       else R.tickTds[k].replaceChildren(el("label", { class: "su-tick", title: label }, input));
@@ -458,6 +475,8 @@
   // total's placeholder ($0.00 when missing, a dash for N/A).
   function renderInfo(R) {
     const l = R.server;
+    // A paid line is greyed out, so only outstanding lines stand out (Todd 2026-12-01).
+    R.tr.classList.toggle("su-row-paid", !!l.paid);
     R.marks.replaceChildren();
     if (l.note) R.marks.append(el("span", { class: "su-mark", text: "Note", title: l.note }));
     if (l.file) R.marks.append(el("span", { class: "su-mark", text: "File", title: l.file.name }));
