@@ -18,9 +18,7 @@
       <div class="su-head">
         <h1><span class="su-kicker">Supplier accounts</span> <span id="suMonth"></span></h1>
         <div class="su-nav" role="group" aria-label="Months">
-          <button id="suPrev" class="hs-btn" type="button">Previous month</button>
           <button id="suToday" class="hs-btn" type="button">This month</button>
-          <button id="suNext" class="hs-btn" type="button">Next month</button>
         </div>
         <div class="su-actions" role="group" aria-label="Print">
           <button id="suPrint" class="hs-btn" type="button">Print</button>
@@ -31,9 +29,11 @@
 
       <!-- Three months side by side: the month before, the centre month, the month after -->
       <div class="su-layout">
+        <button id="suPrev" class="su-side su-side-prev" type="button"><span class="su-side-word">Previous</span><span id="suPrevMonth" class="su-side-month"></span></button>
         <aside id="suOweBefore" class="su-owe su-owe-before" aria-label="Still owing from earlier months"></aside>
         <div id="suCols" class="su-cols"></div>
         <aside id="suOweAfter" class="su-owe su-owe-after" aria-label="Owing in the next 3 months"></aside>
+        <button id="suNext" class="su-side su-side-next" type="button"><span class="su-side-word">Next</span><span id="suNextMonth" class="su-side-month"></span></button>
       </div>
       <p id="suLive" class="su-sr" role="status" aria-live="polite"></p>
 

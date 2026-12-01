@@ -183,6 +183,8 @@
     nb.dataset.to = next || "";
     pb.setAttribute("aria-label", prev ? `Previous month: centre on ${P.longLabel(prev)}` : "Previous month");
     nb.setAttribute("aria-label", next ? `Next month: centre on ${P.longLabel(next)}` : "Next month");
+    $("suPrevMonth").textContent = prev ? P.longLabel(prev) : "";
+    $("suNextMonth").textContent = next ? P.longLabel(next) : "";
     $("suBlank").href = `${K.page}?period=${centre}&print=blank`;
     $("suPrint").setAttribute("aria-label", `Print ${P.longLabel(centre)}`);
     $("suMeta").textContent = canEdit
@@ -1032,12 +1034,26 @@
     },
       el("div", { class: "su-col-head" },
         el("h2", { class: "su-col-month", id: headId, text: label }),
-        isCurrent ? el("span", { class: "su-col-tag", text: "This month" }) : null),
+        isCurrent ? el("span", { class: "su-col-tag", text: "This month" }) : null,
+        pane.minBtn = el("button", { class: "su-min-btn", type: "button" })),
       el("div", { class: "su-left" },
         el("span", { class: "su-left-label", text: "Left to pay" }),
         pane.leftValue, pane.leftMissing, pane.leftMeta),
       pane.statusEl, pane.emptyEl,
       el("p", { class: "su-key", text: "REC = Reconciled · MYOB = Entered in MYOB" }), pane.table);
+    // Minimise a month to a small summary tile (Todd 2026-12-01). Remembered per month in this browser.
+    const minKey = `su-min-${K.page}-${period}`;
+    pane.setMin = (on) => {
+      pane.root.classList.toggle("su-col-min", on);
+      pane.minBtn.textContent = on ? "Expand" : "Minimise";
+      pane.minBtn.setAttribute("aria-expanded", String(!on));
+      pane.minBtn.setAttribute("aria-label", `${on ? "Expand" : "Minimise"} ${label}`);
+      try { on ? localStorage.setItem(minKey, "1") : localStorage.removeItem(minKey); } catch (e) { /* storage off */ }
+    };
+    pane.minBtn.addEventListener("click", () => pane.setMin(!pane.root.classList.contains("su-col-min")));
+    let startMin = false;
+    try { startMin = localStorage.getItem(minKey) === "1"; } catch (e) { /* storage off */ }
+    pane.setMin(startMin);
     // 0.2.7 (m28-contracts.md section 2): Individual invoices, below the supplier accounts.
     pane.ind = null;
     if (K === KINDS.supplier && window.Payables) {
@@ -1266,8 +1282,14 @@
 
   async function goMonth(to) {
     if (!to || !inRange(to) || to === centre) return;
+    const centreBefore = centre;
     if (!(await confirmLeave())) return;
     await showMonths(to);
+    // Slide the months in from the side you moved towards, like turning a carousel.
+    const cols = $("suCols");
+    cols.classList.remove("su-slide-l", "su-slide-r");
+    void cols.offsetWidth;
+    cols.classList.add(to > centreBefore ? "su-slide-l" : "su-slide-r");
   }
 
   // ------------------------------------------------------- the suppliers list ---

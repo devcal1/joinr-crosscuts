@@ -594,3 +594,79 @@ a.hs-btn:hover { text-decoration: none; }
 /* A paid line is greyed out so only outstanding lines stand out (Todd 2026-12-01). */
 .su-row.su-row-paid > th, .su-row.su-row-paid > td { opacity: 0.4; }
 .su-row.su-row-paid:hover > th, .su-row.su-row-paid:hover > td, .su-row.su-row-paid.su-row-open > th, .su-row.su-row-paid.su-row-open > td { opacity: 0.75; }
+
+/* ---------- month cycling and minimised tiles (Todd 2026-12-01) ---------- */
+/* Previous / Next sit at the middle of each side, so moving months reads as turning left or right. */
+.su-layout { grid-template-columns: 52px 190px minmax(0, 1fr) 190px 52px; }
+.su-side {
+  position: sticky;
+  top: calc(50vh - 90px);
+  align-self: start;
+  height: 180px;
+  width: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 0;
+  background: var(--surface);
+  border: 1px solid var(--teal);
+  border-radius: var(--r-card);
+  color: var(--white);
+  font: inherit;
+  cursor: pointer;
+  writing-mode: vertical-rl;
+}
+.su-side-prev { transform: rotate(180deg); }
+.su-side:hover:not(:disabled) { background: var(--raised); color: var(--teal-tint); }
+.su-side:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: 2px; }
+.su-side:disabled { border-color: var(--hairline); color: var(--muted); cursor: default; }
+.su-side-word { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.su-side-month { font-size: 12px; color: var(--label); }
+.su-side:disabled .su-side-month { display: none; }
+
+@keyframes su-in-l { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes su-in-r { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+.su-slide-l { animation: su-in-l 0.25s ease-out; }
+.su-slide-r { animation: su-in-r 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .su-slide-l, .su-slide-r { animation: none; } }
+
+/* The minimise button, top right of each month; a minimised month keeps only its Left to pay. */
+.su-cols { display: flex; }
+.su-col { flex: 1 1 0; }
+.su-col.su-col-min { flex: 0 0 210px; }
+.su-col-head { align-items: center; }
+.su-col-tag { margin-left: auto; }
+.su-min-btn {
+  margin-left: auto;
+  padding: 3px 8px;
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  color: var(--label);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.su-col-tag + .su-min-btn { margin-left: 0; }
+.su-min-btn:hover { color: var(--teal-tint); border-color: var(--teal); }
+.su-col-min > :not(.su-col-head):not(.su-left) { display: none; }
+.su-col-min .su-left { margin-bottom: 2px; }
+
+@media (max-width: 1100px) {
+  .su-layout { grid-template-columns: minmax(0, 1fr); }
+  .su-cols { flex-direction: column; }
+  .su-col, .su-col.su-col-min { flex: none; }
+  .su-side {
+    position: fixed; top: calc(50vh - 60px); z-index: 5;
+    height: 120px; width: 40px;
+  }
+  .su-side-prev { left: 4px; }
+  .su-side-next { right: 4px; }
+  .su-side-month { display: none; }
+}
+@media print { .su-side, .su-min-btn { display: none; } }
