@@ -244,8 +244,13 @@
   height: 24px;
   border-radius: 50%;
   background: var(--step);
-  color: var(--white);
+  color: var(--fixed-white);
   font-size: 11.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* Light mode (0.2.30): the CABINETS wordmark in teal-tint, so it reads on the light bar. Screen only. */
+@media screen {
+  :root[data-theme="light"] .hs-lockup b { color: var(--teal-tint); }
 }
