@@ -2,14 +2,13 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-02)
+## Start here (2026-12-03)
 
 - **Current:** 0.2.29 released 2026-12-02 and installed by Todd (app `7f31b11`, store `c4e5033`, no migration). Details in `history/2026-12.md`.
-- **Next version 0.2.30, next migration 070.**
-- **In flight:** nothing. No servers running.
-- **Unpushed (crosscuts):** `00ba4fd` (STATUS), `791f1f0` (STATUS split), `1778f80` (docs pointers), `d0dae64` (docs size check, `ci/` and CI step), `b15396a` (board exceptions), `e2cd260` (rule 9), and this STATUS update. Push with the next release (0.2.30), on Todd's yes: a push that changes `ci/` alone starts CI, which fails at the end because tag 0.2.29 exists. Store repo clean.
-- **Context trim (2026-12-02):** all six batches done (plan and results in the commit messages `791f1f0` to this one). Each needs Todd's yes.
-- **Next action:** none queued. Ask Todd what is next.
+- **Next version 0.2.30 (bumped, unreleased), next migration 071.**
+- **In flight:** 0.2.30 built locally, not pushed: per-user light/dark mode (`theme-plan.md`; migration 070; full local smoke passed 2026-12-03; contact sheet `review/theme/index.html`, untracked). Supplier accounts REC-only / N/A grey planned (`supplier-rec-na-plan.md`), waiting for Todd's go.
+- **Unpushed (crosscuts):** the docs commits from 2026-12-02 (`00ba4fd` to `58d856b`) and the 0.2.30 light-mode commits (`dd1bbb8` to the latest). Push with 0.2.30 on Todd's yes. Store repo clean.
+- **Next action:** Todd reviews light mode (contact sheet) and says go on the supplier change; then release 0.2.30 on his yes.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
