@@ -193,3 +193,8 @@ body {
   right: 12px;
   background: var(--ink);
 }
+
+/* Light mode (0.2.30): the caption sits on the photo, not the page, so its text stays white. Screen only. */
+@media screen {
+  :root[data-theme="light"] .tile-cap { color: var(--fixed-white); }
+}
