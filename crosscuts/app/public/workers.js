@@ -18,7 +18,7 @@
 
       const swatch = document.createElement("div");
       swatch.className = "swatch";
-      swatch.style.background = w.bg;
+      swatch.style.background = hueChip(w).bg;
       row.appendChild(swatch);
 
       const nameInput = document.createElement("input");
@@ -47,7 +47,7 @@
       hueInput.max = 359;
       hueInput.value = w.hue;
       hueInput.addEventListener("input", () => {
-        swatch.style.background = hueColors(Number(hueInput.value)).bg;
+        swatch.style.background = hueChip(Number(hueInput.value)).bg;
       });
       hueInput.addEventListener("change", guarded(async () => {
         await api(`/api/workers/${w.id}`, { method: "PATCH", body: JSON.stringify({ hue: Number(hueInput.value) }) });

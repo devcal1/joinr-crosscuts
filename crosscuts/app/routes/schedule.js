@@ -307,20 +307,20 @@ r.post("/rows/:id/assignments", "board.edit", (req, res) => {
     res.status(404).json({ error: "Worker not found" });
     return;
   }
-  const { bg, fg } = hueColors(worker.hue);
+  const { bg, fg, lbg, lfg } = hueColors(worker.hue);
   // The same worker twice in one cell is never meaningful on the board, and
   // assignments has no UNIQUE constraint — treat a repeat pick as idempotent.
   const existing = db
     .prepare("SELECT id FROM assignments WHERE week_row_id = ? AND day = ? AND worker_id = ?")
     .get(id, day, worker.id);
   if (existing) {
-    res.json({ assignmentId: existing.id, workerId: worker.id, name: worker.name, bg, fg, day });
+    res.json({ assignmentId: existing.id, workerId: worker.id, name: worker.name, bg, fg, lbg, lfg, day });
     return;
   }
   const info = db
     .prepare("INSERT INTO assignments (week_row_id, day, worker_id) VALUES (?, ?, ?)")
     .run(id, day, worker.id);
-  res.status(201).json({ assignmentId: info.lastInsertRowid, workerId: worker.id, name: worker.name, bg, fg, day });
+  res.status(201).json({ assignmentId: info.lastInsertRowid, workerId: worker.id, name: worker.name, bg, fg, lbg, lfg, day });
 });
 
 r.delete("/assignments/:id", "board.edit", (req, res) => {

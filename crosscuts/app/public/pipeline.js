@@ -459,7 +459,7 @@
     if (OWNED.has(j.stage)) {
       card.classList.add(j.owner && j.owner.hue != null ? "pl-owned" : "pl-unowned");
       if (j.owner && j.owner.hue != null && typeof hueColors === "function") {
-        const c = hueColors(j.owner.hue);
+        const c = hueChip(j.owner.hue);
         card.style.background = c.bg;
         card.style.setProperty("--pl-owner-fg", c.fg);
       }
