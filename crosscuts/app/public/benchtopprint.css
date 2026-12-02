@@ -15,8 +15,8 @@ body.bp-body { margin: 0; background: var(--ink); color: var(--body); font-famil
 
 .bp-sheet, .bp-measure {
   box-sizing: border-box;
-  background: var(--white);
-  color: var(--ink);
+  background: var(--fixed-white);
+  color: var(--fixed-ink);
   font-family: var(--font);
   font-size: 8pt;
   line-height: 1.3;
@@ -26,7 +26,7 @@ body.bp-body { margin: 0; background: var(--ink); color: var(--body); font-famil
 .bp-sheet :where(h1, h2, p), .bp-measure :where(h1, h2, p) { margin: 0; }
 
 /* the header: the same on every sheet */
-.bp-top { display: grid; grid-template-columns: 52mm minmax(0, 1fr) auto; gap: 5mm; align-items: center; min-height: 14mm; padding-bottom: 1mm; border-bottom: 0.3mm solid var(--ink); }
+.bp-top { display: grid; grid-template-columns: 52mm minmax(0, 1fr) auto; gap: 5mm; align-items: center; min-height: 14mm; padding-bottom: 1mm; border-bottom: 0.3mm solid var(--fixed-ink); }
 .bp-banner { display: block; width: 52mm; height: auto; }
 .bp-bizline { margin-top: 0.5mm !important; font-size: 5.8pt; }
 .bp-h1 { font-size: 10.5pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -37,7 +37,7 @@ body.bp-body { margin: 0; background: var(--ink); color: var(--body); font-famil
 .bp-total { font-size: 12pt; }
 .bp-mat { font-size: 9pt; white-space: nowrap; }
 .bp-edges { margin-top: 0.5mm !important; font-size: 7.5pt; }
-.bp-sw { display: inline-block; width: 4mm; height: 2.8mm; margin-right: 1.2mm; border: 0.2mm solid var(--ink); vertical-align: -0.3mm; }
+.bp-sw { display: inline-block; width: 4mm; height: 2.8mm; margin-right: 1.2mm; border: 0.2mm solid var(--fixed-ink); vertical-align: -0.3mm; }
 
 /* the drawing, full width */
 .bp-main { margin-top: 2mm; }
@@ -48,7 +48,7 @@ body.bp-body { margin: 0; background: var(--ink); color: var(--body); font-famil
 .bp-draw svg, .bp-piece svg { display: block; }
 
 /* the footer band */
-.bp-bandtop { padding-top: 1mm; border-top: 0.3mm solid var(--ink); }
+.bp-bandtop { padding-top: 1mm; border-top: 0.3mm solid var(--fixed-ink); }
 .bp-key, .bp-pieces { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6mm 4mm; margin-top: 0.8mm; font-size: 7.2pt; }
 .bp-ki { display: inline-flex; align-items: center; gap: 1mm; white-space: nowrap; }
 .bp-ki svg { width: 8mm; height: 3mm; overflow: visible; }
@@ -60,18 +60,18 @@ body.bp-body { margin: 0; background: var(--ink); color: var(--body); font-famil
 .bp-pre { white-space: pre-line; overflow-wrap: anywhere; }
 
 /* the page line */
-.bp-foot { position: absolute; left: 10mm; right: 10mm; bottom: 6mm; display: flex; justify-content: space-between; gap: 4mm; padding-top: 1mm; border-top: 0.3mm solid var(--ink); font-size: 7pt; }
+.bp-foot { position: absolute; left: 10mm; right: 10mm; bottom: 6mm; display: flex; justify-content: space-between; gap: 4mm; padding-top: 1mm; border-top: 0.3mm solid var(--fixed-ink); font-size: 7pt; }
 .bp-checkline { font-weight: 700; }
 
 /* the drawing on paper */
-.bt-print .bt-edge { stroke: var(--ink); stroke-width: 0.8; fill: none; }
+.bt-print .bt-edge { stroke: var(--fixed-ink); stroke-width: 0.8; fill: none; }
 .bt-print .bt-bold { stroke-width: 2.6; }
-.bt-print .bt-mark { stroke: var(--ink); stroke-width: 0.7; fill: none; }
-.bt-print .bt-join { stroke: var(--ink); stroke-width: 0.8; stroke-dasharray: 5 3; }
-.bt-print .bt-cut { fill: none; stroke: var(--ink); stroke-width: 0.7; stroke-dasharray: 4 3; }
-.bt-print .bt-dim { stroke: var(--ink); stroke-width: 0.5; stroke-dasharray: 2 2; }
-.bt-print text { fill: var(--ink); }
-.bt-print .bt-leader { stroke: var(--ink); stroke-width: 0.6; }
+.bt-print .bt-mark { stroke: var(--fixed-ink); stroke-width: 0.7; fill: none; }
+.bt-print .bt-join { stroke: var(--fixed-ink); stroke-width: 0.8; stroke-dasharray: 5 3; }
+.bt-print .bt-cut { fill: none; stroke: var(--fixed-ink); stroke-width: 0.7; stroke-dasharray: 4 3; }
+.bt-print .bt-dim { stroke: var(--fixed-ink); stroke-width: 0.5; stroke-dasharray: 2 2; }
+.bt-print text { fill: var(--fixed-ink); }
+.bt-print .bt-leader { stroke: var(--fixed-ink); stroke-width: 0.6; }
 .bt-print .bt-rlbl { font-weight: 700; }
 .bt-print .bt-elbl, .bt-print .bt-joinlbl, .bt-print .bt-num, .bt-print .bt-cutlbl { font-weight: 700; }
 .bt-print .bt-shape, .bp-sw { fill: var(--bt-fill-g); background: var(--bt-fill-g); }
