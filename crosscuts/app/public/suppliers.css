@@ -362,7 +362,7 @@ a.hs-btn:hover { text-decoration: none; }
 @container (max-width: 400px) {
   .su-table thead { display: none; }
   .su-table, .su-table tbody { display: block; }
-  .su-row { display: grid; grid-template-columns: auto 30px 34px minmax(0, 1fr) auto; align-items: center; border-top: 1px solid var(--hairline); }
+  .su-row { display: grid; grid-template-columns: auto 30px minmax(0, 1fr) auto; /* statement, REC, total, paid */ align-items: center; border-top: 1px solid var(--hairline); }
   .su-row > th, .su-row > td { display: block; height: auto; border-top: 0; padding: 2px 4px; }
   .su-row > th.su-c-name { grid-column: 1 / -1; padding-top: 4px; }
   .su-detail, .su-msgrow { display: block; }
