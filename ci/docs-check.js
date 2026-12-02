@@ -17,7 +17,7 @@ const path = require("path");
 const root = path.resolve(__dirname, "..");
 const LIMITS = [
   ["docs/plans/STATUS.md", 4096],
-  ["CLAUDE.md", 17000],
+  ["CLAUDE.md", 14000],
 ];
 
 let failed = false;
