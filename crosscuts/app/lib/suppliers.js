@@ -398,7 +398,7 @@ function month(db, period, today = sydneyToday()) {
   let totalCents = 0;
   for (const l of lines) {
     counts[l.state] += 1;
-    if (l.totalCents != null) totalCents += l.totalCents;
+    if (l.totalCents != null && l.state !== "na") totalCents += l.totalCents; // N/A lines are not counted (Todd 2026-12-03)
     for (const t of TICKS) if (l[t]) ticks[t] += 1;
   }
   const last = lastPeriod(today);

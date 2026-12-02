@@ -1,6 +1,6 @@
 # How to do supplier accounts in Crosscuts
 
-For Todd and the accounts team. **Supplier accounts** is the monthly checklist of supplier statements (the old paper "Suppliers" form): for each supplier, whether this month's statement is in, its total, whether it's reconciled, paid and entered in MYOB, and the statement itself.
+For Todd and the accounts team. **Supplier accounts** is the monthly checklist of supplier statements (the old paper "Suppliers" form): for each supplier, whether this month's statement is in, its total, whether it's reconciled and paid, and the statement itself.
 
 Anyone with Accounts access can see it. Changing lines, attaching statements and managing suppliers need the Accounts edit access (the same as invoicing).
 
@@ -21,11 +21,11 @@ Each supplier has one line. Changes save by themselves, line by line, as you go 
 
 1. **Statement:** choose **Have statement**, **Waiting** or **N/A**. Every line starts as Waiting.
 2. **Total:** type the statement's total in dollars (`1234.50` or `1,234.50`; a credit can be negative).
-3. **Reconciled**, **Paid** and **Entered in MYOB:** tick each as it's done.
+3. **Reconciled** and **Paid:** tick each as it's done. (There is no MYOB tick here any more; ticks already saved are kept but not shown.)
 4. **Note:** anything worth remembering.
 5. **Statement file:** **Attach** the statement (a PDF, or a JPEG or PNG photo). The file's name then links to it; **Replace** swaps it and **Remove** takes it off. One file per supplier per month.
 
-The footer counts the month: how many have a statement, are waiting or are N/A, the sum of the totals, and how many are reconciled, paid and entered in MYOB.
+The footer counts the month: how many have a statement, are waiting or are N/A, the sum of the totals (N/A lines are not counted in it, and are greyed out like Paid ones), and how many are reconciled and paid.
 
 - A box outlined in orange wasn't saved; the reason shows beside the line. Fix it and it saves.
 - If someone else changed the same line meanwhile, the line says so: press **Reload** to see what they saved, then make your change again.
@@ -45,7 +45,7 @@ If any statements for last month are still **Waiting**, the Friday round-up says
 
 Some bills aren't from suppliers: the BAS, Workcover, business insurance. They have their own page so they don't sit in the supplier list. Open **Accounts**, then **Admin accounts** (it comes right after **Supplier accounts**).
 
-It works exactly like Supplier accounts: the same monthly lines (statement, total, reconciled, paid, entered in MYOB, note, statement file), the same **Previous month** and **Next month**, the same access (Accounts to see, Accounts edit access to change), and the same **Print** and **Print blank form**. The only differences:
+It works exactly like Supplier accounts: the same monthly lines (statement, total, reconciled, paid, note, statement file), the same **Previous month** and **Next month**, the same access (Accounts to see, Accounts edit access to change), and the same **Print** and **Print blank form**. The only differences:
 
 - You add the accounts under **Accounts**, below the list, with **Add account** (for example **BAS**, **Workcover**, **Business insurance**). **Rename** and **Archive** work as they do for suppliers, and archived accounts keep the months they already have lines in.
 - An admin account and a supplier can't share a name.

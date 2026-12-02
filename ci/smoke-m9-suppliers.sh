@@ -360,4 +360,27 @@ expect_jq '[.rows[] | select(.action == "supplier_statement.update")] | last | .
 req GET "/api/audit?entityType=supplier&entityId=$M9S_A&limit=100" "$ADMIN"
 expect_jq '[.rows[].action] | (index("supplier.create") != null) and (index("supplier.update") != null)' "supplier.create and supplier.update"
 
+echo "--- 0.2.30: myob kept when left out; N/A leaves the month's total ---"
+M9S_NAME_C="M9 Supplier C $$"
+req POST /api/suppliers "$ACCT" "$(jq -nc --arg n "$M9S_NAME_C" '{name:$n, fromPeriod:"2024-05"}')"
+expect_status 201 "create supplier C from 2024-05"
+M9S_C=$(jqr '.id')
+req PUT "/api/suppliers/months/2024-05/$M9S_C" "$ACCT" '{"state":"have","totalCents":70000,"myob":true,"updatedAt":null}'
+expect_status 200 "save C's line with myob true"
+expect_jq ".myob == true" "myob is true"
+M9S_UPD=$(jqr '.updatedAt')
+req PUT "/api/suppliers/months/2024-05/$M9S_C" "$ACCT" "$(jq -nc --arg u "$M9S_UPD" '{note:"no myob in this body",reconciled:true,updatedAt:$u}')"
+expect_status 200 "save C's line without myob"
+expect_jq '.myob == true and .note == "no myob in this body"' "a save without myob keeps myob true"
+M9S_UPD=$(jqr '.updatedAt')
+m9s_month 2024-05
+M9S_TOTAL_C1=$(jqr '.totalCents')
+req PUT "/api/suppliers/months/2024-05/$M9S_C" "$ACCT" "$(jq -nc --arg u "$M9S_UPD" '{state:"na",updatedAt:$u}')"
+expect_status 200 "set C's line N/A (its total is kept)"
+expect_jq '.state == "na" and .totalCents == 70000' "the N/A line keeps its total"
+m9s_month 2024-05
+expect_eq "$(jqr '.totalCents')" "$((M9S_TOTAL_C1 - 70000))" "an N/A line's total is not in the month's statements total"
+req PATCH "/api/suppliers/$M9S_C" "$ACCT" '{"archived":true}'
+expect_status 200 "archive supplier C"
+
 echo "Supplier accounts smoke test passed."
