@@ -1,0 +1,24 @@
+# Crosscuts decisions on record (don't re-ask)
+
+Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
+
+- 2026-10-13 (Todd): **one top header on every page.** The board and Workers carry the shared menu bar (board: merged, week buttons/PDF/JPG in a strip under it); photo search, login and setup stay without it. Department menus open on hover with a mouse. Ask Todd about any other outlier page.
+- 2026-10-11 (Todd): **an invoice always has a value.** A deposit, progress or final for a job with no value waits as `pending` ("Needs value"; the job's value holders and accounts are told) and falls due the moment the job gets a value (job PATCH or Joinr Link). Un-waive returns it to pending while there is still no value. The Friday round-up counts those waiting.
+- 2026-10-11 (Todd): **passwords last 6 months** (182 days, `users.password_changed_at`, migration 015 stamps every existing password at release). Checked at sign-in only, so a running session (the TV) is never cut off by the clock. **The server now enforces must-change-password**: until it is changed, the API serves only `/api/auth/me`, `/password` and `/lock` (403 `mustChangePassword`). Changing a password still signs that user out everywhere else. No account is exempt (Todd: no exemption for the TV account).
+
+- M6 (2026-10-11): won quotes land in a "New from Joinr" inbox (Accept / Link / Ignore); Claude builds both sides, the Joinr side on a `tenon-quotr` branch under that repo's rules with nothing merged, deployed or migrated in production without Todd's go; Link offered when the quote number matches an existing job; value = Joinr job total inc GST without options; first sync starts from now with a one-off import button. See `m6-plan.md` §10.
+- 2026-10-11 (after M5): over-days outlines only the extra day(s) beyond a worker's pattern; 0.1.6 not released yet (keep developing); next is M6 Joinr intake.
+- M5 (2026-10-11): board exception approved (four marks/controls + idle 5-minute reload, mirrored in JPG/print; CLAUDE.md rule 7); part-time = days a week + optional regular day off; stage at Finish week optional with a smart default and only applicable stages; whole-day leave; TV reloads every 5 minutes when idle. See `m5-plan.md` §11.
+- M4 (2026-10-11): every office user sees every task (Mine is the default view); channels All + Accounts + Design/PM + Scheduling, fixed; report library for Todd and all accounts staff, soft remove by the uploader or Todd; a weekday 7:00 Sydney task reminder; comments and messages not editable (remove own, Todd removes any). See `m4-plan.md` §13.
+- Cutover (2026-10-11): users and settings re-created by hand after the load; freeze on the Friday after Finish week; two-week fallback; Todd runs the Umbrel terminal with Claude guiding. See `docs/cutover.md`.
+- Invoices: Crosscuts issues them (numbered CC-, GST-inclusive, PDF via print), re-keyed into MYOB; split 10/50/40 (kept 2026-10-11 despite the sample's 30%); quote number on the job and on the line. See `m2-plan.md` §10 and `m2-contracts.md` §10–§11.
+- The `/api/tags` WIP was left behind; a new version comes in M3.
+- Crosscuts started empty; live data is copied only at cutover.
+- The job-stage backfill rule was approved as written. The orphan `day_flags` sweep (migration 005) was approved.
+- Moved into the Tenon store (not a separate store). App id `tenon-joinr-crosscuts`, display name "Joinr Crosscuts".
+- Stage hooks:
+  - Finish-week "not started" sends the job back to `ready_to_cut`.
+  - A completed job placed back on the board becomes `on_board`.
+  - Deleting a row doesn't change the stage.
+- Follow-ups agreed in principle, each as its own release with Todd's OK: Node 24 (chosen over 22 on 2026-10-10, with better-sqlite3 12.9.0 released first), sharp 0.35, and Actions versions. That is M1.1 (steps in the roadmap).
+
