@@ -1,0 +1,4 @@
+#!/bin/sh
+# Keeps the files every session reads up front small (CLAUDE.md "Where facts live").
+# Turned on per clone with: git config core.hooksPath .githooks
+exec node ci/docs-check.js

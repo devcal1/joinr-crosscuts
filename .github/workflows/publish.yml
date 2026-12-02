@@ -95,6 +95,11 @@ jobs:
       - name: Check the house style
         run: node ci/style-check.js
 
+      # Context size (CLAUDE.md "Where facts live"): STATUS.md and CLAUDE.md stay small,
+      # since every session reads them. Also runs as the local pre-commit hook.
+      - name: Check the docs size
+        run: node ci/docs-check.js
+
       # Backups (docs/plans/backup-contracts.md section 16.1): only the pinned rsync flags, no
       # shell and no exec for children, and no secret in a log line. Fails fast, before the build.
       - name: Check the backup guard
