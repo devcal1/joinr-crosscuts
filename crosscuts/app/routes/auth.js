@@ -200,6 +200,16 @@ r.get("/me", "login", (req, res) => {
   res.json({ user: auth.publicUser(req.user), session: { remember: req.session.remember } });
 });
 
+// Light / dark mode (0.2.30, docs/plans/theme-plan.md): changes only the signed-in user. A display
+// preference, so no audit entry. Like every route but /me, /password and /lock it waits for a forced
+// password change.
+r.put("/me/theme", "login", (req, res) => {
+  const theme = req.body && req.body.theme;
+  if (theme !== "dark" && theme !== "light") return res.status(400).json({ error: "theme must be dark or light" });
+  db().prepare("UPDATE users SET theme = ? WHERE id = ?").run(theme, req.user.id);
+  res.json({ theme });
+});
+
 r.post("/lock", "login", (req, res) => {
   db().prepare("UPDATE sessions SET locked = 1 WHERE id = ?").run(req.session.id);
   audit.log(req, { action: "auth.lock", entityType: "user", entityId: String(req.user.id) });
