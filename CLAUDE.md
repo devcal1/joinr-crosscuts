@@ -4,6 +4,8 @@ Read this before changing anything in this repo. The binding interface details a
 
 **Start every session by reading `docs/plans/STATUS.md`** (where things stand and the next action), and work in the stages and clear points of `docs/plans/roadmap.md`.
 
+**Where facts live.** CLAUDE.md: lasting rules and commands only, no history. `docs/plans/STATUS.md`: the current state only, under 4 KB, rewritten in place, never appended to. `docs/plans/history/YYYY-MM.md`: what happened and when (releases, checks, approvals). `docs/plans/decisions.md`: Todd's standing decisions. Memory: Todd's preferences and lessons, never a copy of CLAUDE.md or a changelog.
+
 ## What Crosscuts is
 
 Crosscuts (called Joinr Crosscuts in Umbrel) is the successor to the TH Cabinets Umbrel app. It runs on Todd's Umbrel home server, on the workshop LAN and over Tailscale. It serves the schedule board that runs on the workshop TV, the photo library, and (in later milestones) jobs, accounts, design and scheduling pages.

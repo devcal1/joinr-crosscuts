@@ -88,13 +88,13 @@ M2 onwards use the standard steps above. The number of build waves (3.1, 3.2, ..
 
 ## What gets written at each clear point
 
-Update `docs/plans/STATUS.md` (overwrite the "Now" section and append one line to "History"):
-- **Now:** the milestone, the step just finished and the next step, by number (e.g. "M2 · 3.1 done; next M2 · 3.2").
+Rewrite `docs/plans/STATUS.md` in place (the current state only, under 4 KB; never append to it), and add a dated entry, newest first, to `docs/plans/history/YYYY-MM.md` for what was done and checked. STATUS.md carries:
+- **Start here:** the milestone, the step just finished and the next step, by number (e.g. "M2 · 3.1 done; next M2 · 3.2").
 - **Next action:** the step number and the one concrete thing the next session does first, and whether it needs Todd.
 - **Waiting on Todd:** questions or actions outstanding.
 - **Open branches/worktrees:** anything not yet merged.
 - **Deferred findings:** review findings not fixed, with the reason.
-- **Facts a fresh session needs** that aren't in CLAUDE.md (rarely; prefer putting them in CLAUDE.md).
+- Lasting facts go in CLAUDE.md, not STATUS.md; standing decisions go in `docs/plans/decisions.md`.
 
 Then commit locally. **Nothing is ever pushed, to any repo and docs included, without Todd's express permission for that push.** A clear point needs only a local commit; the next session can see it.
 

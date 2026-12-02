@@ -195,7 +195,7 @@ What the encryption does and doesn't do, plainly: the key file sits beside the d
 
 ## The restore drill
 
-**Once now (Backup · 6.1), then once a quarter.** Record each drill in `docs/plans/STATUS.md`. A backup that has never been restored is a hope, not a backup. The drill also proves the passphrase in the password manager still opens the archives.
+**Once now (Backup · 6.1), then once a quarter.** Record each drill in `docs/plans/history/YYYY-MM.md`. A backup that has never been restored is a hope, not a backup. The drill also proves the passphrase in the password manager still opens the archives.
 
 It restores the newest **NAS** archive (not one from the Umbrel) into a throwaway Crosscuts on a spare port, as the cutover rehearsal does. The live app is not touched.
 
