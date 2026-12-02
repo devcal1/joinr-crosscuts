@@ -41,3 +41,8 @@
 @media print {
   .ise-panel, .ise-dialog { display: none !important; }
 }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .ise-dialog .hs-input { color-scheme: light; }
+}
