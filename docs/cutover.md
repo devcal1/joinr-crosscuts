@@ -87,7 +87,7 @@ Brief §7 requires every migration to be proven on a fresh copy of the live `pho
    sudo rm -rf /home/umbrel/crosscuts-rehearsal
    ```
 
-Write the counts and any surprises into `docs/plans/STATUS.md`. If anything fails, stop and fix it before setting a date.
+Write the counts and any surprises into `docs/plans/history/YYYY-MM.md` (and anything still open into `docs/plans/STATUS.md`). If anything fails, stop and fix it before setting a date.
 
 ## Cutover day
 
@@ -185,7 +185,7 @@ If any check fails and can't be explained, **stop and roll back** (below). Nothi
 ### 5. Switch
 ☐ Sam's Chromebook logs in to Crosscuts with "remember this device", and the TV shows the Crosscuts board. ☐ Bookmarks on the office machines and the showroom device point at `umbrel.local:4933`. ☐ Office staff log in. ☐ The first board edit in Crosscuts shows up in the audit log.
 
-Write the time, the counts and anything odd into `docs/plans/STATUS.md`.
+Write the time, the counts and anything odd into `docs/plans/history/YYYY-MM.md` (and anything still open into `docs/plans/STATUS.md`).
 
 ## Fallback window (two weeks, unless Todd says otherwise)
 
