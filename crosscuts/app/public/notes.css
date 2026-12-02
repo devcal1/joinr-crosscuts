@@ -71,7 +71,7 @@ body {
 .nt-none { display: none; margin: 0; font-size: 13px; color: var(--muted); }
 
 /* One sticky note: cream paper, ink text, no shadow, no tilt. */
-.nt-note { padding: 12px; background: var(--paper); color: var(--ink); font-size: 15px; line-height: 1.45; }
+.nt-note { padding: 12px; background: var(--paper); color: var(--paper-ink); font-size: 15px; line-height: 1.45; }
 .nt-daytag { margin: 0 0 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
 .nt-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
 .nt-sign { margin-top: 10px; font-size: 13px; font-weight: 700; }
@@ -80,15 +80,15 @@ body {
 
 .nt-ack {
   display: inline-flex; align-items: center; gap: 5px; margin: 0 -4px; padding: 3px 4px;
-  background: none; border: 0; border-radius: var(--r-badge); color: var(--ink);
+  background: none; border: 0; border-radius: var(--r-badge); color: var(--paper-ink);
   font-family: var(--font); font-size: 13px; line-height: 1; cursor: pointer;
 }
 .nt-mark { width: 18px; height: 18px; flex: none; }
 .nt-mark-small { width: 14px; height: 14px; }
 .nt-ack:hover { background: var(--na); color: var(--white); }
-.nt-ack:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.nt-ack:focus-visible { outline: 2px solid var(--paper-ink); outline-offset: 1px; }
 .nt-ack[aria-pressed="true"] .nt-ack-count { font-weight: 700; }
-.nt-ack:disabled { cursor: default; opacity: 0.45; background: none; color: var(--ink); }
+.nt-ack:disabled { cursor: default; opacity: 0.45; background: none; color: var(--paper-ink); }
 .nt-reacts { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 /* A react nobody has given shows faintly until the note is hovered or focused. */
 .nt-react-zero { opacity: 0.3; }
@@ -100,12 +100,12 @@ body {
 .nt-who { display: inline-block; padding: 0 7px; border-radius: 999px; font-weight: 700; line-height: 1.5; }
 
 .nt-actions { display: flex; gap: 6px; margin-left: auto; }
-.nt-note .hs-btn { color: var(--ink); border-color: var(--ink); padding: 3px 8px; font-size: 10px; }
-.nt-note .hs-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.nt-note .hs-btn:disabled:hover { background: none; color: var(--ink); }
-.nt-note .hs-input { background: var(--paper); color: var(--ink); border-color: var(--ink); font-size: 14px; }
-.nt-note .hs-input:focus { border-color: var(--ink); }
-.nt-note .hs-input:focus-visible { outline-color: var(--ink); }
+.nt-note .hs-btn { color: var(--paper-ink); border-color: var(--paper-ink); padding: 3px 8px; font-size: 10px; }
+.nt-note .hs-btn:hover { background: var(--paper-ink); color: var(--paper); border-color: var(--paper-ink); }
+.nt-note .hs-btn:disabled:hover { background: none; color: var(--paper-ink); }
+.nt-note .hs-input { background: var(--paper); color: var(--paper-ink); border-color: var(--paper-ink); font-size: 14px; }
+.nt-note .hs-input:focus { border-color: var(--paper-ink); }
+.nt-note .hs-input:focus-visible { outline-color: var(--paper-ink); }
 .nt-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .nt-edit-row select.hs-input { width: auto; max-width: 100%; }
 .nt-edit-msg { font-size: 13px; font-weight: 700; }
