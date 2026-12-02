@@ -418,8 +418,8 @@ a.hs-btn:hover { text-decoration: none; }
   width: 210mm;
   min-height: 297mm;
   padding: 12mm;
-  background: var(--white);
-  color: var(--ink);
+  background: var(--fixed-white);
+  color: var(--fixed-ink);
 }
 
 /* the month's print is built on demand and only shown on paper */
@@ -670,3 +670,10 @@ a.hs-btn:hover { text-decoration: none; }
   .su-side-month { display: none; }
 }
 @media print { .su-side, .su-min-btn { display: none; } }
+
+/* Light mode (0.2.30): orange small text takes the darker tint on the light ground. */
+@media screen {
+  :root[data-theme="light"] .su-owe,
+  :root[data-theme="light"] .su-left-missing,
+  :root[data-theme="light"] .su-warn { color: var(--orange-tint); }
+}
