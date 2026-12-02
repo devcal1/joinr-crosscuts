@@ -6,9 +6,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 - **Current:** 0.2.29 released 2026-12-02 and installed by Todd (app `7f31b11`, store `c4e5033`, no migration). Details in `history/2026-12.md`.
 - **Next version 0.2.30 (bumped, unreleased), next migration 071.**
-- **In flight:** 0.2.30 built locally, not pushed: per-user light/dark mode (`theme-plan.md`; migration 070; full local smoke passed 2026-12-03; contact sheet `review/theme/index.html`, untracked). Also in 0.2.30: Supplier accounts REC only, N/A lines greyed and left out of Statements $ (`ee4d0c7`, full local smoke passed).
+- **In flight:** 0.2.30 pushed 2026-12-03, CI run 46996810737 green, image `0.2.30@sha256:32c538fc…`; store not pushed yet: per-user light/dark mode (`theme-plan.md`; migration 070; full local smoke passed 2026-12-03; contact sheet `review/theme/index.html`, untracked). Also in 0.2.30: Supplier accounts REC only, N/A lines greyed and left out of Statements $ (`ee4d0c7`, full local smoke passed).
 - **Unpushed (crosscuts):** the docs commits from 2026-12-02 (`00ba4fd` to `58d856b`) and the 0.2.30 light-mode commits (`dd1bbb8` to the latest). Push with 0.2.30 on Todd's yes. Store repo clean.
-- **Next action:** Todd reviews light mode and the supplier change; then release 0.2.30 on his push yes.
+- **Next action:** store push for 0.2.30 on Todd's yes (tenon-umbrel-store `186a418`, local). With the next app change, put `public/pipeline.css` back to LF (0.2.30 shipped it CRLF by mistake; harmless).
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
