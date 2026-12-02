@@ -43,7 +43,6 @@
   const TICKS = [
     ["reconciled", "Reconciled", "R"],
     ["paid", "Paid", "P"],
-    ["myob", "Entered in MYOB", "M"],
   ];
   const ACCEPT_EXT = ["pdf", "jpg", "jpeg", "png"];
   const MAX_BYTES = 25 * 1024 * 1024;
@@ -251,14 +250,14 @@
     R.totalTd = el("td", { class: "su-c-total num" });
     R.tickTds = {};
     for (const [k] of TICKS) R.tickTds[k] = el("td", { class: "su-c-tick" });
-    // One line: name, statement, REC, MYOB, then the heroes: Total and Paid (Todd 2026-10-31).
-    R.tr.append(R.nameTd, R.stateTd, R.tickTds.reconciled, R.tickTds.myob, R.totalTd, R.tickTds.paid);
+    // One line: name, statement, REC, then the heroes: Total and Paid (Todd 2026-10-31).
+    R.tr.append(R.nameTd, R.stateTd, R.tickTds.reconciled, R.totalTd, R.tickTds.paid);
 
     // The detail line: the note and the statement file.
     R.noteBox = el("div", { class: "su-det-note" });
     R.fileBox = el("div", { class: "su-det-file" });
     R.detailTr = el("tr", { class: "su-detail", id: R.detailId },
-      el("td", { colspan: "6" }, el("div", { class: "su-det" },
+      el("td", { colspan: "5" }, el("div", { class: "su-det" },
         el("span", { class: "su-det-label", text: "Note" }), R.noteBox,
         el("span", { class: "su-det-label", text: "Statement file" }), R.fileBox)));
     if (canEdit) {
@@ -272,7 +271,7 @@
     R.detailTr.hidden = true;
 
     R.msgId = `su-msg-${key}`;
-    R.msgTd = el("td", { colspan: "6", id: R.msgId });
+    R.msgTd = el("td", { colspan: "5", id: R.msgId });
     R.msgTr = el("tr", { class: "su-msgrow" }, R.msgTd);
     R.msgTr.hidden = true;
 
@@ -379,10 +378,10 @@
         input.disabled = true;
         input.title = "Admin ticks paid";
       }
-      // Confirm every Paid, Reconciled and MYOB change (Todd 2026-12-01); Cancel undoes the click.
+      // Confirm every Paid and Reconciled change (Todd 2026-12-01); Cancel undoes the click.
       input.addEventListener("change", () => {
         const on = input.checked;
-        if (!confirm(`${on ? "Mark" : "Unmark"} ${R.name} as ${label.toLowerCase().replace("entered in myob", "entered in MYOB")}?`)) {
+        if (!confirm(`${on ? "Mark" : "Unmark"} ${R.name} as ${label.toLowerCase()}?`)) {
           input.checked = !on;
           return;
         }
@@ -477,8 +476,9 @@
   // total's placeholder ($0.00 when missing, a dash for N/A).
   function renderInfo(R) {
     const l = R.server;
-    // A paid line is greyed out, so only outstanding lines stand out (Todd 2026-12-01).
-    R.tr.classList.toggle("su-row-paid", !!l.paid);
+    // A paid line is greyed out, so only outstanding lines stand out (Todd 2026-12-01); an N/A line
+    // (no statement to expect) is greyed the same way (Todd 2026-12-03).
+    R.tr.classList.toggle("su-row-paid", !!l.paid || l.state === "na");
     R.marks.replaceChildren();
     if (l.note) R.marks.append(el("span", { class: "su-mark", text: "Note", title: l.note }));
     if (l.file) R.marks.append(el("span", { class: "su-mark", text: "File", title: l.file.name }));
@@ -562,7 +562,6 @@
     if (/total|amount|\$/.test(s)) return "total";
     if (/note/.test(s)) return "note";
     if (/reconcil/.test(s)) return "reconciled";
-    if (/myob/.test(s)) return "myob";
     if (/\bpaid\b/.test(s)) return "paid";
     if (/state|statement|have|waiting|n\/a/.test(s)) return "state";
     return "row";
@@ -609,7 +608,6 @@
       note: R.committed.note.trim(),
       reconciled: R.ticks.reconciled.checked,
       paid: R.ticks.paid.checked,
-      myob: R.ticks.myob.checked,
     };
     return { body, refused };
   }
@@ -618,7 +616,7 @@
     const l = R.server;
     return body.state === l.state && (body.totalCents ?? null) === (l.totalCents ?? null) &&
       body.note === (l.note || "") && body.reconciled === !!l.reconciled &&
-      body.paid === !!l.paid && body.myob === !!l.myob;
+      body.paid === !!l.paid;
   }
 
   // A statement state chosen with the arrow keys and still waiting for the pause: save it now.
@@ -726,7 +724,7 @@
   function baseOf(line) {
     return {
       state: line.state, totalCents: line.totalCents ?? null, note: line.note || "",
-      reconciled: !!line.reconciled, paid: !!line.paid, myob: !!line.myob,
+      reconciled: !!line.reconciled, paid: !!line.paid,
     };
   }
 
@@ -976,7 +974,7 @@
     const t = P.parseDollars(R.totalIn.value);
     const b = {
       state: uiState(R), totalCents: Number.isNaN(t) ? NaN : t, note: R.noteIn.value.trim(),
-      reconciled: R.ticks.reconciled.checked, paid: R.ticks.paid.checked, myob: R.ticks.myob.checked,
+      reconciled: R.ticks.reconciled.checked, paid: R.ticks.paid.checked,
     };
     return !sameAsServer(R, b);
   }
@@ -1022,7 +1020,7 @@
     const headRow = el("tr", null,
       el("th", { scope: "col", class: "su-c-name", text: K.One }),
       el("th", { scope: "col", class: "su-c-state", text: "Statement" }),
-      ...[["reconciled", "REC"], ["myob", "MYOB"]].map(([k, t]) => el("th", { scope: "col", class: "su-c-tick" },
+      ...[["reconciled", "REC"]].map(([k, t]) => el("th", { scope: "col", class: "su-c-tick" },
         el("abbr", { title: TICKS.find((x) => x[0] === k)[1], "aria-label": TICKS.find((x) => x[0] === k)[1], text: t }))),
       el("th", { scope: "col", class: "su-c-total num", text: "Total" }),
       el("th", { scope: "col", class: "su-c-paid", text: "Paid" }));
@@ -1040,7 +1038,7 @@
         el("span", { class: "su-left-label", text: "Left to pay" }),
         pane.leftValue, pane.leftMissing, pane.leftMeta),
       pane.statusEl, pane.emptyEl,
-      el("p", { class: "su-key", text: "REC = Reconciled · MYOB = Entered in MYOB" }), pane.table);
+      el("p", { class: "su-key", text: "REC = Reconciled" }), pane.table);
     // Minimise a month to a small summary tile (Todd 2026-12-01). Remembered per month in this browser.
     const minKey = `su-min-${K.page}-${period}`;
     pane.setMin = (on) => {
@@ -1122,11 +1120,12 @@
     };
 
     pane.counts = () => {
-      const c = { have: 0, waiting: 0, na: 0, listed: pane.rows.length, totalCents: 0, withTotal: 0, reconciled: 0, paid: 0, myob: 0, leftCents: 0, missing: 0 };
+      const c = { have: 0, waiting: 0, na: 0, listed: pane.rows.length, totalCents: 0, withTotal: 0, reconciled: 0, paid: 0, leftCents: 0, missing: 0 };
       for (const R of pane.rows) {
         const l = R.server;
         if (c[l.state] != null) c[l.state]++;
-        if (l.totalCents != null) {
+        // N/A lines are not part of the statements total (Todd 2026-12-03).
+        if (l.totalCents != null && l.state !== "na") {
           c.totalCents += l.totalCents;
           c.withTotal++;
         }
@@ -1476,10 +1475,10 @@
     const table = el("table", { class: "su-p-table" });
     const cols = el("colgroup", null,
       el("col", { class: "su-pc-name" }), el("col", { class: "su-pc-state" }), el("col", { class: "su-pc-total" }),
-      el("col", { class: "su-pc-tick" }), el("col", { class: "su-pc-tick" }), el("col", { class: "su-pc-tick" }),
+      el("col", { class: "su-pc-tick" }), el("col", { class: "su-pc-tick" }),
       el("col", { class: "su-pc-note" }));
     const hr = el("tr");
-    for (const [t, cls] of [[K.One, ""], ["Statement", ""], ["Total", "num"], ["Reconciled", "tick"], ["Paid", "tick"], ["MYOB", "tick"], ["Note", ""]]) {
+    for (const [t, cls] of [[K.One, ""], ["Statement", ""], ["Total", "num"], ["Reconciled", "tick"], ["Paid", "tick"], ["Note", ""]]) {
       hr.append(el("th", { scope: "col", class: cls ? `su-p-${cls}` : null, text: t }));
     }
     const tb = el("tbody");
@@ -1501,7 +1500,7 @@
       el("td")));
     table.append(cols, el("thead", null, hr), tb, ft);
     box.append(table);
-    box.append(el("p", { class: "su-p-foot", text: `${countsLine(c)}. Total of the statements: ${P.dollars(c.totalCents)}. Left to pay: ${P.dollars(c.leftCents)}. Reconciled ${c.reconciled}, Paid ${c.paid}, Entered in MYOB ${c.myob} of ${c.listed}.` }));
+    box.append(el("p", { class: "su-p-foot", text: `${countsLine(c)}. Total of the statements: ${P.dollars(c.totalCents)}. Left to pay: ${P.dollars(c.leftCents)}. Reconciled ${c.reconciled}, Paid ${c.paid} of ${c.listed}.` }));
     printIndividual(box, pane);
   }
 
@@ -1559,7 +1558,6 @@
     ["Total", "su-fc-total"],
     ["Reconciled", "su-fc-wide"],
     ["Paid", "su-fc-box"],
-    ["MYOB", "su-fc-box"],
     ["Notes", "su-fc-notes"],
   ];
   const BLANK_ROWS = 5;
