@@ -114,3 +114,9 @@ span.tk-file-name { color: var(--body); }
 .tk-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .tk-table td.tk-donecell { width: 1%; white-space: nowrap; text-align: right; }
 .tk-undoline .hs-btn { margin-left: 6px; vertical-align: middle; }
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .tk-dialog .hs-input,
+  :root[data-theme="light"] .cm-input { color-scheme: light; }
+}

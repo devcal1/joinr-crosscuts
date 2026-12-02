@@ -318,3 +318,8 @@ td.pt-c-n { padding-top: 17px; }
   .pt-print *:not(img) { color: #000; border-color: #000; background: #fff; }
 }
 /* style-check: print-end */
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .pt-date { color-scheme: light; }
+}

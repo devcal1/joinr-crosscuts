@@ -49,3 +49,8 @@
 .ou-note-open .ou-note-label { color: var(--orange-tint); }
 .ou-qty { max-width: 160px; text-align: right; }
 @media (max-width: 520px) { .ou-qty { max-width: none; } }
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .ou-date { color-scheme: light; }
+}

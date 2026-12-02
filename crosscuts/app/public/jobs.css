@@ -322,3 +322,10 @@ a.hs-btn:hover { text-decoration: none; }
   .ov-edit, .ov-actions { display: none !important; }
 }
 /* style-check: print-end */
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .jobs-page .hs-input,
+  :root[data-theme="light"] .jo-dialog textarea.hs-input,
+  :root[data-theme="light"] .jo-dialog .hs-input { color-scheme: light; }
+}

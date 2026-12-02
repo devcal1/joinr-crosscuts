@@ -128,3 +128,9 @@ body {
   .ax-figures { grid-template-columns: minmax(0, 1fr); }
   .ax-figval { font-size: 22px; }
 }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .ax-orange,
+  :root[data-theme="light"] .ax-total .ax-c-bal { color: var(--orange-tint); }
+}

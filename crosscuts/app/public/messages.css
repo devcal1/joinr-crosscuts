@@ -135,3 +135,8 @@ a:hover { text-decoration: underline; }
 
 /* Dialog for the remove confirmation. */
 .cc-dialog.ms-dialog { width: min(94vw, 420px); }
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .ms-select-wrap .hs-input { color-scheme: light; }
+}

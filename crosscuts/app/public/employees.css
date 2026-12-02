@@ -184,3 +184,9 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
   .em-file *, .em-box * { color: #000 !important; }
 }
 /* style-check: print-end */
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .em-list .hs-input,
+  :root[data-theme="light"] .em-field .hs-input { color-scheme: light; }
+}

@@ -233,3 +233,8 @@ a.hs-btn:hover { text-decoration: none; }
   .bp-pick .hs-btn { flex: 1 1 auto; }
   .bp-find { width: 100%; }
 }
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .so-date { color-scheme: light; }
+}

@@ -58,3 +58,10 @@
 .cc-dialog.irm-qdialog { width: min(94vw, 720px); max-height: 92vh; overflow-y: auto; }
 .irm-qitem { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--hairline); }
 .irm-qline { margin: 0; overflow-wrap: anywhere; }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .irm-dialog .hs-input,
+  :root[data-theme="light"] .irm-addrow .irm-date,
+  :root[data-theme="light"] .ac-fubox .hs-input { color-scheme: light; }
+}
