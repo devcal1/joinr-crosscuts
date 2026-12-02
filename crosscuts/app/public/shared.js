@@ -45,6 +45,18 @@ function guarded(fn) {
 // authoritative (it colors the chips the board and JPG export show); this one
 // drives the workers-page hue-slider preview and the names on Pipeline tiles and the job page
 // (jobpeople.js: a person's chip takes their linked worker's colour).
+// lbg/lfg is the light-mode pair (0.2.30); hueChip() picks the pair for the current theme.
 function hueColors(hue) {
-  return { bg: `oklch(30% 0.06 ${hue})`, fg: `oklch(86% 0.10 ${hue})` };
+  return {
+    bg: `oklch(30% 0.06 ${hue})`,
+    fg: `oklch(86% 0.10 ${hue})`,
+    lbg: `oklch(92% 0.05 ${hue})`,
+    lfg: `oklch(36% 0.10 ${hue})`,
+  };
+}
+// { bg, fg } for the current theme. Takes a hue number or an object carrying bg/fg/lbg/lfg.
+function hueChip(src) {
+  const c = typeof src === "object" && src ? src : hueColors(src);
+  const light = document.documentElement.dataset.theme === "light" && c.lbg;
+  return light ? { bg: c.lbg, fg: c.lfg } : { bg: c.bg, fg: c.fg };
 }

@@ -124,8 +124,9 @@
     for (const w of state.workers.filter((w) => !w.archived)) {
       const span = document.createElement("span");
       span.className = "chip-worker";
-      span.style.background = w.bg;
-      span.style.color = w.fg;
+      const pair = hueChip(w);
+      span.style.background = pair.bg;
+      span.style.color = pair.fg;
       span.textContent = w.name;
       legendEl.appendChild(span);
     }
@@ -147,8 +148,9 @@
       // are left off so they can't override it.
       span.classList.add("away");
     } else {
-      span.style.background = chip.bg;
-      span.style.color = chip.fg;
+      const pair = hueChip(chip);
+      span.style.background = pair.bg;
+      span.style.color = pair.fg;
     }
     if (chip.overDays) span.classList.add("over-days");
     // Chips share a cell's width once they wrap into columns, so the name
@@ -1323,6 +1325,15 @@
     weekPicker.value = state.weekStart;
     if (tvActive) fitTv();
   }
+  // Light/dark switched from the menu (no reload): repaint the worker chips in the other pair
+  // at once. Same renders as a data reload, from the data already held.
+  new MutationObserver(() => {
+    if (!state.weeks || !state.weeks.length) return;
+    renderLegend();
+    renderWeeks();
+    renderBacklog();
+    if (tvActive) fitTv();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
   // --- nav controls ---
   document.getElementById("prevWeekBtn").addEventListener("click", guarded(async () => {
@@ -1663,7 +1674,8 @@
                 // M5: mirrors .chip-worker.away (grey ground, muted text) and
                 // .chip-worker.over-days (orange outline drawn inside the chip).
                 const away = !!AWAY_TITLES[chip.away];
-                ctx.fillStyle = away ? C.na : chip.bg;
+                const pair = hueChip(chip);
+                ctx.fillStyle = away ? C.na : pair.bg;
                 roundRect(ctx, cx, cy, w, chipH - 4, 4);
                 ctx.fill();
                 if (chip.overDays) {
@@ -1673,7 +1685,7 @@
                   ctx.stroke();
                   ctx.lineWidth = 1;
                 }
-                ctx.fillStyle = away ? C.muted : chip.fg;
+                ctx.fillStyle = away ? C.muted : pair.fg;
                 ctx.fillText(text, cx + 7, cy + (chipH - 4) / 2, w - 12);
               });
             });

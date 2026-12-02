@@ -52,7 +52,7 @@
       "aria-label": removable ? `Remove ${p.name}` : null,
     });
     if (p.hue != null && typeof hueColors === "function") {
-      const c = hueColors(p.hue);
+      const c = hueChip(p.hue);
       node.style.background = c.bg;
       node.style.color = c.fg;
     }

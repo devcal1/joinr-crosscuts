@@ -15,16 +15,21 @@ function hueColors(hue) {
   return {
     bg: `oklch(30% 0.06 ${hue})`,
     fg: `oklch(86% 0.10 ${hue})`,
+    // Light-mode pair (0.2.30): pale ground, dark text. The client picks by data-theme.
+    lbg: `oklch(92% 0.05 ${hue})`,
+    lfg: `oklch(36% 0.10 ${hue})`,
   };
 }
 function rowToWorker(row) {
-  const { bg, fg } = hueColors(row.hue);
+  const { bg, fg, lbg, lfg } = hueColors(row.hue);
   return {
     id: row.id,
     name: row.name,
     hue: row.hue,
     bg,
     fg,
+    lbg,
+    lfg,
     archived: !!row.archived,
     sortOrder: row.sort_order,
     // M5: part-time pattern (m5-contracts.md section 2).
@@ -94,7 +99,7 @@ function buildScheduleRow(weekRow, assignments, flagRows, ctx) {
   const cells = {};
   for (const key of DAY_KEYS) cells[key] = [];
   for (const a of assignments ?? selectRowAssignments.all(weekRow.id)) {
-    const { bg, fg } = hueColors(a.hue);
+    const { bg, fg, lbg, lfg } = hueColors(a.hue);
     const awayDays = c.away.get(Number(a.worker_id));
     cells[a.day].push({
       assignmentId: a.assignment_id,
@@ -102,6 +107,8 @@ function buildScheduleRow(weekRow, assignments, flagRows, ctx) {
       name: a.name,
       bg,
       fg,
+      lbg,
+      lfg,
       // Days off are Monday to Friday only; the Weekend cell is away when leave covers Saturday or Sunday.
       away: awayDays ? awayDays[a.day] || null : null,
       // Only the day(s) beyond their pattern (Todd, 2026-10-11).
