@@ -71,3 +71,10 @@
 @media print {
   #jmSend, #jmUpdate, #jmAddBtn, .jm-acts, #jmFill { display: none !important; }
 }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .jm-install .hs-input,
+  :root[data-theme="light"] .jm-table .hs-input,
+  :root[data-theme="light"] .jm-addgrid .hs-input { color-scheme: light; }
+}

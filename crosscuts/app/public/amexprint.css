@@ -23,8 +23,8 @@ body.xp-body {
   width: 210mm;
   min-height: 297mm;
   padding: 14mm;
-  background: var(--white);
-  color: var(--ink);
+  background: var(--fixed-white);
+  color: var(--fixed-ink);
   font-family: var(--font);
   font-size: 10pt;
   line-height: 1.35;
@@ -42,7 +42,7 @@ body.xp-body {
   align-items: flex-start;
   gap: 8mm;
   padding-bottom: 3mm;
-  border-bottom: 0.5mm solid var(--ink);
+  border-bottom: 0.5mm solid var(--fixed-ink);
 }
 .xp-h1 { font-size: 17pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.15; }
 .xp-sub { margin-top: 2mm; font-size: 11pt; font-weight: 700; }
@@ -52,15 +52,15 @@ body.xp-body {
 
 .xp-table { width: 100%; margin-top: 4mm; border-collapse: collapse; table-layout: fixed; }
 .xp-table thead { display: table-header-group; }
-.xp-table th, .xp-table td { padding: 1.4mm 1.5mm; border-bottom: 0.2mm solid var(--ink); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.xp-table thead th { font-size: 7.5pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 0.4mm solid var(--ink); }
+.xp-table th, .xp-table td { padding: 1.4mm 1.5mm; border-bottom: 0.2mm solid var(--fixed-ink); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.xp-table thead th { font-size: 7.5pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border-bottom: 0.4mm solid var(--fixed-ink); }
 .xp-table tr { break-inside: avoid; page-break-inside: avoid; }
 .xp-c-date { width: 24mm; white-space: nowrap; }
 .xp-c-sup { width: 38mm; }
 .xp-c-num { width: 24mm; text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .xp-paidrow td.xp-c-chg { text-decoration: line-through; }
 .xp-reprow td { font-weight: 700; }
-.xp-total th, .xp-total td { font-weight: 700; border-top: 0.4mm solid var(--ink); border-bottom: 0; }
+.xp-total th, .xp-total td { font-weight: 700; border-top: 0.4mm solid var(--fixed-ink); border-bottom: 0; }
 .xp-total th { font-size: 7.5pt; letter-spacing: 0.1em; text-transform: uppercase; }
 .xp-foot { margin-top: 6mm; font-size: 8.5pt; }
 

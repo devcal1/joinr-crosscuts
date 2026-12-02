@@ -72,3 +72,8 @@ tr.detail td { background: var(--ink); padding: 12px 16px 16px; }
   .page { padding-left: 16px; padding-right: 16px; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .hs-input { color-scheme: light; }
+}

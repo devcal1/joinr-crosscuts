@@ -82,3 +82,8 @@
   .in-table th:last-child { width: auto; }
   .in-table .in-owner { min-width: 0; }
 }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .in-linkbox .hs-input { color-scheme: light; }
+}

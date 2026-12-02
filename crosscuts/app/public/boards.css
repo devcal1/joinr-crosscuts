@@ -241,3 +241,8 @@ a:hover { text-decoration: underline; }
   .bd-print * { color: #000; border-color: #000; background: #fff; }
 }
 /* style-check: print-end */
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .bd-select { color-scheme: light; }
+}

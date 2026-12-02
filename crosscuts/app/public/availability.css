@@ -88,3 +88,9 @@ input[type="checkbox"] { accent-color: var(--teal); }
   .av-filter { flex: 1 1 100%; }
   .av-two { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .av-filter .hs-input,
+  :root[data-theme="light"] .av-dialog .hs-input { color-scheme: light; }
+}
