@@ -9,6 +9,9 @@
 @import url('components.css');
 
 :root {
+  /* Native date and time controls, form fields and scrollbars follow the theme (0.2.30). */
+  color-scheme: dark;
+
   /* ground and surfaces */
   --ink: #101019;
   --surface: #191a24;
@@ -24,6 +27,18 @@
   --body: #d3d4dc;
   --label: #9a9ba8;
   --muted: #6f7080;
+
+  /* Fixed colours that never change with the theme (0.2.30, docs/plans/theme-plan.md). --white and --ink
+     flip in light mode, so a use that must stay one colour takes one of these instead.
+     --on-accent: text on a solid teal or orange fill.
+     --on-stop: text on a solid red fill (the red new badge).
+     --paper-ink: text on the cream Notes paper (--paper).
+     --fixed-ink and --fixed-white: ink or white that must stay put, such as the Joinr dot or a line on a fixed ground. */
+  --on-accent: #ffffff;
+  --on-stop: #ffffff;
+  --paper-ink: #101019;
+  --fixed-ink: #101019;
+  --fixed-white: #ffffff;
 
   /* colour roles */
   --teal: #17c8a0;
@@ -96,6 +111,31 @@
   --color-neutral-500: var(--label);
   --color-neutral-800: var(--na);
   --color-neutral-900: var(--raised);
+}
+
+/* Light mode (Todd, 2026-12-02: the tenth named exception, palette "Light B, cool grey" in
+   docs/plans/mockups/theme-palettes.html). Screen only, so print never sees it and stays black on white.
+   Teal, orange, red, violet, fuchsia, the spectrum and the translucent 8% / 16% fills are unchanged. */
+@media screen {
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --ink: #eef0f4;
+    --surface: #ffffff;
+    --raised: #e3e6ec;
+    --hairline: #d8dce3;
+    --na: #c4c9d2;
+    --weekend: #e6e9ef;
+    --white: #101019;
+    --body: #2b2d38;
+    --label: #5a5e6c;
+    --muted: #858a98;
+    --teal-tint: #0b8a6d;
+    --orange-tint: #c2560c;
+    --stop-tint: #c42b2b;
+    --go-tint: #15803d;
+    --violet-tint: #7c3aed;
+    --backdrop: rgba(16, 16, 25, 0.45);
+  }
 }
 
 * { box-sizing: border-box; }

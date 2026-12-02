@@ -124,6 +124,8 @@ function loadUser(userId) {
     // Why: "expired" (six months old) or "admin" (set by an administrator; no
     // stamp, since a reset clears it). Null when no change is needed.
     passwordReason: row.must_change_password ? (row.password_changed_at ? "expired" : "admin") : null,
+    // Light / dark mode (0.2.30, migration 070): "dark" or "light".
+    theme: row.theme === "light" ? "light" : "dark",
   };
 }
 
@@ -138,6 +140,7 @@ function publicUser(user) {
     perms: [...user.perms].sort(),
     mustChangePassword: !!user.mustChangePassword,
     passwordReason: user.passwordReason || null,
+    theme: user.theme === "light" ? "light" : "dark",
   };
 }
 

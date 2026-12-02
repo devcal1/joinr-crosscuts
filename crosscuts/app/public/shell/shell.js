@@ -446,6 +446,7 @@
       h("div", { class: "cc-menu-head" }, [h("strong", { text: displayName }), "Signed in"]),
       h("hr", { class: "cc-menu-sep" }),
       menuItem("Change password", function () { openPasswordDialog(); }), // not the click event as its note
+      themeItem(),
       menuItem("Set PIN", openPinDialog),
       menuItem("Lock", doLock),
       h("hr", { class: "cc-menu-sep" }),
@@ -501,6 +502,35 @@
     });
     return { btn: btn, menu: menu };
   }
+  // Light / dark mode (docs/plans/theme-plan.md): switches at once, no reload, then saves to the login.
+  // A failed save puts the page back. Text label only.
+  function themeItem() {
+    var item;
+    function label() { return window.ccTheme && window.ccTheme.get() === "light" ? "Dark mode" : "Light mode"; }
+    item = menuItem(label(), function () {
+      if (!window.ccTheme) return;
+      var before = window.ccTheme.get();
+      var next = before === "light" ? "dark" : "light";
+      window.ccTheme.set(next);
+      item.textContent = label();
+      var revert = function (msg) {
+        window.ccTheme.set(before);
+        item.textContent = label();
+        window.alert(msg);
+      };
+      fetch("/api/auth/me/theme", {
+        method: "PUT",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ theme: next }),
+      }).then(function (res) {
+        if (!res.ok) revert("Couldn't save your light / dark choice. Try again.");
+      }).catch(function () { revert("Couldn't reach the server."); });
+    });
+    item.id = "cc-theme-item";
+    return item;
+  }
+
   function menuItem(label, onClick) {
     return h("button", { class: "cc-menu-item", type: "button", role: "menuitem", tabindex: "-1", onclick: onClick }, [
       label,
@@ -1194,6 +1224,8 @@
     var finish = function (user, session) {
       cc.me = user;
       cc.session = session || null;
+      // The login's saved choice wins over this browser's last one (a new device).
+      if (user && user.theme && window.ccTheme && window.ccTheme.get() !== user.theme) window.ccTheme.set(user.theme);
       perms = new Set((user && user.perms) || []);
       cc.dev = devMode;
       cc.loaded = true;

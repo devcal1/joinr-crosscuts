@@ -1306,6 +1306,8 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 [ -f "$(dirname "$0")/smoke-stock-orders.sh" ] && source "$(dirname "$0")/smoke-stock-orders.sh"
 # Employees page suite (ci/smoke-employees.sh, 0.2.28, details, qualifications, admin log, documents, bells): same rules.
 [ -f "$(dirname "$0")/smoke-employees.sh" ] && source "$(dirname "$0")/smoke-employees.sh"
+# Light / dark mode suite (ci/smoke-theme.sh, 0.2.30, the per-user theme and its boot script): same rules.
+[ -f "$(dirname "$0")/smoke-theme.sh" ] && source "$(dirname "$0")/smoke-theme.sh"
 # Delete order lines and cards suite (ci/smoke-order-delete.sh, 0.2.23, soft delete and restore): same rules.
 [ -f "$(dirname "$0")/smoke-order-delete.sh" ] && source "$(dirname "$0")/smoke-order-delete.sh"
 # Job page suites (0.2.26, docs/plans/jobpage-contracts.md: Intake and Undo, Quote PDF, Orders & materials): same rules.
