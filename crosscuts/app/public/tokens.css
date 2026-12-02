@@ -88,6 +88,8 @@
   --teal-8: rgba(23, 200, 160, 0.08);
   --orange-8: rgba(249, 115, 22, 0.08);
   --backdrop: rgba(16, 16, 25, 0.8);
+  /* Photo caption shade: stays dark in both themes, so white caption text reads on any photo. */
+  --scrim: rgba(16, 16, 25, 0.8);
 
   --spectrum: linear-gradient(90deg, #17c8a0 0%, #8b5cf6 30%, #d946ef 55%, #f97316 100%);
   --step: linear-gradient(135deg, #8b5cf6, #d946ef);

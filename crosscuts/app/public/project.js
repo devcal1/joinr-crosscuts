@@ -151,7 +151,7 @@
   // A small chip in the owner's worker colour (the worker-colours exception), as on the tiles.
   function ownerSwatch(o) {
     if (!o || o.hue == null || typeof hueColors !== "function") return null;
-    const c = hueColors(o.hue);
+    const c = hueChip(o.hue);
     const chip = el("span", { class: "pj-ownerchip", text: o.name });
     chip.style.background = c.bg;
     chip.style.color = c.fg;
