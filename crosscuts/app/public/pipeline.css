@@ -347,16 +347,8 @@ a.pl-joinr:hover { background: var(--raised); color: var(--white); text-decorati
 .pl-foot-row { flex-wrap: wrap; row-gap: 2px; }
 .pl-foot-left { flex-wrap: wrap; }
 
-/* Light mode (0.2.30): a worker-coloured card keeps its dark worker ground, so the text on it takes
-   the fixed light tokens, and the small-text tints fall back to the bright colours (dark unchanged). */
+/* Light mode (0.2.30): a worker-coloured card takes the pale light chip pair (hueChip), so its text
+   flips with the page like any other card. */
 @media screen {
-  :root[data-theme="light"] .pl-card.pl-owned {
-    --white: var(--fixed-white);
-    --body: var(--fixed-white);
-    --label: var(--fixed-white);
-    --muted: var(--fixed-white);
-    --orange-tint: var(--orange);
-    --teal-tint: var(--teal);
-  }
   :root[data-theme="light"] .pl-joinr-warn { color: var(--orange-tint); }
 }

@@ -1327,13 +1327,25 @@
   }
   // Light/dark switched from the menu (no reload): repaint the worker chips in the other pair
   // at once. Same renders as a data reload, from the data already held.
-  new MutationObserver(() => {
+  const repaintChips = () => {
     if (!state.weeks || !state.weeks.length) return;
     renderLegend();
     renderWeeks();
     renderBacklog();
     if (tvActive) fitTv();
-  }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  };
+  new MutationObserver(repaintChips).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  // Print never changes: a light-mode user's print gets today's dark chip pair (hueChip reads ccPrinting).
+  window.addEventListener("beforeprint", () => {
+    if (document.documentElement.dataset.theme !== "light") return;
+    window.ccPrinting = true;
+    repaintChips();
+  });
+  window.addEventListener("afterprint", () => {
+    if (!window.ccPrinting) return;
+    window.ccPrinting = false;
+    repaintChips();
+  });
 
   // --- nav controls ---
   document.getElementById("prevWeekBtn").addEventListener("click", guarded(async () => {

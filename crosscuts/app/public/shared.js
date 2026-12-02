@@ -57,6 +57,7 @@ function hueColors(hue) {
 // { bg, fg } for the current theme. Takes a hue number or an object carrying bg/fg/lbg/lfg.
 function hueChip(src) {
   const c = typeof src === "object" && src ? src : hueColors(src);
-  const light = document.documentElement.dataset.theme === "light" && c.lbg;
+  // Print never changes (theme-plan.md): while printing, the dark pair is used whatever the theme.
+  const light = document.documentElement.dataset.theme === "light" && c.lbg && !window.ccPrinting;
   return light ? { bg: c.lbg, fg: c.lfg } : { bg: c.bg, fg: c.fg };
 }

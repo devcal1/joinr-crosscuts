@@ -23,7 +23,7 @@
 
   function chip(o) {
     if (!o || o.hue == null || typeof hueColors !== "function") return null;
-    const c = hueColors(o.hue);
+    const c = hueChip(o.hue);
     const n = el("span", { class: "pj-ownerchip", text: o.name, "aria-hidden": "true" });
     n.style.background = c.bg;
     n.style.color = c.fg;
