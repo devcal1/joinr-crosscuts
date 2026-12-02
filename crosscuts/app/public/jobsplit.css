@@ -206,3 +206,10 @@
   .jo-tabbed .jd .jo-head { margin-top: -14px; }
 }
 .jd-allbtn { font: inherit; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; background: none; color: var(--white); border: 1px solid var(--teal); border-radius: var(--r-card); padding: 6px 12px; cursor: pointer; }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .jd-jumpin,
+  :root[data-theme="light"] .jd-listtools .hs-input { color-scheme: light; }
+  :root[data-theme="light"] .jd-rowstage.is-attend { color: var(--orange-tint); }
+}

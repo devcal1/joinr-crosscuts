@@ -429,3 +429,9 @@ td.dw-ignored { color: var(--label); }
   .dw-print * { color: #000; border-color: #000; background: #fff; }
 }
 /* style-check: print-end */
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root[data-theme="light"] .dw-qty,
+  :root[data-theme="light"] .dw-date { color-scheme: light; }
+}
