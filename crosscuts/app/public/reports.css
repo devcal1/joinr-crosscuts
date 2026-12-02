@@ -74,3 +74,9 @@ a.hs-btn:hover { text-decoration: none; }
   .rp-filter { flex: 1 1 100%; }
   .rp-two { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .rp-filter .hs-input,
+  :root[data-theme="light"] .rp-dialog .hs-input { color-scheme: light; }
+}

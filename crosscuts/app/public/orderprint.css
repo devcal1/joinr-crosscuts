@@ -37,8 +37,8 @@ body.op-body {
   width: 210mm;
   min-height: 297mm;
   padding: 12mm;
-  background: var(--white);
-  color: var(--ink);
+  background: var(--fixed-white);
+  color: var(--fixed-ink);
   font-family: var(--font);
   font-size: 10pt;
   line-height: 1.35;
@@ -57,7 +57,7 @@ body.op-body {
   gap: 8mm;
   margin-top: 4mm;
   padding-bottom: 3mm;
-  border-bottom: 0.5mm solid var(--ink);
+  border-bottom: 0.5mm solid var(--fixed-ink);
 }
 .op-h1 { font-size: 17pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 1.15; overflow-wrap: anywhere; }
 .op-sub { margin-top: 1.5mm; font-size: 11pt; font-weight: 700; overflow-wrap: anywhere; }
@@ -66,7 +66,7 @@ body.op-body {
 .op-meta dd { font-weight: 700; overflow-wrap: anywhere; }
 
 .op-table { width: 100%; margin-top: 5mm; border-collapse: collapse; font-size: 10pt; }
-.op-table th, .op-table td { padding: 1.6mm 2mm; border-bottom: 0.2mm solid var(--ink); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.op-table th, .op-table td { padding: 1.6mm 2mm; border-bottom: 0.2mm solid var(--fixed-ink); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .op-table th { font-size: 7.5pt; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border-bottom-width: 0.4mm; }
 .op-table thead { display: table-header-group; }
 .op-table tr { break-inside: avoid; page-break-inside: avoid; }

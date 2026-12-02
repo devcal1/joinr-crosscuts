@@ -286,3 +286,9 @@ td.st-c-linkfull a { font-size: 13px; overflow-wrap: anywhere; }
   .st-print * { color: #000; border-color: #000; background: #fff; }
 }
 /* style-check: print-end */
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .st-select,
+  :root[data-theme="light"] .st-date { color-scheme: light; }
+}

@@ -150,3 +150,9 @@ a.hs-btn:hover { text-decoration: none; }
 
 /* 0.2.11: the board name under a pay name. */
 .py-board { display: block; font-size: 12px; }
+
+/* Light mode (0.2.30): native date, select and text controls follow the theme. */
+@media screen {
+  :root[data-theme="light"] .py-rules .hs-input,
+  :root[data-theme="light"] .py-dialog .hs-input { color-scheme: light; }
+}
