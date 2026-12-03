@@ -2,13 +2,13 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-03)
+## Start here (2026-12-04)
 
 - **Current:** 0.2.29 released 2026-12-02 and installed by Todd (app `7f31b11`, store `c4e5033`, no migration). Details in `history/2026-12.md`.
-- **Next version 0.2.30 (bumped, unreleased), next migration 071.**
+- **0.2.31 built locally, not pushed: Teal mode** (`theme-teal-plan.md`, `17fcbea`; migration 071; full local smoke passed; contact sheet `review/theme/index.html` now Dark, Light and Teal). Next migration **072**.
 - **In flight:** 0.2.30 pushed 2026-12-03, CI run 46996810737 green, image `0.2.30@sha256:32c538fc…`; store pushed (`186a418`), Todd to click Update: per-user light/dark mode (`theme-plan.md`; migration 070; full local smoke passed 2026-12-03; contact sheet `review/theme/index.html`, untracked). Also in 0.2.30: Supplier accounts REC only, N/A lines greyed and left out of Statements $ (`ee4d0c7`, full local smoke passed).
-- **Unpushed (crosscuts):** the docs commits from 2026-12-02 (`00ba4fd` to `58d856b`) and the 0.2.30 light-mode commits (`dd1bbb8` to the latest). Push with 0.2.30 on Todd's yes. Store repo clean.
-- **Next action:** Todd clicks Update in umbrelOS (migration 070), then tries Light mode and Supplier accounts. With the next app change, put `public/pipeline.css` back to LF (0.2.30 shipped it CRLF by mistake; harmless).
+- **Unpushed (crosscuts):** docs commits since `9216a69` and 0.2.31 (`17fcbea`). Push on Todd's yes; store repo clean.
+- **Next action:** Todd reviews Teal (contact sheet); release 0.2.31 on his push yes. 0.2.30 store is pushed; Todd clicks Update if not done.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
