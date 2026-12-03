@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crosscuts Teal mode: palette A vs B</title>
+<style>
+  /* Mockup only (docs/plans/theme-plan.md, Wave 0). Each panel sets the same token names
+     tokens.css uses, so what you see is what the real pages would get. */
+  .dark {
+    --ink:#101019; --surface:#191a24; --raised:#262735; --hairline:#24252f; --na:#2e2f3c; --weekend:#1e1f2b;
+    --white:#ffffff; --body:#d3d4dc; --label:#9a9ba8; --muted:#6f7080;
+    --teal-tint:#6ee7c9; --orange-tint:#fb923c; --stop-tint:#f87171; --go-tint:#4ade80;
+    --backdrop:rgba(16,16,25,0.8); --chip-l:30%; --chip-c:0.06; --chipfg-l:86%; --chipfg-c:0.10;
+  }
+  .lightA { /* warm off-white, close to paper */
+    --ink:#f6f5f1; --surface:#ffffff; --raised:#ecebe5; --hairline:#e0ded6; --na:#cfccc2; --weekend:#efede6;
+    --white:#101019; --body:#2e2f3c; --label:#5e5f6e; --muted:#878897;
+    --teal-tint:#0b8a6d; --orange-tint:#c2560c; --stop-tint:#c42b2b; --go-tint:#15803d;
+    --backdrop:rgba(16,16,25,0.45); --chip-l:92%; --chip-c:0.05; --chipfg-l:36%; --chipfg-c:0.10;
+  }
+  .lightB { /* cool grey, crisper */
+    --ink:#eef0f4; --surface:#ffffff; --raised:#e3e6ec; --hairline:#d8dce3; --na:#c4c9d2; --weekend:#e6e9ef;
+    --white:#101019; --body:#2b2d38; --label:#5a5e6c; --muted:#858a98;
+    --teal-tint:#0b8a6d; --orange-tint:#c2560c; --stop-tint:#c42b2b; --go-tint:#15803d;
+    --backdrop:rgba(16,16,25,0.45); --chip-l:92%; --chip-c:0.05; --chipfg-l:36%; --chipfg-c:0.10;
+  }
+  .tealA { /* lavender ground, teal stays the working accent */
+    --ink:#e9e1fd; --surface:#faf8ff; --raised:#dccffb; --hairline:#d0c2f7; --na:#b9a6f0; --weekend:#e1d6fc;
+    --white:#1e1438; --body:#2e2550; --label:#5f5486; --muted:#8a80ad;
+    --teal-tint:#0b8a6d; --orange-tint:#c2560c; --stop-tint:#c42b2b; --go-tint:#15803d;
+    --backdrop:rgba(30,20,56,0.45); --chip-l:92%; --chip-c:0.05; --chipfg-l:36%; --chipfg-c:0.10;
+  }
+  .tealB { /* lavender ground, violet takes the working accent; teal for "done/ok" marks */
+    --ink:#e9e1fd; --surface:#faf8ff; --raised:#dccffb; --hairline:#d0c2f7; --na:#b9a6f0; --weekend:#e1d6fc;
+    --white:#1e1438; --body:#2e2550; --label:#5f5486; --muted:#8a80ad;
+    --teal:#8b5cf6; --teal-tint:#6d28d9; --orange-tint:#c2560c; --stop-tint:#c42b2b; --go-tint:#15803d;
+    --backdrop:rgba(30,20,56,0.45); --chip-l:92%; --chip-c:0.05; --chipfg-l:36%; --chipfg-c:0.10;
+  }
+  :root { --teal:#17c8a0; --orange:#f97316; --stop:#ef4444; --violet:#8b5cf6; --fuchsia:#d946ef;
+          --spectrum:linear-gradient(90deg,#17c8a0 0%,#8b5cf6 30%,#d946ef 55%,#f97316 100%);
+          --font:Arial,Helvetica,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#55566a; font-family:var(--font); padding:16px; }
+  h1.page { color:#fff; font-size:15px; letter-spacing:.14em; text-transform:uppercase; margin:0 0 12px; }
+  .cols { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+  .panel { background:var(--ink); color:var(--body); border-radius:6px; overflow:hidden; font-size:13px; }
+  .tag { padding:8px 14px; font-size:11px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--white); background:var(--raised); }
+  .bar { display:flex; align-items:center; gap:14px; height:46px; padding:0 14px; background:var(--ink); border-bottom:1px solid var(--hairline); }
+  .lock { color:var(--white); font-size:13px; letter-spacing:.08em; }
+  .app { color:var(--label); font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+  .dept { color:var(--body); font-size:12px; padding:14px 2px 12px; border-bottom:2px solid var(--fuchsia); position:relative; }
+  .dept.v { border-color:var(--violet); } .dept.o { border-color:var(--orange); }
+  .new { display:inline-block; min-width:16px; height:16px; line-height:16px; padding:0 4px; border-radius:8px; background:var(--stop); color:#fff; font-size:10px; font-weight:700; text-align:center; margin-left:4px; }
+  .user { margin-left:auto; color:var(--body); font-size:12px; }
+  .rule { height:3px; background:var(--spectrum); }
+  .wrap { padding:14px; display:grid; gap:14px; }
+  h2 { margin:0 0 8px; color:var(--white); font-size:11px; letter-spacing:.14em; text-transform:uppercase; }
+  .card { background:var(--surface); border:1px solid var(--hairline); border-radius:6px; padding:12px; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { text-align:left; padding:7px 6px; border-bottom:1px solid var(--hairline); }
+  th { color:var(--label); font-size:10px; letter-spacing:.12em; text-transform:uppercase; }
+  td b { color:var(--white); }
+  .muted { color:var(--muted); }
+  .badge { display:inline-block; border:1px solid; border-radius:3px; padding:0 6px; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; }
+  .b-teal { color:var(--teal-tint); border-color:var(--teal); }
+  .b-or { color:var(--orange-tint); border-color:var(--orange); }
+  .b-red { color:var(--stop-tint); border-color:var(--stop); }
+  .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  .btn { background:none; border:1px solid var(--na); border-radius:4px; color:var(--body); padding:7px 12px; font:700 11px var(--font); letter-spacing:.12em; text-transform:uppercase; }
+  .btn.p { border-color:var(--teal); color:var(--teal-tint); }
+  .btn.c { border-color:var(--orange); color:var(--orange-tint); }
+  .btn.s { color:var(--stop-tint); }
+  .btn.q { border-color:transparent; color:var(--label); }
+  input { width:100%; background:var(--ink); border:1px solid var(--na); border-radius:4px; color:var(--white); padding:7px 9px; font:13px var(--font); }
+  label { display:block; color:var(--label); font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; margin:0 0 4px; }
+  .board { display:grid; grid-template-columns:70px repeat(5,1fr) .8fr; gap:3px; font-size:11px; }
+  .board .h { color:var(--label); font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:4px; }
+  .board .h.today { color:var(--teal-tint); }
+  .board .job { color:var(--white); font-weight:700; padding:6px 4px; }
+  .board .mat { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--orange); margin-left:4px; }
+  .cell { background:var(--surface); min-height:30px; padding:3px; border-radius:3px; display:flex; flex-wrap:wrap; gap:3px; align-content:flex-start; }
+  .cell.we { background:var(--weekend); }
+  .chip { border-radius:3px; padding:2px 5px; font-weight:700; font-size:10px;
+          background:oklch(var(--chip-l) var(--chip-c) var(--h)); color:oklch(var(--chipfg-l) var(--chipfg-c) var(--h)); }
+  .chip.away { background:var(--na); color:var(--muted); }
+  .stage { position:relative; height:190px; background:var(--ink); border-radius:6px; overflow:hidden; }
+  .stage .bd { position:absolute; inset:0; background:var(--backdrop); }
+  .dlg { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:82%; background:var(--surface); border:1px solid var(--hairline); border-radius:6px; padding:14px; }
+  .dlg h3 { margin:0 0 10px; color:var(--white); font-size:13px; }
+  .note { color:#fff; font-size:13px; line-height:1.5; margin:14px 0 0; max-width:1100px; }
+</style>
+</head>
+<body>
+<h1 class="page">Crosscuts &ldquo;Teal&rdquo; mode (Joinr colours, light purple): pick A or B</h1>
+<div class="cols">
+  <!-- one panel template, repeated with three classes -->
+  <section class="panel dark"><div class="tag">Dark (today, stays the default)</div><div data-p></div></section>
+  <section class="panel lightB"><div class="tag">Light (released 0.2.30)</div><div data-p></div></section>
+  <section class="panel tealA"><div class="tag">Teal A: lavender, teal accent</div><div data-p></div></section>
+  <section class="panel tealB"><div class="tag">Teal B: lavender, violet accent</div><div data-p></div></section>
+</div>
+<p class="note">Teal A keeps teal as the one working accent (buttons, links, selected) on a lavender ground. Teal B uses violet for buttons, links and selected items instead; orange and red keep their meanings in both. Worker chips use the light variant (pale chip, dark text, same hue). Print stays black on white in every case.</p>
+
+<template id="t">
+  <div class="bar"><span class="lock">TH <b>CABINETS</b></span><span class="app">Crosscuts</span>
+    <span class="dept">Scheduling<span class="new">3</span></span><span class="dept v">Projects</span><span class="dept o">Ordering</span>
+    <span class="user">Todd</span></div>
+  <div class="rule"></div>
+  <div class="wrap">
+    <div class="card"><h2>Jobs</h2>
+      <table><tr><th>Job</th><th>Client</th><th>Status</th></tr>
+        <tr><td><b>J-1042</b></td><td>Harper kitchen</td><td><span class="badge b-teal">Active</span></td></tr>
+        <tr><td><b>J-1039</b></td><td>Nguyen laundry</td><td><span class="badge b-or">Needs value</span></td></tr>
+        <tr><td><b>J-1031</b></td><td>Patel vanity <span class="muted">· 12 Nov</span></td><td><span class="badge b-red">Overdue</span></td></tr>
+      </table></div>
+    <div class="card"><h2>Buttons and fields</h2>
+      <div class="btns"><button class="btn p">Save</button><button class="btn c">Check</button><button class="btn s">Delete</button><button class="btn">Cancel</button><button class="btn q">More</button></div>
+      <div style="margin-top:10px"><label>Client name</label><input value="Harper"></div></div>
+    <div class="card"><h2>Board</h2>
+      <div class="board">
+        <div></div><div class="h">Mon</div><div class="h today">Tue</div><div class="h">Wed</div><div class="h">Thu</div><div class="h">Fri</div><div class="h">Wknd</div>
+        <div class="job">J-1042<span class="mat"></span></div>
+        <div class="cell"><span class="chip" style="--h:150">Sam</span></div>
+        <div class="cell"><span class="chip" style="--h:150">Sam</span><span class="chip" style="--h:280">Lee</span></div>
+        <div class="cell"><span class="chip" style="--h:280">Lee</span></div>
+        <div class="cell"><span class="chip away">Jo</span></div>
+        <div class="cell"><span class="chip" style="--h:40">Jo</span></div>
+        <div class="cell we"></div>
+        <div class="job">J-1039</div>
+        <div class="cell"><span class="chip" style="--h:40">Jo</span></div>
+        <div class="cell"></div>
+        <div class="cell"><span class="chip" style="--h:210">Ari</span></div>
+        <div class="cell"><span class="chip" style="--h:210">Ari</span></div>
+        <div class="cell"></div>
+        <div class="cell we"><span class="chip" style="--h:330">Kim</span></div>
+      </div></div>
+    <div class="stage"><div class="bd"></div><div class="dlg"><h3>Finish week</h3>
+      <label>Stage reached</label><input value="Installed">
+      <div class="btns" style="margin-top:10px"><button class="btn p">Finish</button><button class="btn">Cancel</button></div></div></div>
+  </div>
+</template>
+<script>
+  const t = document.getElementById('t');
+  document.querySelectorAll('[data-p]').forEach(p => p.appendChild(t.content.cloneNode(true)));
+</script>
+</body>
+</html>
