@@ -6,7 +6,8 @@
 (function () {
   const section = document.getElementById("intake");
   const params = new URLSearchParams(location.search);
-  if (!section || params.get("dept") !== "design") return;
+  // 0.2.32 (Todd, 2026-12-04): Projects message board hidden; Intake is on /projects.html only.
+  if (!section || location.pathname !== "/projects.html") return;
 
   function can(key) {
     return window.cc && typeof window.cc.can === "function" ? !!window.cc.can(key) : true;

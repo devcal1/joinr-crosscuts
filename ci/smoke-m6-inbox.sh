@@ -88,13 +88,13 @@ for pair in "SHOW:$SHOW" "SCHED:$SCHED" "ACCT:$ACCT"; do
 done
 req GET /intake.html "$DPM"
 expect_status 302 "dpm GET /intake.html redirects (0.2.24: Intake moved to the Projects page)"
-case $(hdr location) in "/notes.html?dept=design#intake") ok ;; *) fail "/intake.html redirects to '$(hdr location)'" ;; esac
+case $(hdr location) in "/projects.html#intake") ok ;; *) fail "/intake.html redirects to '$(hdr location)'" ;; esac
 req GET "/intake.html?item=5" "$DPM"
 expect_status 302 "dpm GET /intake.html?item=5 redirects"
-case $(hdr location) in "/notes.html?dept=design&item=5#intake") ok ;; *) fail "/intake.html?item=5 redirects to '$(hdr location)'" ;; esac
+case $(hdr location) in "/projects.html?item=5#intake") ok ;; *) fail "/intake.html?item=5 redirects to '$(hdr location)'" ;; esac
 req GET "/intake.html?item=5x" "$DPM"
-case $(hdr location) in "/notes.html?dept=design#intake") ok ;; *) fail "a non-numeric item is dropped, got '$(hdr location)'" ;; esac
-req GET "/notes.html?dept=design" "$DPM"
+case $(hdr location) in "/projects.html#intake") ok ;; *) fail "a non-numeric item is dropped, got '$(hdr location)'" ;; esac
+req GET "/projects.html" "$DPM"
 expect_status 200 "dpm GET the Projects page"
 case $BODY in *'id="in-syncBtn"'*) ok ;; *) fail "the Projects page has no Intake section" ;; esac
 case $BODY in *"Only the exceptions wait here"*) ok ;; *) fail "the Intake section has no one-line intro" ;; esac

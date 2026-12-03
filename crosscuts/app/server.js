@@ -48,12 +48,13 @@ app.use(
   })
 );
 // 0.2.0 (Todd, 2026-10-24): the Projects dashboard now sits under the Projects notes wall.
-app.get("/design.html", (req, res) => res.redirect(302, "/notes.html?dept=design"));
+// 0.2.32 (Todd, 2026-12-04): Projects message board hidden; both now go to /projects.html.
+app.get("/design.html", (req, res) => res.redirect(302, "/projects.html"));
 // 0.2.24: Intake moved to the foot of the Projects page. Old alerts and links keep working:
 // /intake.html?item=N lands on that card (the page gate above has already refused anyone without design.view).
 app.get("/intake.html", (req, res) => {
-  const item = /^\d{1,9}$/.test(String(req.query.item || "")) ? "&item=" + req.query.item : "";
-  res.redirect(302, "/notes.html?dept=design" + item + "#intake");
+  const item = /^\d{1,9}$/.test(String(req.query.item || "")) ? "?item=" + req.query.item : "";
+  res.redirect(302, "/projects.html" + item + "#intake");
 });
 app.use(express.static(path.join(__dirname, "public")));
 
@@ -101,6 +102,7 @@ const routers = [
   // 0.2.27: monthly stock order lines on the Orders page (docs/plans/stock-orders-contracts.md).
   require("./routes/stocklines"),
   require("./routes/boards"),
+  require("./routes/edges"), // 0.2.32: Edge stocktake, a copy of boards.
   require("./routes/paint"),
   // M12 (docs/plans/m12-contracts.md section 5).
   require("./routes/stone"),

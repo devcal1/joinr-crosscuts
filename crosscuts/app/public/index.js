@@ -104,10 +104,7 @@
         if (s.boardCount && s.boardCount.period) {
           lines.push(stockLine(periodHref("boards.html", s.boardCount.period), "Board count", s.boardCount.label + " not done", "Open board stocktake", true));
         }
-        var d = s.drawers;
-        if (d && (Number(d.toOrder) > 0 || Number(d.waiting) > 0)) {
-          lines.push(stockLine("/drawers.html", "Drawers", (Number(d.toOrder) || 0) + " to order · " + (Number(d.waiting) || 0) + " waiting for check", "Open drawer order", false));
-        }
+        // 0.2.32: the Drawers line went with the Drawer order page.
         // 0.2.27: one line per month with items still to order, linking to that month's stock order.
         (s.stockToOrder || []).forEach(function (m) {
           var n = Number(m.toOrder) || 0;

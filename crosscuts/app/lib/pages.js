@@ -45,10 +45,10 @@ const PAGE_ACCESS = {
   "/bas.html": "accounts.view",
   "/suppliers.html": "accounts.view",
   // M11 (docs/plans/m11-contracts.md section 10).
-  "/drawers.html": "stock.order",
   "/stock.html": ["stock.count", "stock.order"],
   "/boards.html": ["stock.count", "stock.order"],
-  "/paint.html": ["stock.order", "orders.receive"],
+  "/edges.html": ["stock.count", "stock.order"], // 0.2.32: Edge stocktake, as boards.
+  // 0.2.32 (Todd, 2026-12-04): Paint order page (/paint.html) removed.
   // M12 (docs/plans/m12-contracts.md section 8).
   "/stone.html": "design.view",
   "/stoneprint.html": ["jobs.view", "design.view"],
@@ -81,6 +81,9 @@ const PAGE_ACCESS = {
 // may open the page; the API checks the key for the department asked for.
 // 0.2.0: design.view too, as the Projects page (dept=design) also carries the Projects dashboard.
 PAGE_ACCESS["/notes.html"] = [...require("./notes").DEPT_KEYS, "design.view"];
+// 0.2.32 (Todd, 2026-12-04): Projects message board hidden; /projects.html holds the Projects
+// dashboard and Intake, with the old Projects home's access.
+PAGE_ACCESS["/projects.html"] = ["notes.design", "design.view"];
 
 // Any .html page not listed above.
 const DEFAULT_PAGE_ACCESS = "login";

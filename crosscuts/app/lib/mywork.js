@@ -28,8 +28,9 @@ function projectLines(db, req, out) {
     }
     if (["won", "projects", "ordering"].includes(shown) && !j.requested_install_date) noDate++;
   }
-  if (steps) out.push({ key: "steps", text: `${plural(steps, "project", "projects")} with steps to do`, count: steps, href: "/notes.html?dept=design" });
-  if (noDate) out.push({ key: "noRequested", text: `${plural(noDate, "project", "projects")} with no requested install date`, count: noDate, href: "/notes.html?dept=design" });
+  // 0.2.32 (Todd, 2026-12-04): Projects message board hidden; these link to /projects.html.
+  if (steps) out.push({ key: "steps", text: `${plural(steps, "project", "projects")} with steps to do`, count: steps, href: "/projects.html" });
+  if (noDate) out.push({ key: "noRequested", text: `${plural(noDate, "project", "projects")} with no requested install date`, count: noDate, href: "/projects.html" });
   // Installs to confirm: your own jobs; an admin sees every one.
   const admin = can(req, "users.admin");
   const awaiting = db
@@ -47,7 +48,7 @@ function projectLines(db, req, out) {
   const issues = db
     .prepare("SELECT COUNT(*) AS n FROM job_issues i JOIN jobs j ON j.id = i.job_id WHERE i.status = 'open' AND j.project_owner_id = ?")
     .get(me).n;
-  if (issues) out.push({ key: "myIssues", text: `${plural(issues, "open issue", "open issues")} on your projects`, count: issues, href: "/notes.html?dept=design" });
+  if (issues) out.push({ key: "myIssues", text: `${plural(issues, "open issue", "open issues")} on your projects`, count: issues, href: "/projects.html" });
 }
 
 function orderLines(db, out) {

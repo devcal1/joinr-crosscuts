@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="notes.css">
+<link rel="stylesheet" href="intake.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body class="nt-body">
+  <!-- 0.2.32 (Todd, 2026-12-04): Projects message board hidden. The Projects home: the Projects
+       dashboard (projectsdash.js) and Intake (intake.js), lifted from notes.html, no notes wall. -->
+  <div id="cc-shell"></div>
+
+  <main class="nt-page">
+    <div class="nt-head">
+      <h1>Projects</h1>
+    </div>
+
+    <section id="pjMine" class="pj-dash" aria-labelledby="pjMineH" hidden>
+      <div class="hs-sectionbar">
+        <h2 id="pjMineH">My projects</h2>
+        <button id="pjMineAll" class="hs-btn" type="button" aria-pressed="false" hidden>Show all owners</button>
+      </div>
+      <p id="pjMineStatus" class="pj-tile-stat" role="status"></p>
+      <div class="pj-mine-wrap">
+        <table class="hs-table pj-mine" hidden>
+          <thead><tr><th scope="col">Job</th><th scope="col" class="pj-mine-owner" hidden>Owner</th><th scope="col">Steps</th><th scope="col">Requested install</th><th scope="col">Revision</th><th scope="col">Ordering</th><th scope="col">Waiting on</th></tr></thead>
+          <tbody id="pjMineRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="intake" class="pj-dash" aria-labelledby="inH" hidden>
+      <div class="hs-sectionbar">
+        <h2 id="inH" data-cc-badge="intake">Intake</h2>
+        <button id="in-syncBtn" class="hs-btn" type="button" hidden>Sync now</button>
+      </div>
+      <p class="in-intro">Quotes won in Joinr become jobs by themselves. Only the exceptions wait here.</p>
+      <p id="in-syncLine" class="in-sync-line" role="status" aria-live="polite">Checking...</p>
+      <div id="in-tabs" class="in-tabs" role="group" aria-label="Show"></div>
+      <p id="in-message" class="in-message" role="status" aria-live="polite"></p>
+      <div id="in-list" class="in-list"></div>
+      <div id="in-empty" class="in-empty" hidden></div>
+    </section>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="/shell/shell.js"></script>
+  <script src="projectsdash.js"></script>
+  <script src="intake.js"></script>
+</body>
+</html>

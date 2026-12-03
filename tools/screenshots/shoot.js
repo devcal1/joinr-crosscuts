@@ -49,11 +49,6 @@ const PAGES = [
   ["bas", "/bas.html", 1440, true], ["bas-1100", "/bas.html", 1100, true], ["suppliers", "/suppliers.html", 1440, true], ["phone-bas", "/bas.html", 375, true], ["phone-suppliers", "/suppliers.html", 375, true],
   ["deliveries", "/deliveries.html", 1440, true], ["phone-deliveries", "/deliveries.html", 375, true], ["orders-1100", "/orders.html", 1100, true],
   // M11 Ordering pages (seed.js): [name, url, width, auth, role, section]; a section selector shoots just that part of a long page.
-  ["drawers-edge", "/drawers.html#edge", 1440, true, "ordering"], ["drawers-dtc", "/drawers.html#dtc", 1440, true, "ordering"],
-  ["drawers-placed", "/drawers.html#placed", 1440, true, "ordering"], ["drawers-placed-sheet", c => "/drawers.html?placed=" + c.placedEdge, 1440, true, "ordering"],
-  ["drawers-placed-sheet-dtc", c => "/drawers.html?placed=" + c.placedDtc, 1440, true, "ordering"],
-  ["drawers-names", "/drawers.html#names", 1440, true, "ordering"], ["drawers-settings", "/drawers.html#settings", 1440, true, "ordering"],
-  ["phone-drawers", "/drawers.html#edge", 375, true, "ordering"], ["phone-drawers-placed-sheet", c => "/drawers.html?placed=" + c.placedEdge, 375, true, "ordering"],
   ["stock-count-wsmgr", "/stock.html#count", 1440, true, "workshop_manager"], ["stock-count-ordering", "/stock.html#count", 1440, true, "ordering"],
   ["stock-order", c => "/stock.html?period=" + c.lastMonth + "#order", 1440, true, "ordering"], ["stock-list", "/stock.html#list", 1440, true, "ordering"],
   ["phone-stock-count", "/stock.html#count", 375, true, "workshop_manager"],
@@ -62,9 +57,6 @@ const PAGES = [
   ["boards-list", "/boards.html#list", 1440, true, "ordering"],
   ["phone-boards-count", c => "/boards.html?period=" + c.thisMonth + "#count", 375, true, "ordering"],
  
-  ["paint", "/paint.html", 1440, true, "ordering"], ["paint-order", c => "/paint.html?id=" + c.paintOrdered, 1440, true, "ordering"],
-  ["paint-draft", c => "/paint.html?id=" + c.paintDraft, 1440, true, "ordering"], ["paint-list", "/paint.html#list", 1440, true, "ordering"],
-  ["paint-order-wsmgr", c => "/paint.html?id=" + c.paintOrdered, 1440, true, "workshop_manager"], ["phone-paint-order", c => "/paint.html?id=" + c.paintOrdered, 375, true, "ordering"],
   ["deliveries-wsmgr", "/deliveries.html", 1440, true, "workshop_manager"], ["deliveries-ordering", "/deliveries.html", 1440, true, "ordering"],
   ["job-drawers-joinr", c => "/job.html?id=" + c.jobJoinr + "#orders", 1440, true, undefined, "#orders"], ["job-drawers-waiting", c => "/job.html?id=" + c.jobLee + "#orders", 1440, true, undefined, "#orders"],
   ["job-drawers-placed", c => "/job.html?id=" + c.jobSmith + "#orders", 1440, true, undefined, "#orders"], ["phone-job-drawers", c => "/job.html?id=" + c.jobJoinr + "#orders", 375, true, undefined, "#orders"],

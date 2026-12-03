@@ -33,22 +33,21 @@
       dept: "scheduling",
       items: [
         { label: "Board", href: "/schedule.html", key: "board.view" },
-        // 2026-10-18 (Todd): read-only without jobs.edit; it stays in Projects too.
-        { label: "Pipeline", href: "/pipeline.html", key: "jobs.view" },
+        // 0.2.32 (Todd, 2026-12-04): Pipeline is in Projects only.
         { label: "Workers", href: "/workers.html", key: "workers.edit" },
       ],
     },
     {
       id: "design",
-      // Clicking the department name opens its Notes page (Todd, 2026-10-23); not listed in the menu.
-      home: { href: "/notes.html?dept=design", key: ["notes.design", "design.view"] },
+      // 0.2.32 (Todd, 2026-12-04): Projects message board hidden. The name opens /projects.html (the
+      // Projects dashboard and Intake, no notes wall); /notes.html?dept=design still works by URL.
+      home: { href: "/projects.html", key: ["notes.design", "design.view"] },
       label: "Projects",
       dept: "design",
       items: [
         { label: "Jobs", href: "/jobs.html", key: "jobs.view" },
         { label: "Pipeline", href: "/pipeline.html", key: "jobs.view" },
-        // M12 (docs/plans/m12-contracts.md section 8).
-        { label: "Benchtops", href: "/stone.html", key: "design.view" },
+        // 0.2.32 (Todd, 2026-12-04): Benchtops moved from the menu to a Tools tile.
         // 2026-10-18 (Todd): the tools page holds the batten calculator (and later tools).
         { label: "Tools", href: "/tools.html", key: "design.view" },
       ],
@@ -58,17 +57,19 @@
       // needed); Deliveries for whoever receives them. M11 (docs/plans/m11-contracts.md section 10):
       // the drawer, stock and paint orders and the board stocktake.
       id: "ordering",
-      // Clicking the department name opens its Notes page (Todd, 2026-10-23); not listed in the menu.
-      home: { href: "/notes.html?dept=ordering", key: "notes.ordering" },
+      // 0.2.32 (Todd, 2026-12-04): Ordering message board hidden. No home, so the name just opens
+      // the menu (like Photos); /notes.html?dept=ordering still works by URL.
       label: "Ordering",
       dept: "ordering",
       items: [
         { label: "Orders", href: "/orders.html", key: "orders.view" },
         { label: "Deliveries", href: "/deliveries.html", key: "orders.receive" },
-        { label: "Drawer order", href: "/drawers.html", key: "stock.order" },
+        // 0.2.32 (Todd, 2026-12-04): Drawer order page removed.
         { label: "Stock order", href: "/stock.html", key: "stock.count" },
-        { label: "Paint order", href: "/paint.html", key: "stock.order" },
+        // 0.2.32 (Todd, 2026-12-04): Paint order page removed.
         { label: "Board stocktake", href: "/boards.html", key: "stock.count" },
+        // 0.2.32 (Todd, 2026-12-04): edge stocktake, a copy of Board stocktake.
+        { label: "Edge stocktake", href: "/edges.html", key: "stock.count" },
       ],
     },
     {
@@ -152,8 +153,10 @@
     "/battens.html": "/tools.html",
     "/index.html": "/",
     // 0.2.0: the benchtop designer and its print belong to Benchtops.
-    "/benchtop.html": "/stone.html",
-    "/benchtopprint.html": "/stone.html",
+    // 0.2.32 (Todd, 2026-12-04): Benchtops moved from the menu to a Tools tile, so they light up Tools.
+    "/stone.html": "/tools.html",
+    "/benchtop.html": "/tools.html",
+    "/benchtopprint.html": "/tools.html",
     // 0.2.1: a job's project page and its printed order list belong to the Pipeline.
     "/project.html": "/pipeline.html",
     "/projectorder.html": "/pipeline.html",
@@ -864,7 +867,8 @@
     return [window.ccLandingUrl, location.pathname + location.search].some(function (u) {
       if (!u) return false;
       var p = linkParts(u);
-      return p.path === "/notes.html" && p.params.get("dept") === "design";
+      // 0.2.32: the Projects home is /projects.html.
+      return p.path === "/projects.html";
     });
   }
   function isHere(link, keys) {
@@ -902,8 +906,10 @@
     var lp = linkParts(row.link);
     var p = PAGE_ALIASES[lp.path] || lp.path;
     var dept = lp.params.get("dept");
-    if (lp.path === "/intake.html") { p = "/notes.html"; dept = "design"; }
+    // 0.2.32: Intake lives on /projects.html; a home with no ?dept= matches on its path alone.
+    if (lp.path === "/intake.html") { p = "/projects.html"; dept = null; }
     var hits = badges.menu.filter(function (t) {
+      if (t.home && !t.dept) return p === t.path;
       return t.home ? p === "/notes.html" && dept === t.dept : p === t.path;
     });
     if (!hits.length) return null;
@@ -1032,7 +1038,7 @@
     var deptDiscs = (badges.deptDiscs[d.id] = []);
     var bd = discEl(); btn.appendChild(bd); deptDiscs.push(bd);
     var hd = discEl(); head.appendChild(hd); deptDiscs.push(hd);
-    if (home) badges.menu.push({ deptId: d.id, home: true, dept: new URLSearchParams(home.slice(home.indexOf("?"))).get("dept"), discs: [] });
+    if (home) badges.menu.push({ deptId: d.id, home: true, path: home.split("?")[0], dept: home.indexOf("?") < 0 ? null : new URLSearchParams(home.slice(home.indexOf("?"))).get("dept"), discs: [] });
     var list = h("ul", { class: "cc-dept-list" });
     allowed.forEach(function (it) {
       var link = h("a", { class: "cc-dept-link", href: it.href, "aria-current": isCurrent(it.href) ? "page" : false, text: it.label });

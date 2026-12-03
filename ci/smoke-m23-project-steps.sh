@@ -193,8 +193,8 @@ req GET "/api/my-projects?all=1" "$ADMIN"
 expect_jq ".all == true and ([.jobs[] | select(.id == $M23_J and .owner.id == $M23_DPM_ID)] | length) == 1" "show all owners"
 req GET /api/my-projects "$ACCT"
 expect_status 403 "accounts (no design.view) has no My projects"
-req GET "/notes.html?dept=design" "$DPM"
-case $BODY in *'id="pjMine"'*) ok ;; *) fail "the Projects notes page has no My projects" ;; esac
+req GET "/projects.html" "$DPM"
+case $BODY in *'id="pjMine"'*) ok ;; *) fail "the Projects page has no My projects" ;; esac
 
 echo "--- tidy up ---"
 req DELETE "/api/recurring/$M23_RT" "$ADMIN"

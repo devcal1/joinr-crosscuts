@@ -100,6 +100,11 @@ req GET /api/boards "$WSMGR"
 expect_status 200 "wsmgr GET /api/boards"
 req GET /api/boards "$ACCT"
 expect_status 403 "acct GET /api/boards"
+# 0.2.32: the Edge stocktake, a copy of boards with its own data.
+req GET /api/edges "$WSMGR"
+expect_status 200 "wsmgr GET /api/edges"
+req GET /api/edges "$ACCT"
+expect_status 403 "acct GET /api/edges"
 
 echo "--- the stock list ---"
 req POST /api/stock/items "$ORDR" \

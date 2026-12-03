@@ -1342,9 +1342,7 @@
     }
     if (j.unmapped.length) {
       if (can("stock.order")) {
-        box.append(el("p", {}, document.createTextNode("Add the missing names on the "),
-          el("a", { href: "/drawers.html#names", text: "Drawer order page" }),
-          document.createTextNode(", then Fill from Joinr (a brand with no grid yet) or Refill from Joinr (a grid already here).")));
+        box.append(el("p", { text: "Add the missing names to the drawer name list, then Fill from Joinr (a brand with no grid yet) or Refill from Joinr (a grid already here)." }));
       } else {
         box.append(el("p", { text: "Ordering adds missing names to the drawer name list; then Fill from Joinr (a brand with no grid yet) or Refill from Joinr (a grid already here) picks them up." }));
       }
@@ -1590,8 +1588,8 @@
       fields.push(el("label", { class: "dw-check", for: "dw-gc-" + uid }, checkBox, el("span", { text: "Checked against the signed-off design" })));
     }
     const hint = can("jobs.edit")
-      ? "Only checked grids go on the Drawer order. Changing the counts clears the check unless Checked is ticked."
-      : "Projects checks the grid before it goes on the Drawer order. Changing the counts clears the check.";
+      ? "Only checked grids go on the drawer order. Changing the counts clears the check unless Checked is ticked."
+      : "Projects checks the grid before it goes on the drawer order. Changing the counts clears the check.";
 
     return drawerDialog({
       title: editing ? `Edit ${drawerBrandLabel(brandId)} drawers` : "Add drawers",
@@ -1674,7 +1672,7 @@
         }
         if (r && r.job) applyJobState(r.job);
         const made = r && (Array.isArray(r.created) ? r.created : Array.isArray(r.lines) ? r.lines : Array.isArray(r.orders) ? r.orders : null);
-        setLine(status, `Filled from Joinr${made ? ": " + (made.length === 1 ? "1 drawer grid" : made.length + " drawer grids") : ""}. Projects checks each before it goes on the Drawer order.`, "ok");
+        setLine(status, `Filled from Joinr${made ? ": " + (made.length === 1 ? "1 drawer grid" : made.length + " drawer grids") : ""}. Projects checks each before it goes on the drawer order.`, "ok");
         await Promise.all([loadDrawers(), loadOrders()]);
         const first = made && made[0] && made[0].id;
         focusDrawerAfter(first || 0, []);
@@ -1706,9 +1704,9 @@
       const o = (r && r.order) || line;
       const name = o && o.drawers ? drawerLineName(o) : "Drawers";
       const said = {
-        add: `Added: ${name}. Projects checks it before it goes on the Drawer order.`,
+        add: `Added: ${name}. Projects checks it before it goes on the drawer order.`,
         edit: `Saved: ${name}.`,
-        check: `Checked: ${name}. It goes on the Drawer order.`,
+        check: `Checked: ${name}. It goes on the drawer order.`,
         uncheck: `Unchecked: ${name}. It waits for the check again.`,
         refill: `Refilled from Joinr: ${name}. Check it again.`,
       }[act];

@@ -149,12 +149,7 @@ m11dw_me "$DPM"; M11_DW_DPM_ID=$M11_DW_ID
 m11dw_me "$WSMGR"; M11_DW_WSMGR_ID=$M11_DW_ID
 
 echo "--- access ---"
-req GET /drawers.html "$ORDR"
-expect_status 200 "ordr GET /drawers.html"
-req GET /drawers.html "$WSMGR"
-expect_status 403 "wsmgr GET /drawers.html"
-req GET /drawers.html "$DPM"
-expect_status 403 "dpm GET /drawers.html"
+# 0.2.32 (Todd, 2026-12-04): the Drawer order page (/drawers.html) was removed; the API stays.
 req GET "/api/drawers?brand=edge" "$ORDR"
 expect_status 200 "ordr GET /api/drawers?brand=edge"
 req GET "/api/drawers?brand=edge" "$WSMGR"
@@ -236,7 +231,7 @@ expect_status 400 "no counts"
 expect_jq '.error == "Add at least one drawer, or cancel the line"' "and says what to do"
 req PATCH "/api/orders/$M11_DW_LA" "$ORDR" '{"status":"ordered"}'
 expect_status 409 "a plain Mark ordered on a drawer line"
-expect_jq '.error == "Drawer lines are ordered from the Drawer order page"' "and says where"
+expect_jq '.error == "Drawer lines are ordered with the drawer order, not line by line"' "and says where"
 req PATCH "/api/orders/$M11_DW_LA" "$ORDR" '{"supplier":"M11 Other Supplier"}'
 expect_status 409 "a plain supplier change on a drawer line"
 expect_jq '.error == "The drawer grid sets this line; change the grid"' "and says why"
@@ -320,7 +315,7 @@ expect_status 200 "ordr lists the placed EDGE orders"
 expect_jq ".placed[0].id == $M11_DW_P1 and .placed[0].undoable == true and (.placed[0] | has(\"grid\") | not)" "newest first, without the grid"
 req PATCH "/api/orders/$M11_DW_LA" "$ORDR" '{"status":"to_order"}'
 expect_status 409 "Undo ordered on a drawer line that is on a placed order (section 15.17)"
-expect_jq '.error == "These drawers are on a placed drawer order. Use Undo order on the Drawer order page."' "and points to the Drawer order page"
+expect_jq '.error == "These drawers are on a placed drawer order. Undo that drawer order first."' "and says to undo the drawer order"
 req PATCH "/api/orders/$M11_DW_LA" "$ADMIN" '{"status":"to_order"}'
 expect_status 409 "admin gets the same"
 m11dw_order "$M11_DW_LA" "$M11_DW_JA"
@@ -487,8 +482,8 @@ M11_DW_L1=$(jqr '.lines[0].id')
 m11dw_notifs "$ORDR" drawers.unmapped "Drawer names to add: $M11_DW_Q1_SITE"
 expect_eq "$M11_DW_N" "1" "ordr is told about the unmapped name"
 req GET "/api/notifications?limit=100" "$ORDR"
-expect_jq "[.rows[] | select(.kind == \"drawers.unmapped\" and .title == \"Drawer names to add: $M11_DW_Q1_SITE\")][0] | .body == \"$M11_DW_UNKNOWN\" and .link == \"/drawers.html#names\"" \
-  "the notice names it and links to the name list"
+expect_jq "[.rows[] | select(.kind == \"drawers.unmapped\" and .title == \"Drawer names to add: $M11_DW_Q1_SITE\")][0] | .body == \"$M11_DW_UNKNOWN\" and .link == \"/job.html?id=$M11_DW_J1#orders\"" \
+  "the notice names it and links to the job's drawers"
 m11dw_notifs "$DPM" drawers.check "Drawers to check: $M11_DW_Q1_SITE"
 expect_eq "$M11_DW_N" "1" "dpm is asked to check the drawers"
 m11dw_notifs "$ADMIN" drawers.check "Drawers to check: $M11_DW_Q1_SITE"

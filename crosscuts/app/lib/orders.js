@@ -476,12 +476,12 @@ function updateLine(db, orderId, patch, req, opts = {}) {
     if (link.kind === "paint") throw conflict(`This line is part of paint order ${link.paintOrderId}; change it there`);
     if (link.kind === "drawers") {
       if (has("status") && line.status === "to_order" && patch.status === "ordered") {
-        throw conflict("Drawer lines are ordered from the Drawer order page");
+        throw conflict("Drawer lines are ordered with the drawer order, not line by line");
       }
       // Contracts section 15.17: a line on a placed drawer order goes back only through Undo order
       // on the Drawer order page (lib/drawers.js, which calls with opts.via).
       if (has("status") && line.status === "ordered" && patch.status === "to_order" && link.drawerOrderId != null) {
-        throw conflict("These drawers are on a placed drawer order. Use Undo order on the Drawer order page.");
+        throw conflict("These drawers are on a placed drawer order. Undo that drawer order first.");
       }
       if (("supplier" in text && text.supplier !== line.supplier) || ("description" in text && text.description !== line.description)) {
         throw conflict("The drawer grid sets this line; change the grid");
@@ -721,7 +721,7 @@ function deleteRefusal(db, line) {
   if (line.status !== "to_order") return "This item is already ordered or received. Undo ordered first.";
   const link = links.linkOf(db, line.id);
   if (link && link.kind === "paint") return `This line is part of paint order ${link.paintOrderId}; change it there`;
-  if (link && link.kind === "drawers") return "This line is part of a Drawer order; change it on the Drawer order page";
+  if (link && link.kind === "drawers") return "This line is part of a drawer order; change it through the drawer order";
   if (hasLiveReservation(db, line.id)) return RESERVED_MSG;
   return null;
 }

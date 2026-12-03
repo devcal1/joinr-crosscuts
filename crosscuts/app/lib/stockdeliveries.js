@@ -105,7 +105,7 @@ function rows(db, since, today) {
     )
     .all(since);
   for (const p of paints) {
-    out.push(entry("paint", { ...p, label: `Paint order ${p.id}`, link: `/paint.html?id=${p.id}` }, today));
+    out.push(entry("paint", { ...p, label: `Paint order ${p.id}`, link: null }, today));
   }
   const drawers = db
     .prepare(
@@ -120,7 +120,7 @@ function rows(db, since, today) {
   for (const d of drawers) {
     if (!hasStock(d.grid_json)) continue;
     const label = `Drawer stock (${brandLabel(d.brand)})`;
-    out.push(entry("drawer_stock", { ...d, label, link: `/drawers.html?placed=${d.id}` }, today));
+    out.push(entry("drawer_stock", { ...d, label, link: null /* 0.2.32: Drawer order page removed */ }, today));
   }
   return out;
 }

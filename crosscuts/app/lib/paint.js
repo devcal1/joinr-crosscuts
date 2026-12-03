@@ -654,7 +654,7 @@ function received(db, req, id, body, today = sydneyToday()) {
           kind: "paint.delivery_note",
           title: `Delivery note: Paint order ${id}`,
           body: `${row.supplier}: ${orders.cutNote(deliveryNote)}`,
-          link: `/paint.html?id=${id}`,
+          link: "/deliveries.html", // 0.2.32: the Paint order page is removed
           entityType: "paint_order",
           entityId: id,
         },
