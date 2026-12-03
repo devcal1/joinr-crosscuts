@@ -72,5 +72,5 @@ a.hs-btn:hover { text-decoration: none; }
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */
 @media screen {
-  :root[data-theme="light"] .or-filter .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .or-filter .hs-input { color-scheme: light; }
 }

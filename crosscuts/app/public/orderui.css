@@ -52,5 +52,5 @@
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */
 @media screen {
-  :root[data-theme="light"] .ou-date { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .ou-date { color-scheme: light; }
 }

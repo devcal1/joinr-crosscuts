@@ -187,6 +187,6 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .em-list .hs-input,
-  :root[data-theme="light"] .em-field .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .em-list .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .em-field .hs-input { color-scheme: light; }
 }

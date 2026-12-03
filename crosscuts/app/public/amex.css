@@ -131,6 +131,6 @@ body {
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .ax-orange,
-  :root[data-theme="light"] .ax-total .ax-c-bal { color: var(--orange-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .ax-orange,
+  :root:is([data-theme="light"], [data-theme="teal"]) .ax-total .ax-c-bal { color: var(--orange-tint); }
 }

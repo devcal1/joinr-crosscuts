@@ -17,8 +17,19 @@ expect_jq '.theme == "light"' "theme: PUT echoes light"
 req GET /api/auth/me "$ADMIN"
 expect_jq '.user.theme == "light"' "theme: /me returns light"
 
-req PUT /api/auth/me/theme "$ADMIN" '{"theme":"blue"}'
-expect_status 400 "theme: PUT blue is refused"
+req PUT /api/auth/me/theme "$ADMIN" '{"theme":"teal"}'
+expect_status 200 "theme: PUT teal"
+expect_jq '.theme == "teal"' "theme: PUT echoes teal"
+req GET /api/auth/me "$ADMIN"
+expect_jq '.user.theme == "teal"' "theme: /me returns teal"
+
+req PUT /api/auth/me/theme "$ADMIN" '{"theme":"light"}'
+expect_status 200 "theme: PUT light after teal"
+req GET /api/auth/me "$ADMIN"
+expect_jq '.user.theme == "light"' "theme: /me returns light (variant cleared)"
+
+req PUT /api/auth/me/theme "$ADMIN" '{"theme":"purple"}'
+expect_status 400 "theme: PUT purple is refused"
 req PUT /api/auth/me/theme "$ADMIN" '{}'
 expect_status 400 "theme: PUT with no theme is refused"
 req GET /api/auth/me "$ADMIN"

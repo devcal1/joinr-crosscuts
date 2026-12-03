@@ -244,5 +244,5 @@ a:hover { text-decoration: underline; }
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .bd-select { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .bd-select { color-scheme: light; }
 }

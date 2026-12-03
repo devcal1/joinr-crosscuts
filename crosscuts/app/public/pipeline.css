@@ -350,5 +350,5 @@ a.pl-joinr:hover { background: var(--raised); color: var(--white); text-decorati
 /* Light mode (0.2.30): a worker-coloured card takes the pale light chip pair (hueChip), so its text
    flips with the page like any other card. */
 @media screen {
-  :root[data-theme="light"] .pl-joinr-warn { color: var(--orange-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .pl-joinr-warn { color: var(--orange-tint); }
 }

@@ -158,8 +158,8 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .jc-find .hs-input,
-  :root[data-theme="light"] .or-filter .hs-input[type="date"] { color-scheme: light; }
-  :root[data-theme="light"] .jc-counts .jc-att b { color: var(--orange-tint); }
-  :root[data-theme="light"] .jc-x:hover { color: var(--stop-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .jc-find .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .or-filter .hs-input[type="date"] { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .jc-counts .jc-att b { color: var(--orange-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .jc-x:hover { color: var(--stop-tint); }
 }

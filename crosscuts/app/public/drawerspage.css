@@ -432,6 +432,6 @@ td.dw-ignored { color: var(--label); }
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .dw-qty,
-  :root[data-theme="light"] .dw-date { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .dw-qty,
+  :root:is([data-theme="light"], [data-theme="teal"]) .dw-date { color-scheme: light; }
 }

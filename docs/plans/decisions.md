@@ -30,4 +30,5 @@ The rules themselves live in CLAUDE.md "Look and feel" (style) and `docs/plans/b
 
 - Board layout (non-negotiable 7), all approved by Todd: house-style re-theme 2026-10-10; menu bar 2026-10-13; M5 marks 2026-10-11; M26 "Installed" label 2026-10-26 (PM confirmation of completion); TV mode 2026-11-11; Weekend column 2026-11-11; Weekend leave 2026-11-13.
 - Style exceptions, all approved by Todd: worker colours and board icons 2026-10-10; planner layer markers 2026-10-11; menu department rules 2026-10-12 (orange for Ordering added by Todd the same day); Notes paper 2026-10-16, five-week layout and the optional day tag 2026-11-11 (it was a column per weekday); Notes reacts thumbs-up 2026-10-16, thumbs down, laughing and sad 2026-11-11; loading cursor 2026-10-18; Benchtop designer shape diagrams 2026-10-24; red new badges 2026-11-20.
+- Teal mode (Todd, 2026-12-04): a third look beside Dark and Light, palette A, lavender ground with teal still the working accent; behaves like Light (board chips, JPG, print, TV login). Plan: `docs/plans/theme-teal-plan.md`.
 - Browser clock and calendar glyphs on time and date inputs are allowed (not icons): Todd, 2026-10-16.

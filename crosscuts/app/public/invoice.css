@@ -236,9 +236,9 @@ body {
 
 /* Light mode: --muted turns a paler grey, too faint on the white sheet; use the darker label grey. */
 @media screen {
-  :root[data-theme="light"] .inv-k,
-  :root[data-theme="light"] .inv-label,
-  :root[data-theme="light"] .inv-lines th { color: var(--label); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .inv-k,
+  :root:is([data-theme="light"], [data-theme="teal"]) .inv-label,
+  :root:is([data-theme="light"], [data-theme="teal"]) .inv-lines th { color: var(--label); }
 }
 
 @media (max-width: 600px) {

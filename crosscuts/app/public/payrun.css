@@ -355,13 +355,13 @@ td.pr-col-hint { font-size: 12px; line-height: 1.3; padding-left: 8px; padding-r
 
 /* Light mode (0.2.30): orange small text takes the darker tint on the light ground. */
 @media screen {
-  :root[data-theme="light"] .pr-grid td.pr-off,
-  :root[data-theme="light"] .pr-grid tfoot td.pr-tot-strong.pr-off { color: var(--orange-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .pr-grid td.pr-off,
+  :root:is([data-theme="light"], [data-theme="teal"]) .pr-grid tfoot td.pr-tot-strong.pr-off { color: var(--orange-tint); }
 }
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */
 @media screen {
-  :root[data-theme="light"] .pr-notes-in,
-  :root[data-theme="light"] .pr-select,
-  :root[data-theme="light"] .pr-dn-edit textarea { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .pr-notes-in,
+  :root:is([data-theme="light"], [data-theme="teal"]) .pr-select,
+  :root:is([data-theme="light"], [data-theme="teal"]) .pr-dn-edit textarea { color-scheme: light; }
 }

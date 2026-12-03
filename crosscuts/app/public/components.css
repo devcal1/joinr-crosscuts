@@ -252,5 +252,5 @@
 
 /* Light mode (0.2.30): the CABINETS wordmark in teal-tint, so it reads on the light bar. Screen only. */
 @media screen {
-  :root[data-theme="light"] .hs-lockup b { color: var(--teal-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .hs-lockup b { color: var(--teal-tint); }
 }
