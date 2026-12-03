@@ -317,12 +317,9 @@
 
   // ---------------------------------------------------------------- actions ---
 
-  // The paint order page a paint line belongs to, when the user may open that page
-  // (lib/pages.js: stock.order or orders.receive).
-  function paintHref(line) {
-    if (!line || line.kind !== "paint" || line.paintOrderId == null) return null;
-    if (!can("stock.order") && !can("orders.receive")) return null;
-    return "/paint.html?id=" + encodeURIComponent(line.paintOrderId);
+  // 0.2.32 (Todd, 2026-12-04): the Paint order page is removed, so a paint line links nowhere.
+  function paintHref() {
+    return null;
   }
 
   function actions(line) {

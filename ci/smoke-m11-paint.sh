@@ -51,12 +51,7 @@ m11_p_me "$WSMGR"
 M11_P_WSMGR_ID=$M11_P_ID
 
 echo "--- access ---"
-req GET /paint.html "$ACCT"
-expect_status 403 "acct GET /paint.html"
-req GET /paint.html "$ORDR"
-expect_status 200 "ordr GET /paint.html"
-req GET /paint.html "$WSMGR"
-expect_status 200 "wsmgr GET /paint.html"
+# 0.2.32 (Todd, 2026-12-04): the /paint.html page is removed; its API stays and is checked below.
 req GET /api/paint/items "$ORDR"
 expect_status 200 "ordr GET /api/paint/items"
 req GET /api/paint/items "$WSMGR"
@@ -247,10 +242,10 @@ expect_jq ".status == \"received\" and .receivedDate == \"$M11_P_TODAY\" and .re
   "received today by wsmgr, with the note"
 req GET "/api/notifications?limit=100" "$ORDR"
 expect_status 200 "ordr GET /api/notifications"
-expect_jq "[.rows[] | select(.kind == \"paint.delivery_note\" and .link == \"/paint.html?id=$M11_P_PO\") | [.title, .body]] == [[\"Delivery note: Paint order $M11_P_PO\", \"$M11_P_SUPPLIER: $M11_P_NOTE\"]]" \
+expect_jq "[.rows[] | select(.kind == \"paint.delivery_note\" and .link == \"/deliveries.html\") | [.title, .body]] == [[\"Delivery note: Paint order $M11_P_PO\", \"$M11_P_SUPPLIER: $M11_P_NOTE\"]]" \
   "ordr is told about the paint order's delivery note (section 15.20)"
 req GET "/api/notifications?limit=100" "$WSMGR"
-expect_jq "[.rows[] | select(.kind == \"paint.delivery_note\" and .link == \"/paint.html?id=$M11_P_PO\")] | length == 0" "the actor (wsmgr) is not told"
+expect_jq "[.rows[] | select(.kind == \"paint.delivery_note\" and .link == \"/deliveries.html\")] | length == 0" "the actor (wsmgr) is not told"
 m11_p_lines "$M11_P_JB"
 expect_jq ".[0].status == \"received\" and .[0].receivedDate == \"$M11_P_TODAY\" and .[0].receivedBy.id == $M11_P_WSMGR_ID" \
   "job B's line is received by wsmgr"

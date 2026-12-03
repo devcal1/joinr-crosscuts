@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge stocktake - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="edges.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <main class="bd-page">
+    <div class="bd-head">
+      <h1 id="bdTitle" tabindex="-1">Edge stocktake <span id="bdMonthLabel" class="bd-month"></span></h1>
+      <div class="bd-picker" role="group" aria-label="Month">
+        <button id="bdPrev" class="hs-btn" type="button">Previous month</button>
+        <label class="bd-sr" for="bdMonth">Month</label>
+        <select id="bdMonth" class="hs-input bd-select"></select>
+        <button id="bdNext" class="hs-btn" type="button">Next month</button>
+      </div>
+    </div>
+    <p class="bd-intro">The Workshop Manager counts the rolls of each edge tape once a month, in whole rolls, and finishes the count. The count is done once it is finished. Ordering keeps the edge tape list and its prices on the List tab, and can reopen a finished count if a quantity needs to change.</p>
+
+    <div id="bdState" class="bd-state" hidden>
+      <span id="bdBadge" class="hs-badge"></span>
+      <span id="bdStateText" class="bd-state-text"></span>
+    </div>
+    <p id="bdStatus" class="bd-status" role="status" aria-live="polite">Loading...</p>
+
+    <div id="bdTabs" class="bd-tabs" aria-label="Edge stocktake views" hidden>
+      <button id="bdTabCount" class="bd-tab" type="button" data-tab="count">Count</button>
+      <button id="bdTabList" class="bd-tab" type="button" data-tab="list">List</button>
+    </div>
+
+    <section id="bdPanelCount" class="bd-panel" aria-label="Count" hidden>
+      <div class="bd-tools">
+        <span id="bdProgress" class="bd-progress"></span>
+        <button id="bdFinish" class="hs-btn hs-btn-primary" type="button" hidden>Finish count</button>
+        <button id="bdReopenCount" class="hs-btn" type="button" hidden>Reopen count</button>
+        <button id="bdPrintBlank" class="hs-btn" type="button">Print blank count sheet</button>
+      </div>
+      <p id="bdCountNote" class="bd-note" hidden></p>
+      <div id="bdCountBody"></div>
+    </section>
+
+    <section id="bdPanelList" class="bd-panel" aria-label="Edge tape list" hidden>
+      <div class="bd-tools">
+        <span class="bd-progress">The edge tape counted each month, in the order of the count sheet. Prices are per roll, ex GST. New edge tape appears on the month still being counted.</span>
+        <button id="bdAdd" class="hs-btn hs-btn-primary" type="button">Add edge tape</button>
+      </div>
+      <div id="bdListBody"></div>
+    </section>
+
+    <!-- The printed count sheet (hidden on screen, built before printing) -->
+    <section id="bdPrint" class="bd-print" aria-hidden="true"></section>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="/periods.js"></script>
+  <script src="/shell/shell.js"></script>
+  <script src="edges.js"></script>
+</body>
+</html>

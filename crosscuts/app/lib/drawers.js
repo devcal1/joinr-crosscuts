@@ -312,7 +312,7 @@ function fillFromJoinr(db, jobId, payloadDrawers, req, { quoteNumber, noUnmapped
           kind: "drawers.unmapped",
           title: `Drawer names to add: ${job.name}`,
           body: body.length > UNMAPPED_BODY_CUT ? `${body.slice(0, UNMAPPED_BODY_CUT - 1)}…` : body,
-          link: "/drawers.html#names",
+          link: `/job.html?id=${jobId}#orders`, // 0.2.32: was /drawers.html#names (page removed)
           entityType: "job",
           entityId: jobId,
         },
@@ -857,7 +857,7 @@ function stockReceived(db, req, id, body) {
           kind: "drawers.delivery_note",
           title: `Delivery note: Drawer stock (${brandRow ? brandRow.label : String(row.brand).toUpperCase()})`,
           body: `${row.supplier}: ${orders.cutNote(after.stock_delivery_note)}`,
-          link: `/drawers.html?placed=${id}`,
+          link: null, // 0.2.32: the Drawer order page was removed
           entityType: "drawer_order",
           entityId: id,
         },

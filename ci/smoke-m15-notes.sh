@@ -84,15 +84,19 @@ M15N_SCHED_ID=$(jqr '.user.id')
 
 echo "--- the menu and the pages ---"
 M15N_SHELL=$(curl -s "$BASE/shell/shell.js")
-for M15N_PAIR in scheduling:notes.scheduling ordering:notes.ordering accounts:notes.accounts admin:notes.admin; do
+for M15N_PAIR in scheduling:notes.scheduling accounts:notes.accounts admin:notes.admin; do
   M15N_D=${M15N_PAIR%%:*}
   M15N_K=${M15N_PAIR#*:}
   grep -qF "home: { href: \"/notes.html?dept=$M15N_D\", key: \"$M15N_K\" }" <<<"$M15N_SHELL" \
     || fail "the $M15N_D department name doesn't open Notes with key $M15N_K"
   ok
 done
+# 0.2.32 (Todd, 2026-12-04): Ordering message board hidden; its name has no Notes home.
+grep -qF 'home: { href: "/notes.html?dept=ordering"' <<<"$M15N_SHELL" && fail "the Ordering department name still opens Notes"
+ok
 # 0.2.0: the Projects page is the notes wall plus the Projects dashboard, so design.view opens it too.
-grep -qF 'home: { href: "/notes.html?dept=design", key: ["notes.design", "design.view"] }' <<<"$M15N_SHELL"   || fail "the Projects department name doesn't open Notes with notes.design or design.view"
+# 0.2.32 (Todd, 2026-12-04): Projects message board hidden; the department name opens /projects.html.
+grep -qF 'home: { href: "/projects.html", key: ["notes.design", "design.view"] }' <<<"$M15N_SHELL"   || fail "the Projects department name doesn't open /projects.html with notes.design or design.view"
 ok
 req GET "/notes.html?dept=accounts"
 expect_status 302 "logged out GET /notes.html"

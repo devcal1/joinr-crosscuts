@@ -4,7 +4,8 @@
 // section, intake.js.)
 (function () {
   "use strict";
-  if (new URLSearchParams(location.search).get("dept") !== "design") return;
+  // 0.2.32 (Todd, 2026-12-04): Projects message board hidden; the dashboard is on /projects.html only.
+  if (location.pathname !== "/projects.html") return;
   if (!window.cc || !window.cc.ready) return;
 
   function get(url) {
