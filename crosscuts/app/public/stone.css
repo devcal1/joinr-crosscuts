@@ -236,5 +236,5 @@ a.hs-btn:hover { text-decoration: none; }
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */
 @media screen {
-  :root[data-theme="light"] .so-date { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .so-date { color-scheme: light; }
 }

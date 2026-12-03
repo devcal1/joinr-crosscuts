@@ -61,7 +61,7 @@
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .irm-dialog .hs-input,
-  :root[data-theme="light"] .irm-addrow .irm-date,
-  :root[data-theme="light"] .ac-fubox .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .irm-dialog .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .irm-addrow .irm-date,
+  :root:is([data-theme="light"], [data-theme="teal"]) .ac-fubox .hs-input { color-scheme: light; }
 }

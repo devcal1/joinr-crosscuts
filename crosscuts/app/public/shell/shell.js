@@ -446,12 +446,12 @@
       h("div", { class: "cc-menu-head" }, [h("strong", { text: displayName }), "Signed in"]),
       h("hr", { class: "cc-menu-sep" }),
       menuItem("Change password", function () { openPasswordDialog(); }), // not the click event as its note
-      themeItem(),
+    ].concat(themeItems(), [
       menuItem("Set PIN", openPinDialog),
       menuItem("Lock", doLock),
       h("hr", { class: "cc-menu-sep" }),
       menuItem("Sign out", doSignOut),
-    ]);
+    ]));
     var btn = h(
       "button",
       {
@@ -502,33 +502,42 @@
     });
     return { btn: btn, menu: menu };
   }
-  // Light / dark mode (docs/plans/theme-plan.md): switches at once, no reload, then saves to the login.
-  // A failed save puts the page back. Text label only.
-  function themeItem() {
-    var item;
-    function label() { return window.ccTheme && window.ccTheme.get() === "light" ? "Dark mode" : "Light mode"; }
-    item = menuItem(label(), function () {
-      if (!window.ccTheme) return;
-      var before = window.ccTheme.get();
-      var next = before === "light" ? "dark" : "light";
-      window.ccTheme.set(next);
-      item.textContent = label();
-      var revert = function (msg) {
-        window.ccTheme.set(before);
-        item.textContent = label();
-        window.alert(msg);
-      };
-      fetch("/api/auth/me/theme", {
-        method: "PUT",
-        credentials: "same-origin",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ theme: next }),
-      }).then(function (res) {
-        if (!res.ok) revert("Couldn't save your light / dark choice. Try again.");
-      }).catch(function () { revert("Couldn't reach the server."); });
+  // Dark / Light / Teal mode (docs/plans/theme-plan.md, theme-teal-plan.md): three text items, the current
+  // one marked "(on)". A click switches at once, no reload, then saves to the login. A failed save puts
+  // the page back. Text label only.
+  var THEMES = [["dark", "Dark mode"], ["light", "Light mode"], ["teal", "Teal mode"]];
+  function themeItems() {
+    var items = [];
+    function relabel() {
+      var cur = window.ccTheme ? window.ccTheme.get() : "dark";
+      items.forEach(function (it) { it.el.textContent = it.label + (it.value === cur ? " (on)" : ""); });
+    }
+    THEMES.forEach(function (t) {
+      var el = menuItem(t[1], function () {
+        if (!window.ccTheme) return;
+        var before = window.ccTheme.get();
+        if (before === t[0]) return;
+        window.ccTheme.set(t[0]);
+        relabel();
+        var revert = function (msg) {
+          window.ccTheme.set(before);
+          relabel();
+          window.alert(msg);
+        };
+        fetch("/api/auth/me/theme", {
+          method: "PUT",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({ theme: t[0] }),
+        }).then(function (res) {
+          if (!res.ok) revert("Couldn't save your colour choice. Try again.");
+        }).catch(function () { revert("Couldn't reach the server."); });
+      });
+      el.id = "cc-theme-item-" + t[0];
+      items.push({ el: el, value: t[0], label: t[1] });
     });
-    item.id = "cc-theme-item";
-    return item;
+    relabel();
+    return items.map(function (it) { return it.el; });
   }
 
   function menuItem(label, onClick) {

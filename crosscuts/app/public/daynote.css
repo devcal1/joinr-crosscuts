@@ -15,5 +15,5 @@
 
 /* Light mode (0.2.30): the native date and time controls follow the theme. Screen only. */
 @media screen {
-  :root[data-theme="light"] .dn-dialog .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .dn-dialog .hs-input { color-scheme: light; }
 }

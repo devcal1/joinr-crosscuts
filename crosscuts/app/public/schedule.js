@@ -1337,7 +1337,7 @@
   new MutationObserver(repaintChips).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   // Print never changes: a light-mode user's print gets today's dark chip pair (hueChip reads ccPrinting).
   window.addEventListener("beforeprint", () => {
-    if (document.documentElement.dataset.theme !== "light") return;
+    if (document.documentElement.dataset.theme !== "light" && document.documentElement.dataset.theme !== "teal") return;
     window.ccPrinting = true;
     repaintChips();
   });

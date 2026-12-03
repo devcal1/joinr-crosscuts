@@ -75,5 +75,5 @@ tr.detail td { background: var(--ink); padding: 12px 16px 16px; }
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .hs-input { color-scheme: light; }
 }

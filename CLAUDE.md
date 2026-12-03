@@ -10,7 +10,7 @@ Read this before changing anything in this repo. The binding interface details a
 
 Crosscuts (called Joinr Crosscuts in Umbrel) is the successor to the TH Cabinets Umbrel app. It runs on Todd's Umbrel home server, on the workshop LAN and over Tailscale. It serves the schedule board that runs on the workshop TV, the photo library, and (in later milestones) jobs, accounts, design and scheduling pages.
 
-M1 adds personal logins, roles, user admin, jobs and an audit log. The board stays unchanged behind login.
+M1 added logins, roles, user admin, jobs and an audit log. The board stays unchanged behind login.
 
 Crosscuts runs alongside the old app until cutover. The old app is the schedule of record until then. Crosscuts starts empty for M1 testing; live data is copied in only at cutover.
 
@@ -67,7 +67,7 @@ New UI follows the company house style: the TH Cabinets Brand & Document Style G
   - **Loading cursor:** while a page is loading, a link has been clicked and the next page is on its way, or an action you started is in progress (a save, move or upload taking over 0.3 s), the mouse cursor becomes the Joinr dot (the mark from Joinr's `docs/brand/logos/joinr-mark.svg`: the spectrum circle on the ink tile, unaltered), gently pulsing by swapping a few sizes. Only the shared shell sets it, on every page that loads the shell and on login, setup and photo search. Nothing else on any page becomes an icon because of it.
   - **Benchtop designer shape diagrams:** on the Benchtop designer page only (`benchtop.html`, `benchtop.css`), each Add piece button (Straight, L shape (left), L shape (right), U) shows its text label and a small thin white line diagram of the shape (inline SVG, no fill; the two Ls mirrored). The red "×" that deletes the selected piece is a text glyph, not an icon. No other icon appears on the page; the to-scale drawing itself is content, not an icon.
   - **Red new badges:** a solid red (`--stop`, `#EF4444`) disc with a white bold count (`9+` above 9), 16 px high, set only by the shared shell (`cc-new` in `public/shell/shell.css`, drawn by `shell/shell.js`), on the menu bar (department and page), the Alerts bell, section headings (`data-cc-badge`), list rows (`data-cc-badge-link`) and job tabs. It is a count, not an icon, and means "new for you here". Pages never set the colour or class themselves. Red otherwise stays for overdue and destructive; the Tasks and Messages counts keep their teal (`docs/plans/badges-plan.md`).
-  - **Light mode:** each login may switch to Light mode (Light B: cool grey ground, white surfaces, dark text) from the account menu; Dark stays the default. Only the light token block in `tokens.css` (screen only, so print never changes) and scoped `:root[data-theme="light"]` overrides that use tokens. Colours on solid fills, Notes paper and on-screen paper sheets use the fixed tokens (`--on-accent`, `--on-stop`, `--paper-ink`, `--fixed-ink`, `--fixed-white`). Dark must render exactly as before (`docs/plans/theme-plan.md`).
+  - **Light mode:** each login may switch to Light mode (Light B: cool grey ground, white surfaces, dark text) from the account menu; Dark stays the default. Teal mode (lavender ground, teal accent) is a third choice that behaves like Light. Only the light and teal token blocks in `tokens.css` (screen only, so print never changes) and scoped `:root:is([data-theme="light"], [data-theme="teal"])` overrides that use tokens. Colours on solid fills, Notes paper and on-screen paper sheets use the fixed tokens (`--on-accent`, `--on-stop`, `--paper-ink`, `--fixed-ink`, `--fixed-white`). Dark must render exactly as before (`theme-plan.md`, `theme-teal-plan.md`).
 - **The style check:** `ci/style-check.js` enforces this in CI. If it fails, fix the page, not the check.
 
 ## Local development
@@ -82,13 +82,13 @@ cd crosscuts/app && DB_DIR=../../.dev/db UPLOADS_DIR=../../.dev/uploads CONFIG_D
 
 ## Release flow
 
-Releasing takes two repos. Umbrel only offers an update when `version:` in the manifest in tenon-umbrel-store changes, so both halves are needed.
+Releasing takes two repos: Umbrel only offers an update when `version:` changes in the tenon-umbrel-store manifest.
 
 1. Bump `version` in `crosscuts/app/package.json` (and the root version in `package-lock.json`) and commit. Todd says push, and the commits go to `main`.
-2. CI builds each architecture on a native runner (`ubuntu-24.04` and the arm runner) and smoke-tests the exact image it will publish.
+2. CI builds each architecture on a native runner and smoke-tests the exact image it will publish.
 3. Each image is pushed by digest.
 4. A final job reads the version from `package.json` and fails if `ghcr.io/devcal1/crosscuts-web:<version>` already exists. Otherwise it merges the digests into one manifest and sets three tags: `<version>`, `latest` and `sha-<full commit hash>`.
-5. The job writes the line to paste into the run summary (GitHub, Actions, the run, Summary): `image: ghcr.io/devcal1/crosscuts-web:<version>@sha256:<digest>`.
+5. The job writes the line to paste into the run summary: `image: ghcr.io/devcal1/crosscuts-web:<version>@sha256:<digest>`.
 6. In tenon-umbrel-store, paste that line over the `image:` line in `tenon-joinr-crosscuts/docker-compose.yml`, then bump `version:` (the same number as `package.json`) and `releaseNotes:` in `tenon-joinr-crosscuts/umbrel-app.yml`. Push that repo only when Todd says so.
 7. Todd clicks **Update** in umbrelOS.
 

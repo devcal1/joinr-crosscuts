@@ -85,5 +85,5 @@
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .in-linkbox .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .in-linkbox .hs-input { color-scheme: light; }
 }

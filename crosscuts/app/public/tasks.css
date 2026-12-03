@@ -117,6 +117,6 @@ span.tk-file-name { color: var(--body); }
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */
 @media screen {
-  :root[data-theme="light"] .tk-dialog .hs-input,
-  :root[data-theme="light"] .cm-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .tk-dialog .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .cm-input { color-scheme: light; }
 }

@@ -321,5 +321,5 @@ td.pt-c-n { padding-top: 17px; }
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */
 @media screen {
-  :root[data-theme="light"] .pt-date { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .pt-date { color-scheme: light; }
 }

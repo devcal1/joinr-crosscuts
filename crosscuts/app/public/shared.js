@@ -58,6 +58,6 @@ function hueColors(hue) {
 function hueChip(src) {
   const c = typeof src === "object" && src ? src : hueColors(src);
   // Print never changes (theme-plan.md): while printing, the dark pair is used whatever the theme.
-  const light = document.documentElement.dataset.theme === "light" && c.lbg && !window.ccPrinting;
+  const light = (document.documentElement.dataset.theme === "light" || document.documentElement.dataset.theme === "teal") && c.lbg && !window.ccPrinting;
   return light ? { bg: c.lbg, fg: c.lfg } : { bg: c.bg, fg: c.fg };
 }

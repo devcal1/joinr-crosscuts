@@ -257,5 +257,5 @@ body {
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .al-time { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .al-time { color-scheme: light; }
 }

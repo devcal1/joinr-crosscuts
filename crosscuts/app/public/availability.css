@@ -91,6 +91,6 @@ input[type="checkbox"] { accent-color: var(--teal); }
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .av-filter .hs-input,
-  :root[data-theme="light"] .av-dialog .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .av-filter .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .av-dialog .hs-input { color-scheme: light; }
 }

@@ -205,8 +205,10 @@ r.get("/me", "login", (req, res) => {
 // password change.
 r.put("/me/theme", "login", (req, res) => {
   const theme = req.body && req.body.theme;
-  if (theme !== "dark" && theme !== "light") return res.status(400).json({ error: "theme must be dark or light" });
-  db().prepare("UPDATE users SET theme = ? WHERE id = ?").run(theme, req.user.id);
+  if (theme !== "dark" && theme !== "light" && theme !== "teal") return res.status(400).json({ error: "theme must be dark, light or teal" });
+  // Teal is stored as light + variant teal (migration 071); light and dark clear the variant.
+  db().prepare("UPDATE users SET theme = ?, theme_variant = ? WHERE id = ?")
+    .run(theme === "dark" ? "dark" : "light", theme === "teal" ? "teal" : null, req.user.id);
   res.json({ theme });
 });
 

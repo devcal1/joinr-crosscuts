@@ -209,7 +209,7 @@
 
 /* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
 @media screen {
-  :root[data-theme="light"] .jd-jumpin,
-  :root[data-theme="light"] .jd-listtools .hs-input { color-scheme: light; }
-  :root[data-theme="light"] .jd-rowstage.is-attend { color: var(--orange-tint); }
+  :root:is([data-theme="light"], [data-theme="teal"]) .jd-jumpin,
+  :root:is([data-theme="light"], [data-theme="teal"]) .jd-listtools .hs-input { color-scheme: light; }
+  :root:is([data-theme="light"], [data-theme="teal"]) .jd-rowstage.is-attend { color: var(--orange-tint); }
 }

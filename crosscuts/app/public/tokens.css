@@ -119,7 +119,8 @@
    docs/plans/mockups/theme-palettes.html). Screen only, so print never sees it and stays black on white.
    Teal, orange, red, violet, fuchsia, the spectrum and the translucent 8% / 16% fills are unchanged. */
 @media screen {
-  :root[data-theme="light"] {
+  :root[data-theme="light"],
+  :root[data-theme="teal"] {
     color-scheme: light;
     --ink: #eef0f4;
     --surface: #ffffff;
@@ -137,6 +138,21 @@
     --go-tint: #15803d;
     --violet-tint: #7c3aed;
     --backdrop: rgba(16, 16, 25, 0.45);
+  }
+  /* Teal mode (0.2.31, docs/plans/theme-teal-plan.md): Light with a lavender ground and teal still the
+     working accent. Only ground, surfaces, text and backdrop differ from Light. */
+  :root[data-theme="teal"] {
+    --ink: #e9e1fd;
+    --surface: #faf8ff;
+    --raised: #dccffb;
+    --hairline: #d0c2f7;
+    --na: #b9a6f0;
+    --weekend: #e1d6fc;
+    --white: #1e1438;
+    --body: #2e2550;
+    --label: #5f5486;
+    --muted: #8a80ad;
+    --backdrop: rgba(30, 20, 56, 0.45);
   }
 }
 
