@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-04)
 
-- **Current:** 0.2.32 released 2026-12-04 (details in `history/2026-12.md`); Todd to click Update. Next migration **074**, next version **0.2.34** (0.2.33 built, not pushed).
-- **Unpushed:** **0.2.33 job merge** built on main (`115c9d5`, plan `3f49c8a`, `job-merge-plan.md`; migration 073): smart board job picker (board exception 9), Merge into another job (duplicate deleted), Link to Joinr quote, Possible duplicates on Projects > Jobs. Full local smoke PASSED (10434), style check passed. Screenshots `review/job-merge/index.html` (untracked).
-- **Next action:** Todd reviews the screenshots and says push (then CI, store bump to 0.2.33, Drive status doc). Deviations to mention: placeholder deposit invoices never block a merge; a merge that moves current/future board weeks sets the kept job on-board.
+- **Current:** 0.2.33 job merge released 2026-12-04 (app `f78e538`, CI run 47291464696 green, image `0.2.33@sha256:24c7a984…`; store `429f1a6`; migration 073). Todd to click Update. Plan `job-merge-plan.md`; details in `history/2026-12.md`. Next migration **074**, next version **0.2.34**.
+- **Unpushed:** nothing.
+- **Next action:** Todd clicks Update, tries the board Add job search, Merge into and Possible duplicates. Built differently from the plan: placeholder deposit invoices never block a merge; a merge moving current/future board weeks sets the kept job on-board.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts (MISSING only from the current month)? Bring back paint or drawer ordering if still used? Optional tidy-ups (as a 0.2.33): the unused Projects/Intake sections left hidden in `notes.html`, the drawer/paint API routes only the removed pages used, unused paint/drawer setup in `tools/screenshots/shoot.js`.
 - **Todd to know:** with Drawer order and Paint order gone, no screen creates paint orders or places drawer orders (receiving paint still works from Deliveries). Edge stocktake starts empty; fill it in on its List tab. On Supplier accounts, future months show orange MISSING in every Total box.
 
