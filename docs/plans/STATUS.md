@@ -4,11 +4,10 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-04)
 
-- **Current:** 0.2.29 released 2026-12-02 and installed by Todd (app `7f31b11`, store `c4e5033`, no migration). Details in `history/2026-12.md`.
-- **0.2.31 built locally, not pushed: Teal mode** (`theme-teal-plan.md`, `17fcbea`; migration 071; full local smoke passed; contact sheet `review/theme/index.html` now Dark, Light and Teal). Next migration **072**.
-- **In flight:** 0.2.30 pushed 2026-12-03, CI run 46996810737 green, image `0.2.30@sha256:32c538fc…`; store pushed (`186a418`), Todd to click Update: per-user light/dark mode (`theme-plan.md`; migration 070; full local smoke passed 2026-12-03; contact sheet `review/theme/index.html`, untracked). Also in 0.2.30: Supplier accounts REC only, N/A lines greyed and left out of Statements $ (`ee4d0c7`, full local smoke passed).
-- **Unpushed (crosscuts):** docs commits since `9216a69` and 0.2.31 (`17fcbea`). Push on Todd's yes; store repo clean.
-- **Next action:** Todd reviews Teal (contact sheet); release 0.2.31 on his push yes. 0.2.30 store is pushed; Todd clicks Update if not done.
+- **Current:** 0.2.30 pushed 2026-12-03 (CI run 46996810737 green, image `0.2.30@sha256:32c538fc…`, store `186a418`); Todd to click Update if not done. Details in `history/2026-12.md`.
+- **Built locally, not pushed:** 0.2.31 Teal mode (`17fcbea`, migration 071) and **0.2.32** slimmer menus plus Edge stocktake (`d965a7a`, migration 072) and Supplier accounts option C (`eb47971`). The package version is 0.2.32, so one push releases both. Full local smoke passed (10320 assertions). Next migration **073**.
+- **Next action:** release 0.2.32 when Todd says push (app repo first, then the store: image line, version, release notes).
+- **After release, Todd to know:** with Drawer order and Paint order gone, no screen creates paint orders or places drawer orders (receiving paint still works from Deliveries). Edge stocktake starts empty; fill it in on its List tab. On Supplier accounts, future months show orange MISSING in every Total box.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
@@ -26,6 +25,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23); not known whether Todd has opened a real Quote tab. The yeses are spent: any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs (docs/CLAUDE.md, docs/integrations/crosscuts-intake-setup.md, a comment in lib/supabase/service.ts); Joinr's weekly Dependency audit fails (not looked into); dev's stored Crosscuts secret hash does not match `tenon-quotr/supabase/.env`; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view; deleting an order line keeps its stock reservation, as cancel does. Known gap: the job Overview has no heading to badge.
+- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`.
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (left as is; Todd to say). `review/theme/` (contact sheet) is untracked. Demo data for screenshots: `.dev/theme-demo` (`node run.js`, port 3260; `shots.js` with THEMES/PAGES/CLICK).
 - **Agent worktrees:** five from the 2026-12-03 light-mode build (`.claude/worktrees/agent-*`), all merged; remove with Todd's OK. Earlier note: none (the five merged ones were removed 2026-12-02 with Todd's OK; an empty folder `.claude/worktrees/agent-ac9491aae1dcf7179` was left on disk, no files in it).
 
