@@ -19,6 +19,8 @@
 <link rel="stylesheet" href="jobreserve.css">
 <link rel="stylesheet" href="jobtabs.css">
 <link rel="stylesheet" href="jobsplit.css">
+<link rel="stylesheet" href="jobpicker.css">
+<link rel="stylesheet" href="jobmerge.css">
   <script src="/shell/busy.js"></script>
 </head>
 <body class="jd-jobpage">
@@ -76,6 +78,8 @@
       <div id="joTabs" class="jo-tabs" role="tablist" aria-label="Job sections" hidden></div>
     </header>
     <div id="people" class="jp-job" hidden></div>
+    <!-- 0.2.33: Merge into another job, Link to Joinr quote (jobmerge.js; docs/plans/job-merge-plan.md) -->
+    <section id="jobMerge" class="ov-card jm-card" aria-label="Merge and link" hidden></section>
     <div id="meta" class="metaline muted"></div>
     <form id="form" class="jobform" novalidate></form>
 
@@ -351,6 +355,8 @@
   <script src="confirmcomplete.js"></script>
   <script src="jobreserve.js"></script>
   <script src="jobnotes.js"></script>
+  <script src="jobpicker.js"></script>
+  <script src="jobmerge.js"></script>
   <script src="jobtabs.js"></script>
   <script src="jobs.js"></script>
   <script src="/shell/shell.js"></script>

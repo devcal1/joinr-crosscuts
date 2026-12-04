@@ -1,0 +1,45 @@
+/* The job picker's suggestion list (jobpicker.js; board exception 9). Fixed under the input, so nothing
+   on the page moves. House style: surface, hairline, teal for the highlight rule, no shadows, no icons. */
+.jpk-list {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--teal);
+  border-radius: var(--r-control);
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--body);
+}
+.jpk-list[hidden] { display: none; }
+.jpk-item {
+  display: block;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--hairline);
+  border-left: 3px solid transparent;
+  cursor: pointer;
+}
+.jpk-item:last-child { border-bottom: 0; }
+.jpk-item[aria-selected="true"], .jpk-item:hover { background: var(--raised); border-left-color: var(--teal); }
+.jpk-top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.jpk-no { color: var(--teal-tint); font-weight: 700; white-space: nowrap; }
+.jpk-name { color: var(--white); font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jpk-tag {
+  color: var(--label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.jpk-tag-quote { color: var(--violet-tint); }
+.jpk-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jpk-new { color: var(--teal-tint); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-right: 8px; }
+.jpk-new + .jpk-name { display: inline; }
+.jpk-none { padding: 8px 12px; color: var(--label); }
+
+@media print { .jpk-list { display: none !important; } }
+body.tv-mode .jpk-list { display: none !important; }

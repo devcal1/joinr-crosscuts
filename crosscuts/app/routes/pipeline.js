@@ -44,6 +44,14 @@ function fromCache(showValue) {
                 SELECT 1 FROM joinr_intake i
                  WHERE (i.root_quote_id = c.root_quote_id OR i.quote_id = c.quote_id)
                    AND i.state IN (${marks}))
+          -- 0.2.33: a quote a job already holds (picked on the board, or linked from the job page by
+          -- number) has its own card; listing the quote as well would show it twice.
+          AND NOT EXISTS (
+                SELECT 1 FROM jobs j
+                 WHERE j.archived = 0 AND j.stage IS NOT 'archived'
+                   AND trim(coalesce(j.quote_number, '')) <> ''
+                   AND lower(trim(j.quote_number)) = lower(trim(coalesce(c.quote_number, '')))
+                   AND (j.source = 'board_quick_add' OR j.joinr_quote_url = c.url))
         ORDER BY c.updated_at DESC, c.quote_id
         LIMIT ${LIMIT}`
     )

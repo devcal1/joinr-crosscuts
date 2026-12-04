@@ -132,20 +132,23 @@ function onDesignReadyToCut(db, jobId, req) {
 
 // Board quick-add: a job typed straight onto the board or the To start list.
 // source = board_quick_add; stage given by the caller ('on_board' or 'ready_to_cut').
-function createBoardJob(db, req, { name, notes, stage }) {
+function createBoardJob(db, req, { name, notes, stage, fields }) {
   const now = nowIso();
+  // 0.2.33: a job picked from a Joinr quote on the board carries the quote's number, link, client and
+  // site (fields: column -> value; the keys are trusted column names from lib/boardpick.js).
+  const extra = Object.entries(fields || {}).filter(([, v]) => v != null && v !== "");
   const info = db
     .prepare(
-      `INSERT INTO jobs (name, notes, source, stage, stage_changed_at, updated_at)
-       VALUES (?, ?, 'board_quick_add', ?, ?, ?)`
+      `INSERT INTO jobs (${["name", "notes", "source", "stage", "stage_changed_at", "updated_at", ...extra.map(([k]) => k)].join(", ")})
+       VALUES (${["?", "?", "'board_quick_add'", "?", "?", "?", ...extra.map(() => "?")].join(", ")})`
     )
-    .run(name, notes || "", stage, now, now);
+    .run(name, notes || "", stage, now, now, ...extra.map(([, v]) => v));
   const id = info.lastInsertRowid;
   audit.log(req, {
     action: "job.create",
     entityType: "job",
     entityId: id,
-    after: { name, source: "board_quick_add", stage },
+    after: { name, source: "board_quick_add", stage, ...Object.fromEntries(extra) },
   });
   return id;
 }

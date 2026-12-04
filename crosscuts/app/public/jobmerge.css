@@ -1,0 +1,49 @@
+/* Merge and link (jobmerge.js, 0.2.33): the job page block, the two dialogs and the Possible
+   duplicates section in the job list (styled here too, so jobs.html and job.html share one file).
+   Tokens only; Dark, Light and Teal follow them. Red is only for the destructive confirm button. */
+.jm-card { margin-top: 12px; }
+.jm-hint { margin: 0 0 8px; font-size: 14px; }
+.jm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.cc-dialog.jm-dialog { width: min(94vw, 640px); overflow: visible; }
+.jm-pick { position: relative; }
+.jm-pick .hs-input { width: 100%; color-scheme: dark; caret-color: var(--teal); }
+.jm-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.jm-side { background: var(--ink); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 10px 12px; min-width: 0; }
+.jm-side.is-dup { border-left: 3px solid var(--stop); }
+.jm-side.is-keep { border-left: 3px solid var(--teal); }
+.jm-label { display: block; margin-bottom: 4px; color: var(--label); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.jm-job { display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.jm-jobname { color: var(--white); font-weight: 700; }
+.jm-no { color: var(--teal-tint); }
+.jm-sub { color: var(--label); font-size: 12px; }
+.jm-moves { margin: 0; padding-left: 18px; color: var(--body); font-size: 13px; columns: 2; }
+.jm-clash { border: 1px solid var(--orange); border-radius: var(--r-callout); padding: 8px 12px; background: var(--orange-8); }
+.jm-clash p { margin: 0; color: var(--orange-tint); font-size: 13px; }
+.jm-clash p + p { margin-top: 4px; }
+.jm-warn { margin: 0; color: var(--body); font-size: 13px; font-weight: 700; }
+@media (max-width: 560px) { .jm-pair { grid-template-columns: 1fr; } .jm-moves { columns: 1; } }
+
+:root:is([data-theme="light"], [data-theme="teal"]) .jm-pick .hs-input { color-scheme: light; }
+
+/* Possible duplicates, in the job list (jobs.js). */
+.jd-dup { margin: 0 0 10px; border: 1px solid var(--orange); border-radius: var(--r-card); background: var(--orange-8); }
+.jd-dup > summary {
+  padding: 8px 10px;
+  cursor: pointer;
+  color: var(--orange-tint);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.jd-dupbody { padding: 0 10px 10px; display: grid; gap: 10px; }
+.jd-dupitem { border-top: 1px solid var(--hairline); padding-top: 8px; }
+.jd-dupname { display: block; color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
+.jd-dupnote { display: block; margin: 2px 0 4px; color: var(--label); font-size: 12px; }
+.jd-dupmatch { display: grid; gap: 4px; padding: 6px 0; border-top: 1px dashed var(--hairline); }
+.jd-dupmatch:first-of-type { border-top: 0; }
+.jd-dupwhat { color: var(--body); font-size: 13px; overflow-wrap: anywhere; }
+.jd-dupwhat b { color: var(--teal-tint); }
+.jd-dupkind { color: var(--label); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-left: 4px; }
+.jd-dupbtns { display: flex; flex-wrap: wrap; gap: 6px; }

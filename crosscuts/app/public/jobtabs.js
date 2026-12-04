@@ -8,7 +8,7 @@
 
   // [key, label, top-level section ids in order]
   const TABS = [
-    ["overview", "Overview", ["meta", "form", "people"]],
+    ["overview", "Overview", ["meta", "form", "people", "jobMerge"]],
     ["quote", "Quote", ["quotepdf", "fullquote", "joinr"]],
     ["notes", "Notes", ["jobNotes"]],
     ["photos", "Photos", ["photos", "jnPhotos"]],

@@ -9,6 +9,9 @@ const orders = require("../lib/orders");
 const invoices = require("../lib/invoices");
 const projectsteps = require("../lib/projectsteps");
 const handoffs = require("../lib/handoffs");
+const jobsearch = require("../lib/jobsearch");
+const jobmerge = require("../lib/jobmerge");
+const joblink = require("../lib/joblink");
 const { HttpError, bad, sendError, can } = require("../lib/httperror");
 const { DATE_RE, parseDateUTC, formatDateUTC, sydneyToday } = require("../lib/time");
 
@@ -337,6 +340,65 @@ r.get("/", "jobs.view", handle((req, res) => {
   const people = peopleMap(null);
   const activity = activityMap(null);
   res.json(rows.map((row) => toJob(req, row, weeks.get(row.id) || [], backlog.has(row.id), people.get(row.id) || [], activity)));
+}));
+
+// 0.2.33 (docs/plans/job-merge-plan.md): search, merge, link to a Joinr quote, possible duplicates.
+// Search serves the board's Add job pickers (board.edit) as well as the job pages (jobs.view).
+// ?q= the words typed; ?kind=jobs|quotes|both (default both); ?exclude=<job id>; ?won=1 lets quotes
+// include won ones (Link to Joinr quote); ?limit= (default 8).
+r.get("/search", ["jobs.view", "board.edit"], handle((req, res) => {
+  const q = typeof req.query.q === "string" ? req.query.q : "";
+  const kind = req.query.kind === "jobs" || req.query.kind === "quotes" ? req.query.kind : "both";
+  const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 8, 1), 20);
+  const exclude = Number(req.query.exclude);
+  const out = { jobs: [], quotes: [] };
+  if (kind !== "quotes") out.jobs = jobsearch.searchJobs(db, q, { limit, excludeId: Number.isInteger(exclude) ? exclude : null });
+  if (kind !== "jobs") out.quotes = jobsearch.searchQuotes(db, q, { limit, statuses: req.query.won === "1" ? ["sent", "won"] : ["sent"] });
+  res.json(out);
+}));
+
+// Board-typed jobs that look like another job or an open Joinr quote, not yet answered "Not a duplicate".
+r.get("/duplicates", "jobs.edit", handle((req, res) => {
+  res.json({ duplicates: jobsearch.findDuplicates(db) });
+}));
+
+r.get("/:id/merge-preview", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  res.json(jobmerge.preview(db, id, Number(req.query.into)));
+}));
+
+// Merge this job (the duplicate) into another: everything moves, then this job is deleted.
+r.post("/:id/merge", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const into = req.body && Number.isInteger(req.body.into) ? req.body.into : null;
+  if (!into) throw bad("into (the job to keep) is required");
+  const done = jobmerge.merge(db, req, id, into);
+  res.json({ ...done, job: loadOne(req, done.kept) });
+}));
+
+r.post("/:id/link-quote", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const quoteId = req.body && typeof req.body.quoteId === "string" ? req.body.quoteId : "";
+  if (!quoteId) throw bad("quoteId is required");
+  joblink.linkToQuote(db, req, id, quoteId);
+  res.json(loadOne(req, id));
+}));
+
+r.post("/:id/not-duplicate", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id || !db.prepare("SELECT 1 FROM jobs WHERE id = ?").get(id)) return res.status(404).json({ error: "Not found" });
+  const b = req.body || {};
+  if (b.kind !== "job" && b.kind !== "quote") throw bad("kind must be job or quote");
+  const other = b.kind === "job" ? String(Number(b.id)) : typeof b.id === "string" ? b.id.trim() : "";
+  if (!other || other === "NaN") throw bad("id is required");
+  const me = req.user && Number.isInteger(req.user.id) ? req.user.id : null;
+  db.prepare("INSERT OR IGNORE INTO job_not_duplicate (job_id, other_kind, other_id, created_by, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run(id, b.kind, other, me, new Date().toISOString());
+  audit.log(req, { action: "job.not_duplicate", entityType: "job", entityId: id, after: { kind: b.kind, id: other } });
+  res.json({ ok: true });
 }));
 
 r.get("/:id", "jobs.view", handle((req, res) => {
