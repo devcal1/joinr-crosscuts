@@ -443,7 +443,7 @@
     $("day-tom-h").textContent = (D.tom === addDays(D.todayTo, 1) && D.todayTo === R.date ? "Tomorrow" : "Next working day") + " · " + wdDay(D.tom);
     var mn = 0;
     mn += section(mb, "", "", M.timed.sort(byTime));
-    mn += section(mb, M.timed.length ? "Tomorrow" : "", "", M.day.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); }));
+    mn += section(mb, M.timed.length ? "All day" : "", "", M.day.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); }));
     mn += section(mb, "Then", "", M.then.sort(byDate));
     if (!mn) mb.appendChild(el("p", "dash-nothing", "Nothing on"));
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
