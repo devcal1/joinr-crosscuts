@@ -4,11 +4,12 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-04)
 
-- **Current:** 0.2.33 job merge released 2026-12-04 (app `f78e538`, CI run 47291464696 green, image `0.2.33@sha256:24c7a984…`; store `429f1a6`; migration 073). Todd to click Update. Plan `job-merge-plan.md`; details in `history/2026-12.md`. Next migration **074**, next version **0.2.34**.
-- **Unpushed:** nothing.
-- **Next action:** Todd clicks Update, tries the board Add job search, Merge into and Possible duplicates. Built differently from the plan: placeholder deposit invoices never block a merge; a merge moving current/future board weeks sets the kept job on-board.
-- **Open, Todd to say:** keep future months quiet on Supplier accounts (MISSING only from the current month)? Bring back paint or drawer ordering if still used? Optional tidy-ups (as a 0.2.33): the unused Projects/Intake sections left hidden in `notes.html`, the drawer/paint API routes only the removed pages used, unused paint/drawer setup in `tools/screenshots/shoot.js`.
-- **Todd to know:** with Drawer order and Paint order gone, no screen creates paint orders or places drawer orders (receiving paint still works from Deliveries). Edge stocktake starts empty; fill it in on its List tab. On Supplier accounts, future months show orange MISSING in every Total box.
+- **Current:** 0.2.34 employee merge, archive and one way in built locally on main, **not pushed** (plan `employee-merge-plan.md`; migration 074; board exception 10 Workers add from Employees). Full local smoke PASSED (10549 assertions). Screenshots: `review/employee-merge/` (untracked). 0.2.33 is the released version (Todd to click Update). Next migration **075**, next version **0.2.35**.
+- **Unpushed:** the 0.2.34 app and docs commits.
+- **Next action:** Todd looks at `review/employee-merge/`, then says push (app, then store).
+- **Built differently from the plan:** the admin log is append-only, so a merge copies the duplicate's log entries (the originals stay on the archived duplicate); a clashing bank slot or qualification stays on the duplicate rather than being deleted; both holding a share in the same bonus also refuses a merge.
+- **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional tidy-ups from 0.2.33 (hidden Projects/Intake sections in `notes.html`, unused drawer/paint routes and screenshot setup).
+- **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32 (receiving paint still works); Edge stocktake starts empty.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
@@ -26,7 +27,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23); not known whether Todd has opened a real Quote tab. The yeses are spent: any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs (docs/CLAUDE.md, docs/integrations/crosscuts-intake-setup.md, a comment in lib/supabase/service.ts); Joinr's weekly Dependency audit fails (not looked into); dev's stored Crosscuts secret hash does not match `tenon-quotr/supabase/.env`; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view; deleting an order line keeps its stock reservation, as cancel does. Known gap: the job Overview has no heading to badge.
-- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`.
+- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`.
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (left as is; Todd to say). `review/theme/` (contact sheet) is untracked. Demo data for screenshots: `.dev/theme-demo` (`node run.js`, port 3260; `shots.js` with THEMES/PAGES/CLICK).
 - **Agent worktrees:** five from the 2026-12-03 light-mode build (`.claude/worktrees/agent-*`), all merged; remove with Todd's OK.
 
