@@ -267,7 +267,14 @@
         const nameTd = el("td", null, name);
         if (l.description) nameTd.append(el("span", { class: "su-pi-sub", text: l.description }));
         if (l.recurrence) nameTd.append(el("span", { class: "su-pi-sub", text: "Repeats" }));
-        if (l.file) nameTd.append(el("a", { class: "su-pi-sub", href: `/api/files/${l.file.id}`, target: "_blank", rel: "noopener", text: "File" }));
+        // The same FILE tag as a supplier line (0.2.32, docs/plans/supplier-notes-plan.md).
+        if (l.file) {
+          nameTd.append(el("span", { class: "su-pi-tags" }, el("a", {
+            class: "su-tag su-tag-file", href: `/api/files/${l.file.id}`, target: "_blank", rel: "noopener", text: "File",
+            title: `${l.file.name || "The invoice file"} (opens in a new tab)`,
+            "aria-label": `Invoice file for ${l.payee}: ${l.file.name || "the invoice"} (opens in a new tab)`,
+          })));
+        }
         tr.append(nameTd);
         tr.append(el("td", { text: l.dueDate ? fmtDate(l.dueDate) : "No date" }));
         tr.append(el("td", { class: "num", text: l.amountCents == null ? "Missing" : P.dollars(l.amountCents) }));
