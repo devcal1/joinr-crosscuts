@@ -211,19 +211,11 @@ a.hs-btn:hover { text-decoration: none; }
 .su-name:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .su-marks { display: inline-flex; gap: 4px; flex: none; }
 .su-marks:empty { display: none; }
-.su-mark {
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
 .su-warn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--orange); font-size: 11px; font-weight: 400; }
 .su-warn:empty { display: none; }
-/* One line per account (Todd 2026-10-31): the row always shows the short MISSING mark; the full
-   sentence is read by screen readers and shown on hover (title). */
+/* One line per account (Todd 2026-10-31). Since 0.2.32 MISSING shows in the empty Total box; the full
+   sentence stays here for screen readers and on the Total's hover (title). */
 .su-warn { flex: none; }
-.su-warn-short { display: inline; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; font-size: 9px; }
 .su-warn-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .su-rowstate { flex: none; font-size: 11px; font-weight: 400; color: var(--muted); }
 .su-rowstate:empty { display: none; }
@@ -592,8 +584,11 @@ a.hs-btn:hover { text-decoration: none; }
 @media print { .su-ind { display: none; } }
 
 /* A paid line is greyed out so only outstanding lines stand out (Todd 2026-12-01). */
-.su-row.su-row-paid > th, .su-row.su-row-paid > td { opacity: 0.4; }
-.su-row.su-row-paid:hover > th, .su-row.su-row-paid:hover > td, .su-row.su-row-paid.su-row-open > th, .su-row.su-row-paid.su-row-open > td { opacity: 0.75; }
+/* The name cell itself stays at full strength so its orange note edge, FILE tag and note card don't
+   fade (0.2.32); its name and saving state dim instead. */
+.su-row.su-row-paid > td, .su-row.su-row-paid > th .su-name, .su-row.su-row-paid > th .su-rowstate { opacity: 0.4; }
+.su-row.su-row-paid:hover > td, .su-row.su-row-paid:hover > th .su-name, .su-row.su-row-paid:hover > th .su-rowstate,
+.su-row.su-row-paid.su-row-open > td, .su-row.su-row-paid.su-row-open > th .su-name, .su-row.su-row-paid.su-row-open > th .su-rowstate { opacity: 0.75; }
 
 /* ---------- month cycling and minimised tiles (Todd 2026-12-01) ---------- */
 /* Previous / Next sit at the middle of each side, so moving months reads as turning left or right. */
@@ -676,4 +671,75 @@ a.hs-btn:hover { text-decoration: none; }
   :root:is([data-theme="light"], [data-theme="teal"]) .su-owe,
   :root:is([data-theme="light"], [data-theme="teal"]) .su-left-missing,
   :root:is([data-theme="light"], [data-theme="teal"]) .su-warn { color: var(--orange-tint); }
+}
+
+/* ---------- notes and files (0.2.32, docs/plans/supplier-notes-plan.md option C) ---------- */
+/* Screen only: the print is built from its own markup and stays as it was. */
+@media screen {
+  /* The name cell lets the note card out; the name still cuts off with an ellipsis. */
+  .su-namebox { overflow: visible; }
+  .su-notewrap { position: relative; display: inline-flex; flex: 0 1 auto; min-width: 0; }
+  .su-marks { margin-left: auto; align-self: center; }
+
+  /* A line with a note: an orange edge down its left (orange means "attend to this"). */
+  .su-row.su-row-note > th { border-left: 3px solid var(--orange); padding-left: 4px; }
+
+  /* The tags: FILE is a quiet teal outline, a link to the statement. */
+  .su-tag {
+    display: inline-block;
+    padding: 0 4px;
+    border: 1px solid transparent;
+    border-radius: var(--r-badge);
+    font: 700 9px/13px var(--font);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .su-tag-file { border-color: var(--teal); color: var(--teal-tint); }
+  a.su-tag-file:hover { background: var(--teal-8); text-decoration: none; }
+  .su-tag:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+
+  /* The note card: on hover or keyboard focus of the name, not while the row is open (the detail
+     line shows the note) or after Escape. */
+  .su-notecard {
+    display: none;
+    position: absolute;
+    z-index: 4;
+    top: 100%;
+    left: -4px;
+    width: 270px;
+    padding: 8px 10px;
+    background: var(--surface);
+    border: 1px solid var(--orange);
+    border-radius: var(--r-card);
+    white-space: normal;
+    text-align: left;
+    font-weight: 400;
+    cursor: default;
+  }
+  .su-row-note .su-notewrap:hover .su-notecard,
+  .su-row-note .su-notewrap:focus-within .su-notecard { display: block; }
+  .su-row.su-row-note.su-row-open .su-notewrap .su-notecard,
+  .su-row.su-row-note.su-note-hush .su-notewrap .su-notecard { display: none; }
+  .su-notecard-label { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-tint); }
+  .su-notecard-label-file { color: var(--label); }
+  .su-notecard-text { display: block; margin: 2px 0 6px; font-size: 13px; line-height: 1.4; color: var(--white); overflow-wrap: anywhere; }
+  .su-notecard-file { display: block; margin-bottom: 6px; font-size: 12px; overflow-wrap: anywhere; }
+  .su-notecard-hint { display: block; font-size: 11px; color: var(--muted); }
+
+  /* MISSING sits in the empty Total box. */
+  .su-in.su-in-missing { border-color: var(--orange); }
+  .su-in.su-in-missing::placeholder { color: var(--orange-tint); opacity: 1; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .su-total-missing { color: var(--orange-tint); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+
+  /* The month's count of notes and files, under Left to pay. */
+  .su-left-tags { flex: 0 0 100%; display: flex; gap: 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+  .su-left-tags:has(.su-left-note:empty):has(.su-left-file:empty) { display: none; }
+  .su-left-note { color: var(--orange-tint); }
+  .su-left-file { color: var(--teal-tint); }
+  .su-left-note:empty, .su-left-file:empty { display: none; }
+
+  /* Individual invoices: the same FILE tag. */
+  .su-pi-tags { display: flex; margin-top: 2px; }
 }

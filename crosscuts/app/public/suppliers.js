@@ -241,11 +241,25 @@
     });
     R.nameText = el("span", { class: "su-name-text", text: R.name });
     R.nameBtn.append(R.nameText);
+    // A line with a note (0.2.32, docs/plans/supplier-notes-plan.md option C): an orange left edge,
+    // and the whole note in a small card on hover or keyboard focus of the name. Escape hides it;
+    // an open row hides it (the detail line shows the note), so a tap still just opens the row.
+    R.cardId = `su-card-${key}`;
+    R.noteCard = el("span", { class: "su-notecard", id: R.cardId, role: "tooltip" });
+    R.noteWrap = el("span", { class: "su-notewrap" }, R.nameBtn, R.noteCard);
+    R.noteCard.addEventListener("click", (e) => e.stopPropagation()); // reading it doesn't open the row
+    R.nameBtn.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") R.tr.classList.add("su-note-hush");
+    });
+    R.nameBtn.addEventListener("blur", () => R.tr.classList.remove("su-note-hush"));
+    R.noteWrap.addEventListener("mouseleave", () => R.tr.classList.remove("su-note-hush"));
+    // The FILE tag, at the right of the name (a link to the statement).
     R.marks = el("span", { class: "su-marks" });
+    // MISSING itself shows in the empty Total box; the full sentence stays here for screen readers.
     R.warnEl = el("span", { class: "su-warn" });
     R.stateEl = el("span", { class: "su-rowstate" });
     R.nameTd = el("th", { scope: "row", class: "su-c-name" },
-      el("span", { class: "su-namebox" }, R.nameBtn, R.marks, R.warnEl, R.stateEl));
+      el("span", { class: "su-namebox" }, R.noteWrap, R.warnEl, R.stateEl, R.marks));
     R.stateTd = el("td", { class: "su-c-state" });
     R.totalTd = el("td", { class: "su-c-total num" });
     R.tickTds = {};
@@ -300,7 +314,8 @@
     const l = R.server;
     const cls = l.state === "have" ? "hs-badge-teal" : l.state === "na" ? "hs-badge-na" : "hs-badge-check";
     R.stateTd.replaceChildren(el("span", { class: `hs-badge su-badge ${cls}`, text: l.state === "have" ? "Have" : STATE_WORD[l.state] || l.state }));
-    R.totalTd.textContent = l.state === "na" && l.totalCents == null ? DASH : P.dollars(l.totalCents || 0);
+    if (isMissing(l)) R.totalTd.replaceChildren(el("span", { class: "su-total-missing", text: "Missing", title: missingSentence(l) }));
+    else R.totalTd.textContent = l.state === "na" && l.totalCents == null ? DASH : P.dollars(l.totalCents || 0);
     for (const [k, label] of TICKS) {
       if (k === "paid") R.tickTds[k].replaceChildren(el("span", { class: "su-paid su-paid-ro" + (l[k] ? " su-paid-on" : ""), text: "Paid", "aria-label": l[k] ? "Paid" : "Not paid" }));
       else R.tickTds[k].replaceChildren(l[k] ? el("span", { class: "su-tick-ro", text: CHECK, "aria-label": label, role: "img" }) : "");
@@ -480,20 +495,47 @@
     // (no statement to expect) is greyed the same way (Todd 2026-12-03).
     R.tr.classList.toggle("su-row-paid", !!l.paid || l.state === "na");
     R.marks.replaceChildren();
-    if (l.note) R.marks.append(el("span", { class: "su-mark", text: "Note", title: l.note }));
-    if (l.file) R.marks.append(el("span", { class: "su-mark", text: "File", title: l.file.name }));
+    if (l.file) {
+      R.marks.append(el("a", {
+        class: "su-tag su-tag-file", href: l.file.url, target: "_blank", rel: "noopener", text: "File",
+        title: `${l.file.name} (opens in a new tab)`,
+        "aria-label": `Statement for ${R.name}: ${l.file.name} (opens in a new tab)`,
+      }));
+    }
+    renderNoteCard(R);
     R.warnEl.replaceChildren();
-    if (isMissing(l)) {
-      const s = missingSentence(l);
-      R.warnEl.title = s;
-      R.warnEl.append(el("span", { class: "su-warn-long", text: s }), el("span", { class: "su-warn-short", text: "Missing", "aria-hidden": "true" }));
+    const missing = isMissing(l);
+    if (missing) {
+      R.warnEl.append(el("span", { class: "su-warn-long", text: missingSentence(l) }));
       R.tr.classList.add("su-row-missing");
     } else {
-      R.warnEl.removeAttribute("title");
       R.tr.classList.remove("su-row-missing");
     }
-    if (canEdit) R.totalIn.placeholder = l.state === "na" ? DASH : "$0.00";
-    else buildReadCells(R);
+    if (canEdit) {
+      R.totalIn.placeholder = l.state === "na" ? DASH : missing ? "Missing" : "$0.00";
+      R.totalIn.classList.toggle("su-in-missing", missing);
+      if (missing) R.totalIn.title = missingSentence(l);
+      else R.totalIn.removeAttribute("title");
+    } else buildReadCells(R);
+  }
+
+  // The note card: the whole note and the statement file, for a line with a note.
+  function renderNoteCard(R) {
+    const l = R.server;
+    R.tr.classList.toggle("su-row-note", !!l.note);
+    R.noteCard.replaceChildren();
+    if (!l.note) {
+      R.nameBtn.removeAttribute("aria-describedby");
+      return;
+    }
+    R.noteCard.append(el("span", { class: "su-notecard-label", text: "Note" }), el("span", { class: "su-notecard-text", text: l.note }));
+    if (l.file) {
+      R.noteCard.append(el("span", { class: "su-notecard-file" },
+        el("span", { class: "su-notecard-label su-notecard-label-file", text: "Statement file" }),
+        el("a", { href: l.file.url, target: "_blank", rel: "noopener", text: l.file.name })));
+    }
+    R.noteCard.append(el("span", { class: "su-notecard-hint", text: canEdit ? "Open the name to change it." : "Open the name for the detail." }));
+    R.nameBtn.setAttribute("aria-describedby", R.cardId);
   }
 
   // The row's message line (409, refused value, other errors) and its small saving state.
@@ -1016,6 +1058,10 @@
     pane.leftValue = el("span", { class: "su-left-value", text: DASH });
     pane.leftMissing = el("span", { class: "su-left-missing" });
     pane.leftMeta = el("span", { class: "su-left-meta" });
+    // How many lines have a note and a file (0.2.32, supplier-notes-plan.md option C).
+    pane.leftNotes = el("span", { class: "su-left-note" });
+    pane.leftFiles = el("span", { class: "su-left-file" });
+    pane.leftTags = el("span", { class: "su-left-tags" }, pane.leftNotes, pane.leftFiles);
     pane.tbody = el("tbody");
     const headRow = el("tr", null,
       el("th", { scope: "col", class: "su-c-name", text: K.One }),
@@ -1036,7 +1082,7 @@
         pane.minBtn = el("button", { class: "su-min-btn", type: "button" })),
       el("div", { class: "su-left" },
         el("span", { class: "su-left-label", text: "Left to pay" }),
-        pane.leftValue, pane.leftMissing, pane.leftMeta),
+        pane.leftValue, pane.leftMissing, pane.leftMeta, pane.leftTags),
       pane.statusEl, pane.emptyEl,
       el("p", { class: "su-key", text: "REC = Reconciled" }), pane.table);
     // Minimise a month to a small summary tile (Todd 2026-12-01). Remembered per month in this browser.
@@ -1120,7 +1166,7 @@
     };
 
     pane.counts = () => {
-      const c = { have: 0, waiting: 0, na: 0, listed: pane.rows.length, totalCents: 0, withTotal: 0, reconciled: 0, paid: 0, leftCents: 0, missing: 0 };
+      const c = { have: 0, waiting: 0, na: 0, listed: pane.rows.length, totalCents: 0, withTotal: 0, reconciled: 0, paid: 0, leftCents: 0, missing: 0, notes: 0, files: 0 };
       for (const R of pane.rows) {
         const l = R.server;
         if (c[l.state] != null) c[l.state]++;
@@ -1131,6 +1177,8 @@
         }
         if (!l.paid && l.state !== "na" && l.totalCents != null) c.leftCents += l.totalCents;
         if (isMissing(l)) c.missing++;
+        if (l.note) c.notes++;
+        if (l.file) c.files++;
         for (const [k] of TICKS) if (l[k]) c[k]++;
       }
       return c;
@@ -1142,6 +1190,8 @@
         pane.leftValue.textContent = DASH;
         pane.leftMissing.textContent = "";
         pane.leftMeta.textContent = "";
+        pane.leftNotes.textContent = "";
+        pane.leftFiles.textContent = "";
         return;
       }
       const c = pane.counts();
@@ -1157,6 +1207,8 @@
       pane.leftMeta.textContent = c.listed
         ? `${countsLine(c)}. Statements ${P.dollars(c.totalCents)}. Paid ${c.paid} of ${c.listed}.`
         : "";
+      pane.leftNotes.textContent = c.notes ? `${c.notes} ${c.notes === 1 ? "note" : "notes"}` : "";
+      pane.leftFiles.textContent = c.files ? `${c.files} ${c.files === 1 ? "file" : "files"}` : "";
     };
 
     pane.load = async (opts) => {
