@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard mockup F: routines, today timeline, upcoming</title>
+<!-- Static mockup only (made-up content; "today" is Wednesday 2 December 2026). Not app code. -->
+<style>
+:root{--ink:#101019;--surface:#191A24;--raised:#262735;--hairline:#24252F;--na:#2E2F3C;--white:#fff;--body:#D3D4DC;--label:#9A9BA8;--muted:#6F7080;
+--teal:#17C8A0;--teal-tint:#6EE7C9;--teal-16:rgba(23,200,160,.16);--orange:#F97316;--orange-tint:#FB923C;--stop:#EF4444;--stop-tint:#F87171;
+--violet:#8B5CF6;--fuchsia:#D946EF;--spectrum:linear-gradient(90deg,#17c8a0 0%,#8b5cf6 30%,#d946ef 55%,#f97316 100%);--font:Arial,Helvetica,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--body);font-family:var(--font);font-size:14px;line-height:1.4}
+a{color:inherit;text-decoration:none}
+.rule{height:5px;background:var(--spectrum)}
+.bar{height:52px;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--hairline);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.2}
+.brand{color:var(--white);font-size:13px;letter-spacing:.1em;margin-right:16px;white-space:nowrap}.brand b{color:var(--teal)}
+.navcur{border:1px solid var(--teal);background:var(--teal-16);color:var(--white);padding:8px 12px;border-radius:4px;margin-right:16px}
+.dept{color:var(--label);padding:8px 10px;position:relative;white-space:nowrap}.dept.r::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:2px;background:var(--c)}
+.sp{flex:1}.qb{border:1px solid var(--na);color:var(--white);padding:8px 9px;border-radius:4px;white-space:nowrap}
+.new{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--stop);color:#fff;font-size:10px;line-height:16px;text-align:center;letter-spacing:0;margin-left:6px;vertical-align:1px;font-weight:700}
+.cnt{display:inline-block;border:1px solid var(--orange);color:var(--orange-tint);font-size:10px;padding:0 4px;margin-left:6px;border-radius:3px;letter-spacing:0}
+.btn{display:inline-flex;align-items:center;border:1px solid var(--na);border-radius:4px;color:var(--body);font:700 10px/1 var(--font);letter-spacing:.1em;text-transform:uppercase;padding:6px 9px;background:none;white-space:nowrap;cursor:pointer}
+.btn-p{border-color:var(--teal);color:var(--teal-tint)}.btn-q{border-color:transparent;color:var(--label)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cap{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ov{color:var(--stop-tint);font-weight:700}.att{color:var(--orange-tint);font-weight:700}.un{color:var(--teal-tint);font-weight:700}
+/* panel = hs-card with an uppercase head */
+.panel{background:var(--surface);border:1px solid var(--hairline);border-radius:6px;display:flex;flex-direction:column;min-height:0}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid var(--hairline)}
+.ph h2{margin:0;color:var(--white);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ph .meta{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pb{flex:1 1 auto;min-height:0;overflow:auto}
+.pf{padding:7px 12px 9px;border-top:1px solid var(--hairline);display:flex;gap:8px}
+ul.rows{list-style:none;margin:0;padding:0}
+.rows li+li{border-top:1px solid var(--hairline)}
+.row{display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:32px}
+a.row:hover,.row:hover{background:var(--raised)}
+.row .m{flex:1 1 auto;color:var(--white)}.row .s{color:var(--label);font-size:12px;white-space:nowrap}
+.row .sub{color:var(--muted);font-size:12px;white-space:nowrap;flex:0 1 auto}
+.two{display:block;flex:1 1 auto;min-width:0}.two .m,.two .sub{display:block}
+.nrow{border-left:2px solid transparent;padding-left:10px}.nrow.unr{border-left-color:var(--teal)}.nrow .m{color:var(--body)}.nrow.unr .m{color:var(--white);font-weight:700}
+.nrow .t{color:var(--muted);font-size:12px;white-space:nowrap}
+.empty{padding:10px 12px;color:var(--label)}
+
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+.dash{flex:1 1 auto;min-height:0;width:100%;max-width:1400px;margin:0 auto;padding:12px 20px 14px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;align-items:baseline;gap:14px;flex:0 0 auto}
+.head h1{margin:0;color:var(--white);font-size:20px;line-height:1.2}.head p{margin:0;color:var(--label);font-size:14px;flex:1}
+.kk{flex:0 0 auto;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--label);line-height:1.5}
+.it{display:flex;gap:6px;align-items:baseline;padding:3px 0;font-size:12px;line-height:1.3;min-width:0}
+.it .tt{color:var(--body);flex:1 1 auto;min-width:0}
+.it .tm{color:var(--label);white-space:nowrap;font-size:11px}
+.it.over .tt,.it.over .kk,.it.over .tm{color:var(--stop-tint)}.it.over .tt{font-weight:700}
+.it.due .tt,.it.due .kk{color:var(--orange-tint)}.it.due .tt{font-weight:700}
+.it.done .tt,.it.done .kk,.it.done .tm{color:var(--muted)}
+.it.later .tt,.it.later .kk{color:var(--muted)}
+/* routines: fixed slots, only the state changes */
+.rt{display:block;background:var(--surface);border:1px solid var(--hairline);border-left:3px solid var(--na);border-radius:5px;padding:6px 10px;min-width:0}
+.rt:hover{background:var(--raised)}
+.rt .rn{display:block;color:var(--white);font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .rc{display:block;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .rs{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.rt.done{border-left-color:var(--teal)}.rt.done .rn{color:var(--label)}.rt.done .rs{color:var(--teal-tint)}
+.rt.due{border-left-color:var(--orange)}.rt.due .rs{color:var(--orange-tint);font-weight:700}
+.rt.over{border-left-color:var(--stop)}.rt.over .rs{color:var(--stop-tint);font-weight:700}
+.sec-h{margin:8px 0 2px;color:var(--label);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.sec-h:first-child{margin-top:0}
+.sec-h.over{color:var(--stop-tint)}.sec-h.due{color:var(--orange-tint)}
+.mini .row{min-height:26px;padding:4px 12px;font-size:12px}.mini .row .m{font-size:12px}
+@media (max-width:1400px){.bar{gap:2px}.bar .dept{padding:8px 7px}.navcur,.brand{margin-right:8px}.qb{padding:8px 7px}}
+@media (max-height:800px){.band{height:122px}}
+.mline{padding:7px 12px;font-size:12px;color:var(--label)}.mline b{color:var(--white);font-weight:400}.mline .un{margin-left:4px}
+
+.fgrid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr) 330px;gap:10px}
+.rail{display:flex;flex-direction:column;gap:10px;min-height:0}
+.grp{padding:6px 8px 8px}
+.grp .sec-h{margin:6px 2px 4px}
+.grp .rt{margin-bottom:5px;padding:4px 9px}
+.grp .rt .rc{display:none}
+.tcol{display:flex;flex-direction:column;min-height:0}
+.tcol > .pb{display:flex;flex-direction:column;padding:8px 12px 10px;gap:8px;overflow:hidden}
+.cband{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;gap:6px;align-items:baseline;border:1px solid var(--hairline);background:var(--ink);border-radius:4px;padding:4px 8px;font-size:12px;color:var(--body);max-width:100%}
+.chip.over{border-color:var(--stop);color:var(--stop-tint);font-weight:700}.chip.over .kk{color:var(--stop-tint)}
+.chip.due{border-color:var(--orange);color:var(--orange-tint)}.chip.due .kk{color:var(--orange-tint)}
+.tl{position:relative;flex:1 1 auto;min-height:200px;margin:8px 0 6px 44px}
+.hr{position:absolute;left:-44px;right:0;border-top:1px solid var(--hairline);height:0}
+.hr span{position:absolute;left:0;top:-7px;color:var(--muted);font-size:11px;width:38px}
+.ev{position:absolute;left:8px;right:8px;background:var(--raised);border-left:3px solid var(--teal);border-radius:4px;padding:3px 8px;font-size:12px;color:var(--white);overflow:hidden;display:flex;gap:8px;align-items:baseline}
+.ev .tm{color:var(--label);font-size:11px;white-space:nowrap}.ev .kk{margin-left:auto}
+.now{position:absolute;left:-6px;right:0;border-top:2px solid var(--teal)}
+.now span{position:absolute;right:0;top:-16px;color:var(--teal-tint);font-size:10px;font-weight:700;letter-spacing:.1em}
+.up .pb{padding:4px 12px 8px}
+@media (max-height:800px){.fnotes li:nth-child(3){display:none}}
+.up .sec-h{margin-top:8px;color:var(--white)}
+.up .sec-h:first-child{margin-top:2px}
+</style></head><body><div class="rule"></div><nav class="bar"><span class="brand">TH <b>CABINETS</b></span><span class="navcur">Dashboard</span>
+<span class="dept r" style="--c:var(--fuchsia)">Scheduling</span><span class="dept r" style="--c:var(--violet)">Projects<span class="new">5</span></span>
+<span class="dept r" style="--c:var(--orange)">Ordering</span><span class="dept r" style="--c:var(--label)">Accounts<span class="new">1</span></span>
+<span class="dept">Workshop</span><span class="dept">Photos</span><span class="dept">Admin<span class="new">2</span></span><span class="sp"></span>
+<span class="qb">Planner</span><span class="qb">Tasks<span class="cnt">1</span></span><span class="qb">Messages</span><span class="qb">Alerts<span class="new">11</span></span><span class="qb">Demo O...</span></nav><main class="dash">
+<header class="head"><h1>Good morning, Demo Owner</h1><p>Wednesday 2 December</p><button class="btn btn-p">Add day note</button></header>
+<div class="fgrid">
+<div class="rail"><section class="panel " style=""><div class="ph"><h2>Routines</h2><span class="meta">Fixed order</span></div><div class="pb"><div class="grp"><div class="sec-h">Daily</div><a class="rt due" href="#" title="Morning check · Daily · weekdays · Due today"><span class="rn">Morning check</span><span class="rc">Daily · weekdays</span><span class="rs">Due today</span></a><div class="sec-h">Weekly</div><a class="rt later" href="#" title="Invoice round-up · Weekly · Fri · Next Fri 4 Dec"><span class="rn">Invoice round-up</span><span class="rc">Weekly · Fri</span><span class="rs">Next Fri 4 Dec</span></a><a class="rt done" href="#" title="Backup check · Weekly · Mon · Done Mon 30 Nov"><span class="rn">Backup check</span><span class="rc">Weekly · Mon</span><span class="rs">Done Mon 30 Nov</span></a><div class="sec-h">Fortnightly</div><a class="rt over" href="#" title="Stock count · Fortnightly · 9–22 Nov overdue"><span class="rn">Stock count</span><span class="rc">Fortnightly</span><span class="rs">9–22 Nov overdue</span></a><a class="rt later" href="#" title="Pay run review · Fortnightly · Fri · Next Fri 4 Dec, 2:00"><span class="rn">Pay run review</span><span class="rc">Fortnightly · Fri</span><span class="rs">Next Fri 4 Dec, 2:00</span></a><div class="sec-h">Monthly</div><a class="rt due" href="#" title="Board count · Monthly · 25th–7th · Nov · by Mon 7 Dec"><span class="rn">Board count</span><span class="rc">Monthly · 25th–7th</span><span class="rs">Nov · by Mon 7 Dec</span></a><a class="rt over" href="#" title="Loan statements · Monthly · 1st · Overdue since 1 Dec"><span class="rn">Loan statements</span><span class="rc">Monthly · 1st</span><span class="rs">Overdue since 1 Dec</span></a><a class="rt later" href="#" title="Supplier statements · Monthly · 10th · Next Thu 10 Dec"><span class="rn">Supplier statements</span><span class="rc">Monthly · 10th</span><span class="rs">Next Thu 10 Dec</span></a></div></div></section><section class="panel " style=""><div class="ph"><h2>Waiting on you</h2><span class="meta">4</span></div><div class="pb"><ul class="rows mini"><li><a class="row" href="#" title="2 jobs need a project manager"><span class="m ell">2 jobs need a project manager</span></a></li><li><a class="row" href="#" title="1 install to confirm complete"><span class="m ell">1 install to confirm complete</span></a></li><li><a class="row" href="#" title="3 qualifications due within 30 days"><span class="m ell">3 qualifications due within 30 days</span></a></li><li><a class="row" href="#" title="Alarm slot 4: Jo Ellis has left"><span class="m ell">Alarm slot 4: Jo Ellis has left</span></a></li></ul></div></section></div>
+<section class="panel tcol" style="border:2px solid var(--teal)"><div class="ph"><h2 style="color:var(--teal-tint)">Today · Wed 2 Dec</h2><span class="meta">7:00–17:00</span></div><div class="pb">
+<div class="cband"><span class="chip over" title="Call Smith Ave about final invoice"><span class="kk">Task</span><span class="ell">Call Smith Ave about final invoice</span><span style="color:var(--label);font-size:11px">overdue 27 Nov</span></span><span class="chip over" title="Confirm benchtop template: Harper St"><span class="kk">Task</span><span class="ell">Confirm benchtop template: Harper St</span><span style="color:var(--label);font-size:11px">overdue 1 Dec</span></span><span class="chip over" title="Blum hinges for Wilson Rd"><span class="kk">Delivery</span><span class="ell">Blum hinges for Wilson Rd</span><span style="color:var(--label);font-size:11px">overdue 30 Nov</span></span></div>
+<div class="cband"><span class="chip due" title="Polytec boards: Harper St"><span class="kk">Delivery</span><span class="ell">Polytec boards: Harper St</span></span><span class="chip due" title="Order hinges and runners: Echuca St"><span class="kk">Task</span><span class="ell">Order hinges and runners: Echuca St</span></span><span class="chip due" title="Wilson Rd deposit due"><span class="kk">Invoice</span><span class="ell">Wilson Rd deposit due</span></span><span class="chip " title="Ocean View Rd wardrobes"><span class="kk">Install</span><span class="ell">Ocean View Rd wardrobes</span><span style="color:var(--label);font-size:11px">2/2</span></span><span class="chip " title="Harper St kitchen"><span class="kk">Mfg</span><span class="ell">Harper St kitchen</span><span style="color:var(--label);font-size:11px">3/3</span></span><span class="chip " title="Wilson Rd laundry"><span class="kk">Mfg</span><span class="ell">Wilson Rd laundry</span><span style="color:var(--label);font-size:11px">1/3</span></span></div>
+<div class="tl"><div class="hr" style="top:0%"><span>7:00</span></div><div class="hr" style="top:10%"><span>8:00</span></div><div class="hr" style="top:20%"><span>9:00</span></div><div class="hr" style="top:30%"><span>10:00</span></div><div class="hr" style="top:40%"><span>11:00</span></div><div class="hr" style="top:50%"><span>12:00</span></div><div class="hr" style="top:60%"><span>13:00</span></div><div class="hr" style="top:70%"><span>14:00</span></div><div class="hr" style="top:80%"><span>15:00</span></div><div class="hr" style="top:90%"><span>16:00</span></div><div class="hr" style="top:100%"><span>17:00</span></div><div class="ev" style="top:0%;height:calc(5% - 2px)"><span class="tm">7:00–7:30</span><span class="ell">Pre-start: Ocean View Rd crew</span><span class="kk">Install</span></div><div class="ev" style="top:35%;height:calc(10% - 2px)"><span class="tm">10:30–11:30</span><span class="ell">Site measure: 14 Echuca St</span><span class="kk">Projects</span></div><div class="ev" style="top:70%;height:calc(10% - 2px)"><span class="tm">14:00–15:00</span><span class="ell">Accountant meeting</span><span class="kk">Company</span></div><div class="ev" style="top:85%;height:calc(5% - 2px)"><span class="tm">15:30–16:00</span><span class="ell">Call Kingsley Pl client</span><span class="kk">Personal</span></div><div class="now" style="top:16.7%"><span>NOW 8:40</span></div></div>
+</div><div class="pf"><a class="btn" href="#">Open planner</a><a class="btn" href="#">All my tasks</a><a class="btn" href="#">Open the board</a></div></section>
+<div class="rail"><section class="panel up" style="flex:1 1 auto"><div class="ph"><h2>Next 7 days</h2></div><div class="pb"><div class="sec-h">Thu 3 Dec</div><div class="it " title="Check measure: Kingsley Pl"><span class="kk">Planner</span><span class="tt">Check measure: Kingsley Pl</span><span class="tm">9:00</span></div><div class="it " title="Kingsley Pl kitchen"><span class="kk">Install</span><span class="tt">Kingsley Pl kitchen</span><span class="tm">1/2</span></div><div class="it " title="Echuca St vanities starts"><span class="kk">Mfg</span><span class="tt">Echuca St vanities starts</span></div><div class="it " title="Caesarstone tops: Kingsley Pl"><span class="kk">Delivery</span><span class="tt">Caesarstone tops: Kingsley Pl</span></div><div class="it " title="Call client about splashback: Wilson Rd"><span class="kk">Task</span><span class="tt">Call client about splashback: Wilson Rd</span></div><div class="sec-h">Fri 4 Dec</div><div class="it " title="Michael, all day"><span class="kk">Leave</span><span class="tt">Michael, all day</span></div><div class="it " title="Kingsley Pl progress due"><span class="kk">Invoice</span><span class="tt">Kingsley Pl progress due</span></div><div class="sec-h">Sat 5 – Sun 6</div><div class="it " title="Lot 4 Banksia Dr robes"><span class="kk">Install</span><span class="tt">Lot 4 Banksia Dr robes</span><span class="tm">Sat</span></div><div class="sec-h">Mon 7 Dec</div><div class="it " title="Banksia Dr laundry starts"><span class="kk">Mfg</span><span class="tt">Banksia Dr laundry starts</span></div><div class="it " title="Book crane: Kingsley Pl"><span class="kk">Task</span><span class="tt">Book crane: Kingsley Pl</span></div><div class="sec-h">Tue 8 Dec</div><div class="it " title="Inspection: Harper St"><span class="kk">Planner</span><span class="tt">Inspection: Harper St</span><span class="tm">11:00</span></div><div class="it " title="Harper St kitchen"><span class="kk">Install</span><span class="tt">Harper St kitchen</span><span class="tm">1/3</span></div><div class="sec-h">Wed 9 Dec</div><div class="it " title="Review December pay rates"><span class="kk">Task</span><span class="tt">Review December pay rates</span></div><div class="it " title="Hettich runners: Banksia Dr"><span class="kk">Delivery</span><span class="tt">Hettich runners: Banksia Dr</span></div></div></section>
+<section class="panel fnotes" style=""><div class="ph"><h2>Notifications</h2><button class="btn btn-q">See all</button></div><div class="pb"><ul class="rows mini"><li><a class="row nrow unr" href="#" title="Delivery window 8:00–10:00."><span class="m ell">Polytec boards booked for today: Harper St</span><span class="t">40 min</span></a></li><li><a class="row nrow unr" href="#" title="Kingsley Pl: client approved splashback"><span class="m ell">Kingsley Pl: client approved splashback</span><span class="t">1 h</span></a></li><li><a class="row nrow " href="#" title="Set the job's value and the invoice falls due straight away."><span class="m ell">Deposit waiting for a job value: Harper st</span><span class="t">5 h</span></a></li></ul></div></section>
+<section class="panel"><div class="mline"><span class="cap" style="color:var(--white);margin-right:8px">Messages</span><b>Scheduling</b><span class="un">5</span> · <b>Accounts</b><span class="un">2</span> · <b>Workshop</b><span class="un">1</span></div></section></div>
+</div></main></body></html>
