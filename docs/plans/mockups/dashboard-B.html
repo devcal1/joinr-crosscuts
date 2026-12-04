@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard mockup B: cockpit grid</title>
+<!-- Static mockup only (made-up content). Not app code. -->
+<style>
+:root{--ink:#101019;--surface:#191A24;--raised:#262735;--hairline:#24252F;--na:#2E2F3C;--white:#fff;--body:#D3D4DC;--label:#9A9BA8;--muted:#6F7080;
+--teal:#17C8A0;--teal-tint:#6EE7C9;--teal-16:rgba(23,200,160,.16);--orange:#F97316;--orange-tint:#FB923C;--stop:#EF4444;--stop-tint:#F87171;
+--violet:#8B5CF6;--fuchsia:#D946EF;--spectrum:linear-gradient(90deg,#17c8a0 0%,#8b5cf6 30%,#d946ef 55%,#f97316 100%);--font:Arial,Helvetica,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--body);font-family:var(--font);font-size:14px;line-height:1.4}
+a{color:inherit;text-decoration:none}
+.rule{height:5px;background:var(--spectrum)}
+.bar{height:52px;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--hairline);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.2}
+.brand{color:var(--white);font-size:13px;letter-spacing:.1em;margin-right:16px;white-space:nowrap}.brand b{color:var(--teal)}
+.navcur{border:1px solid var(--teal);background:var(--teal-16);color:var(--white);padding:8px 12px;border-radius:4px;margin-right:16px}
+.dept{color:var(--label);padding:8px 10px;position:relative;white-space:nowrap}.dept.r::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:2px;background:var(--c)}
+.sp{flex:1}.qb{border:1px solid var(--na);color:var(--white);padding:8px 9px;border-radius:4px;white-space:nowrap}
+.new{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--stop);color:#fff;font-size:10px;line-height:16px;text-align:center;letter-spacing:0;margin-left:6px;vertical-align:1px;font-weight:700}
+.cnt{display:inline-block;border:1px solid var(--orange);color:var(--orange-tint);font-size:10px;padding:0 4px;margin-left:6px;border-radius:3px;letter-spacing:0}
+.btn{display:inline-flex;align-items:center;border:1px solid var(--na);border-radius:4px;color:var(--body);font:700 10px/1 var(--font);letter-spacing:.1em;text-transform:uppercase;padding:6px 9px;background:none;white-space:nowrap;cursor:pointer}
+.btn-p{border-color:var(--teal);color:var(--teal-tint)}.btn-q{border-color:transparent;color:var(--label)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cap{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ov{color:var(--stop-tint);font-weight:700}.att{color:var(--orange-tint);font-weight:700}.un{color:var(--teal-tint);font-weight:700}
+/* panel = hs-card with an uppercase head */
+.panel{background:var(--surface);border:1px solid var(--hairline);border-radius:6px;display:flex;flex-direction:column;min-height:0}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid var(--hairline)}
+.ph h2{margin:0;color:var(--white);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ph .meta{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pb{flex:1 1 auto;min-height:0;overflow:auto}
+.pf{padding:7px 12px 9px;border-top:1px solid var(--hairline);display:flex;gap:8px}
+ul.rows{list-style:none;margin:0;padding:0}
+.rows li+li{border-top:1px solid var(--hairline)}
+.row{display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:32px}
+a.row:hover,.row:hover{background:var(--raised)}
+.row .m{flex:1 1 auto;color:var(--white)}.row .s{color:var(--label);font-size:12px;white-space:nowrap}
+.row .sub{color:var(--muted);font-size:12px;white-space:nowrap;flex:0 1 auto}
+.two{display:block;flex:1 1 auto;min-width:0}.two .m,.two .sub{display:block}
+.nrow{border-left:2px solid transparent;padding-left:10px}.nrow.unr{border-left-color:var(--teal)}.nrow .m{color:var(--body)}.nrow.unr .m{color:var(--white);font-weight:700}
+.nrow .t{color:var(--muted);font-size:12px;white-space:nowrap}
+.empty{padding:10px 12px;color:var(--label)}
+
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+.dash{flex:1 1 auto;min-height:0;width:100%;max-width:1400px;margin:0 auto;padding:16px 20px 16px;display:flex;flex-direction:column}
+.head{display:flex;align-items:baseline;gap:14px;margin-bottom:10px}
+.head h1{margin:0;color:var(--white);font-size:22px;line-height:1.2}.head p{margin:0;color:var(--label);font-size:14px;flex:1}
+.strip{display:flex;flex-wrap:wrap;align-items:stretch;background:var(--surface);border:1px solid var(--hairline);border-radius:6px;margin-bottom:12px;overflow:hidden}
+.strip a{display:flex;align-items:center;gap:8px;padding:8px 14px;border-left:3px solid var(--teal);white-space:nowrap}
+.strip a+a{box-shadow:none;border-left-width:3px}
+.strip a.at{border-left-color:var(--orange)}
+.strip a:hover{background:var(--raised)}
+.strip .k{color:var(--label);font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.strip .v{color:var(--body)}.strip .v b{color:var(--white)}.strip a.at .v{color:var(--orange-tint);font-weight:700}
+.strip .gap{flex:1;border-left:1px solid var(--hairline)}
+.grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1.25fr);gap:12px}
+.split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:12px;min-height:0}
+</style></head><body><div class="rule"></div><nav class="bar"><span class="brand">TH <b>CABINETS</b></span><span class="navcur">Dashboard</span>
+<span class="dept r" style="--c:var(--fuchsia)">Scheduling</span><span class="dept r" style="--c:var(--violet)">Projects<span class="new">5</span></span>
+<span class="dept r" style="--c:var(--orange)">Ordering</span><span class="dept r" style="--c:var(--label)">Accounts<span class="new">1</span></span>
+<span class="dept">Workshop</span><span class="dept">Photos</span><span class="dept">Admin<span class="new">2</span></span><span class="sp"></span>
+<span class="qb">Planner</span><span class="qb">Tasks<span class="cnt">1</span></span><span class="qb">Messages</span><span class="qb">Alerts<span class="new">11</span></span><span class="qb">Demo O...</span></nav><main class="dash">
+<header class="head"><h1>Good evening, Demo Owner</h1><p>Friday 4 December</p><button class="btn btn-p">Add day note</button></header>
+<div class="strip"><a href="#" class="" title="3 manufacturing · 4 installing · 0 waiting to start — Open the board"><span class="k">This week</span><span class="v"><b>3</b> mfg · <b>4</b> install · <b>0</b> waiting</span></a><a href="#" class="" title="0 due · 0 overdue — Open accounts"><span class="k">Accounts</span><span class="v"><b>0</b> due · <b>0</b> overdue</span></a><a href="#" class="at" title="9 Nov – 22 Nov 2026 not done — Open stock order"><span class="k">Stock count</span><span class="v">9–22 Nov not done</span></a><a href="#" class="at" title="November 2026 not done — Open board stocktake"><span class="k">Board count</span><span class="v">November not done</span></a><span class="gap"></span></div>
+<div class="grid">
+<section class="panel" style=""><div class="ph"><h2>Waiting on you</h2><span class="meta">4</span></div><div class="pb"><ul class="rows"><li><a class="row" href="#"><span class="m ell">Morning check not done today</span></a></li><li><a class="row" href="#"><span class="m ell">Stock count 9 Nov – 22 Nov 2026 overdue</span></a></li><li><a class="row" href="#"><span class="m ell">3 qualifications due within 30 days or expired</span></a></li><li><a class="row" href="#"><span class="m ell">2 jobs need a project manager</span></a></li></ul></div></section>
+<section class="panel" style=""><div class="ph"><h2>Notifications</h2><button class="btn btn-q">See all</button></div><div class="pb"><ul class="rows"><li><a class="row nrow unr" href="#" title="7 waiting for a job value before they can be invoiced."><span class="m ell">Friday round-up: 7 need a job value</span><span class="t">5 h</span></a></li><li><a class="row nrow unr" href="#" title="Set the job's value and the invoice falls due straight away."><span class="m ell">Deposit waiting for a job value: Harper st</span><span class="t">5 h</span></a></li><li><a class="row nrow " href="#" title="Set the job's value and the invoice falls due straight away."><span class="m ell">Deposit waiting for a job value: THC 10 Echuca St</span><span class="t">5 h</span></a></li><li><a class="row nrow " href="#" title="Set the job's value and the invoice falls due straight away."><span class="m ell">Deposit waiting for a job value: echuca st</span><span class="t">5 h</span></a></li><li><a class="row nrow unr" href="#" title="THC 10 Echuca St needs a project manager"><span class="m ell">THC 10 Echuca St needs a project manager</span><span class="t">5 h</span></a></li></ul></div></section>
+<section class="panel" style=""><div class="ph"><h2>My tasks</h2><span class="meta">6 open</span></div><div class="pb"><ul class="rows"><li><div class="row"><a class="m ell" href="#" title="Check loan balances against statements">Check loan balances against statements<span class="new">1</span></a><span class="s ov">Overdue 1 Dec</span><button class="btn">Done</button></div></li><li><div class="row"><a class="m ell" href="#" title="Confirm benchtop template · Harper St">Confirm benchtop template</a><span class="sub ell" style="max-width:120px">Harper St</span><span class="s ">Due 5 Dec</span><button class="btn">Done</button></div></li><li><div class="row"><a class="m ell" href="#" title="Order hinges and drawer runners · THC 10 Echuca St">Order hinges and drawer runners</a><span class="sub ell" style="max-width:120px">THC 10 Echuca St</span><span class="s ">Due 8 Dec</span><button class="btn">Done</button></div></li><li><div class="row"><a class="m ell" href="#" title="Call client about splashback colour · Wilson Rd">Call client about splashback colour</a><span class="sub ell" style="max-width:120px">Wilson Rd</span><span class="s ">Due 9 Dec</span><button class="btn">Done</button></div></li><li><div class="row"><a class="m ell" href="#" title="Review December pay rates">Review December pay rates</a><span class="s ">Due 12 Dec</span><button class="btn">Done</button></div></li><li><div class="row"><a class="m ell" href="#" title="Sign off apprentice timesheets">Sign off apprentice timesheets</a><span class="s ">No date</span><button class="btn">Done</button></div></li></ul></div><div class="pf"><a class="btn" href="#">All my tasks</a></div></section>
+<div class="split"><section class="panel" style=""><div class="ph"><h2>Planner</h2><span class="meta">Today, tomorrow</span></div><div class="pb"><ul class="rows"><li><a class="row" href="#" title="Install: Harper St kitchen · Install · Board"><span class="m ell">Install: Harper St kitchen</span><span class="s">Today · 7:00–15:00</span></a></li><li><a class="row" href="#" title="Site measure: 14 Echuca St · Design"><span class="m ell">Site measure: 14 Echuca St</span><span class="s">Today · 10:30–11:30</span></a></li><li><a class="row" href="#" title="Pay run · Accounts"><span class="m ell">Pay run</span><span class="s">Today · All day</span></a></li><li><a class="row" href="#" title="Polytec board delivery · Ordering"><span class="m ell">Polytec board delivery</span><span class="s">Tomorrow · 8:00</span></a></li><li><a class="row" href="#" title="Toolbox meeting · Workshop"><span class="m ell">Toolbox meeting</span><span class="s">Tomorrow · 7:00–7:30</span></a></li></ul></div><div class="pf"><a class="btn" href="#">Open planner</a></div></section>
+<section class="panel" style=""><div class="ph"><h2>Messages</h2><span class="meta un">8 new</span></div><div class="pb"><ul class="rows"><li><a class="row" href="#"><span class="m ell">All</span><span class="s ">Up to date</span></a></li><li><a class="row" href="#"><span class="m ell">Accounts</span><span class="s un">2 new</span></a></li><li><a class="row" href="#"><span class="m ell">Projects</span><span class="s ">Up to date</span></a></li><li><a class="row" href="#"><span class="m ell">Scheduling</span><span class="s un">5 new</span></a></li><li><a class="row" href="#"><span class="m ell">Ordering</span><span class="s ">Up to date</span></a></li><li><a class="row" href="#"><span class="m ell">Workshop</span><span class="s un">1 new</span></a></li></ul></div><div class="pf"><a class="btn" href="#">Open messages</a></div></section></div>
+</div></main></body></html>

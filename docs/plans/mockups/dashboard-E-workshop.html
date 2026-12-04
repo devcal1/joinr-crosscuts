@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard mockup E: workshop user</title>
+<!-- Static mockup only (made-up content; "today" is Wednesday 2 December 2026). Not app code. -->
+<style>
+:root{--ink:#101019;--surface:#191A24;--raised:#262735;--hairline:#24252F;--na:#2E2F3C;--white:#fff;--body:#D3D4DC;--label:#9A9BA8;--muted:#6F7080;
+--teal:#17C8A0;--teal-tint:#6EE7C9;--teal-16:rgba(23,200,160,.16);--orange:#F97316;--orange-tint:#FB923C;--stop:#EF4444;--stop-tint:#F87171;
+--violet:#8B5CF6;--fuchsia:#D946EF;--spectrum:linear-gradient(90deg,#17c8a0 0%,#8b5cf6 30%,#d946ef 55%,#f97316 100%);--font:Arial,Helvetica,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--ink);color:var(--body);font-family:var(--font);font-size:14px;line-height:1.4}
+a{color:inherit;text-decoration:none}
+.rule{height:5px;background:var(--spectrum)}
+.bar{height:52px;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--hairline);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.2}
+.brand{color:var(--white);font-size:13px;letter-spacing:.1em;margin-right:16px;white-space:nowrap}.brand b{color:var(--teal)}
+.navcur{border:1px solid var(--teal);background:var(--teal-16);color:var(--white);padding:8px 12px;border-radius:4px;margin-right:16px}
+.dept{color:var(--label);padding:8px 10px;position:relative;white-space:nowrap}.dept.r::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:2px;background:var(--c)}
+.sp{flex:1}.qb{border:1px solid var(--na);color:var(--white);padding:8px 9px;border-radius:4px;white-space:nowrap}
+.new{display:inline-block;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--stop);color:#fff;font-size:10px;line-height:16px;text-align:center;letter-spacing:0;margin-left:6px;vertical-align:1px;font-weight:700}
+.cnt{display:inline-block;border:1px solid var(--orange);color:var(--orange-tint);font-size:10px;padding:0 4px;margin-left:6px;border-radius:3px;letter-spacing:0}
+.btn{display:inline-flex;align-items:center;border:1px solid var(--na);border-radius:4px;color:var(--body);font:700 10px/1 var(--font);letter-spacing:.1em;text-transform:uppercase;padding:6px 9px;background:none;white-space:nowrap;cursor:pointer}
+.btn-p{border-color:var(--teal);color:var(--teal-tint)}.btn-q{border-color:transparent;color:var(--label)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cap{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ov{color:var(--stop-tint);font-weight:700}.att{color:var(--orange-tint);font-weight:700}.un{color:var(--teal-tint);font-weight:700}
+/* panel = hs-card with an uppercase head */
+.panel{background:var(--surface);border:1px solid var(--hairline);border-radius:6px;display:flex;flex-direction:column;min-height:0}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid var(--hairline)}
+.ph h2{margin:0;color:var(--white);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.ph .meta{color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.pb{flex:1 1 auto;min-height:0;overflow:auto}
+.pf{padding:7px 12px 9px;border-top:1px solid var(--hairline);display:flex;gap:8px}
+ul.rows{list-style:none;margin:0;padding:0}
+.rows li+li{border-top:1px solid var(--hairline)}
+.row{display:flex;align-items:center;gap:10px;padding:6px 12px;min-height:32px}
+a.row:hover,.row:hover{background:var(--raised)}
+.row .m{flex:1 1 auto;color:var(--white)}.row .s{color:var(--label);font-size:12px;white-space:nowrap}
+.row .sub{color:var(--muted);font-size:12px;white-space:nowrap;flex:0 1 auto}
+.two{display:block;flex:1 1 auto;min-width:0}.two .m,.two .sub{display:block}
+.nrow{border-left:2px solid transparent;padding-left:10px}.nrow.unr{border-left-color:var(--teal)}.nrow .m{color:var(--body)}.nrow.unr .m{color:var(--white);font-weight:700}
+.nrow .t{color:var(--muted);font-size:12px;white-space:nowrap}
+.empty{padding:10px 12px;color:var(--label)}
+
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+.dash{flex:1 1 auto;min-height:0;width:100%;max-width:1400px;margin:0 auto;padding:12px 20px 14px;display:flex;flex-direction:column;gap:10px}
+.head{display:flex;align-items:baseline;gap:14px;flex:0 0 auto}
+.head h1{margin:0;color:var(--white);font-size:20px;line-height:1.2}.head p{margin:0;color:var(--label);font-size:14px;flex:1}
+.kk{flex:0 0 auto;font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--label);line-height:1.5}
+.it{display:flex;gap:6px;align-items:baseline;padding:3px 0;font-size:12px;line-height:1.3;min-width:0}
+.it .tt{color:var(--body);flex:1 1 auto;min-width:0}
+.it .tm{color:var(--label);white-space:nowrap;font-size:11px}
+.it.over .tt,.it.over .kk,.it.over .tm{color:var(--stop-tint)}.it.over .tt{font-weight:700}
+.it.due .tt,.it.due .kk{color:var(--orange-tint)}.it.due .tt{font-weight:700}
+.it.done .tt,.it.done .kk,.it.done .tm{color:var(--muted)}
+.it.later .tt,.it.later .kk{color:var(--muted)}
+/* routines: fixed slots, only the state changes */
+.rt{display:block;background:var(--surface);border:1px solid var(--hairline);border-left:3px solid var(--na);border-radius:5px;padding:6px 10px;min-width:0}
+.rt:hover{background:var(--raised)}
+.rt .rn{display:block;color:var(--white);font-weight:700;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .rc{display:block;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rt .rs{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.rt.done{border-left-color:var(--teal)}.rt.done .rn{color:var(--label)}.rt.done .rs{color:var(--teal-tint)}
+.rt.due{border-left-color:var(--orange)}.rt.due .rs{color:var(--orange-tint);font-weight:700}
+.rt.over{border-left-color:var(--stop)}.rt.over .rs{color:var(--stop-tint);font-weight:700}
+.sec-h{margin:8px 0 2px;color:var(--label);font-size:9px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+.sec-h:first-child{margin-top:0}
+.sec-h.over{color:var(--stop-tint)}.sec-h.due{color:var(--orange-tint)}
+.mini .row{min-height:26px;padding:4px 12px;font-size:12px}.mini .row .m{font-size:12px}
+@media (max-width:1400px){.bar{gap:2px}.bar .dept{padding:8px 7px}.navcur,.brand{margin-right:8px}.qb{padding:8px 7px}}
+@media (max-height:800px){.band{height:122px}}
+.mline{padding:7px 12px;font-size:12px;color:var(--label)}.mline b{color:var(--white);font-weight:400}.mline .un{margin-left:4px}
+
+.pf{flex-wrap:wrap}
+.ytt{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:220px minmax(0,1.15fr) minmax(0,1.6fr) minmax(0,1fr) 260px;gap:10px}
+.rail{display:flex;flex-direction:column;gap:10px;min-height:0}
+.rlist{display:flex;flex-direction:column;gap:6px;padding:8px}
+.rlist .rt{padding:5px 9px}
+.col3 .pb{padding:6px 12px 8px}
+.col3.today{border:2px solid var(--teal)}.col3.today .ph h2{color:var(--teal-tint)}
+.col3.yest .ph h2{color:var(--label)}
+.col3 .it{border-bottom:1px solid var(--hairline);padding:5px 0}
+.col3 .kk{min-width:56px}
+.col3.today .it{font-size:13px}
+.timed .tm{min-width:40px;order:-1;color:var(--white);font-weight:700}
+.it.done .tt{text-decoration:line-through;text-decoration-color:var(--na)}
+</style></head><body><div class="rule"></div><nav class="bar"><span class="brand">TH <b>CABINETS</b></span><span class="navcur">Dashboard</span>
+<span class="dept">Workshop</span><span class="dept">Photos</span><span class="sp"></span>
+<span class="qb">Planner</span><span class="qb">Tasks<span class="cnt">2</span></span><span class="qb">Messages</span><span class="qb">Alerts<span class="new">3</span></span><span class="qb">Sam B...</span></nav><main class="dash">
+<header class="head"><h1>Good morning, Sam Brooks</h1><p>Wednesday 2 December</p></header>
+<div class="ytt">
+<div class="rail"><section class="panel " style="flex:1 1 auto"><div class="ph"><h2>Routines</h2><span class="meta">Same every day</span></div><div class="pb"><div class="rlist"><a class="rt later" href="#" title="End-of-shift report · Daily · weekdays 16:00 · Today by 16:00"><span class="rn">End-of-shift report</span><span class="rc">Daily · weekdays 16:00</span><span class="rs">Today by 16:00</span></a><a class="rt done" href="#" title="Toolbox meeting · Weekly · Mon · Done Mon 30 Nov"><span class="rn">Toolbox meeting</span><span class="rc">Weekly · Mon</span><span class="rs">Done Mon 30 Nov</span></a><a class="rt due" href="#" title="Clean dust extractor · Weekly · Wed · Due today"><span class="rn">Clean dust extractor</span><span class="rc">Weekly · Wed</span><span class="rs">Due today</span></a><a class="rt later" href="#" title="Saw blade check · Fortnightly · Thu · Next Thu 10 Dec"><span class="rn">Saw blade check</span><span class="rc">Fortnightly · Thu</span><span class="rs">Next Thu 10 Dec</span></a><a class="rt done" href="#" title="Forklift pre-start log · Monthly · 1st · Done Tue 1 Dec"><span class="rn">Forklift pre-start log</span><span class="rc">Monthly · 1st</span><span class="rs">Done Tue 1 Dec</span></a></div></div></section></div>
+<section class="panel col3 yest" style=""><div class="ph"><h2>Yesterday · Tue 1</h2></div><div class="pb"><div class="sec-h over">Left undone</div><div class="it over" title="Replace saw blade on the panel saw"><span class="kk">Task</span><span class="tt">Replace saw blade on the panel saw</span></div>
+<div class="sec-h due">Carries on today</div><div class="it due" title="Harper St kitchen"><span class="kk">Mfg</span><span class="tt">Harper St kitchen</span><span class="tm">3/3</span></div>
+<div class="sec-h">Done</div><div class="it done" title="End-of-shift report"><span class="kk">Routine</span><span class="tt">End-of-shift report</span></div><div class="it done" title="Forklift pre-start log"><span class="kk">Routine</span><span class="tt">Forklift pre-start log</span></div><div class="it done" title="Cut and edge: Harper St"><span class="kk">Mfg</span><span class="tt">Cut and edge: Harper St</span></div><div class="it done" title="Label offcuts rack"><span class="kk">Task</span><span class="tt">Label offcuts rack</span></div></div></section>
+<section class="panel col3 today" style=""><div class="ph"><h2>Today · Wed 2</h2><span class="meta">7 items</span></div><div class="pb"><div class="sec-h over">Overdue · 1</div><div class="it over" title="Replace saw blade on the panel saw"><span class="kk">Task</span><span class="tt">Replace saw blade on the panel saw</span><span class="tm">1 Dec</span></div>
+<div class="sec-h">At a time</div><div class="it timed " title="Pre-start meeting"><span class="kk">Planner</span><span class="tt">Pre-start meeting</span><span class="tm">7:00</span></div><div class="it timed " title="Load truck: Kingsley Pl"><span class="kk">Planner</span><span class="tt">Load truck: Kingsley Pl</span><span class="tm">14:00</span></div>
+<div class="sec-h">Your board rows today</div><div class="it " title="Harper St kitchen"><span class="kk">Mfg</span><span class="tt">Harper St kitchen</span><span class="tm">3/3 · with Luke</span></div><div class="it " title="Wilson Rd laundry"><span class="kk">Mfg</span><span class="tt">Wilson Rd laundry</span><span class="tm">1/3</span></div>
+<div class="sec-h">Due today</div><div class="it due" title="Check hinge stock: Echuca St"><span class="kk">Task</span><span class="tt">Check hinge stock: Echuca St</span><span class="tm">Due today</span></div></div><div class="pf"><a class="btn" href="#">Planner</a><a class="btn" href="#">My tasks</a><a class="btn" href="#">Shift report</a></div></section>
+<section class="panel col3" style=""><div class="ph"><h2>Tomorrow · Thu 3</h2></div><div class="pb"><div class="it timed " title="Forklift ticket refresher"><span class="kk">Planner</span><span class="tt">Forklift ticket refresher</span><span class="tm">13:00</span></div>
+<div class="sec-h">Your board rows</div><div class="it " title="Wilson Rd laundry"><span class="kk">Mfg</span><span class="tt">Wilson Rd laundry</span><span class="tm">2/3</span></div><div class="it " title="Echuca St vanities"><span class="kk">Mfg</span><span class="tt">Echuca St vanities</span><span class="tm">1/2</span></div>
+<div class="sec-h">Then</div><div class="it later" title="Wilson Rd laundry 3/3"><span class="kk">Fri 4</span><span class="tt">Wilson Rd laundry 3/3</span></div><div class="it later" title="Banksia Dr laundry"><span class="kk">Mon 7</span><span class="tt">Banksia Dr laundry</span></div><div class="it later" title="Delivery: Hettich runners to unload"><span class="kk">Tue 8</span><span class="tt">Delivery: Hettich runners to unload</span></div></div></section>
+<div class="rail"><section class="panel " style=""><div class="ph"><h2>Notifications</h2><button class="btn btn-q">See all</button></div><div class="pb"><ul class="rows mini"><li><a class="row nrow unr" href="#" title="Assigned by Demo Owner."><span class="m ell">You have a new task: replace saw blade</span><span class="t">2 h</span></a></li><li><a class="row nrow unr" href="#" title="Harper St moved to manufacturing"><span class="m ell">Harper St moved to manufacturing</span><span class="t">4 h</span></a></li><li><a class="row nrow " href="#" title="Truck needs loading by 2 pm."><span class="m ell">Message in Workshop from Demo Owner</span><span class="t">5 h</span></a></li></ul></div></section>
+<section class="panel " style=""><div class="ph"><h2>Messages</h2><span class="meta un">4 new</span></div><div class="pb"><ul class="rows mini"><li><a class="row" href="#"><span class="m">Workshop</span><span class="s un">3 new</span></a></li><li><a class="row" href="#"><span class="m">Scheduling</span><span class="s un">1 new</span></a></li><li><a class="row" href="#"><span class="m" style="color:var(--label)">All</span><span class="s">Up to date</span></a></li></ul></div></section></div>
+</div></main></body></html>
