@@ -148,6 +148,39 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 .em-secret .hs-input { flex: 1 1 auto; min-width: 0; }
 .em-checkrow { display: flex; align-items: center; gap: 6px; color: var(--body); }
 
+/* ---- 0.2.34 (docs/plans/employee-merge-plan.md): archive, merge, look-alike names, Possible duplicates.
+   Orange is attend-to (the look-alike warning, duplicates, clashes); red only on the Merge button. ---- */
+.em-row.is-archived .em-rowname { color: var(--label); }
+.em-factions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.em-merged { color: var(--label); }
+.em-merged a { color: var(--teal-tint); }
+.em-alike { border: 1px solid var(--orange); border-radius: var(--r-callout); padding: 8px 12px; background: var(--orange-8); }
+.em-alike p { margin: 0 0 6px; color: var(--orange-tint); font-size: 13px; }
+.em-alike-acts { display: flex; gap: 8px; }
+.cc-dialog.em-mergedlg { width: min(94vw, 640px); }
+.em-picklist { display: flex; flex-direction: column; max-height: 300px; overflow-y: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.em-pickrow { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--hairline); color: var(--body); font: inherit; padding: 8px 10px; cursor: pointer; }
+.em-pickrow:hover, .em-pickrow:focus-visible { background: var(--raised); }
+.em-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.em-side { display: flex; flex-direction: column; gap: 2px; background: var(--ink); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 10px 12px; min-width: 0; }
+.em-side.is-dup { border-left: 3px solid var(--muted); }
+.em-side.is-keep { border-left: 3px solid var(--teal); }
+.em-sidelabel { display: block; color: var(--label); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.em-sidename { color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
+.em-sidesub { color: var(--label); font-size: 12px; }
+.em-moves { margin: 0; padding-left: 18px; color: var(--body); font-size: 13px; columns: 2; }
+.em-clash { border: 1px solid var(--orange); border-radius: var(--r-callout); padding: 8px 12px; background: var(--orange-8); }
+.em-clash p { margin: 0; color: var(--orange-tint); font-size: 13px; }
+.em-clash p + p { margin-top: 4px; }
+.em-warn { margin: 0; color: var(--body); font-size: 13px; font-weight: 700; }
+.em-dup { margin: 0 0 10px; border: 1px solid var(--orange); border-radius: var(--r-card); background: var(--orange-8); }
+.em-dup > summary { padding: 8px 10px; cursor: pointer; color: var(--orange-tint); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.em-dupbody { padding: 0 10px 10px; display: grid; gap: 8px; }
+.em-dupitem { display: grid; gap: 6px; border-top: 1px solid var(--hairline); padding-top: 8px; }
+.em-dupwhat { color: var(--white); font-size: 13px; overflow-wrap: anywhere; }
+.em-dupbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 560px) { .em-pair { grid-template-columns: 1fr; } .em-moves { columns: 1; } }
+
 @media (max-width: 1100px) {
   .em-add { grid-template-columns: 1fr 1fr; }
   .em-add textarea, .em-add .hs-btn { grid-column: 1 / -1; }
@@ -178,7 +211,7 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 /* style-check: print-start */
 @media print {
   html, body { background: #fff; color: #000; }
-  .em-list, .em-back, .em-tabs, .em-tools { display: none !important; }
+  .em-list, .em-back, .em-tabs, .em-tools, .em-factions { display: none !important; }
   .em { display: block; }
   .em-file, .em-box { border-color: #000; background: #fff; }
   .em-file *, .em-box * { color: #000 !important; }

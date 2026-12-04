@@ -129,7 +129,7 @@ function runRules(db, run) {
 // ----------------------------------------------------------------- people ---
 
 const PERSON_SQL = `SELECT p.id, p.worker_id, p.name AS own_name, p.on_pay_run, p.archived, p.first_name, p.surname,
-                           w.name AS worker_name, w.archived AS worker_archived
+                           p.merged_into, w.name AS worker_name, w.archived AS worker_archived
                       FROM pay_people p LEFT JOIN workers w ON w.id = p.worker_id`;
 
 // The pay name (Todd 2026-11-01): "SURNAME, Firstname" once a surname is set, the first name
@@ -153,6 +153,8 @@ function personOut(row) {
     kind: isWorker ? "worker" : "pay_only",
     onPayRun: row.on_pay_run == null ? true : bool(row.on_pay_run),
     archived: isWorker ? bool(row.worker_archived) : bool(row.archived),
+    // 0.2.34: the file this one was merged into (docs/plans/employee-merge-plan.md), else null.
+    mergedInto: row.merged_into == null ? null : row.merged_into,
   };
 }
 
@@ -166,7 +168,7 @@ function personForWorker(db, workerId) {
   const row = db
     .prepare(
       `SELECT p.id, w.id AS worker_id, NULL AS own_name, p.on_pay_run, p.archived, p.first_name, p.surname,
-              w.name AS worker_name, w.archived AS worker_archived
+              p.merged_into, w.name AS worker_name, w.archived AS worker_archived
          FROM workers w LEFT JOIN pay_people p ON p.worker_id = w.id
         WHERE w.id = ?`
     )
@@ -186,9 +188,9 @@ function listPeople(db, { all = false } = {}) {
   const workers = db
     .prepare(
       `SELECT p.id, w.id AS worker_id, NULL AS own_name, p.on_pay_run, p.archived, p.first_name, p.surname,
-              w.name AS worker_name, w.archived AS worker_archived
+              p.merged_into, w.name AS worker_name, w.archived AS worker_archived
          FROM workers w LEFT JOIN pay_people p ON p.worker_id = w.id
-        WHERE w.archived = 0
+        WHERE w.archived = 0 AND COALESCE(p.archived, 0) = 0
         ORDER BY w.sort_order, w.name COLLATE NOCASE, w.id`
     )
     .all();
@@ -245,20 +247,25 @@ function setWorkerOnPayRun(db, req, workerId, on) {
   return personForWorker(db, workerId);
 }
 
-function addPayOnly(db, req, { name } = {}) {
-  const n = personName(name);
-  const id = db.transaction(() => {
-    const info = db.prepare("INSERT INTO pay_people (name, on_pay_run) VALUES (?, 1)").run(n);
-    const newId = Number(info.lastInsertRowid);
-    audit.log(req, {
-      action: "payperson.create",
-      entityType: "pay_person",
-      entityId: newId,
-      after: { name: n, kind: "pay_only", onPayRun: true },
-    });
-    return newId;
-  })();
-  return personById(db, id);
+// 0.2.34 (docs/plans/employee-merge-plan.md): Add person on the pay run brings back a current
+// employee who was taken off it ({personId} or {workerId}); new people are made on Admin > Employees
+// only, so a typed name is refused.
+const NEW_PEOPLE_MSG = "New people are added on Admin > Employees";
+function bringBack(db, req, body) {
+  const b = body && typeof body === "object" ? body : {};
+  if (b.name !== undefined) throw bad(NEW_PEOPLE_MSG);
+  if (b.workerId !== undefined && b.workerId !== null) {
+    const wid = bodyId(b.workerId);
+    if (!wid) throw bad("workerId must be a worker id");
+    return setWorkerOnPayRun(db, req, wid, true);
+  }
+  const pid = bodyId(b.personId);
+  if (!pid) throw bad(`Pick a person to bring back. ${NEW_PEOPLE_MSG}.`);
+  const row = db.prepare("SELECT * FROM pay_people WHERE id = ?").get(pid);
+  if (!row) throw notFound();
+  if (row.worker_id != null) return setWorkerOnPayRun(db, req, row.worker_id, true);
+  if (row.archived) throw conflict("That person is archived. Restore them on Admin > Employees first.");
+  return updatePerson(db, req, pid, { onPayRun: true });
 }
 
 // A pay first name and surname (0.2.11, Todd 2026-11-01), for a board worker or a pay-only person.
@@ -326,6 +333,9 @@ function updatePerson(db, req, id, body) {
   if (b.name !== undefined) next.name = personName(b.name);
   if (b.onPayRun !== undefined) next.onPayRun = boolField("onPayRun", b.onPayRun);
   if (b.archived !== undefined) next.archived = boolField("archived", b.archived);
+  if (row.merged_into != null && (next.archived === false || next.onPayRun === true)) {
+    throw conflict("This file was merged into another one and can't come back");
+  }
 
   const current = { name: row.name, onPayRun: bool(row.on_pay_run), archived: bool(row.archived) };
   const before = {};
@@ -1313,7 +1323,8 @@ module.exports = {
   currentStart,
   listPeople,
   setWorkerOnPayRun,
-  addPayOnly,
+  bringBack,
+  payName,
   updatePerson,
   updateWorkerPerson,
   dayNoteFortnight,

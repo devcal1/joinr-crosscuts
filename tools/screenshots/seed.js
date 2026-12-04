@@ -28,7 +28,8 @@ async function api(method, path, body, as) {
   const REAL_LOOKING = ["Blay", "Sam", "Darcy", "Shooter", "Moo", "Michael", "Priya", "Jordan", "Alex"];
   let workers = await api("GET", "/api/workers");
   for (const [k, w] of workers.entries()) if (REAL_LOOKING.includes(w.name)) await api("PATCH", `/api/workers/${w.id}`, { name: `M13 Worker ${k + 1}` });
-  for (let n = workers.length + 1; n <= 9; n++) await api("POST", "/api/workers", { name: `M13 Worker ${n}` });
+  // 0.2.34: new board workers are employees put on the board (POST /api/employees with onBoard).
+  for (let n = workers.length + 1; n <= 9; n++) await api("POST", "/api/employees", { firstName: `M13 Worker ${n}`, surname: "Madeup", onBoard: true });
   workers = await api("GET", "/api/workers");
   const sched = await api("GET", "/api/schedule");
   const wk = sched.weeks[0].start, wk2 = sched.weeks[1].start;
@@ -79,7 +80,7 @@ async function api(method, path, body, as) {
   // M8: this fortnight's pay run (id 1 on a fresh database) with a pay-only person and two sheets
   // typed in, one ticked as typed in. Made-up hours only.
   if (!(await api("GET", "/api/payruns")).payRuns.length) {
-    await api("POST", "/api/payruns/people", { name: "Office Person (made up)" });
+    await api("POST", "/api/employees", { firstName: "Office", surname: "Person (made up)" });
     const run = await api("POST", "/api/payruns", {});
     const typed = [[420, 1020, 30], [420, 1080, 30], [420, 1110, 30], [420, 990, 30], [420, 840, 30]];
     const sheets = [];
@@ -362,7 +363,13 @@ async function api(method, path, body, as) {
 
     // Pay-only people (pay list): a bonus and alarm holder, a leaver-to-be and a removed slot's holder.
     const peopleAll = (await api("GET", "/api/payruns/people?all=1")).people;
-    const person = async name => peopleAll.find(p => p.name === name) || await api("POST", "/api/payruns/people", { name });
+    // 0.2.34: pay-only people are made on Employees, then named as before (no surname).
+    const person = async name => {
+      const had = peopleAll.find(p => p.name === name);
+      if (had) return had;
+      const made = await api("POST", "/api/employees", { firstName: name, surname: "Madeup" });
+      return api("PATCH", `/api/payruns/people/${made.id}`, { name, surname: null });
+    };
     const pA = await person("M13 Person A"), pLeaver = await person("M13 Leaver"), pGone = await person("M13 Person C");
     const w1 = workers[0], w2 = workers[1], w3 = workers[2];
 

@@ -6,6 +6,8 @@ const fs = require("fs");
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const employees = require("../lib/employees");
+const employeemerge = require("../lib/employeemerge");
+const { rowToWorker } = require("../lib/schedule");
 const files = require("../lib/files");
 const { bad, sendError } = require("../lib/httperror");
 
@@ -58,22 +60,64 @@ r.put("/qual-types/:tid", EDIT, handle((req, res) => {
   res.json(employees.updateType(db, req, req.params.tid, req.body));
 }));
 
+// 0.2.34 (docs/plans/employee-merge-plan.md): look-alike names for the Add dialog, the Possible
+// duplicates section and its "Not the same person".
+r.get("/lookalike", VIEW, handle((req, res) => {
+  const q = req.query || {};
+  res.json({ matches: employeemerge.lookalike(db, { firstName: q.firstName, surname: q.surname }) });
+}));
+
+r.get("/duplicates", EDIT, handle((req, res) => {
+  res.json({ duplicates: employeemerge.duplicates(db) });
+}));
+
+r.post("/not-duplicate", EDIT, handle((req, res) => {
+  const b = req.body && typeof req.body === "object" ? req.body : {};
+  if (b.a == null || b.b == null) throw bad("a and b (the two people) are required");
+  res.json(employeemerge.notDuplicate(db, req, b.a, b.b));
+}));
+
 // --- the list and the file --------------------------------------------------------------------
 
-// ?filter=current|attention|past (default current), ?q=
+// ?filter=current|attention|past|archived (default current), ?q=
 r.get("/", VIEW, handle((req, res) => {
   const filter = typeof req.query.filter === "string" ? req.query.filter : "current";
   const q = typeof req.query.q === "string" ? req.query.q : "";
   res.json({ employees: employees.list(db, { filter, q }) });
 }));
 
+// {workerId} | {firstName, surname, onBoard?}: {id, workerId, worker} (worker: the board worker, or null).
 r.post("/", EDIT, handle((req, res) => {
   const out = employees.create(db, req, req.body);
-  res.status(201).json({ id: out.id });
+  const w = out.workerId == null ? null : db.prepare("SELECT * FROM workers WHERE id = ?").get(out.workerId);
+  res.status(201).json({ id: out.id, workerId: out.workerId, worker: w ? rowToWorker(w) : null });
 }));
 
 r.get("/:id", VIEW, handle((req, res) => {
   res.json(employees.getFile(db, req.params.id));
+}));
+
+// Merge this file (the duplicate) into another (?into= / {into}: the file to keep). The merge writes a
+// backup first, and only once the preview says it can go ahead.
+r.get("/:id/merge-preview", EDIT, handle((req, res) => {
+  res.json(employeemerge.preview(db, req.params.id, String(req.query.into || "")));
+}));
+
+r.post("/:id/merge", EDIT, handle((req, res) => {
+  const b = req.body && typeof req.body === "object" ? req.body : {};
+  if (b.into === undefined || b.into === null || b.into === "") throw bad("into (the file to keep) is required");
+  const pv = employeemerge.preview(db, req.params.id, String(b.into));
+  if (!pv.ok) return res.status(409).json({ error: pv.clashes.join(" ") });
+  employeemerge.backup(db);
+  res.json(employeemerge.merge(db, req, req.params.id, String(b.into)));
+}));
+
+r.post("/:id/archive", EDIT, handle((req, res) => {
+  res.json(employeemerge.archive(db, req, req.params.id));
+}));
+
+r.post("/:id/restore", EDIT, handle((req, res) => {
+  res.json(employeemerge.restore(db, req, req.params.id));
 }));
 
 r.put("/:id/details", EDIT, handle((req, res) => {

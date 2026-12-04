@@ -191,6 +191,8 @@ function personOut(db, ref) {
   if (ref.pid != null) p = payroll.personById(db, ref.pid);
   else p = payroll.listPeople(db, { all: true }).find((x) => x.workerId === ref.workerId) || null;
   if (!p) throw notFound();
+  const own = ref.pid == null ? null : db.prepare("SELECT archived, merged_into FROM pay_people WHERE id = ?").get(ref.pid);
+  const into = own && own.merged_into != null ? payroll.personById(db, own.merged_into) : null;
   return {
     id: p.id == null ? `w${p.workerId}` : p.id,
     workerId: p.workerId,
@@ -201,6 +203,9 @@ function personOut(db, ref) {
     kind: p.kind,
     onBoard: p.workerId != null,
     onPayRun: p.onPayRun,
+    // 0.2.34 (docs/plans/employee-merge-plan.md): archived on Employees, and the file it was merged into.
+    archived: !!(own && own.archived),
+    mergedInto: into ? { id: into.id, name: into.name } : null,
   };
 }
 
@@ -333,11 +338,12 @@ function isPast(finished, today) {
   return !!finished && finished <= today;
 }
 
-// [{id, workerId, name, role, finished, flags}] for everyone the pay run knows (board workers with
-// no row included, and past workers who are archived on the board). filter: current (default),
-// attention or past; q: a name or role contains.
+// [{id, workerId, name, role, finished, flags, archived, mergedInto}] for everyone the pay run knows
+// (board workers with no row included, and past workers who are archived on the board). filter:
+// current (default), attention, past or archived (0.2.34: files archived on Employees, merged ones
+// included; they leave the other three); q: a name or role contains.
 function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
-  if (!["current", "attention", "past"].includes(filter)) throw bad("filter must be current, attention or past");
+  if (!["current", "attention", "past", "archived"].includes(filter)) throw bad("filter must be current, attention, past or archived");
   const people = payroll.listPeople(db, { all: true });
   const seen = new Set(people.filter((p) => p.id != null).map((p) => p.id));
   const archived = db
@@ -348,6 +354,7 @@ function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
     const p = payroll.personById(db, a.id);
     if (p) people.push(p);
   }
+  const own = new Map(db.prepare("SELECT id, archived, merged_into FROM pay_people").all().map((r) => [r.id, r]));
   const details = new Map(
     db.prepare("SELECT person_id, role, finished, tfn FROM employee_details").all().map((r) => [r.person_id, r])
   );
@@ -378,11 +385,28 @@ function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
       dueSoon: qf.dueSoon,
       paperworkMissing: !(d && d.tfn) || !(bank && bank.account_number),
     };
-    if (filter === "past" ? !past : past) continue;
-    if (filter === "attention" && !(flags.expired || flags.dueSoon || flags.paperworkMissing)) continue;
+    const o = p.id == null ? null : own.get(p.id);
+    const archived = !!(o && o.archived);
+    if (filter === "archived") {
+      if (!archived) continue;
+    } else {
+      if (archived) continue;
+      if (filter === "past" ? !past : past) continue;
+      if (filter === "attention" && !(flags.expired || flags.dueSoon || flags.paperworkMissing)) continue;
+    }
     const role = d ? d.role : "";
     if (needle && !p.name.toLowerCase().includes(needle) && !p.baseName.toLowerCase().includes(needle) && !role.toLowerCase().includes(needle)) continue;
-    out.push({ id: p.id == null ? `w${p.workerId}` : p.id, workerId: p.workerId, name: p.name, role, finished: finished || null, flags });
+    const into = o && o.merged_into != null ? payroll.personById(db, o.merged_into) : null;
+    out.push({
+      id: p.id == null ? `w${p.workerId}` : p.id,
+      workerId: p.workerId,
+      name: p.name,
+      role,
+      finished: finished || null,
+      flags,
+      archived,
+      mergedInto: into ? { id: into.id, name: into.name } : null,
+    });
   }
   out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
   return out;
@@ -390,8 +414,20 @@ function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
 
 // ---------------------------------------------------------------- creating ---
 
-// {workerId} or {firstName, surname} (a pay-only person). Makes or finds the pay_people row; the
-// answer is {id, created}.
+// A new board worker, as the Workers page always made one: the next colour, at the end of the order.
+// Returns the worker id. Callers link it to a file in the same transaction (0.2.34: every new board
+// worker has its pay_people row straight away).
+function makeBoardWorker(db, name) {
+  const total = db.prepare("SELECT COUNT(*) AS n FROM workers").get().n;
+  const maxOrder = db.prepare("SELECT MAX(sort_order) AS m FROM workers").get().m;
+  const hue = (total * 137) % 360;
+  const info = db.prepare("INSERT INTO workers (name, hue, sort_order) VALUES (?, ?, ?)").run(name, hue, (maxOrder == null ? -1 : maxOrder) + 1);
+  return Number(info.lastInsertRowid);
+}
+
+// {workerId} or {firstName, surname, onBoard?}. Makes or finds the pay_people row. With onBoard (0.2.34,
+// "Also put on the board") the board worker is made too, named by the first name, and linked. The
+// answer is {id, workerId, created}.
 function create(db, req, body) {
   const b = bodyObj(body);
   return db.transaction(() => {
@@ -401,14 +437,23 @@ function create(db, req, body) {
       const w = db.prepare("SELECT id, archived FROM workers WHERE id = ?").get(wid);
       if (!w) throw notFound();
       const had = db.prepare("SELECT id FROM pay_people WHERE worker_id = ?").get(wid);
-      if (had) return { id: had.id, created: false };
+      if (had) return { id: had.id, workerId: wid, created: false };
       const id = payroll.ensureWorkerRow(db, wid);
       audit.log(req, { action: "employee.create", entityType: "employee", entityId: id, after: { workerId: wid } });
-      return { id, created: true };
+      return { id, workerId: wid, created: true };
     }
     const first = textVal("firstName", b.firstName, 100);
     const surname = textVal("surname", b.surname, 100);
     if (!first || !surname) throw bad("Give a first name and a surname");
+    const onBoard = b.onBoard === undefined || b.onBoard === null ? false : boolVal("onBoard", b.onBoard);
+    if (onBoard) {
+      const wid = makeBoardWorker(db, first);
+      const info = db.prepare("INSERT INTO pay_people (worker_id, on_pay_run, first_name, surname) VALUES (?, 1, ?, ?)").run(wid, first, surname);
+      const id = Number(info.lastInsertRowid);
+      audit.log(req, { action: "worker.create", entityType: "worker", entityId: wid, after: { name: first, personId: id } });
+      audit.log(req, { action: "employee.create", entityType: "employee", entityId: id, after: { firstName: first, surname, workerId: wid, onBoard: true } });
+      return { id, workerId: wid, created: true };
+    }
     const display = `${first} ${surname}`;
     const info = db.prepare("INSERT INTO pay_people (name, on_pay_run, first_name, surname) VALUES (?, 1, ?, ?)").run(display, first, surname);
     const id = Number(info.lastInsertRowid);
@@ -419,7 +464,7 @@ function create(db, req, body) {
       entityId: id,
       after: { name: display, kind: "pay_only", onPayRun: true },
     });
-    return { id, created: true };
+    return { id, workerId: null, created: true };
   })();
 }
 
@@ -973,15 +1018,17 @@ function removeDocument(db, req, rawId, docId) {
 
 // ---------------------------------------------------------------- bells and counts ---
 
-// Live qualifications with an expiry held by people who haven't finished.
+// Live qualifications with an expiry held by people who haven't finished and aren't archived (0.2.34).
 function expiringRows(db, today) {
   return db
     .prepare(
       `SELECT q.id, q.person_id, q.expiry, COALESCE(t.name, q.name) AS qual_name
          FROM employee_quals q
          LEFT JOIN employee_qual_types t ON t.id = q.type_id
+         JOIN pay_people p ON p.id = q.person_id
          LEFT JOIN employee_details d ON d.person_id = q.person_id
-        WHERE q.removed_at IS NULL AND q.expiry IS NOT NULL AND (d.finished IS NULL OR d.finished > ?)`
+        WHERE q.removed_at IS NULL AND q.expiry IS NOT NULL AND (d.finished IS NULL OR d.finished > ?)
+          AND p.archived = 0`
     )
     .all(today);
 }
@@ -1025,6 +1072,12 @@ function dueCount(db, today = sydneyToday()) {
 
 module.exports = {
   SENSITIVE,
+  SECTIONS,
+  FIELDS,
+  blankFor,
+  maskVal,
+  personRef,
+  makeBoardWorker,
   AUDIT_QUIET,
   LOG_KINDS,
   list,

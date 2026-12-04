@@ -24,7 +24,7 @@
   .hue-row { display: flex; align-items: center; gap: 8px; }
   .hue-row input[type="range"] { flex: 1; accent-color: var(--teal); }
   .add-worker { display: flex; gap: 8px; margin: var(--space-6) 0; max-width: 420px; }
-  .add-worker input { flex: 1; }
+  .add-worker input, .add-worker select { flex: 1; min-width: 0; }
 </style>
   <script src="/shell/busy.js"></script>
 </head>
@@ -40,8 +40,12 @@
     </div>
 
     <div class="add-worker">
-      <input id="newWorkerName" class="input" type="text" placeholder="New worker name">
-      <button id="addWorkerBtn" class="btn btn-primary" type="button">+ Add worker</button>
+      <!-- 0.2.34, board exception 10: a pick list of current employees not on the board (new people are
+           added on Admin > Employees), in the add box's place and size. -->
+      <select id="newWorkerPerson" class="input" aria-label="Put an employee on the board">
+        <option value="">Put an employee on the board</option>
+      </select>
+      <button id="addWorkerBtn" class="btn btn-primary" type="button">Put on board</button>
     </div>
 
     <div id="workerList" class="worker-table"></div>

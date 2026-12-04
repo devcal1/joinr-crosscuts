@@ -75,8 +75,10 @@ r.get("/people", VIEW, handle((req, res) => {
   res.json({ people: payroll.listPeople(db, { all: req.query.all === "1" }) });
 }));
 
+// 0.2.34: {personId} or {workerId} puts a current employee back on the pay run; a name is refused
+// (new people are made on Admin > Employees, docs/plans/employee-merge-plan.md).
 r.post("/people", EDIT, handle((req, res) => {
-  res.status(201).json(payroll.addPayOnly(db, req, { name: body(req).name }));
+  res.json(payroll.bringBack(db, req, body(req)));
 }));
 
 r.put("/people/worker/:workerId", EDIT, handle((req, res) => {

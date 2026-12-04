@@ -97,10 +97,10 @@ req POST "/api/job-records/$M7A_JA/inspections" "$DPM" '{"date":"2035-06-07"}'
 expect_status 201 "a booked inspection without a time"
 M7A_I2=$(jqr '.id')
 
-req POST /api/workers "$ADMIN" '{"name":"CI M7A Sam"}'
+board_worker "CI M7A Sam"
 expect_status 201 "a board worker"
 M7A_W=$(jqr '.id')
-req POST /api/workers "$ADMIN" '{"name":"CI M7A Retired"}'
+board_worker "CI M7A Retired"
 expect_status 201 "a second worker, to be archived"
 M7A_WOLD=$(jqr '.id')
 req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M7A_MON\",\"panel\":\"manufacturing\",\"jobId\":$M7A_JA}"

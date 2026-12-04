@@ -90,12 +90,19 @@ case $BODY in *'{ label: "Employees", href: "/employees.html", key: "accounts.vi
 
 echo "--- adding people ---"
 EMP_WN="CI Emp Worker $EMP_TAG"
-req POST /api/workers "$ADMIN" "{\"name\":\"$EMP_WN\"}"
+board_worker "$EMP_WN"
 expect_status 201 "make a board worker"
 EMP_W=$(jqr '.id')
-req POST /api/workers "$ADMIN" "{\"name\":\"CI Emp NoRow $EMP_TAG\"}"
-expect_status 201 "make a board worker with no pay row"
-EMP_W2=$(jqr '.id')
+# 0.2.34: every new board worker gets its pay row at once, so a worker with none (one typed on the
+# Workers page before 0.2.34) is written straight into the database.
+EMP_W2=$(docker exec "$CONTAINER" node -e '
+const D = require("better-sqlite3");
+const d = new D("/data/db/photos.db");
+const i = d.prepare("INSERT INTO workers (name, hue, sort_order) VALUES (?, 200, 990)").run(process.argv[1]);
+console.log(Number(i.lastInsertRowid));
+d.close();' "CI Emp NoRow $EMP_TAG" | tr -d '\r') || fail "making a board worker with no pay row failed"
+[ -n "$EMP_W2" ] || fail "no id for the board worker with no pay row"
+ok
 req POST /api/employees "$ACCT" "{\"workerId\":$EMP_W}"
 expect_status 403 "accounts can't add an employee"
 req POST /api/employees "$WSHOP" "{\"workerId\":$EMP_W}"
