@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-04)
 
-- **Current:** 0.2.34 employee merge + 0.2.35 dashboard pushed together 2026-12-04 (app `b5d6900`, CI run 47330089506 green, image `0.2.35@sha256:91f3997f…`; migration 074). Store commit `d0927fe` prepared locally, **not pushed** (Umbrel still offers 0.2.33). Next migration **075**, next version **0.2.36**.
-- **Unpushed:** store `d0927fe`; this STATUS commit.
-- **Next action:** Todd OKs the store push, then clicks Update and tries the dashboard, Add employee, Merge, Archive, Possible duplicates.
+- **Current:** 0.2.34 employee merge + 0.2.35 dashboard pushed together 2026-12-04 (app `b5d6900`, CI run 47330089506 green, image `0.2.35@sha256:91f3997f…`; migration 074). Store `d0927fe` pushed (RELEASED; Umbrel offers 0.2.35). Next migration **075**, next version **0.2.36**.
+- **Unpushed:** docs commits only.
+- **Next action:** Todd clicks Update and tries the dashboard, Add employee, Merge, Archive, Possible duplicates.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed).
 - **0.2.35 built differently from the plan:** smoke file `ci/smoke-dashboard.sh` (states at made-up 2035 dates over a database copy); a pay run review with no run started is due on its day ("No pay run yet"), never overdue.
 - **0.2.34 built differently:** see `history/2026-12.md`.
