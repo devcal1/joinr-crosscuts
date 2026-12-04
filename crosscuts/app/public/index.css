@@ -1,8 +1,10 @@
 @import url('tokens.css');
 
-/* Dashboard and the landing pages (design). House style:
-   hs-sectionbar headings, hs-card tiles, hs-btn links and hs-badge badges come from
-   components.css; this file holds only the layout. */
+/* Dashboard (index.html) and the base page frame the Planner page shares (planner.html links this
+   file for html/body and .dash). House style: hs-card, hs-btn and hs-sectionbar come from
+   components.css. 0.2.35 (docs/plans/dashboard-plan.md): the dashboard is a routine rail, then
+   Yesterday, Today and Tomorrow, then Waiting on you, Notifications and Messages; its classes are
+   page-local under dash-. */
 
 html, body { margin: 0; background: var(--ink); }
 body {
@@ -18,126 +20,229 @@ body {
   padding: 32px 24px 56px;
 }
 
-.dash-head { margin-bottom: 20px; }
-.dash-head h1 { margin: 0; color: var(--white); font-size: 28px; font-weight: 700; }
-.dash-date { margin: 2px 0 0; color: var(--label); font-size: 14px; }
-.dash-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; }
-.dash-head-text { flex: 1 1 auto; min-width: 0; }
-.dash-acts { display: flex; flex-wrap: wrap; gap: 8px; }
-.dash-acts:empty { display: none; }
+/* ------------------------------------------------------------ the dashboard --- */
 
-.dash-lines { display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
-.dash-lines:not(:has(> :not([hidden]))) { margin-bottom: 0; }
-.dash-hint { margin: 0 0 28px; color: var(--label); }
-.dash-hint[hidden] { display: none; }
-.week-line {
-  display: block;
-  color: var(--body);
-  text-decoration: none;
-}
-.week-line[hidden] { display: none; }
-.week-line:hover .week-go { text-decoration: underline; }
-.week-line strong { color: var(--white); font-weight: 700; }
-.week-line .week-go { float: right; color: var(--teal-tint); font-size: 14px; }
-/* An alarm slot held by someone who has left: attend to it (orange; M13, section 10.7). */
-.week-line .dash-leaver-text { color: var(--orange-tint); font-weight: 700; overflow-wrap: anywhere; }
-
-.dash-section { margin-bottom: 32px; }
-.dash-section > .hs-sectionbar { margin-bottom: 12px; }
-
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 16px;
-}
-.tile {
+.dash.dash-home {
+  max-width: 1400px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 20px 14px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 18px 18px 16px;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.4;
 }
-.tile-title { margin: 0; color: var(--white); font-size: 17px; font-weight: 700; }
-.tile-text { margin: 0; color: var(--label); font-size: 14px; }
+.dash-home *, .dash-home *::before, .dash-home *::after { box-sizing: border-box; }
+.dash-home a { color: inherit; text-decoration: none; }
 
-.tile-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 12px;
-}
+.dash-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; flex: 0 0 auto; }
+.dash-head h1 { margin: 0; color: var(--white); font-size: 20px; font-weight: 700; line-height: 1.2; }
+.dash-date { margin: 0; flex: 1 1 auto; color: var(--label); font-size: 14px; }
+.dash-acts { display: flex; flex-wrap: wrap; gap: 8px; align-self: center; }
+.dash-acts:empty { display: none; }
+.dash-hint { margin: 0; color: var(--label); }
+.dash-hint[hidden] { display: none; }
 
-/* "N due · N overdue" (the New from Joinr tile, the dashboard's accounts line). Red is reserved for overdue, so it shows only when there is some. */
-.tile-stat { margin: 2px 0 0; color: var(--label); font-size: 14px; }
-.tile-stat strong { color: var(--white); font-weight: 700; }
-.tile-stat .stat-overdue,
-.week-line .stat-overdue { color: var(--stop-tint); }
-/* The Projects Stone orders tile's "installs in the next 2 weeks": orange, attend to this (M12). */
-.tile-stat.stone-soon { color: var(--orange-tint); font-weight: 700; }
-
-/* Latest alerts */
-.hs-card.alerts-card { padding: 0; overflow: hidden; }
-.alerts-list { margin: 0; padding: 0; list-style: none; }
-.alert-li + .alert-li { border-top: 1px solid var(--hairline); }
-.alert-item {
+/* The columns. index.js sets has-rail, has-days and has-side on the grid for the parts that show. */
+.dash-grid {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
-  row-gap: 2px;
-  width: 100%;
-  padding: 11px 18px 11px 16px;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.dash-grid[hidden], .dash-grid [hidden] { display: none; }
+.dash-grid.has-days { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr); }
+.dash-grid.has-days.has-rail { grid-template-columns: 220px minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr); }
+.dash-grid.has-days.has-side { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr) 260px; }
+.dash-grid.has-days.has-rail.has-side { grid-template-columns: 220px minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr) 260px; }
+.dash-grid.has-rail.has-side:not(.has-days) { grid-template-columns: 260px minmax(0, 1fr); }
+.dash-grid.has-rail:not(.has-days):not(.has-side) { grid-template-columns: minmax(0, 320px); }
+
+.dash-rail, .dash-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }
+.dash-rail > .dash-panel { flex: 1 1 auto; }
+.dash-side > .dash-panel { flex: 0 1 auto; }
+
+/* A panel: an hs-card with an uppercase head, a body that scrolls inside itself, and a foot. */
+.dash-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+}
+.dash-ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  padding: 6px 12px 5px;
+  border-bottom: 1px solid var(--hairline);
+}
+.dash-ph h2 { margin: 0; color: var(--white); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.dash-meta { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.dash-meta.dash-unread { color: var(--teal-tint); }
+.dash-pb { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.dash-pf { display: flex; flex-wrap: wrap; gap: 8px; padding: 7px 12px 9px; border-top: 1px solid var(--hairline); }
+.dash-pf .hs-btn { padding: 6px 9px; font-size: 10px; }
+.dash-empty { margin: 0; padding: 10px 12px; color: var(--label); font-size: 13px; }
+
+/* Routines: fixed slots; only the state (and its edge colour) changes. */
+.dash-rlist { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.dash-rt {
+  display: block;
+  min-width: 0;
+  padding: 5px 9px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--na);
+  border-radius: var(--r-callout);
+}
+.dash-rt:hover, .dash-rt:focus-visible { background: var(--raised); }
+.dash-rt > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-rn { color: var(--white); font-size: 12px; font-weight: 700; }
+.dash-rc { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.dash-rs { color: var(--muted); font-size: 12px; }
+.dash-rt.st-done { border-left-color: var(--teal); }
+.dash-rt.st-done .dash-rn { color: var(--label); }
+.dash-rt.st-done .dash-rs { color: var(--teal-tint); }
+.dash-rt.st-due { border-left-color: var(--orange); }
+.dash-rt.st-due .dash-rs { color: var(--orange-tint); font-weight: 700; }
+.dash-rt.st-overdue { border-left-color: var(--stop); }
+.dash-rt.st-overdue .dash-rs { color: var(--stop-tint); font-weight: 700; }
+.dash-rmore { display: block; padding: 4px 9px; color: var(--label); font-size: 12px; }
+.dash-rmore:hover { color: var(--teal-tint); text-decoration: underline; }
+
+/* The three days. Today is the widest, with the teal outline. */
+.dash-day .dash-pb { padding: 6px 12px 8px; }
+.dash-day.dash-now { border: 2px solid var(--teal); }
+.dash-day.dash-now .dash-ph h2 { color: var(--teal-tint); }
+.dash-day.dash-yest .dash-ph h2 { color: var(--label); }
+.dash-sec {
+  margin: 8px 0 2px;
   color: var(--label);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.dash-sec:first-child { margin-top: 0; }
+.dash-sec.st-over { color: var(--stop-tint); }
+.dash-sec.st-due { color: var(--orange-tint); }
+
+.dash-it {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+  line-height: 1.3;
+}
+.dash-now .dash-it { font-size: 13px; }
+.dash-it > a { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; }
+.dash-it > a:hover .dash-tt, .dash-it > a:focus-visible .dash-tt { text-decoration: underline; }
+.dash-kk {
+  flex: 0 0 auto;
+  min-width: 56px;
+  color: var(--label);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+.dash-tt { flex: 1 1 auto; min-width: 0; color: var(--body); overflow-wrap: anywhere; }
+.dash-tm { flex: 0 0 auto; color: var(--label); font-size: 11px; white-space: nowrap; }
+.dash-tm.dash-tm-long { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.dash-it.timed .dash-tm { order: -1; flex: 0 0 auto; min-width: 40px; max-width: none; color: var(--white); font-weight: 700; }
+.dash-it .hs-btn { flex: 0 0 auto; align-self: center; }
+.dash-it.st-over .dash-tt, .dash-it.st-over .dash-kk, .dash-it.st-over .dash-tm { color: var(--stop-tint); }
+.dash-it.st-over .dash-tt { font-weight: 700; }
+.dash-it.st-due .dash-tt, .dash-it.st-due .dash-kk { color: var(--orange-tint); }
+.dash-it.st-due .dash-tt { font-weight: 700; }
+.dash-it.st-done .dash-tt, .dash-it.st-done .dash-kk, .dash-it.st-done .dash-tm { color: var(--muted); }
+.dash-it.st-done .dash-tt { text-decoration: line-through; text-decoration-color: var(--na); }
+.dash-it.st-later .dash-tt, .dash-it.st-later .dash-kk { color: var(--muted); }
+.dash-nothing { margin: 4px 0; color: var(--label); font-size: 13px; }
+.dash-note { margin: 0; padding: 6px 12px; border-top: 1px solid var(--hairline); color: var(--go-tint); font-size: 13px; }
+.dash-note.err { color: var(--stop-tint); }
+.dash-note .hs-btn { margin-left: 6px; vertical-align: middle; }
+
+/* The right column: one line each. */
+.dash-rows { margin: 0; padding: 0; list-style: none; }
+.dash-rows li + li { border-top: 1px solid var(--hairline); }
+.dash-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 26px;
+  padding: 4px 12px;
   background: transparent;
   border: 0;
-  border-left: 2px solid transparent;
+  color: var(--body);
   font: inherit;
+  font-size: 12px;
   text-align: left;
-  text-decoration: none;
   cursor: pointer;
 }
-.alert-item:hover,
-.alert-item:focus-visible { background: var(--raised); }
-.alert-item:focus-visible { outline-offset: -2px; }
-.alert-unread { border-left-color: var(--teal); }
-.alert-title { grid-column: 1; color: var(--body); font-size: 14px; }
-.alert-unread .alert-title { color: var(--white); font-weight: 700; }
-.alert-body { grid-column: 1; color: var(--label); font-size: 13px; }
-.alert-time { grid-column: 2; grid-row: 1; align-self: start; color: var(--muted); font-size: 12px; white-space: nowrap; }
-.alert-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.alerts-empty { margin: 0; padding: 16px 18px; color: var(--label); }
+a.dash-row:hover, button.dash-row:hover, .dash-row:focus-visible { background: var(--raised); }
+.dash-row:focus-visible { outline-offset: -2px; }
+.dash-row .dash-m { flex: 1 1 auto; min-width: 0; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-row .dash-s { flex: 0 0 auto; color: var(--label); white-space: nowrap; }
+.dash-row .dash-s.dash-unread { color: var(--teal-tint); font-weight: 700; }
+.dash-row.dash-quiet .dash-m { color: var(--label); }
+.dash-row.dash-attend .dash-m { color: var(--orange-tint); font-weight: 700; }
+.dash-nrow { padding-left: 10px; border-left: 2px solid transparent; }
+.dash-nrow .dash-m { color: var(--body); }
+.dash-nrow.dash-unr { border-left-color: var(--teal); }
+.dash-nrow.dash-unr .dash-m { color: var(--white); font-weight: 700; }
+.dash-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media (max-width: 520px) {
-  .dash { padding: 22px 16px 40px; }
-  .dash-head h1 { font-size: 24px; }
+/* Wide screens: no page scroll; each column scrolls inside itself (the plan's goal at 1366 x 768 and up). */
+@media (min-width: 1100px) and (min-height: 600px) {
+  body.dash-body { display: flex; flex-direction: column; height: 100vh; box-sizing: border-box; }
+  body.dash-body > #cc-shell { flex: 0 0 auto; }
+  .dash.dash-home { flex: 1 1 auto; min-height: 0; }
+}
+
+/* Short screens (1366 x 768): tighter routine slots, so a full rail still fits. */
+@media (max-height: 820px) {
+  .dash-rlist { gap: 4px; padding: 6px; }
+  .dash-rt { padding: 3px 8px; }
+  .dash-rt .dash-rc { line-height: 1.3; }
+}
+
+/* Below 1100 px the right column moves under the days. */
+@media (max-width: 1099px) {
+  .dash-grid.has-days, .dash-grid.has-days.has-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+  .dash-grid.has-days.has-rail, .dash-grid.has-days.has-rail.has-side { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); }
+  .dash-grid.has-days > .dash-side { grid-column: 1 / -1; flex-direction: row; align-items: flex-start; }
+  .dash-grid.has-days > .dash-side > .dash-panel { flex: 1 1 0; }
+  .dash-day .dash-pb, .dash-rail .dash-pb { max-height: 70vh; }
+}
+
+/* Phones: everything stacks: Today, routines, Tomorrow, Yesterday, Waiting, Notifications, Messages. */
+@media (max-width: 759px) {
+  .dash.dash-home { padding: 12px 12px 24px; }
+  .dash-head h1 { font-size: 18px; }
   .dash-acts { flex: 1 1 100%; }
   .dash-acts .hs-btn { flex: 1 1 auto; min-height: 40px; }
+  .dash-grid.has-days, .dash-grid.has-days.has-rail, .dash-grid.has-days.has-side, .dash-grid.has-days.has-rail.has-side,
+  .dash-grid.has-rail.has-side:not(.has-days), .dash-grid.has-rail:not(.has-days):not(.has-side) { grid-template-columns: minmax(0, 1fr); }
+  .dash-grid > .dash-now { order: 1; }
+  .dash-grid > .dash-rail { order: 2; }
+  .dash-grid > .dash-tom { order: 3; }
+  .dash-grid > .dash-yest { order: 4; }
+  .dash-grid > .dash-side, .dash-grid.has-days > .dash-side { order: 5; grid-column: auto; flex-direction: column; align-items: stretch; }
+  .dash-grid.has-days > .dash-side > .dash-panel { flex: 0 0 auto; }
+  .dash-day .dash-pb, .dash-rail .dash-pb { max-height: none; }
+  .dash-rlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .dash-row { min-height: 36px; }
 }
-
-/* My tasks and Messages tiles (ix-) */
-.ix-list { margin: 4px 0 0; padding: 0; list-style: none; }
-.ix-li + .ix-li { border-top: 1px solid var(--hairline); }
-.ix-item {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: baseline;
-  padding: 8px 4px;
-  color: var(--body);
-  text-decoration: none;
-}
-.ix-item:hover,
-.ix-item:focus-visible { background: var(--raised); }
-.ix-item:focus-visible { outline-offset: -2px; }
-.ix-main { grid-column: 1; color: var(--white); font-size: 14px; overflow-wrap: anywhere; }
-.ix-sub { grid-column: 1; color: var(--label); font-size: 12px; overflow-wrap: anywhere; }
-.ix-side { grid-column: 2; grid-row: 1; color: var(--label); font-size: 12px; white-space: nowrap; }
-.ix-side.ix-overdue { color: var(--stop-tint); font-weight: 700; }
-.ix-side.ix-unread { color: var(--teal-tint); font-weight: 700; }
-/* Done on a My tasks row (0.2.24): the row link and an outlined Done button side by side; one inline line for Undo. */
-.ix-li.ix-li-done { display: flex; align-items: center; gap: 8px; }
-.ix-li-done .ix-item { flex: 1 1 auto; min-width: 0; }
-.ix-li-done .hs-btn { flex: 0 0 auto; }
-.ix-note { margin: 6px 0 0; color: var(--go-tint); font-size: 13px; }
-.ix-note.err { color: var(--stop-tint); }
-.ix-note .hs-btn { margin-left: 6px; vertical-align: middle; }
-.ix-empty { margin: 4px 0 0; color: var(--label); font-size: 14px; }

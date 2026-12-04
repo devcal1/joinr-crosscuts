@@ -1345,6 +1345,8 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 [ -f "$(dirname "$0")/smoke-employees.sh" ] && source "$(dirname "$0")/smoke-employees.sh"
 # Employee merge suite (ci/smoke-employee-merge.sh, 0.2.34, one way in, merge, archive, possible duplicates): same rules.
 [ -f "$(dirname "$0")/smoke-employee-merge.sh" ] && source "$(dirname "$0")/smoke-employee-merge.sh"
+# Dashboard suite (ci/smoke-dashboard.sh, 0.2.35, the routine rail: access, slots by keys, states): same rules.
+[ -f "$(dirname "$0")/smoke-dashboard.sh" ] && source "$(dirname "$0")/smoke-dashboard.sh"
 # Light / dark mode suite (ci/smoke-theme.sh, 0.2.30, the per-user theme and its boot script): same rules.
 [ -f "$(dirname "$0")/smoke-theme.sh" ] && source "$(dirname "$0")/smoke-theme.sh"
 # Delete order lines and cards suite (ci/smoke-order-delete.sh, 0.2.23, soft delete and restore): same rules.

@@ -805,6 +805,30 @@ function stockCountDue(db, today = sydneyToday()) {
   return null;
 }
 
+// 0.2.35 (docs/plans/dashboard-plan.md section 1): the dashboard's Stock count slot when
+// stockCountDue says nothing is due. {state: "done", period} when the current period is counted,
+// else {state: "later", period, date} with the next day a count falls due. Fortnightly: the
+// current fortnight's Thursday, or the next fortnight's once this one is counted. Monthly: the
+// 25th (of this month, or the next once counted).
+function stockCountNext(db, today = sydneyToday()) {
+  const { cycle, cycleStart } = cycleOf(db);
+  const done = (p) => {
+    const r = orderRow(db, p);
+    return !!(r && r.counted_at);
+  };
+  if (cycle === "monthly") {
+    const p = countMonth(today);
+    const cur = Periods.currentPeriod(today);
+    if (p && done(p)) return { state: "done", period: p, date: `${Periods.addMonths(p, 1)}-25` };
+    const next = Number(today.slice(8, 10)) >= 25 ? Periods.addMonths(cur, 1) : cur;
+    return { state: "later", period: cur, date: `${next}-25` };
+  }
+  if (today < cycleStart) return { state: "later", period: cycleStart, date: Periods.addDays(cycleStart, DUE_FROM) };
+  const cur = Periods.fortnightOf(today, cycleStart);
+  if (done(cur)) return { state: "done", period: cur, date: Periods.addDays(Periods.addStockPeriods(cur, 1), DUE_FROM) };
+  return { state: "later", period: cur, date: Periods.addDays(cur, DUE_FROM) };
+}
+
 // GET /api/stock/summary: only the parts the user's keys allow (section 11.8). Each part is null
 // (or an empty list) when the dashboard has nothing to say.
 //   stock.count: stockCount, boardCount: {period, label} | null (a count due and not finished).
@@ -844,6 +868,8 @@ module.exports = {
   cycleSettings,
   saveCycle,
   stockCountDue,
+  stockCountNext,
+  countMonth,
   items,
   createItem,
   updateItem,

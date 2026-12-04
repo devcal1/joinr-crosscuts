@@ -152,4 +152,5 @@ req GET /api/my-work ""
 expect_status 401 "logged out"
 req GET / "$SCHED"
 req GET /index.html "$SCHED"
-case $BODY in *'id="ix-waiting"'*) ok ;; *) fail "the dashboard has no Waiting on you tile" ;; esac
+# 0.2.35 (docs/plans/dashboard-plan.md): Waiting on you is a panel in the dashboard's right column.
+case $BODY in *'id="waiting"'*) ok ;; *) fail "the dashboard has no Waiting on you panel" ;; esac

@@ -485,9 +485,61 @@ function plannerItems(db, user, { from, to, today, layers, item }) {
   return out;
 }
 
+// ---------------------------------------------------------------- dashboard ---
+
+// 0.2.35 (docs/plans/dashboard-plan.md section 1): the dashboard's routine slots. The live, active
+// rules of a kind ('' or 'maintenance'), ordered by id so a slot never moves, each with the state
+// of its latest occurrence on `today`:
+//   overdue  an open occurrence past its due date (oldest first: dueDate is that one's);
+//   due      an open occurrence (shown, by its lead days), or the next date's show day has come;
+//   done     the last occurrence is finished (doneOn, its Sydney date), until the next one shows;
+//   later    otherwise, with nextDate.
+// opts.user: only the rules given to that person or to a department they belong to.
+// Returns [{id, title, repeatText, state, dueDate, doneOn, nextDate, taskId}].
+function rulesFor(db, today, { kind = "", user = null } = {}) {
+  const rows = db
+    .prepare("SELECT * FROM recurring_tasks WHERE deleted_at IS NULL AND active = 1 AND COALESCE(kind, '') = ? ORDER BY id")
+    .all(kindOf({ kind }));
+  const occ = (table) =>
+    db.prepare(
+      `SELECT o.task_id, o.due_date AS occ_due, t.due_date, t.status, t.done_at FROM recurring_occurrences o
+         JOIN ${table} t ON t.id = o.task_id WHERE o.recurring_id = ? ORDER BY COALESCE(t.due_date, o.due_date), o.id`
+    );
+  const personOcc = occ("tasks");
+  const deptOcc = occ("dept_tasks");
+  const out = [];
+  for (const r of rows) {
+    if (user) {
+      const mine = r.assignee_id != null ? Number(r.assignee_id) === Number(user.id) : teamTasks.isMember(user, r.dept);
+      if (!mine) continue;
+    }
+    const list = (r.assignee_id != null ? personOcc : deptOcc).all(r.id).filter((o) => o.status !== "cancelled");
+    const made = new Set(db.prepare("SELECT due_date FROM recurring_occurrences WHERE recurring_id = ?").all(r.id).map((o) => o.due_date));
+    const open = list.filter((o) => o.status === "open");
+    const done = list.filter((o) => o.status === "done").sort((a, b) => (a.done_at < b.done_at ? 1 : -1));
+    const next = dueDates(r, today, addDays(today, 3 * 366)).find((d) => !made.has(d)) || null;
+    const lead = Number(r.lead_days) || 0;
+    const slot = { id: r.id, title: r.title, repeatText: repeatWords(r), state: "later", dueDate: null, doneOn: null, nextDate: next, taskId: null };
+    const late = open.find((o) => (o.due_date || o.occ_due) < today);
+    if (late) {
+      Object.assign(slot, { state: "overdue", dueDate: late.due_date || late.occ_due, taskId: late.task_id });
+    } else if (open.length) {
+      Object.assign(slot, { state: "due", dueDate: open[0].due_date || open[0].occ_due, taskId: open[0].task_id });
+    } else if (next && addDays(next, -lead) <= today) {
+      Object.assign(slot, { state: "due", dueDate: next });
+    } else if (done.length) {
+      Object.assign(slot, { state: "done", doneOn: done[0].done_at ? sydneyToday(new Date(done[0].done_at)) : null, taskId: done[0].task_id });
+    }
+    out.push(slot);
+  }
+  return out;
+}
+
 module.exports = {
   DEPTS,
   SYSTEM_LABEL,
+  rulesFor,
+  repeatWords,
   list,
   get,
   create,
