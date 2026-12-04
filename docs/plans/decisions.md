@@ -2,6 +2,7 @@
 
 Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
 
+- 2026-12-04 (Todd): **job merge (0.2.33)** (`job-merge-plan.md`): smart job picker on the board, Merge into another job, Link to Joinr quote and a Possible duplicates list, all in one release. A merged duplicate is **deleted** once everything has moved (audit log records it). Anyone who can edit jobs may merge and link.
 - 2026-12-04 (Todd): **slimmer menus (0.2.32).** Ordering and Projects message boards hidden (Notes pages stay, by URL); clicking Projects opens `/projects.html` (Projects dashboard and Intake inbox, no notes wall). Pipeline in Projects only. Benchtops is a tile on Projects > Tools, not a menu item. Drawer order and Paint order pages removed (APIs and data kept). Edge stocktake added as a copy of Board stocktake with its **own separate list, starting empty**; edge tape already on the board list stays there and job edging reservations keep using it (no data moved).
 - 2026-12-04 (Todd): **Supplier accounts notes and files: option C** (`supplier-notes-plan.md`, `review/supplier-notes/`): orange left edge on a line with a note, a note card on hover/focus of the name, a teal FILE tag (also on individual invoices), MISSING inside the empty Total box, "N notes, N files" in the month summary.
 - 2026-12-02 (Todd): **per-user light mode** approved as the tenth house-style exception: Light B (cool grey) palette, toggle in the account menu, dark the default; the board follows the theme (board exception 8), the board JPG follows the theme, worker chips use a pale light pair; print never changes. See `theme-plan.md`.
@@ -30,7 +31,7 @@ Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decision
 
 The rules themselves live in CLAUDE.md "Look and feel" (style) and `docs/plans/board-exceptions.md` (board layout). These are who approved them and when.
 
-- Board layout (non-negotiable 7), all approved by Todd: house-style re-theme 2026-10-10; menu bar 2026-10-13; M5 marks 2026-10-11; M26 "Installed" label 2026-10-26 (PM confirmation of completion); TV mode 2026-11-11; Weekend column 2026-11-11; Weekend leave 2026-11-13.
+- Board layout (non-negotiable 7), all approved by Todd: house-style re-theme 2026-10-10; menu bar 2026-10-13; M5 marks 2026-10-11; M26 "Installed" label 2026-10-26 (PM confirmation of completion); TV mode 2026-11-11; Weekend column 2026-11-11; Weekend leave 2026-11-13; Smart job picker 2026-12-04.
 - Style exceptions, all approved by Todd: worker colours and board icons 2026-10-10; planner layer markers 2026-10-11; menu department rules 2026-10-12 (orange for Ordering added by Todd the same day); Notes paper 2026-10-16, five-week layout and the optional day tag 2026-11-11 (it was a column per weekday); Notes reacts thumbs-up 2026-10-16, thumbs down, laughing and sad 2026-11-11; loading cursor 2026-10-18; Benchtop designer shape diagrams 2026-10-24; red new badges 2026-11-20.
 - Teal mode (Todd, 2026-12-04): a third look beside Dark and Light, palette A, lavender ground with teal still the working accent; behaves like Light (board chips, JPG, print, TV login). Plan: `docs/plans/theme-teal-plan.md`.
 - Browser clock and calendar glyphs on time and date inputs are allowed (not icons): Todd, 2026-10-16.
