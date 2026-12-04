@@ -26,7 +26,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23); not known whether Todd has opened a real Quote tab. The yeses are spent: any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs (docs/CLAUDE.md, docs/integrations/crosscuts-intake-setup.md, a comment in lib/supabase/service.ts); Joinr's weekly Dependency audit fails (not looked into); dev's stored Crosscuts secret hash does not match `tenon-quotr/supabase/.env`; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view; deleting an order line keeps its stock reservation, as cancel does. Known gap: the job Overview has no heading to badge.
-- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`.
+- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`.
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (left as is; Todd to say). `review/theme/` (contact sheet) is untracked. Demo data for screenshots: `.dev/theme-demo` (`node run.js`, port 3260; `shots.js` with THEMES/PAGES/CLICK).
 - **Agent worktrees:** five from the 2026-12-03 light-mode build (`.claude/worktrees/agent-*`), all merged; remove with Todd's OK.
 
