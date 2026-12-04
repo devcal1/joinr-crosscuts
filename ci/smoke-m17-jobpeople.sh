@@ -37,17 +37,17 @@ expect_eq "$(printf '%s' "$M17_COLS" | jq -r '.notnull')" "0" "users.worker_id i
 expect_eq "$(printf '%s' "$M17_COLS" | jq -r '.jp')" "job_id,user_id,added_by,added_at" "job_people columns"
 
 # --- workers and logins ---------------------------------------------------------------------
-req POST /api/workers "$ADMIN" '{"name":"M17 Worker A"}'
+board_worker "M17 Worker A"
 expect_status 201 "create worker A"
 M17_WA=$(jqr '.id')
 req PATCH "/api/workers/$M17_WA" "$ADMIN" '{"hue":200}'
 expect_status 200 "worker A hue 200"
-req POST /api/workers "$ADMIN" '{"name":"M17 Worker B"}'
+board_worker "M17 Worker B"
 expect_status 201 "create worker B"
 M17_WB=$(jqr '.id')
 req PATCH "/api/workers/$M17_WB" "$ADMIN" '{"hue":40}'
 expect_status 200 "worker B hue 40"
-req POST /api/workers "$ADMIN" '{"name":"M17 Worker Gone"}'
+board_worker "M17 Worker Gone"
 expect_status 201 "create worker Gone"
 M17_WG=$(jqr '.id')
 req PATCH "/api/workers/$M17_WG" "$ADMIN" '{"archived":true}'

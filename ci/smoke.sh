@@ -173,6 +173,40 @@ new_jar() {
   : >"$1"
 }
 
+# 0.2.34 (docs/plans/employee-merge-plan.md): new people are made on Admin > Employees only, so the
+# suites make their board workers and pay-only people the new way. A name alone is refused by
+# POST /api/workers and POST /api/payruns/people (ci/smoke-employee-merge.sh checks that).
+#
+# board_worker NAME [JAR]: an employee file with "Also put on the board" (POST /api/employees, as the
+# admin by default), its surname then cleared so the pay name is the board name, as a worker typed on
+# the Workers page was. Leaves STATUS 201 and BODY the board worker ({id, name, hue, ...}), as
+# POST /api/workers {name} answered, and BW_PERSON the file's id.
+board_worker() {
+  local name=$1 jar=${2:-$ADMIN} worker wid
+  req POST /api/employees "$jar" "$(jq -nc --arg f "$name" '{firstName:$f, surname:"Smoke", onBoard:true}')"
+  [ "$STATUS" = 201 ] || return 0 # the caller's expect_status reports it
+  BW_PERSON=$(jqr '.id')
+  worker=$(jqr '.worker | tojson')
+  wid=$(jqr '.workerId')
+  req PUT "/api/payruns/people/worker/$wid" "$jar" '{"surname":""}'
+  [ "$STATUS" = 200 ] || fail "board_worker $name: clearing the surname: $STATUS ${BODY:0:300}"
+  STATUS=201
+  BODY=$worker
+}
+
+# pay_person NAME [JAR]: a pay-only employee file (POST /api/employees as the admin by default), then
+# named NAME with no surname, as POST /api/payruns/people {name} made one. Leaves STATUS 201 and BODY
+# the pay person ({id, name, kind: "pay_only", ...}) as that route answered.
+pay_person() {
+  local name=$1 jar=${2:-$ADMIN} pid
+  req POST /api/employees "$jar" "$(jq -nc --arg f "$name" '{firstName:$f, surname:"Smoke"}')"
+  [ "$STATUS" = 201 ] || return 0
+  pid=$(jqr '.id')
+  req PATCH "/api/payruns/people/$pid" "$jar" "$(jq -nc --arg n "$name" '{name:$n, surname:null}')"
+  [ "$STATUS" = 200 ] || fail "pay_person $name: naming: $STATUS ${BODY:0:300}"
+  STATUS=201
+}
+
 # Authenticated curl for the photo/schedule suite (ported verbatim from the old
 # publish.yml, with the admin cookie jar added).
 ccurl() {
@@ -404,9 +438,10 @@ echo "GET /api/workers should have the seeded roster..."
 worker_count=$(ccurl -sf "$BASE"/api/workers | jq 'length')
 [ "$worker_count" -ge 1 ] || { echo "Expected at least 1 seeded worker, got $worker_count" >&2; exit 1; }
 
-echo "Creating a CI worker..."
-worker_id=$(ccurl -sf -X POST -H "Content-Type: application/json" -d '{"name":"CI Worker"}' \
-  "$BASE"/api/workers | jq -r '.id')
+echo "Creating a CI worker (0.2.34: an employee put on the board)..."
+board_worker "CI Worker"
+[ "$STATUS" = 201 ] || { echo "Creating the CI worker: HTTP $STATUS ${BODY:0:300}" >&2; exit 1; }
+worker_id=$(jqr '.id')
 [ "$worker_id" != "null" ] || { echo "No worker id returned" >&2; exit 1; }
 
 echo "GET /api/schedule should return a two-week fortnight, 7 days apart..."
@@ -1308,6 +1343,8 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 [ -f "$(dirname "$0")/smoke-stock-orders.sh" ] && source "$(dirname "$0")/smoke-stock-orders.sh"
 # Employees page suite (ci/smoke-employees.sh, 0.2.28, details, qualifications, admin log, documents, bells): same rules.
 [ -f "$(dirname "$0")/smoke-employees.sh" ] && source "$(dirname "$0")/smoke-employees.sh"
+# Employee merge suite (ci/smoke-employee-merge.sh, 0.2.34, one way in, merge, archive, possible duplicates): same rules.
+[ -f "$(dirname "$0")/smoke-employee-merge.sh" ] && source "$(dirname "$0")/smoke-employee-merge.sh"
 # Light / dark mode suite (ci/smoke-theme.sh, 0.2.30, the per-user theme and its boot script): same rules.
 [ -f "$(dirname "$0")/smoke-theme.sh" ] && source "$(dirname "$0")/smoke-theme.sh"
 # Delete order lines and cards suite (ci/smoke-order-delete.sh, 0.2.23, soft delete and restore): same rules.

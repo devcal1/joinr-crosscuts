@@ -46,7 +46,7 @@ req GET /shell/shell.js "$WSHOP"
 case $BODY in *'href: "/shift.html", key: "shift.report"'*) ok ;; *) fail "shell.js has no End of shift link" ;; esac
 
 echo "--- a worker on today's install row ---"
-req POST /api/workers "$ADMIN" "{\"name\":\"$M25_TAG fitter\"}"
+board_worker "$M25_TAG fitter"
 expect_status 201 "a worker"
 M25_W=$(jqr '.id')
 req GET /api/shift/today "$WSHOP"

@@ -119,8 +119,8 @@ d.close();' | tr -d '\r') || fail "reading the audit high-water mark failed"
 ok
 
 echo "--- codes ---"
-req POST /api/payruns/people "$ACCT" "$(jq -nc --arg n "$M13_A_PERSON" '{name:$n}')"
-expect_status 201 "acct adds the pay-only person"
+pay_person "$M13_A_PERSON"
+expect_status 201 "add the pay-only person (on Employees, 0.2.34)"
 M13_A_PID=$(jqr '.id')
 
 req POST /api/alarms/slots "$ADMIN" "$(jq -nc --argjson p "$M13_A_PID" --arg c "$M13_A_C1" '{slot:900, personId:$p, type:"staff", code:$c}')"

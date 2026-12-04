@@ -11,7 +11,7 @@
   const STATUS = [["full_time", "Full time"], ["part_time", "Part time"], ["casual", "Casual"], ["temporary", "Temporary"], ["other", "Other (specify)"]];
   const KINDS = [["note", "Note"], ["review", "Review"], ["pay_rise", "Pay rise"], ["warning", "Warning"], ["leave", "Leave"], ["incident", "Incident"], ["training", "Training"], ["equipment", "Equipment issued"], ["hours", "Hours change"], ["paperwork", "Paperwork"]];
   const KIND_LABEL = Object.fromEntries(KINDS);
-  const FILTERS = ["current", "attention", "past"];
+  const FILTERS = ["current", "attention", "past", "archived"];
   const LAST_KEY = "cc.employees.last";
 
   const $ = (id) => document.getElementById(id);
@@ -140,16 +140,19 @@
     }
     const box = $("emRows");
     if (!list.length) {
-      box.replaceChildren(el("p", { class: "em-empty", text: filter === "attention" ? "Nobody needs attention." : "Nobody matches." }));
+      box.replaceChildren(el("p", { class: "em-empty", text: filter === "attention" ? "Nobody needs attention." : filter === "archived" ? "Nobody is archived." : "Nobody matches." }));
       $("emCount").textContent = "";
       return;
     }
     box.replaceChildren(...list.map((e) => {
       const id = String(e.id);
-      const tags = tagsFor(e.flags);
-      const row = el("button", { type: "button", class: "em-row" + (id === curId ? " is-open" : ""), "data-id": id, on: { click: () => openPerson(id, true) } },
+      const tags = e.archived ? [] : tagsFor(e.flags);
+      const sub = e.archived
+        ? (e.mergedInto ? "Merged into " + str(e.mergedInto.name) : "Archived" + (e.role ? " | " + str(e.role) : ""))
+        : str(e.role) + (e.finished ? (e.role ? " | " : "") + "Finished " + fmt(e.finished) : "");
+      const row = el("button", { type: "button", class: "em-row" + (id === curId ? " is-open" : "") + (e.archived ? " is-archived" : ""), "data-id": id, on: { click: () => openPerson(id, true) } },
         el("span", { class: "em-rowname", text: str(e.name) }),
-        el("span", { class: "em-rowrole", text: str(e.role) + (e.finished ? (e.role ? " | " : "") + "Finished " + fmt(e.finished) : "") }));
+        el("span", { class: "em-rowrole", text: sub }));
       if (tags.length) row.append(el("span", { class: "em-tags" }, ...tags));
       if (id === curId) row.setAttribute("aria-current", "true");
       return row;
@@ -248,10 +251,25 @@
     const flags = { expired: quals.some((q) => q.state === "out"), dueSoon: quals.some((q) => q.state === "soon") };
     const tags = tagsFor(flags);
     if (g(d, "finished")) tags.push(el("span", { class: "hs-badge hs-badge-na", text: "Finished " + fmt(g(d, "finished")) }));
+    if (p.mergedInto) tags.push(el("span", { class: "hs-badge hs-badge-na", text: "Merged into " + str(p.mergedInto.name) }));
+    else if (p.archived) tags.push(el("span", { class: "hs-badge hs-badge-na", text: "Archived" }));
     const head = el("div", { class: "em-fhead" },
       el("h2", { text: str(p.name || (g(p, "firstName") + " " + g(p, "surname")).trim()) }),
       el("p", { text: sub || "No role set" }));
     if (tags.length) head.append(el("div", { class: "em-tags" }, ...tags));
+    if (p.mergedInto) {
+      head.append(el("p", { class: "em-merged" }, document.createTextNode("This file was merged into "),
+        el("a", { href: urlFor(String(p.mergedInto.id)), text: str(p.mergedInto.name), on: { click: (ev) => { ev.preventDefault(); openPerson(String(p.mergedInto.id), true); } } }),
+        document.createTextNode(". Merges can't be undone.")));
+    } else if (canEdit) {
+      const acts = el("div", { class: "em-factions" });
+      if (p.archived) acts.append(btn("Restore", "hs-btn-sm", () => restorePerson()));
+      else {
+        acts.append(btn("Merge into another file", "hs-btn-sm", () => openMerge(currentRef(), null)));
+        acts.append(btn("Archive", "hs-btn-sm", () => archivePerson()));
+      }
+      head.append(acts);
+    }
     const n = qualCount();
     const tabs = el("div", { class: "em-tabs", role: "tablist" }, ...TABS.map(([k, label]) => {
       const t = el("button", { type: "button", class: "em-tab", role: "tab", "data-tab": k, "aria-selected": k === tab ? "true" : "false", on: { click: () => switchTab(k) } }, document.createTextNode(label));
@@ -878,30 +896,235 @@
     } catch (e) { /* the typed-name way still works */ }
     const fields = [];
     if (unlinked.length) {
-      fields.push({ key: "workerId", label: "Board worker", type: "select", options: [["", "Not on the board (type a name below)"], ...unlinked.map((r) => [r.workerId != null ? String(r.workerId) : String(r.id).slice(1), str(r.name)])], value: "", hint: "A board worker who isn't on the pay run list yet." });
+      fields.push({ key: "workerId", label: "Board worker", type: "select", options: [["", "Someone new (type the name below)"], ...unlinked.map((r) => [r.workerId != null ? String(r.workerId) : String(r.id).slice(1), str(r.name)])], value: "", hint: "A board worker who has no employee file yet." });
     }
     fields.push(
-      { key: "firstName", label: "First name", hint: "For someone who isn't on the board, such as office staff." },
-      { key: "surname", label: "Surname" });
-    openDialog({
+      { key: "firstName", label: "First name" },
+      { key: "surname", label: "Surname" },
+      { key: "onBoard", label: "Also put on the board", type: "check", value: false });
+    // 0.2.34 (docs/plans/employee-merge-plan.md): a name that looks like someone already here is warned
+    // about once; Add anyway goes ahead.
+    let warned = "";
+    let dlg = null;
+    const warnBox = el("div", { class: "em-alike", role: "alert", hidden: true });
+    dlg = openDialog({
       title: "Add employee",
+      note: "New people are added here only. Tick Also put on the board for someone who works on the board; the board shows their first name.",
       fields,
       conflict: false,
+      submit: "Add employee",
       onSubmit: async (v) => {
         let body;
         if (v.workerId) body = { workerId: Number(v.workerId) };
         else {
-          if (!str(v.firstName).trim()) throw new Error("Pick a board worker, or type a first name.");
-          body = { firstName: v.firstName.trim(), surname: str(v.surname).trim() };
+          const first = str(v.firstName).trim();
+          const sur = str(v.surname).trim();
+          if (!first || !sur) throw new Error("Type a first name and a surname, or pick a board worker.");
+          body = { firstName: first, surname: sur, onBoard: !!v.onBoard };
+          const key = first.toLowerCase() + "|" + sur.toLowerCase();
+          if (warned !== key) {
+            let matches = [];
+            try { matches = arr(await api("GET", "/api/employees/lookalike?" + new URLSearchParams({ firstName: first, surname: sur })), "matches"); } catch (e) { matches = []; }
+            if (matches.length) {
+              warned = key;
+              const m = matches[0];
+              const more = matches.length > 1 ? " (and " + (matches.length - 1) + " more)" : "";
+              warnBox.replaceChildren(
+                el("p", { text: first + " " + sur + " may already be here as " + str(m.name) + (m.onBoard ? " (board)" : "") + more + ". Open that file instead?" }),
+                el("div", { class: "em-alike-acts" }, btn("Open that file", "hs-btn-sm", () => { dlg.close(); filter = "current"; openPerson(String(m.id), true).then(loadList); })));
+              warnBox.hidden = false;
+              const save = dlg.querySelector("button[type=submit]");
+              if (save) save.textContent = "Add anyway";
+              throw new Error("");
+            }
+          }
         }
         const res = await api("POST", "/api/employees", body);
         filter = "current";
         $("emQ").value = "";
         await loadList();
+        loadDuplicates();
         if (res && res.id != null) await openPerson(String(res.id), true);
       },
     });
+    const err = dlg.querySelector(".cc-dialog-error");
+    if (err) err.before(warnBox);
   }
+
+  // ---------------------------------------------------------------- Archive, Restore (0.2.34)
+  function currentRef() {
+    const p = person();
+    return { id: String(p.id != null ? p.id : curId), name: str(p.name), onBoard: !!p.onBoard };
+  }
+  function archivePerson() {
+    const p = person();
+    openDialog({
+      title: "Archive " + str(p.name),
+      note: (p.onBoard
+        ? "They leave Employees, the pay run, the pick lists and the board's worker list. Past board weeks, pay runs and bonuses keep their name. "
+        : "They leave Employees, the pay run and the pick lists. Past pay runs and bonuses keep their name. ")
+        + "Their qualification alerts stop. Restore, under the Archived filter, brings them back.",
+      fields: [],
+      submit: "Archive",
+      conflict: false,
+      onSubmit: async () => {
+        await api("POST", "/api/employees/" + encodeURIComponent(curId) + "/archive");
+        await afterWrite();
+        loadDuplicates();
+      },
+    });
+  }
+  async function restorePerson() {
+    try {
+      await api("POST", "/api/employees/" + encodeURIComponent(curId) + "/restore");
+      setStatus(str(person().name) + " restored.");
+    } catch (e) { setStatus(e.message, true); return; }
+    await afterWrite();
+    loadDuplicates();
+  }
+
+  // ---------------------------------------------------------------- Merge into another file (0.2.34)
+  const COUNT_LABEL = [
+    ["timesheets", "timesheet", "timesheets"],
+    ["dayNotes", "pay run note", "pay run notes"],
+    ["details", "details form", "details forms"],
+    ["bankAccounts", "bank account", "bank accounts"],
+    ["quals", "qualification", "qualifications"],
+    ["logEntries", "admin log entry", "admin log entries"],
+    ["documents", "document", "documents"],
+    ["bonusShares", "bonus share", "bonus shares"],
+    ["bonusJobs", "bonus job ran or checked", "bonus jobs ran or checked"],
+    ["bonusHolder", "bonus holder place", "bonus holder places"],
+    ["alarmSlots", "alarm code", "alarm codes"],
+    ["boardDays", "board day", "board days"],
+    ["leave", "leave entry", "leave entries"],
+    ["login", "login", "logins"],
+  ];
+  function mergeDialog(title) {
+    const dlg = el("dialog", { class: "cc-dialog em-dialog em-mergedlg", "aria-label": title });
+    document.body.append(dlg);
+    dlg.addEventListener("close", () => dlg.remove());
+    dlg.showModal();
+    return dlg;
+  }
+  function frame(dlg, title, note, ...kids) {
+    dlg.replaceChildren(el("div", { class: "cc-dialog-form" },
+      el("h2", { class: "cc-dialog-title", text: title }),
+      note ? el("p", { class: "cc-dialog-note", text: note }) : null,
+      ...kids));
+  }
+  function sideBox(kind, x) {
+    const facts = [x.onBoard ? "On the board" + (x.baseName && x.baseName !== x.name ? " as " + x.baseName : "") : "Not on the board"];
+    if (x.login) facts.push("Login: " + x.login);
+    if (x.archived) facts.push("Archived");
+    return el("div", { class: "em-side is-" + kind },
+      el("span", { class: "em-sidelabel", text: kind === "dup" ? "Duplicate (archived after)" : "Kept" }),
+      el("span", { class: "em-sidename", text: str(x.name) }),
+      el("span", { class: "em-sidesub", text: facts.join(" | ") }));
+  }
+
+  async function pickStep(dlg, dup) {
+    let rows = [];
+    try {
+      const sets = await Promise.all(["current", "past", "archived"].map((f) => api("GET", "/api/employees?filter=" + f)));
+      rows = sets.flatMap((x) => arr(x, "employees")).filter((r) => String(r.id) !== String(dup.id) && !r.mergedInto);
+    } catch (e) { rows = []; }
+    const input = el("input", { class: "hs-input", type: "search", placeholder: "Find the file to keep", "aria-label": "Find the file to keep", autocomplete: "off" });
+    const box = el("div", { class: "em-picklist", role: "listbox", "aria-label": "Files" });
+    const draw = () => {
+      const q = input.value.trim().toLowerCase();
+      const hits = rows.filter((r) => !q || str(r.name).toLowerCase().includes(q) || str(r.role).toLowerCase().includes(q)).slice(0, 40);
+      box.replaceChildren(...(hits.length
+        ? hits.map((r) => el("button", { type: "button", class: "em-pickrow", role: "option", on: { click: () => confirmStep(dlg, dup, { id: String(r.id), name: r.name }, () => pickStep(dlg, dup)) } },
+          el("span", { class: "em-rowname", text: str(r.name) }),
+          el("span", { class: "em-rowrole", text: r.archived ? "Archived" : str(r.role) || (r.workerId != null ? "Board worker" : "") })))
+        : [el("p", { class: "em-empty", text: "Nobody matches." })]));
+    };
+    input.addEventListener("input", draw);
+    frame(dlg, "Merge " + dup.name + " into another file", "Pick the file to keep. Everything on this file moves to it, and this file is archived as merged.",
+      input, box, el("div", { class: "cc-dialog-actions" }, btn("Cancel", "hs-btn-quiet", () => dlg.close())));
+    draw();
+    input.focus();
+  }
+
+  async function confirmStep(dlg, dup, keep, back) {
+    frame(dlg, "Merge files", "Checking what would move...");
+    let pv;
+    try { pv = await api("GET", "/api/employees/" + encodeURIComponent(dup.id) + "/merge-preview?into=" + encodeURIComponent(keep.id)); } catch (e) {
+      frame(dlg, "Merge files", null, el("p", { class: "cc-dialog-error", role: "alert", text: e.message }),
+        el("div", { class: "cc-dialog-actions" }, back ? btn("Back", "hs-btn-quiet", back) : null, btn("Close", "", () => dlg.close())));
+      return;
+    }
+    const moves = COUNT_LABEL.filter(([k]) => pv.counts[k] > 0).map(([k, one, many]) => pv.counts[k] + " " + (pv.counts[k] === 1 ? one : many));
+    const list = el("ul", { class: "em-moves" }, ...(moves.length ? moves.map((m) => el("li", { text: m })) : [el("li", { class: "em-muted", text: "Nothing else is attached to the duplicate." })]));
+    const boardNote = pv.board === "both"
+      ? "Both are on the board: board weeks, leave and a login move to the kept worker, which keeps its name and colour. The duplicate worker is archived."
+      : pv.board === "link" ? "Only the duplicate is on the board: its board worker moves to the kept file." : "";
+    const clash = pv.clashes.length ? el("div", { class: "em-clash", role: "alert" }, ...pv.clashes.map((c) => el("p", { text: c }))) : null;
+    const status = el("p", { class: "cc-dialog-error", role: "alert" });
+    const yes = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: "Merge" });
+    yes.disabled = !pv.ok;
+    yes.addEventListener("click", async () => {
+      yes.disabled = true;
+      status.textContent = "";
+      try {
+        const done = await api("POST", "/api/employees/" + encodeURIComponent(dup.id) + "/merge", { into: keep.id });
+        dlg.close();
+        filter = "current";
+        await loadList();
+        loadDuplicates();
+        await openPerson(String(done.kept), true);
+        setStatus(pv.dup.name + " was merged into " + pv.keep.name + ".");
+      } catch (e) {
+        status.textContent = e.message;
+        yes.disabled = false;
+      }
+    });
+    const swap = btn("Swap", "hs-btn-quiet", () => confirmStep(dlg, { id: String(pv.keep.id), name: pv.keep.name }, { id: String(pv.dup.id), name: pv.dup.name }, back));
+    frame(dlg, "Merge files", "Everything on the duplicate moves to the file you keep. Blank details on the kept file are filled from the duplicate; anything that differed is written into one admin log entry on the kept file.",
+      el("div", { class: "em-pair" }, sideBox("dup", pv.dup), sideBox("keep", pv.keep)),
+      el("span", { class: "em-sidelabel", text: "Moves to the kept file" }), list,
+      boardNote ? el("p", { class: "em-fhint", text: boardNote }) : null,
+      clash,
+      el("p", { class: "em-warn", text: "The duplicate is archived and marked merged. A merge can't be undone." }),
+      status,
+      el("div", { class: "cc-dialog-actions" }, back ? btn("Back", "hs-btn-quiet", back) : null, swap, btn("Cancel", "hs-btn-quiet", () => dlg.close()), yes));
+  }
+
+  function openMerge(dup, keep) {
+    const dlg = mergeDialog("Merge into another file");
+    if (keep) confirmStep(dlg, dup, keep, null);
+    else pickStep(dlg, dup);
+    return dlg;
+  }
+
+  // ---------------------------------------------------------------- Possible duplicates (0.2.34)
+  // Pairs whose names look alike (the Add dialog's rule), for editors only and only when there are any.
+  async function loadDuplicates() {
+    const box = $("emDup");
+    if (!canEdit) { box.hidden = true; return; }
+    let rows = [];
+    try { rows = arr(await api("GET", "/api/employees/duplicates"), "duplicates"); } catch (e) { box.hidden = true; return; }
+    box.hidden = rows.length === 0;
+    if (!rows.length) return;
+    const open = box.open;
+    const who = (x) => str(x.name) + (x.onBoard ? " (board)" : "");
+    box.replaceChildren(el("summary", { text: "Possible duplicates (" + rows.length + ")" }),
+      el("div", { class: "em-dupbody" }, ...rows.map((d) => {
+        const no = btn("Not the same person", "hs-btn-sm hs-btn-quiet", async () => {
+          no.disabled = true;
+          try { await api("POST", "/api/employees/not-duplicate", { a: String(d.a.id), b: String(d.b.id) }); } catch (e) { no.disabled = false; setStatus(e.message, true); return; }
+          loadDuplicates();
+        });
+        return el("div", { class: "em-dupitem" },
+          el("span", { class: "em-dupwhat", text: who(d.a) + " and " + who(d.b) }),
+          el("div", { class: "em-dupbtns" },
+            btn("Merge...", "hs-btn-sm", () => openMerge({ id: String(d.a.id), name: d.a.name }, { id: String(d.b.id), name: d.b.name })),
+            no));
+      })));
+    box.open = open || rows.length <= 3;
+  }
+
   $("emAdd").addEventListener("click", addEmployee);
 
   // ---------------------------------------------------------------- start, back button
@@ -918,6 +1141,7 @@
     if (window.cc && window.cc.ready) { try { await window.cc.ready; } catch (e) { /* shell failed */ } }
     canEdit = can("users.admin");
     $("emAdd").hidden = !canEdit;
+    loadDuplicates();
     const h = location.hash.replace("#", "");
     if (TABS.some((x) => x[0] === h)) tab = h;
     const idParam = params.get("id");

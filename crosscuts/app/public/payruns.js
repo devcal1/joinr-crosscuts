@@ -207,7 +207,7 @@
       // The board name under a pay name that differs (a nickname, or no surname yet).
       if (worker && p.surname && p.baseName !== p.firstName) name.append(el("span", { class: "py-muted py-board", text: `Board: ${p.baseName}` }));
       else if (!p.surname) name.append(el("span", { class: "py-muted py-board", text: "No surname yet" }));
-      if (p.archived) name.append(el("span", { class: "hs-badge hs-badge-na py-tag", text: "Removed" }));
+      if (p.archived) name.append(el("span", { class: "hs-badge hs-badge-na py-tag", text: p.mergedInto ? "Merged" : "Removed" }));
 
       const on = el("td", { class: "py-on", "data-label": "On the pay run" });
       if (edit && !p.archived) {
@@ -235,7 +235,9 @@
         acts.append(pn);
       }
       if (edit && !worker) {
-        if (p.archived) {
+        if (p.archived && p.mergedInto) {
+          // 0.2.34: a file merged into another one can't come back.
+        } else if (p.archived) {
           const back = el("button", { type: "button", class: "hs-btn", text: "Restore", "data-person": personKey(p), "data-act": "restore" });
           back.setAttribute("aria-label", `Restore ${p.name}`);
           back.addEventListener("click", () => restorePerson(p, back));
@@ -258,7 +260,7 @@
     const empty = $("peopleEmpty");
     empty.hidden = people.length > 0;
     empty.textContent = edit
-      ? "Nobody yet. Board workers appear here once they are on the Workers page; add office staff with Add person."
+      ? "Nobody yet. People appear here once they are added on Admin > Employees."
       : "Nobody yet.";
     tbody.closest("table").hidden = people.length === 0;
   }
@@ -562,18 +564,26 @@
     return s;
   }
 
+  // 0.2.34 (docs/plans/employee-merge-plan.md): Add person brings back a current employee who was taken
+  // off the pay run. New people are added on Admin > Employees only.
   function openAddPerson() {
-    const name = textInput("dpName", "", 100);
+    const off = people.filter((p) => !p.archived && !p.onPayRun);
+    const pick = el("select", { id: "dpPerson", class: "hs-input" });
+    pick.append(el("option", { value: "", text: off.length ? "Pick a person" : "Everyone current is on the pay run" }));
+    for (const p of off) pick.append(el("option", { value: personKey(p), text: p.name }));
+    const link = el("p", { class: "cc-dialog-note" }, document.createTextNode("New people are added on "), el("a", { href: "/employees.html", text: "Admin > Employees" }), document.createTextNode("."));
     formDialog({
       title: "Add person",
-      note: "For someone paid who isn't on the board, such as office staff. They go on the pay run straight away.",
-      fields: [field("Name", name)],
+      note: "Puts someone back on the pay run who was taken off it.",
+      fields: [field("Person", pick), link],
       action: "Add person",
-      focus: name,
+      focus: pick,
       run: async () => {
-        const n = cleanName(name.value, 100, "a name");
-        await api(`${API}/people`, { method: "POST", body: JSON.stringify({ name: n }) });
-        toast(`${n} added`);
+        const p = off.find((x) => personKey(x) === pick.value);
+        if (!p) throw new Error("Pick a person");
+        const body = p.kind === "worker" ? { workerId: p.workerId } : { personId: p.id };
+        await api(`${API}/people`, { method: "POST", body: JSON.stringify(body) });
+        toast(`${p.name} is on the pay run`);
         loadPeople();
       },
     });

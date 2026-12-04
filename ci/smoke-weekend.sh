@@ -11,7 +11,7 @@ step "weekend. the board's Weekend column"
 WE_MON=2035-04-02
 WE_NEXT=2035-04-09
 
-req POST /api/workers "$ADMIN" '{"name":"CI Weekend Worker"}'
+board_worker "CI Weekend Worker"
 expect_status 201 "create the weekend worker"
 WE_W=$(jqr '.id')
 req POST /api/rows "$ADMIN" "{\"weekStart\":\"$WE_MON\",\"panel\":\"installing\",\"jobName\":\"CI Weekend Job\"}"

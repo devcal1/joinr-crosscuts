@@ -1,6 +1,6 @@
 (function () {
   const listEl = document.getElementById("workerList");
-  const newNameInput = document.getElementById("newWorkerName");
+  const personSelect = document.getElementById("newWorkerPerson");
   const addBtn = document.getElementById("addWorkerBtn");
 
   // api(), toast(), guarded(), hueColors() now live in shared.js, loaded before this file.
@@ -8,6 +8,29 @@
   async function loadWorkers() {
     const workers = await api("/api/workers");
     render(workers);
+    await loadCandidates();
+  }
+
+  // 0.2.34 (board exception 10): current employees who aren't on the board. New people are added on
+  // Admin > Employees.
+  async function loadCandidates() {
+    let people = [];
+    try {
+      people = (await api("/api/workers/candidates")).people || [];
+    } catch (e) {
+      people = [];
+    }
+    const first = document.createElement("option");
+    first.value = "";
+    first.textContent = people.length ? "Put an employee on the board" : "Everyone current is on the board (add people on Admin > Employees)";
+    const opts = people.map((p) => {
+      const o = document.createElement("option");
+      o.value = String(p.personId);
+      o.textContent = p.name;
+      return o;
+    });
+    personSelect.replaceChildren(first, ...opts);
+    addBtn.disabled = people.length === 0;
   }
 
   function render(workers) {
@@ -71,16 +94,12 @@
   }
 
   const addWorker = guarded(async () => {
-    const name = newNameInput.value.trim();
-    if (!name) return;
-    await api("/api/workers", { method: "POST", body: JSON.stringify({ name }) });
-    newNameInput.value = "";
+    const personId = Number(personSelect.value);
+    if (!personId) return;
+    await api("/api/workers", { method: "POST", body: JSON.stringify({ personId }) });
     await loadWorkers();
   });
   addBtn.addEventListener("click", addWorker);
-  newNameInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") addWorker();
-  });
 
   loadWorkers().catch((e) => {
     listEl.textContent = `Couldn't load workers: ${e.message}`;

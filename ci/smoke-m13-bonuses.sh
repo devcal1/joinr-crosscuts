@@ -56,8 +56,8 @@ M13_B_SAVED=$(jqr '{rateBp: .rateBp, holders: [.holders[] | {personId: .personId
 
 echo "--- people ---"
 for M13_B_X in A B C; do
-  req POST /api/payruns/people "$ACCT" "$(jq -nc --arg n "M13 Person $M13_B_X $M13_B_TAG" '{name:$n}')"
-  expect_status 201 "acct adds M13 Person $M13_B_X"
+  pay_person "M13 Person $M13_B_X $M13_B_TAG"
+  expect_status 201 "add M13 Person $M13_B_X (on Employees, 0.2.34)"
   printf -v "M13_B_P$M13_B_X" '%s' "$(jqr '.id')"
 done
 req GET /api/bonuses/people "$ADMIN"

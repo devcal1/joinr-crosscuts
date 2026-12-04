@@ -25,9 +25,10 @@ DN_FAR=$(date -u -d "$DN_NEXT + 14 days" +%F)
 echo "current $DN_CUR, next $DN_NEXT (run '${DN_RUN:-none}'), anchor $DN_ANCHOR"
 
 DN_NAME="CI Day Note Worker $RANDOM$RANDOM"
-req POST /api/workers "$ADMIN" "{\"name\":\"$DN_NAME\"}"
+board_worker "$DN_NAME"
 expect_status 201 "create the day note worker"
 DN_W=$(jqr '.id')
+DN_FILE=$BW_PERSON # 0.2.34: a board worker has its pay_people row from the start
 DN_URL="/api/payruns/day-notes"
 
 # A PUT body: worker, date, note, updatedAt (the last one raw JSON: null or a quoted stamp).
@@ -93,7 +94,7 @@ if [ -z "$DN_RUN" ]; then
 fi
 req GET /api/payruns/people "$ADMIN"
 expect_status 200 "GET /api/payruns/people"
-expect_jq "[.people[] | select(.workerId == $DN_W) | .id] | all(. == null)" "a GET made no pay_people row"
+expect_jq "[.people[] | select(.workerId == $DN_W) | .id] == [$DN_FILE]" "a GET made no second pay_people row"
 
 if [ -n "$DN_RUN" ]; then
   req GET "/api/payruns/$DN_RUN" "$ADMIN"

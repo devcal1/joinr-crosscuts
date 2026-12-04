@@ -58,7 +58,7 @@ req GET /api/scheduling/lookahead "$ADMIN"
 expect_status 404 "admin GET /api/scheduling/lookahead is gone"
 
 echo "--- setup: a worker with a board row ---"
-req POST /api/workers "$ADMIN" '{"name":"CI M5B Worker"}'
+board_worker "CI M5B Worker"
 expect_status 201 "create the CI worker"
 M5B_W=$(jqr '.id')
 req GET /api/availability "$ADMIN"

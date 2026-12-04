@@ -70,10 +70,10 @@ expect_status 200 "GET /api/payruns/settings"
 expect_jq '.anchor == "2026-10-05" and .ordinaryMonThuMin == 480 and .ordinaryFriMin == 360 and .otBandMin == 120' "default pay rules"
 
 echo "--- people ---"
-req POST /api/workers "$ADMIN" '{"name":"M8 Test Worker"}'
+board_worker "M8 Test Worker"
 expect_status 201 "create M8 Test Worker"
 M8_W=$(jqr '.id')
-req POST /api/workers "$ADMIN" '{"name":"M8 Off Worker"}'
+board_worker "M8 Off Worker"
 expect_status 201 "create M8 Off Worker"
 M8_OFF=$(jqr '.id')
 req PUT "/api/payruns/people/worker/$M8_OFF" "$SCHED" '{"onPayRun":false}'
@@ -84,15 +84,19 @@ expect_jq ".workerId == $M8_OFF and .kind == \"worker\" and .onPayRun == false a
 M8_OFF_PERSON=$(jqr '.id')
 req PUT /api/payruns/people/worker/999999999 "$ACCT" '{"onPayRun":false}'
 expect_status 404 "PUT an unknown worker's switch"
+# 0.2.34: new people are made on Admin > Employees; Add person on the pay run no longer takes a name.
 req POST /api/payruns/people "$ACCT" '{"name":"M8 Office Person"}'
-expect_status 201 "add a pay-only person"
+expect_status 400 "a typed name on the pay run is refused"
+expect_jq '.error == "New people are added on Admin > Employees"' "the Employees sentence"
+pay_person "M8 Office Person"
+expect_status 201 "add a pay-only person (on Employees)"
 expect_jq '.kind == "pay_only" and .onPayRun == true and .archived == false and .workerId == null and .name == "M8 Office Person"' "the pay-only person"
 M8_OFFICE=$(jqr '.id')
-req POST /api/payruns/people "$ACCT" '{"name":"   "}'
-expect_status 400 "a blank pay-only name"
+req POST /api/payruns/people "$ACCT" '{}'
+expect_status 400 "Add person with nobody picked"
 req GET /api/payruns/people "$ACCT"
 expect_status 200 "GET /api/payruns/people"
-expect_jq "[.people[] | select(.workerId == $M8_W)][0] | .id == null and .onPayRun == true and .kind == \"worker\"" "a worker with no row is on the pay run"
+expect_jq "[.people[] | select(.workerId == $M8_W)][0] | .onPayRun == true and .kind == \"worker\"" "a new board worker is on the pay run"
 expect_jq "[.people[] | select(.workerId == $M8_OFF)][0].onPayRun == false" "the off worker is listed as off"
 expect_jq "[.people[] | select(.id == $M8_OFFICE)] | length == 1" "the office person is listed"
 req PATCH "/api/payruns/people/$M8_OFF_PERSON" "$ACCT" '{"name":"M8 Renamed"}'

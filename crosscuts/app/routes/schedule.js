@@ -19,6 +19,7 @@ const { HttpError, sendError } = require("../lib/httperror");
 const audit = require("../lib/audit");
 const production = require("../lib/production");
 const completion = require("../lib/completion");
+const employeemerge = require("../lib/employeemerge");
 
 const r = defineRoutes("/api");
 
@@ -31,19 +32,24 @@ r.get("/workers", "board.view", (req, res) => {
   res.json(rows.map(rowToWorker));
 });
 
+// 0.2.34 (board exception 10, docs/plans/employee-merge-plan.md): the Workers page puts a current
+// employee on the board ({personId}); new people are made on Admin > Employees, so a name is refused.
+r.get("/workers/candidates", "workers.edit", (req, res) => {
+  res.json({ people: employeemerge.boardCandidates(db) });
+});
+
 r.post("/workers", "workers.edit", (req, res) => {
-  const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
-  if (!name) {
-    res.status(400).json({ error: "Name is required" });
+  const b = req.body && typeof req.body === "object" ? req.body : {};
+  if (b.personId === undefined) {
+    res.status(400).json({ error: "Pick an employee to put on the board. New people are added on Admin > Employees." });
     return;
   }
-  const total = db.prepare("SELECT COUNT(*) AS n FROM workers").get().n;
-  const maxOrder = db.prepare("SELECT MAX(sort_order) AS m FROM workers").get().m;
-  const hue = (total * 137) % 360;
-  const info = db
-    .prepare("INSERT INTO workers (name, hue, sort_order) VALUES (?, ?, ?)")
-    .run(name, hue, (maxOrder ?? -1) + 1);
-  res.status(201).json(rowToWorker(db.prepare("SELECT * FROM workers WHERE id = ?").get(info.lastInsertRowid)));
+  try {
+    const wid = employeemerge.putOnBoard(db, req, b.personId);
+    res.status(201).json(rowToWorker(db.prepare("SELECT * FROM workers WHERE id = ?").get(wid)));
+  } catch (e) {
+    sendError(res, e, "[workers]");
+  }
 });
 
 r.patch("/workers/:id", "workers.edit", (req, res) => {
@@ -56,7 +62,20 @@ r.patch("/workers/:id", "workers.edit", (req, res) => {
   const name = typeof req.body.name === "string" ? req.body.name.trim() || row.name : row.name;
   const hue = Number.isInteger(req.body.hue) ? ((req.body.hue % 360) + 360) % 360 : row.hue;
   const archived = typeof req.body.archived === "boolean" ? (req.body.archived ? 1 : 0) : row.archived;
-  db.prepare("UPDATE workers SET name = ?, hue = ?, archived = ? WHERE id = ?").run(name, hue, archived, id);
+  // 0.2.34: a worker whose employee file was merged away stays archived; restoring one whose file
+  // was archived on Employees restores the file too, so the two never disagree.
+  const file = db.prepare("SELECT id, archived, merged_into FROM pay_people WHERE worker_id = ?").get(id);
+  if (row.archived && !archived && file && file.merged_into != null) {
+    res.status(409).json({ error: "This worker's employee file was merged into another one, so the worker can't come back" });
+    return;
+  }
+  db.transaction(() => {
+    db.prepare("UPDATE workers SET name = ?, hue = ?, archived = ? WHERE id = ?").run(name, hue, archived, id);
+    if (row.archived && !archived && file && file.archived) {
+      db.prepare("UPDATE pay_people SET archived = 0, updated_at = ? WHERE id = ?").run(new Date().toISOString(), file.id);
+      audit.log(req, { action: "employee.restore", entityType: "employee", entityId: file.id, after: { archived: false, workerId: id, from: "workers" } });
+    }
+  })();
   res.json(rowToWorker(db.prepare("SELECT * FROM workers WHERE id = ?").get(id)));
 });
 

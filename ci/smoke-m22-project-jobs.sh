@@ -49,7 +49,7 @@ req GET /job.html "$DPM"
 case $BODY in *'id="pjOwner"'*'projectowner.js'*) ok ;; *) fail "job.html has no project owner line" ;; esac
 
 echo "--- the owner list ---"
-req POST /api/workers "$ADMIN" "{\"name\":\"M22 Worker $M22_TAG\"}"
+board_worker "M22 Worker $M22_TAG"
 expect_status 201 "a worker for the owner"
 M22_W=$(jqr '.id')
 req PATCH "/api/workers/$M22_W" "$ADMIN" '{"hue":150}'
@@ -238,7 +238,7 @@ M22_INTAKE=$(m22_exec "INSERT INTO joinr_intake (root_quote_id, quote_id, joinr_
   || fail "inserting the joinr_intake row failed"
 [ -n "$M22_INTAKE" ] || fail "no intake id"
 ok
-req POST /api/workers "$ADMIN" "{\"name\":\"M22 Hours Worker $M22_TAG\"}"
+board_worker "M22 Hours Worker $M22_TAG"
 M22_HW=$(jqr '.id')
 req POST /api/rows "$ADMIN" "{\"weekStart\":\"2020-03-02\",\"panel\":\"manufacturing\",\"jobId\":$M22_H}"
 expect_status 201 "a past manufacturing row"

@@ -85,7 +85,7 @@ case $BODY in *'Awaiting PM confirm'*) ok ;; *) fail "pipeline.js has no Awaitin
 echo "--- the Morning check ---"
 req GET /api/morning-check "$DPM"
 expect_status 403 "board.edit only"
-req POST /api/workers "$ADMIN" "{\"name\":\"$M26_TAG maker\"}"; M26_W=$(jqr '.id')
+board_worker "$M26_TAG maker"; M26_W=$(jqr '.id')
 req POST /api/job-records "$DPM" "{\"name\":\"$M26_TAG cabinets\",\"stage\":\"won\"}"; expect_status 201 "a cabinets job"; M26_K=$(jqr '.id')
 req PATCH "/api/job-records/$M26_K" "$ADMIN" '{"isTwoPac":false}'
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$M26_PMON\",\"panel\":\"manufacturing\",\"jobId\":$M26_K}"
