@@ -10,69 +10,71 @@
 <link rel="stylesheet" href="daynote.css">
   <script src="/shell/busy.js"></script>
 </head>
-<body>
+<body class="dash-body">
   <div id="cc-shell"></div>
 
-  <main class="dash">
+  <!-- 0.2.35 (docs/plans/dashboard-plan.md): routines on the left, then Yesterday, Today and Tomorrow,
+       then Waiting on you, Notifications and Messages. index.js fills everything; each part stays
+       hidden until it has loaded. -->
+  <main class="dash dash-home">
     <header class="dash-head">
-      <div class="dash-head-text">
-        <h1 id="greeting">Hello</h1>
-        <p class="dash-date" id="today"></p>
-      </div>
+      <h1 id="greeting">Hello</h1>
+      <p class="dash-date" id="today"></p>
       <!-- index.js adds the admin's Add day note button here (users.admin) -->
       <div class="dash-acts" id="dash-acts"></div>
     </header>
 
-    <div class="dash-lines">
-      <a class="week-line hs-callout" id="week-line" href="/schedule.html" hidden></a>
-      <a class="week-line hs-callout" id="accounts-line" href="/accounts.html" hidden></a>
-      <a class="week-line hs-callout" id="deliveries-line" href="/deliveries.html" hidden></a>
-      <!-- index.js adds the stock, board and drawer lines here (stock.count, stock.order) -->
-      <!-- and the alarm leavers lines (alarms.manage; docs/plans/m13-contracts.md section 10.7) -->
-    </div>
-
     <p class="dash-hint" id="menu-hint" hidden></p>
 
-    <section class="dash-section" id="alerts-section" aria-labelledby="alerts-h" hidden>
-      <div class="hs-sectionbar">
-        <h2 class="dash-h2" id="alerts-h">Notifications</h2>
-        <button class="hs-btn hs-btn-quiet" type="button" id="alerts-all">See all</button>
-      </div>
-      <div class="hs-card alerts-card">
-        <ul class="alerts-list" id="alerts-list"></ul>
-        <p class="alerts-empty" id="alerts-empty" hidden>No alerts</p>
-      </div>
-    </section>
+    <div class="dash-grid" id="dash-grid" hidden>
+      <aside class="dash-rail" id="dash-rail" aria-label="Routines" hidden>
+        <section class="dash-panel" aria-labelledby="rt-h">
+          <div class="dash-ph"><h2 id="rt-h">Routines</h2><span class="dash-meta">Same every day</span></div>
+          <div class="dash-pb"><div class="dash-rlist" id="rt-list"></div></div>
+        </section>
+      </aside>
 
-    <section class="dash-section" id="work-section" aria-labelledby="work-h" hidden>
-      <div class="hs-sectionbar"><h2 class="dash-h2" id="work-h">Your work</h2></div>
-      <div class="tiles">
-        <!-- 0.2.5 (docs/plans/m26-contracts.md section 4): what is waiting on you, by what you do. -->
-        <article class="tile hs-card ix-tile" id="ix-waiting" aria-labelledby="ix-waiting-h" hidden>
-          <h3 class="tile-title" id="ix-waiting-h">Waiting on you</h3>
-          <ul class="ix-list" id="ix-waiting-list"></ul>
-        </article>
-        <article class="tile hs-card ix-tile" id="ix-planner" aria-labelledby="ix-planner-h" hidden>
-          <h3 class="tile-title" id="ix-planner-h">Planner</h3>
-          <ul class="ix-list" id="ix-planner-list"></ul>
-          <p class="ix-empty" id="ix-planner-empty" hidden>Nothing on today or tomorrow.</p>
-          <div class="tile-links"><a class="hs-btn" href="/planner.html">Open planner</a></div>
-        </article>
-        <article class="tile hs-card ix-tile" id="ix-tasks" aria-labelledby="ix-tasks-h" hidden>
-          <h3 class="tile-title" id="ix-tasks-h">My tasks</h3>
-          <ul class="ix-list" id="ix-tasks-list"></ul>
-          <p class="ix-note" id="ix-tasks-msg" role="status" aria-live="polite" hidden></p>
-          <p class="ix-empty" id="ix-tasks-empty" hidden>Nothing assigned to you.</p>
-          <div class="tile-links"><a class="hs-btn" href="/tasks.html">All my tasks</a></div>
-        </article>
-        <article class="tile hs-card ix-tile" id="ix-messages" aria-labelledby="ix-messages-h" hidden>
-          <h3 class="tile-title" id="ix-messages-h">Messages</h3>
-          <ul class="ix-list" id="ix-messages-list"></ul>
-          <p class="ix-empty" id="ix-messages-empty" hidden>No channels to show.</p>
-          <div class="tile-links"><a class="hs-btn" href="/messages.html">Open messages</a></div>
-        </article>
-      </div>
-    </section>
+      <section class="dash-panel dash-day dash-yest" id="day-yest" aria-labelledby="day-yest-h" hidden>
+        <div class="dash-ph"><h2 id="day-yest-h">Yesterday</h2></div>
+        <div class="dash-pb" id="day-yest-body"></div>
+      </section>
+
+      <section class="dash-panel dash-day dash-now" id="day-today" aria-labelledby="day-today-h" hidden>
+        <div class="dash-ph"><h2 id="day-today-h">Today</h2><span class="dash-meta" id="day-today-n"></span></div>
+        <div class="dash-pb" id="day-today-body"></div>
+        <p class="dash-note" id="dash-note" role="status" aria-live="polite" hidden></p>
+        <div class="dash-pf" id="day-today-links" hidden></div>
+      </section>
+
+      <section class="dash-panel dash-day dash-tom" id="day-tom" aria-labelledby="day-tom-h" hidden>
+        <div class="dash-ph"><h2 id="day-tom-h">Tomorrow</h2></div>
+        <div class="dash-pb" id="day-tom-body"></div>
+      </section>
+
+      <aside class="dash-side" id="dash-side" aria-label="Waiting, notifications and messages" hidden>
+        <section class="dash-panel" id="waiting" aria-labelledby="waiting-h" hidden>
+          <div class="dash-ph"><h2 id="waiting-h">Waiting on you</h2><span class="dash-meta" id="waiting-n"></span></div>
+          <div class="dash-pb"><ul class="dash-rows" id="waiting-list"></ul></div>
+        </section>
+        <section class="dash-panel" id="alerts-section" aria-labelledby="alerts-h" hidden>
+          <div class="dash-ph">
+            <h2 id="alerts-h">Notifications</h2>
+            <button class="hs-btn hs-btn-quiet hs-btn-sm" type="button" id="alerts-all">See all</button>
+          </div>
+          <div class="dash-pb">
+            <ul class="dash-rows" id="alerts-list"></ul>
+            <p class="dash-empty" id="alerts-empty" hidden>No alerts</p>
+          </div>
+        </section>
+        <section class="dash-panel" id="messages" aria-labelledby="messages-h" hidden>
+          <div class="dash-ph"><h2 id="messages-h">Messages</h2><span class="dash-meta" id="messages-n"></span></div>
+          <div class="dash-pb">
+            <ul class="dash-rows" id="messages-list"></ul>
+            <p class="dash-empty" id="messages-empty" hidden>No channels to show.</p>
+          </div>
+        </section>
+      </aside>
+    </div>
   </main>
 
   <script src="shared.js"></script>

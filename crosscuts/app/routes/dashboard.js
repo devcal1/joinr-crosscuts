@@ -22,4 +22,10 @@ r.get("/week", "board.view", (req, res) => {
   });
 });
 
+// 0.2.35 (docs/plans/dashboard-plan.md section 1): the routine rail. Any login; lib/routines.js
+// returns only the slots the user's keys allow (none at all is an empty list).
+r.get("/routines", "login", (req, res) => {
+  res.json(require("../lib/routines").forUser(db, req.user));
+});
+
 module.exports = r.router;
