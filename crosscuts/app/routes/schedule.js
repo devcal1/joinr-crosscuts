@@ -14,6 +14,8 @@ const {
 } = require("../lib/schedule");
 
 const jobstage = require("../lib/jobstage");
+const boardpick = require("../lib/boardpick");
+const { HttpError, sendError } = require("../lib/httperror");
 const audit = require("../lib/audit");
 const production = require("../lib/production");
 const completion = require("../lib/completion");
@@ -96,7 +98,7 @@ r.get("/schedule", "board.view", (req, res) => {
 });
 
 r.post("/rows", "board.edit", (req, res) => {
-  const { weekStart, panel, jobId, jobName, notes } = req.body;
+  const { weekStart, panel, jobId, quoteId, jobName, notes } = req.body;
   if (typeof weekStart !== "string" || !DATE_RE.test(weekStart)) {
     res.status(400).json({ error: "weekStart must be a YYYY-MM-DD date" });
     return;
@@ -106,35 +108,28 @@ r.post("/rows", "board.edit", (req, res) => {
     return;
   }
   const snappedWeekStart = mondayOf(weekStart);
-
-  let resolvedJobId = null;
-  let newJobName = null;
-  if (Number.isInteger(jobId)) {
-    const job = db.prepare("SELECT * FROM jobs WHERE id = ?").get(jobId);
-    if (!job) {
-      res.status(404).json({ error: "Job not found" });
-      return;
-    }
-    resolvedJobId = job.id;
-  } else {
-    newJobName = typeof jobName === "string" ? jobName.trim() : "";
-    if (!newJobName) {
-      res.status(400).json({ error: "jobId or jobName is required" });
-      return;
-    }
+  const typed = typeof jobName === "string" ? jobName.trim() : "";
+  if (!Number.isInteger(jobId) && !(typeof quoteId === "string" && quoteId) && !typed) {
+    res.status(400).json({ error: "jobId or jobName is required" });
+    return;
   }
 
   // One transaction: the new job (if any), the row and the stage/invoice hooks
-  // land together or not at all.
-  const newRowId = db.transaction(() => {
-    const rowJobId =
-      resolvedJobId ??
-      jobstage.createBoardJob(db, req, {
-        name: newJobName, notes: typeof notes === "string" ? notes : "", stage: "on_board",
-      });
-    // M24: the shared add (lib/boardrows.js), also used by the automatic placement.
-    return require("../lib/boardrows").addRow(db, req, rowJobId, snappedWeekStart, panel);
-  })();
+  // land together or not at all. 0.2.33 (board exception 9): the picker may send an existing job's
+  // id, or a Joinr quote's id (the job is made from the quote, or the one already holding it is used).
+  let newRowId;
+  try {
+    newRowId = db.transaction(() => {
+      const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: typed }, "on_board");
+      if (picked.created && typeof notes === "string" && notes) {
+        db.prepare("UPDATE jobs SET notes = ? WHERE id = ?").run(notes, picked.jobId);
+      }
+      // M24: the shared add (lib/boardrows.js), also used by the automatic placement.
+      return require("../lib/boardrows").addRow(db, req, picked.jobId, snappedWeekStart, panel);
+    })();
+  } catch (e) {
+    return sendError(res, e, "[schedule]");
+  }
 
   const weekRow = selectRowWithJob.get(newRowId);
   res.status(201).json(buildScheduleRow(weekRow));
@@ -371,21 +366,34 @@ r.delete("/rows/:id/flags/:day", "board.edit", (req, res) => {
 // placing it on a week creates a week_rows row and removes the backlog pointer.
 
 r.post("/jobs/backlog", "board.edit", (req, res) => {
+  const { jobId, quoteId } = req.body;
   const name = typeof req.body.name === "string" ? req.body.name.trim() : "";
-  if (!name) {
+  if (!Number.isInteger(jobId) && !(typeof quoteId === "string" && quoteId) && !name) {
     res.status(400).json({ error: "Name is required" });
     return;
   }
-  const add = db.transaction(() => {
-    const newJobId = jobstage.createBoardJob(db, req, { name, notes: "", stage: "ready_to_cut" });
-    const maxOrder = db.prepare("SELECT MAX(sort_order) AS m FROM backlog").get().m;
-    const backlogInfo = db
-      .prepare("INSERT INTO backlog (job_id, sort_order) VALUES (?, ?)")
-      .run(newJobId, (maxOrder ?? -1) + 1);
-    return { backlogId: backlogInfo.lastInsertRowid, jobId: newJobId };
-  });
-  const { backlogId, jobId } = add();
-  res.status(201).json({ id: backlogId, jobId, name, notes: "" });
+  // 0.2.33 (board exception 9): To start no longer always makes a new job. A picked job (or the job
+  // made from a picked Joinr quote) goes into the list; one already there is returned as it is.
+  let out;
+  try {
+    out = db.transaction(() => {
+      const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: name }, "ready_to_cut");
+      const job = db.prepare("SELECT id, name, notes, stage FROM jobs WHERE id = ?").get(picked.jobId);
+      const there = db.prepare("SELECT id FROM backlog WHERE job_id = ?").get(job.id);
+      if (there) return { status: 200, body: { id: there.id, jobId: job.id, name: job.name, notes: job.notes } };
+      if (jobstage.hasCurrentOrFutureRows(db, job.id)) throw new HttpError(409, "That job is already on the board");
+      const maxOrder = db.prepare("SELECT MAX(sort_order) AS m FROM backlog").get().m;
+      const info = db.prepare("INSERT INTO backlog (job_id, sort_order) VALUES (?, ?)").run(job.id, (maxOrder ?? -1) + 1);
+      // A job that was only quoted or won is ready to cut once it waits to start.
+      if (!picked.created && ["lead", "quoted", "won", "design_ordering"].includes(job.stage)) {
+        jobstage.setStage(db, job.id, "ready_to_cut", req);
+      }
+      return { status: 201, body: { id: info.lastInsertRowid, jobId: job.id, name: job.name, notes: job.notes } };
+    })();
+  } catch (e) {
+    return sendError(res, e, "[schedule]");
+  }
+  res.status(out.status).json(out.body);
 });
 
 r.delete("/jobs/backlog/:id", "board.edit", (req, res) => {

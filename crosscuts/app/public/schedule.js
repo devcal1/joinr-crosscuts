@@ -821,23 +821,30 @@
     const input = document.createElement("input");
     input.className = "input";
     input.placeholder = "Add job…";
-    input.setAttribute("list", "jobNamesList");
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.className = "btn btn-primary";
     addBtn.textContent = "+ Add";
-    const submitAdd = oneAtATime(async () => {
+    // Board exception 9: the suggestion list (jobpicker.js) offers jobs and open Joinr quotes. A picked
+    // job is reused, a picked quote makes the job from it, "Create new job" or the + Add button with
+    // nothing picked keeps the old rule: an exact name match, else a new job.
+    const submitAdd = oneAtATime(async (pick) => {
       const name = input.value.trim();
-      if (!name) return;
-      const existing = state.jobs.find((j) => j.name.toLowerCase() === name.toLowerCase());
+      if (!name && !pick) return;
       const body = { weekStart: week.start, panel: panelDef.key };
-      if (existing) body.jobId = existing.id;
-      else body.jobName = name;
+      if (pick && pick.kind === "job") body.jobId = pick.id;
+      else if (pick && pick.kind === "quote") body.quoteId = pick.id;
+      else {
+        const existing = state.jobs.find((j) => j.name.toLowerCase() === name.toLowerCase());
+        if (existing) body.jobId = existing.id;
+        else body.jobName = name;
+      }
       await api("/api/rows", { method: "POST", body: JSON.stringify(body) });
       input.value = "";
       await refresh();
     });
-    addBtn.addEventListener("click", submitAdd);
+    addBtn.addEventListener("click", () => submitAdd());
+    window.JobPicker.attach(input, { create: true, onPick: (item) => submitAdd(item) });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") submitAdd();
     });
@@ -860,19 +867,6 @@
     const addDrafts = [...weeksContainer.querySelectorAll(".add-row .input")].map((i) => i.value);
 
     weeksContainer.innerHTML = "";
-
-    let datalist = document.getElementById("jobNamesList");
-    if (!datalist) {
-      datalist = document.createElement("datalist");
-      datalist.id = "jobNamesList";
-      document.body.appendChild(datalist);
-    }
-    datalist.innerHTML = "";
-    for (const j of state.jobs) {
-      const opt = document.createElement("option");
-      opt.value = j.name;
-      datalist.appendChild(opt);
-    }
 
     if (!state.weeks.length) {
       weeksContainer.innerHTML = '<div class="empty-schedule">No schedule data.</div>';
@@ -975,19 +969,29 @@
     input.className = "input";
     input.placeholder = "Add job…";
     input.value = draft;
-    input.setAttribute("list", "jobNamesList");
     const addBtn = document.createElement("button");
     addBtn.type = "button";
     addBtn.className = "btn btn-primary";
     addBtn.textContent = "+ Add";
-    const submitAdd = oneAtATime(async () => {
+    // Board exception 9: as the week panels. The server reuses a picked job (moving it into To start
+    // if it is not there) and makes a job from a picked Joinr quote; only typed text makes a new one.
+    const submitAdd = oneAtATime(async (pick) => {
       const name = input.value.trim();
-      if (!name) return;
-      await api("/api/jobs/backlog", { method: "POST", body: JSON.stringify({ name }) });
+      if (!name && !pick) return;
+      const body = {};
+      if (pick && pick.kind === "job") body.jobId = pick.id;
+      else if (pick && pick.kind === "quote") body.quoteId = pick.id;
+      else {
+        const existing = state.jobs.find((j) => j.name.toLowerCase() === name.toLowerCase());
+        if (existing) body.jobId = existing.id;
+        else body.name = name;
+      }
+      await api("/api/jobs/backlog", { method: "POST", body: JSON.stringify(body) });
       input.value = "";
       await refresh();
     });
-    addBtn.addEventListener("click", submitAdd);
+    addBtn.addEventListener("click", () => submitAdd());
+    window.JobPicker.attach(input, { create: true, onPick: (item) => submitAdd(item) });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") submitAdd();
     });

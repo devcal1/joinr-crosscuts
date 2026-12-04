@@ -351,6 +351,56 @@
     jumpEl.addEventListener("blur", () => setTimeout(close, 100));
   }
 
+  // ---- Possible duplicates (0.2.33, docs/plans/job-merge-plan.md) ----
+  // Board-typed jobs that look like another job or an open Joinr quote. Shown only to those who may edit
+  // jobs, and only when there are any. Merge into a job (JobMerge, jobmerge.js), link to a quote, or say
+  // "Not a duplicate" (remembered by the server).
+  let dupBox = null;
+  async function loadDuplicates() {
+    if (!window.JobMerge || !can("jobs.edit")) { if (dupBox) dupBox.hidden = true; return; }
+    let res;
+    try { res = await api("/api/job-records/duplicates"); } catch (e) { return; }
+    const list = (res && res.duplicates) || [];
+    if (!dupBox) {
+      dupBox = el("details", { class: "jd-dup" });
+      rowsEl.parentNode.insertBefore(dupBox, rowsEl);
+    }
+    dupBox.hidden = list.length === 0;
+    if (!list.length) return;
+    const open = dupBox.open;
+    const body = el("div", { class: "jd-dupbody" });
+    for (const d of list) {
+      const item = el("div", { class: "jd-dupitem" },
+        el("a", { class: "jd-dupname", href: "/job.html?id=" + d.job.id, text: d.job.name }),
+        el("span", { class: "jd-dupnote", text: "Typed on the board. Looks like:" }));
+      for (const m of d.matches) {
+        const what = el("span", { class: "jd-dupwhat" });
+        if (m.kind === "job") {
+          if (m.jobNumber) what.append(el("b", { text: m.jobNumber + " " }));
+          what.append(document.createTextNode(m.name), el("span", { class: "jd-dupkind", text: "Job" }));
+        } else {
+          what.append(el("b", { text: (m.quoteNumber || "Quote") + " " }), document.createTextNode([m.label || m.siteAddress, m.clientName].filter(Boolean).join(" · ")), el("span", { class: "jd-dupkind", text: "Quote" }));
+        }
+        const act = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: m.kind === "job" ? "Merge into…" : "Link to quote" });
+        act.addEventListener("click", () => (m.kind === "job" ? window.JobMerge.openMerge(d.job, m) : window.JobMerge.openLink(d.job, m)));
+        const no = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", text: "Not a duplicate" });
+        no.addEventListener("click", async () => {
+          no.disabled = true;
+          try {
+            await api("/api/job-records/" + d.job.id + "/not-duplicate", { method: "POST", body: JSON.stringify({ kind: m.kind, id: m.kind === "job" ? m.id : m.rootQuoteId }) });
+          } catch (e) { no.disabled = false; return; }
+          loadDuplicates();
+        });
+        item.append(el("div", { class: "jd-dupmatch" }, what, el("div", { class: "jd-dupbtns" }, act, no)));
+      }
+      body.append(item);
+    }
+    dupBox.replaceChildren(el("summary", { text: `Possible duplicates (${list.length})` }), body);
+    dupBox.open = open;
+  }
+  loadDuplicates();
+  document.addEventListener("cc:ready", loadDuplicates);
+
   // ---- start: the remembered filter, else My jobs for a project manager on a live job, else All ----
   async function start() {
     const asked = params.get("filter");

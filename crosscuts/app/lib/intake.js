@@ -678,4 +678,4 @@ function acknowledge(db, req, id) {
   return get(db, user, id);
 }
 
-module.exports = { list, counts, get, matches, accept, link, autoDecide, ignore, acknowledge, undoOwner, forJob, quoteOf, httpUrl, SYSTEM_REQ, VIEWS };
+module.exports = { list, counts, get, matches, accept, link, linkTx, autoDecide, ignore, acknowledge, undoOwner, forJob, quoteOf, httpUrl, SYSTEM_REQ, VIEWS };
