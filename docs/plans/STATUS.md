@@ -4,10 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-04)
 
-- **Current:** 0.2.30 pushed 2026-12-03 (CI run 46996810737 green, image `0.2.30@sha256:32c538fc…`, store `186a418`); Todd to click Update if not done. Details in `history/2026-12.md`.
-- **Built locally, not pushed:** 0.2.31 Teal mode (`17fcbea`, migration 071) and **0.2.32** slimmer menus plus Edge stocktake (`d965a7a`, migration 072) and Supplier accounts option C (`eb47971`). The package version is 0.2.32, so one push releases both. Full local smoke passed (10320 assertions). Next migration **073**.
-- **Next action:** release 0.2.32 when Todd says push (app repo first, then the store: image line, version, release notes).
-- **After release, Todd to know:** with Drawer order and Paint order gone, no screen creates paint orders or places drawer orders (receiving paint still works from Deliveries). Edge stocktake starts empty; fill it in on its List tab. On Supplier accounts, future months show orange MISSING in every Total box.
+- **Current:** 0.2.32 released 2026-12-04 (app `d06642d`, CI run 47234491863 green both architectures, image `0.2.32@sha256:424cae83…`; store `f031300`; migrations 071 and 072). Includes 0.2.31 Teal mode. Todd to click Update. Details in `history/2026-12.md`. Next migration **073**, next version **0.2.33**.
+- **Unpushed:** nothing (docs commits after `d06642d` only).
+- **Todd to know:** with Drawer order and Paint order gone, no screen creates paint orders or places drawer orders (receiving paint still works from Deliveries). Edge stocktake starts empty; fill it in on its List tab. On Supplier accounts, future months show orange MISSING in every Total box.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
