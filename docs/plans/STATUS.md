@@ -6,6 +6,8 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 - **Current:** 0.2.32 released 2026-12-04 (app `d06642d`, CI run 47234491863 green both architectures, image `0.2.32@sha256:424cae83…`; store `f031300`; migrations 071 and 072). Includes 0.2.31 Teal mode. Todd to click Update. Details in `history/2026-12.md`. Next migration **073**, next version **0.2.33**.
 - **Unpushed:** nothing (docs commits after `d06642d` only).
+- **Next action:** none queued. Todd clicks Update to 0.2.32, then says what's next.
+- **Open, Todd to say:** keep future months quiet on Supplier accounts (MISSING only from the current month)? Bring back paint or drawer ordering if still used? Optional tidy-ups (as a 0.2.33): the unused Projects/Intake sections left hidden in `notes.html`, the drawer/paint API routes only the removed pages used, unused paint/drawer setup in `tools/screenshots/shoot.js`.
 - **Todd to know:** with Drawer order and Paint order gone, no screen creates paint orders or places drawer orders (receiving paint still works from Deliveries). Edge stocktake starts empty; fill it in on its List tab. On Supplier accounts, future months show orange MISSING in every Total box.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
