@@ -125,3 +125,15 @@
   .jn-body, .jn-pintext, .jn-author, .jo-number, .jo-tab { color: #000; }
 }
 /* style-check: print-end */
+
+/* Status line (job.js renderStageLine): the pipeline stages in order, the current one in teal. */
+.jo-stage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; }
+.jo-stage-label { font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; color: var(--label); margin-right: 4px; }
+.jo-stage-step { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 9px; border: 1px solid var(--hairline); border-radius: var(--r-card); color: var(--muted); background: transparent; font-family: inherit; }
+button.jo-stage-step { color: var(--body); cursor: pointer; }
+button.jo-stage-step:hover, button.jo-stage-step:focus-visible { border-color: var(--teal); color: var(--white); }
+.jo-stage-step.is-current { border-color: var(--teal); color: var(--teal-tint); font-weight: bold; }
+.jo-stage-gap { width: 10px; }
+.jo-stage-link { font-size: 12px; color: var(--teal-tint); margin-left: 6px; }
+.jo-stage-note { font-size: 12px; color: var(--muted); }
+@media print { .jo-stage { display: none; } }

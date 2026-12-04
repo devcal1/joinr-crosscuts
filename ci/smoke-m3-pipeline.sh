@@ -273,3 +273,12 @@ expect_eq "$(m3a_in_backlog "$M3A_STRAY")" true "the won job has a stray To star
 m3a_move "$DPM" "$M3A_STRAY" lost '"won"'
 expect_status 200 "won -> lost"
 expect_eq "$(m3a_in_backlog "$M3A_STRAY")" false "a move to lost removes the stray To start row"
+
+# Job page status line: each hand move leaves a job.stage audit entry (from, to, who), read by the
+# job page's "Stage history" link (/audit.html?entityType=job&entityId=N&action=job.stage).
+req GET "/api/audit?entityType=job&entityId=$M3A_STRAY&action=job.stage" "$ADMIN"
+expect_status 200 "admin reads the job's stage audit"
+expect_eq "$(jqr '[.rows[] | select(.action == "job.stage" and .before.stage == "won" and .after.stage == "lost")] | length')" 1 "the won -> lost move is in the job's audit trail"
+req GET /job.html "$DPM"
+expect_status 200 "dpm GET /job.html"
+case "$BODY" in *'id="stageLine"'*) expect_eq yes yes "job.html carries the stage line" ;; *) expect_eq no yes "job.html carries the stage line" ;; esac

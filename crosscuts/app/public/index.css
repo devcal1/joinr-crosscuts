@@ -23,7 +23,7 @@ body {
 /* ------------------------------------------------------------ the dashboard --- */
 
 .dash.dash-home {
-  max-width: 1400px;
+  max-width: none;
   width: 100%;
   box-sizing: border-box;
   padding: 12px 20px 14px;
@@ -54,10 +54,10 @@ body {
 }
 .dash-grid[hidden], .dash-grid [hidden] { display: none; }
 .dash-grid.has-days { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr); }
-.dash-grid.has-days.has-rail { grid-template-columns: 220px minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr); }
-.dash-grid.has-days.has-side { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr) 260px; }
-.dash-grid.has-days.has-rail.has-side { grid-template-columns: 220px minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr) 260px; }
-.dash-grid.has-rail.has-side:not(.has-days) { grid-template-columns: 260px minmax(0, 1fr); }
+.dash-grid.has-days.has-rail { grid-template-columns: clamp(220px, 14vw, 300px) minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr); }
+.dash-grid.has-days.has-side { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr) clamp(260px, 17vw, 380px); }
+.dash-grid.has-days.has-rail.has-side { grid-template-columns: clamp(220px, 14vw, 300px) minmax(0, 1.15fr) minmax(0, 1.6fr) minmax(0, 1fr) clamp(260px, 17vw, 380px); }
+.dash-grid.has-rail.has-side:not(.has-days) { grid-template-columns: clamp(260px, 17vw, 380px) minmax(0, 1fr); }
 .dash-grid.has-rail:not(.has-days):not(.has-side) { grid-template-columns: minmax(0, 320px); }
 
 .dash-rail, .dash-side { display: flex; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; }

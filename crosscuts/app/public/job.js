@@ -144,6 +144,7 @@
   const formEl = document.getElementById("form");
   const titleEl = document.getElementById("title");
   const metaEl = document.getElementById("meta");
+  const stageLineEl = document.getElementById("stageLine");
   const peopleEl = document.getElementById("people");
   const bannerEl = document.getElementById("banner");
   const invoicesEl = document.getElementById("invoices");
@@ -540,6 +541,7 @@
   function applyAccess() {
     const editable = can("jobs.edit");
     renderPeople();
+    renderStageLine();
     for (const node of Object.values(inputs)) if (!node.__when) node.disabled = !editable;
     if (inputs.materialsOrderedDate) fillMaterials(inputs.materialsOrderedDate, job ? job.materialsOrderedDate : null);
     if (inputs.stage && editable) {
@@ -642,8 +644,68 @@
     });
   }
 
+  // The status line: every stage in pipeline order (STAGES above, the page's one list), the current
+  // one marked. The stages this user may move the job to are buttons; each move asks first, then goes
+  // by POST /api/job-records/:id/stage (jobs.edit), which audits job.stage with from, to, who and when.
+  function renderStageLine() {
+    if (!stageLineEl) return;
+    stageLineEl.replaceChildren();
+    stageLineEl.hidden = isNew || !job;
+    if (stageLineEl.hidden) return;
+    let cur = shownStage(job);
+    if (cur === "lead") cur = "quoted";
+    const editable = can("jobs.edit") && !boardLocked(job);
+    const targets = new Set(editable ? allowedTargets(cur) : []);
+    stageLineEl.append(el("span", { class: "jo-stage-label", text: "Stage" }));
+    for (const [v, label] of STAGES) {
+      if (v === "lost") stageLineEl.append(el("span", { class: "jo-stage-gap", "aria-hidden": "true" }));
+      if (v === cur) {
+        stageLineEl.append(el("span", { class: "jo-stage-step is-current", "aria-current": "step", text: label }));
+      } else if (targets.has(v)) {
+        const b = el("button", { type: "button", class: "jo-stage-step", text: label, title: "Move to " + label });
+        b.addEventListener("click", () => moveStageTo(v));
+        stageLineEl.append(b);
+      } else {
+        stageLineEl.append(el("span", { class: "jo-stage-step", text: label }));
+      }
+    }
+    if (can("jobs.edit") && boardLocked(job)) stageLineEl.append(el("span", { class: "jo-stage-note", text: "Moves from the board" }));
+    if (can("audit.view")) {
+      stageLineEl.append(el("a", { class: "jo-stage-link", href: "/audit.html?entityType=job&entityId=" + encodeURIComponent(jobId) + "&action=job.stage", text: "Stage history" }));
+    }
+  }
+
+  const stageLabel = (v) => (STAGES.find((s) => s[0] === v) || [v, v])[1];
+
+  async function moveStageTo(to) {
+    let from = shownStage(job);
+    if (from === "lead") from = "quoted";
+    const ok = await confirmDialog(
+      `Move ${job.name} from ${stageLabel(from)} to ${stageLabel(to)}?`,
+      "The change is recorded in the job's audit trail with your name and the time.",
+      "Move",
+      "Cancel",
+      "hs-btn hs-btn-primary"
+    );
+    if (!ok) return;
+    try {
+      job = await api("/api/job-records/" + jobId + "/stage", {
+        method: "POST",
+        body: JSON.stringify({ stage: to, from: shownStage(job) }),
+      });
+      setStatus(`Moved to ${stageLabel(to)}.`, "ok");
+    } catch (e) {
+      setStatus("The stage was not changed: " + e.message, "err");
+      try { job = await api("/api/job-records/" + jobId); } catch (e2) { /* keep the last copy */ }
+    }
+    if (!openCard) fill();
+    renderMeta();
+    if (window.JobStone) window.JobStone.refresh();
+  }
+
   function renderMeta() {
     renderPeople();
+    renderStageLine();
     metaEl.replaceChildren();
     if (!job) return;
     const bits = [];
@@ -719,6 +781,14 @@
     if (!isNew && !hasFields && !stageChanged) {
       setStatus("No changes to save.", "muted");
       return;
+    }
+    if (stageChanged) {
+      const go = await confirmDialog(
+        `Move ${job.name} from ${stageLabel(seenStage === "lead" ? "quoted" : seenStage)} to ${stageLabel(newStage)}?`,
+        "The change is recorded in the job's audit trail with your name and the time." + (hasFields ? " Your other changes are saved too." : ""),
+        "Move", "Cancel", "hs-btn hs-btn-primary"
+      );
+      if (!go) return;
     }
     const btn = saveBtn;
     btn.disabled = true;
@@ -813,12 +883,13 @@
   }
 
   // Resolves true only when the confirm button is pressed. Red is for this destructive confirm.
-  function confirmDialog(title, note, confirmLabel, keepLabel) {
+  // yesClass: the confirm button's class (red by default; a non-destructive confirm passes its own).
+  function confirmDialog(title, note, confirmLabel, keepLabel, yesClass) {
     return new Promise((resolve) => {
       let answer = false;
       const dlg = openDialog(title, (d) => {
         const keep = el("button", { type: "button", class: "hs-btn", text: keepLabel });
-        const yes = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: confirmLabel });
+        const yes = el("button", { type: "button", class: yesClass || "hs-btn hs-btn-stop", text: confirmLabel });
         keep.addEventListener("click", () => d.close());
         yes.addEventListener("click", () => {
           answer = true;
