@@ -4,10 +4,12 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-04)
 
-- **Current:** two releases built locally on main, **not pushed**, to go out in one push: 0.2.34 employee merge (plan `employee-merge-plan.md`, migration 074) and 0.2.35 dashboard yesterday / today / tomorrow (plan `dashboard-plan.md`, layout E, no migration). Full local smoke PASSED. Screenshots: `review/employee-merge/`, `review/dashboard-build/` (untracked). 0.2.33 is the released version. Next migration **075**, next version **0.2.36**.
-- **Next action:** Todd looks at `review/dashboard-build/` (and `review/employee-merge/`), then says push (app, then store with version 0.2.35).
+- **Current:** 0.2.34 employee merge + 0.2.35 dashboard pushed together 2026-12-04 (app `b5d6900`, CI run 47330089506 green, image `0.2.35@sha256:91f3997f…`; migration 074). Store commit `d0927fe` prepared locally, **not pushed** (Umbrel still offers 0.2.33). Next migration **075**, next version **0.2.36**.
+- **Unpushed:** store `d0927fe`; this STATUS commit.
+- **Next action:** Todd OKs the store push, then clicks Update and tries the dashboard, Add employee, Merge, Archive, Possible duplicates.
+- **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed).
 - **0.2.35 built differently from the plan:** smoke file `ci/smoke-dashboard.sh` (states at made-up 2035 dates over a database copy); a pay run review with no run started is due on its day ("No pay run yet"), never overdue.
-- **0.2.34 built differently from the plan:** see `history/2026-12.md` (log entries copied, clashes stay on the duplicate, shared bonus refuses).
+- **0.2.34 built differently:** see `history/2026-12.md`.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`.
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
 
