@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-05)
 
-- **Current:** 0.2.34 employee merge + 0.2.35 dashboard pushed together 2026-12-04 (app `b5d6900`, CI run 47330089506 green, image `0.2.35@sha256:91f3997f…`; migration 074). Store `d0927fe` pushed (RELEASED; Umbrel offers 0.2.35). Next migration **075**, next version **0.2.37**.
-- **Unpushed:** 0.2.36 (`7deba83`, local full smoke passed): dashboard columns widen with the window (1400 px cap gone); job page stage line (details in history). Waiting for Todd's push.
-- **Next action:** Todd clicks Update and tries the dashboard, Add employee, Merge, Archive, Possible duplicates.
+- **Current:** 0.2.36 (wider dashboard columns, job page stage line) pushed 2026-12-05 (app `7deba83`, CI run 47450715739 green, image `0.2.36@sha256:9499883f…`; no migration). Store `ebb0321` pushed (RELEASED; Umbrel offers 0.2.36). Next migration **075**, next version **0.2.37**.
+- **Unpushed:** docs commits only.
+- **Next action:** Todd clicks Update and tries the dashboard on a wide window and the stage line on a job.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed).
 - **0.2.34/0.2.35 built differently from the plan:** see `history/2026-12.md`.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`.
