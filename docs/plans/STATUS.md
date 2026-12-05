@@ -9,7 +9,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Next action:** Todd clicks Update and tries the dashboard on a wide window and the stage line on a job.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed).
 - **0.2.34/0.2.35 built differently from the plan:** see `history/2026-12.md`.
-- **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`.
+- **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. 0.2.36: stage list duplicated in job.js and pipeline.js (merge?); Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
