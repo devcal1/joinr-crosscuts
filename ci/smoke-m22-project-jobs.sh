@@ -42,8 +42,8 @@ req GET /project.html "$DPM";         expect_status 200 "dpm GET /project.html"
 req GET /projectorder.html "$DPM";    expect_status 200 "dpm GET /projectorder.html"
 req GET /project.html "$SHOW";        expect_status 403 "showroom GET /project.html"
 req GET /api/project-owners;          expect_status 401 "logged out GET /api/project-owners"
-req GET /pipeline.js "$DPM"
-case $BODY in *'["projects", "Projects"]'*'["ordering", "Ordering"]'*) ok ;; *) fail "pipeline.js has no Projects and Ordering columns" ;; esac
+req GET /jobprogress.js "$DPM"   # 0.2.37: the shared stage list (was in pipeline.js)
+case $BODY in *'["projects", "Projects"]'*'["ordering", "Ordering"]'*) ok ;; *) fail "jobprogress.js has no Projects and Ordering columns" ;; esac
 case $BODY in *'["design_ordering", "Design / ordering"]'*) fail "pipeline.js still has the Design / ordering column" ;; *) ok ;; esac
 req GET /job.html "$DPM"
 case $BODY in *'id="pjOwner"'*'projectowner.js'*) ok ;; *) fail "job.html has no project owner line" ;; esac

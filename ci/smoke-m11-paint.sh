@@ -212,8 +212,8 @@ expect_jq ".[0].status == \"ordered\" and .[0].orderedDate == \"$M11_P_TODAY\" a
   "job B's line is ordered with the order's dates"
 req GET "/api/invoices/job/$M11_P_JB" "$ADMIN"
 expect_status 200 "GET job B's invoices"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' \
-  "job B's progress invoice is due (its only line was ordered)"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' \
+  "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 req POST "/api/paint/orders/$M11_P_PO/ordered" "$ORDR" '{}'
 expect_status 409 "marking it ordered again"
 req PUT "/api/paint/orders/$M11_P_PO" "$ORDR" "$(m11_p_body "$M11_P_JB")"

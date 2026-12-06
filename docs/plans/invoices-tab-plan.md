@@ -1,6 +1,6 @@
 # Accounts > Invoices tab and job % complete: plan
 
-Status: **decisions taken by Todd 2026-12-06 (below); plan not yet approved; nothing built.** Tentative: migration **075**, version **0.2.37**.
+Status: **decisions taken by Todd 2026-12-06 (below); built locally as 0.2.37 with migration 075 (not pushed). Todd signed off the index change (one live invoice per part) the same day.**
 
 Mockups: `review/invoices/job-split.html` (job page split, chose C), `review/invoices/invoices-page.html` (Invoices page, chose A), `review/job-percent/index.html` (% complete, chose look C).
 

@@ -58,15 +58,16 @@ m24_job "$M24_TAG placed"
 M24_J=$M24_ID
 req POST "/api/job-records/$M24_J/project/send" "$DPM" '{}'
 expect_status 200 "sent"
-expect_jq ".depositDue == true and .placed.weekStart == \"$M24_W2\" and .job.pipelineStage == \"on_board\"" "the deposit is due and the job is on the board two weeks out"
+# 0.2.37 (invoices-tab-plan.md): the deposit fell due when the job was made at Won; Send raises the 50% (ready at Ordering).
+expect_jq ".depositDue == false and .placed.weekStart == \"$M24_W2\" and .job.pipelineStage == \"on_board\"" "the deposit was already due (Won) and the job is on the board two weeks out"
 M24_ROWS=$(m24_q "SELECT wr.week_start, wr.panel, (SELECT COUNT(*) FROM assignments a WHERE a.week_row_id = wr.id) AS people FROM week_rows wr WHERE wr.job_id = ?" "$M24_J")
 expect_eq "$(printf '%s' "$M24_ROWS" | jq -c '.')" "[{\"week_start\":\"$M24_W2\",\"panel\":\"manufacturing\",\"people\":0}]" "one manufacturing row, nobody on it"
 M24_INV=$(m24_q "SELECT kind, status, due_reason, due_trigger FROM invoices WHERE job_id = ? ORDER BY id" "$M24_J")
-expect_eq "$(printf '%s' "$M24_INV" | jq -c '.')" '[{"kind":"deposit","status":"due","due_reason":null,"due_trigger":"order_list_sent"}]' "one deposit, due because the list was sent"
+expect_eq "$(printf '%s' "$M24_INV" | jq -c '.')" '[{"kind":"deposit","status":"due","due_reason":null,"due_trigger":null},{"kind":"progress","status":"due","due_reason":null,"due_trigger":null}]' "the deposit (Won) and the 50% (Ordering)"
 req GET "/api/audit?action=board.autoplace&entityId=$M24_J&limit=5" "$ADMIN"
 expect_jq "(.rows | length) == 1 and .rows[0].after.weekStart == \"$M24_W2\"" "the placement is audited"
 req GET "/api/notifications?limit=50" "$ACCT"
-expect_jq "[.rows[] | select(.kind == \"invoice.due\" and (.title | contains(\"$M24_TAG placed\")) and .body == \"The order list was sent to Ordering.\")] | length == 1" "accounts is told why the deposit is due"
+expect_jq "[.rows[] | select(.kind == \"invoice.due\" and (.title | contains(\"$M24_TAG placed\")) and .body == \"The job reached Won.\")] | length >= 1" "accounts is told why the deposit is due"
 
 echo "--- On board (ordering) ---"
 req GET "/api/job-records/$M24_J" "$DPM"
@@ -120,7 +121,7 @@ m24_job "$M24_TAG unplaced"
 M24_U=$M24_ID
 req POST "/api/job-records/$M24_U/project/send" "$DPM" '{}'
 expect_status 200 "sent"
-expect_jq '.depositDue == true and .placed == null and .job.pipelineStage == "ordering"' "deposit due, not placed, at Ordering"
+expect_jq '.depositDue == false and .placed == null and .job.pipelineStage == "ordering"' "not placed, at Ordering (the deposit fell due at Won)"
 for M24_L in $(m24_q "SELECT id FROM orders WHERE job_id = ? AND status = 'to_order' ORDER BY id" "$M24_U" | jq -r '.[].id'); do
   req PATCH "/api/orders/$M24_L" "$ORDR" '{"status":"ordered"}'
 done
@@ -132,7 +133,7 @@ echo "--- the quick-add fallback ---"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$M24_W2\",\"panel\":\"manufacturing\",\"jobName\":\"$M24_TAG quick\"}"
 expect_status 201 "a board quick add"
 M24_Q=$(m24_q "SELECT id FROM jobs WHERE name = ?" "$M24_TAG quick" | jq -r '.[0].id')
-expect_eq "$(m24_q "SELECT due_reason, due_trigger FROM invoices WHERE job_id = ? AND kind = 'deposit'" "$M24_Q" | jq -c '.')" '[{"due_reason":"scheduled","due_trigger":null}]' "the deposit still comes from placing it"
+expect_eq "$(m24_q "SELECT due_reason, due_trigger FROM invoices WHERE job_id = ? AND kind = 'deposit'" "$M24_Q" | jq -c '.')" '[{"due_reason":null,"due_trigger":null}]' "placing it on the board catches up on the deposit"
 
 echo "--- the 7:00 ETA nudge ---"
 req POST "/api/job-records/$M24_U/orders" "$DPM" "{\"supplier\":\"M24 Late Co\",\"description\":\"late line\",\"expectedDate\":\"$M24_PAST\"}"

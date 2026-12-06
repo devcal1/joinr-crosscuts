@@ -56,13 +56,13 @@ expect_status 201 "place the notify job on the board"
 
 req GET "/api/notifications?limit=100" "$ACCT"
 expect_status 200 "acct GET /api/notifications"
-expect_jq '.rows | map(select(.kind == "invoice.due" and (.title | contains("CI Notify Job")))) | length == 1' \
-  "acct has one invoice.due notification for the notify job"
+expect_jq '.rows | map(select(.kind == "invoice.due" and (.title | contains("CI Notify Job")))) | length == 2' \
+  "0.2.37: acct has two invoice.due notifications (deposit and 50%, both ready by On board)"
 expect_jq '.rows[0] | has("id") and has("kind") and has("title") and has("body") and has("link") and has("createdAt") and has("readAt")' \
   "notification rows have the contract shape"
 expect_jq '.rows[0].createdAt >= (.rows[-1].createdAt)' "notifications are newest first"
-expect_jq '.rows | map(select(.kind == "invoice.due" and (.title | contains("CI Notify Job")))) | .[0].link | startswith("/accounts.html")' \
-  "the due notification links to the accounts page"
+expect_jq '.rows | map(select(.kind == "invoice.due" and (.title | contains("CI Notify Job")))) | .[0].link | startswith("/invoices.html")' \
+  "0.2.37: the due notification links to Accounts > Invoices"
 N_NOTIF_ID=$(jqr '[.rows[] | select(.kind == "invoice.due" and (.title | contains("CI Notify Job")))][0].id')
 expect_jq ".unread >= $((N_UNREAD_BEFORE + 1))" "acct unread count went up"
 

@@ -44,7 +44,7 @@ catch (e) { process.stdout.write(String(e.message)); }
 d.close();' "$@" | tr -d '\r'
 }
 
-# jp_job NAME: a Won job; prints nothing, sets JP_ID.
+# jp_job NAME: a Won job; prints nothing, sets JP_ID. 0.2.37: its deposit falls due at Won (made now).
 jp_job() {
   req POST /api/job-records "$DPM" "{\"name\":\"$JP_TAG $1\",\"stage\":\"won\",\"valueCents\":1000000}"
   expect_status 201 "job $1"
@@ -152,7 +152,7 @@ req PATCH "/api/job-records/$JP_J1" "$DPM" '{"requestedInstallDate":"2031-05-06"
 expect_status 200 "a requested install date"
 req GET "/api/job-records/$JP_J1/project/send-preview" "$DPM"
 expect_status 200 "dpm reads the preview"
-expect_jq '.ready == true and .reasons == [] and .lineCount == 4 and .willFinalise == true and .revision == "A" and .requestedInstallDate == "2031-05-06" and .depositWillBeRaised == true and .depositWaitsForValue == false and .stage == "won"' "ready: four lines, revision A, a deposit will be raised"
+expect_jq '.ready == true and .reasons == [] and .lineCount == 4 and .willFinalise == true and .revision == "A" and .requestedInstallDate == "2031-05-06" and .depositWillBeRaised == false and .depositWaitsForValue == false and .stage == "won"' "ready: four lines, revision A, a deposit will be raised"
 expect_jq ".boardWeek == \"$JP_W2\"" "the board week is the Monday two weeks out"
 expect_jq '.suppliers == ["JP Hist Supplier","JP Own Supplier","JP Typed Co"]' "suppliers, A to Z"
 JP_FP=$(jqr '.fingerprint')
@@ -186,7 +186,7 @@ expect_eq "$(jp_revs "$JP_J1")" "0" "still no revision"
 
 req POST "/api/job-records/$JP_J1/project/send-now" "$DPM" "{\"fingerprint\":\"$JP_FP\"}"
 expect_status 200 "dpm sends in one step"
-expect_jq '.revision == "A" and .created == 4 and .skipped == 0 and .job.sentToOrderingAt != null and .orderList.current.sentAt != null and .depositDue == true and .placed.weekStart == "'"$JP_W2"'"' "revision A, four order lines, sent to Ordering, a deposit, on the board"
+expect_jq '.revision == "A" and .created == 4 and .skipped == 0 and .job.sentToOrderingAt != null and .orderList.current.sentAt != null and .depositDue == false and .placed.weekStart == "'"$JP_W2"'"' "revision A, four order lines, sent to Ordering, a deposit, on the board"
 expect_eq "$(jp_revs "$JP_J1")" "1" "one revision"
 expect_eq "$(jp_orders "$JP_J1")" "4" "four order lines"
 expect_eq "$(jp_deposits "$JP_J1")" "1" "one deposit"
@@ -318,7 +318,7 @@ req POST "/api/job-records/$JP_J6/project/send-now" "$DPM" "{\"fingerprint\":\"$
 expect_status 400 "a line without a supplier refuses the send"
 expect_eq "$(jp_revs "$JP_J6")" "0" "no revision"
 expect_eq "$(jp_orders "$JP_J6")" "0" "no order lines"
-expect_eq "$(jp_deposits "$JP_J6")" "0" "no deposit"
+expect_eq "$(jp_deposits "$JP_J6")" "1" "0.2.37: only the deposit raised at Won"
 req GET "/api/job-records/$JP_J6" "$DPM"
 expect_jq '.pipelineStage == "won" and .sentToOrderingAt == null' "still at Won"
 
@@ -334,7 +334,7 @@ expect_status 400 "no install date refuses the send (after finalise would have p
 expect_eq "$(jp_revs "$JP_J7")" "0" "the finalise inside it was rolled back: no revision"
 req GET "/api/audit?action=project.finalise&entityId=$JP_J7&limit=1" "$ADMIN"
 expect_jq '.total == 0' "and its audit row went with it"
-expect_eq "$(jp_deposits "$JP_J7")" "0" "no deposit"
+expect_eq "$(jp_deposits "$JP_J7")" "1" "0.2.37: only the deposit raised at Won"
 req PATCH "/api/job-records/$JP_J7" "$DPM" '{"requestedInstallDate":"2031-05-06"}'
 req GET "/api/job-records/$JP_J7/project/send-preview" "$DPM"
 JP_FP7B=$(jqr '.fingerprint')
