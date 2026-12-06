@@ -34,7 +34,9 @@ req POST /api/job-records "$DPM" "{\"name\":\"$M26_TAG fitted\",\"stage\":\"won\
 expect_status 201 "a job with a value"
 M26_J=$(jqr '.id')
 req PUT "/api/job-records/$M26_J/owner" "$DPM" "{\"ownerId\":$M26_DPM_ID}"; expect_status 200 "dpm owns it"
-req POST /api/invoices "$ACCT" "{\"jobId\":$M26_J,\"kind\":\"deposit\"}"; expect_status 201 "a deposit, so the final follows"
+# 0.2.37: a job made at Won already has its deposit (ready at Won), so the final follows.
+m26_deps=$(m26_q "SELECT COUNT(*) AS n FROM invoices WHERE job_id = ? AND kind = 'deposit'" "$M26_J" | jq -r '.[0].n')
+expect_eq "$m26_deps" "1" "the deposit fell due at Won"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$M26_MON\",\"panel\":\"installing\",\"jobId\":$M26_J}"
 expect_status 201 "an install row this week"
 req POST /api/rows/finish-week "$SCHED" "{\"weekStart\":\"$M26_MON\",\"results\":[{\"jobId\":$M26_J,\"outcome\":\"complete\",\"stage\":\"install\"}]}"

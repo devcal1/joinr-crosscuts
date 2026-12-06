@@ -305,8 +305,8 @@ req GET "/api/job-records/$M11_DW_JA" "$ADMIN"
 expect_jq ".materialsOrderedDate == \"$M11_DW_TODAY\"" "the job's last line ordered sets its materials-ordered date"
 req GET "/api/invoices/job/$M11_DW_JA" "$ADMIN"
 expect_status 200 "GET /api/invoices/job"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' \
-  "placing the job's last line makes exactly one progress invoice due"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' \
+  "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 m11dw_board
 expect_jq ".stock == [] and all(.rows[]; .orderId != $M11_DW_LA) and any(.waiting[]; .orderId == $M11_DW_LB)" \
   "the stock row is empty; the placed line is gone; the waiting one stays"

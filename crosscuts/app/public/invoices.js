@@ -184,6 +184,7 @@
   function comingRow(it) {
     let when;
     if (it.status === "not_ready") when = el("span", { class: "hs-pill hs-pill-na", text: "Ready at " + lbl(it.readyStage) });
+    else if (it.status === "pending") when = el("span", { class: "iv-small", text: "Waiting for a job value" });
     else when = el("span", { class: "iv-small", text: it.becameDue ? "Due since " + day(it.becameDue) + " (before this page)" : "Due" });
     return el("tr", {}, jobCell(it), partCell(it), amountCell(it), miniCell(it, "coming"), el("td", {}, when), el("td", { text: it.kind === "extra" ? "With the final" : lbl(it.next) }), actionsCell(it));
   }

@@ -103,8 +103,10 @@ req POST "/api/jobs/backlog/$BL1/place" "$ADMIN" "{\"weekStart\":\"$M2A_WEEK\",\
 expect_status 201 "place the backlog job"
 ROW1=$(jqr '.rowId')
 m2a_job_invoices "$J1"
-expect_jq 'length == 1' "one invoice after the first placement"
-expect_jq '.[0].kind == "deposit" and .[0].status == "due" and .[0].dueReason == "scheduled"' "the deposit is due, reason scheduled"
+# 0.2.37 (invoices-tab-plan.md): each part of the split falls due at its ready stage; a job that reaches
+# On board straight from To start catches up on the deposit (ready at Won) and the progress (Ordering).
+expect_jq 'length == 2' "deposit and progress after the first placement"
+expect_jq '.[0].kind == "deposit" and .[0].status == "due" and .[0].readyStage == "won" and .[0].partNo == 1' "the deposit is due, ready at Won"
 expect_jq ".[0].becameDueDate == \"$M2A_TODAY\"" "the deposit became due today"
 expect_jq '.[0].suggestedCents == 100000 and .[0].lines[0].amountCents == 100000 and .[0].totalCents == 100000' "deposit is 10% of the value"
 expect_jq '.[0].lines[0].description == "Deposit (10%): M2 Split Kitchen, 12 Rose St"' "the standard line"
@@ -119,7 +121,7 @@ expect_status 201 "duplicate the row to next week"
 req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M2A_WEEK_NEXT\",\"panel\":\"installing\",\"jobId\":$J1}"
 expect_status 201 "add the job to the board again"
 m2a_job_invoices "$J1"
-expect_jq 'length == 1 and .[0].id == '"$DEP" "still the one deposit"
+expect_jq '[.[] | select(.kind == "deposit")] | length == 1 and .[0].id == '"$DEP" "still the one deposit"
 
 echo "--- a job typed straight onto the board gets a deposit too ---"
 req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M2A_WEEK_NEXT\",\"panel\":\"manufacturing\",\"jobName\":\"M2 Quick Add\"}"
@@ -127,19 +129,19 @@ expect_status 201 "quick-add a job to the board"
 JQA=$(jqr '.jobId')
 m2a_job_invoices "$JQA"
 # An invoice always has a value (Todd, 2026-10-11): with no job value the deposit waits as pending.
-expect_jq 'length == 1 and .[0].kind == "deposit" and .[0].status == "pending" and .[0].dueReason == "scheduled"' \
+expect_jq '[.[] | select(.kind == "deposit")] | length == 1 and .[0].kind == "deposit" and .[0].status == "pending" and .[0].readyStage == "won"' \
   "quick-add job (no value): the deposit waits as pending"
 JQA_DEP=$(jqr '.[0].id')
 req POST "/api/invoices/$JQA_DEP/issue" "$ACCT" '{}'
 expect_status 409 "a deposit waiting for a value cannot be issued"
 m2a_audit_min invoice.waiting "$JQA_DEP" 1
 req GET "/api/notifications?limit=100" "$ACCT"
-expect_jq "[.rows[] | select(.kind == \"invoice.waiting\" and .link == \"/job.html?id=$JQA\")] | length == 1" \
-  "accounts is told the deposit is waiting for a value"
+expect_jq "[.rows[] | select(.kind == \"invoice.waiting\" and .link == \"/job.html?id=$JQA\")] | length == 2" \
+  "0.2.37: accounts is told the deposit and the 50% are waiting for a value"
 req PATCH "/api/job-records/$JQA" "$ADMIN" '{"valueCents":250000}'
 expect_status 200 "give the quick-add job a value"
 m2a_job_invoices "$JQA"
-expect_jq 'length == 1 and .[0].id == '"$JQA_DEP"' and .[0].status == "due" and .[0].suggestedCents == 25000' \
+expect_jq 'length == 2 and .[0].id == '"$JQA_DEP"' and .[0].status == "due" and .[0].suggestedCents == 25000 and .[1].status == "due"' \
   "the value makes the waiting deposit due, 10% of the value"
 m2a_audit_min invoice.due "$JQA_DEP" 1
 
@@ -193,14 +195,14 @@ m2a_audit_min invoice.create "$EX1" 1
 req GET "/api/invoices/table?q=m2%20split" "$ACCT"
 expect_status 200 "table search"
 expect_jq ".rows | length == 1 and .[0].job.id == $J1" "the search finds the job"
-expect_jq ".rows[0].deposit.id == $DEP and .rows[0].deposit.status == \"due\" and .rows[0].progress == null and .rows[0].final == null" "the deposit cell"
+expect_jq ".rows[0].deposit.id == $DEP and .rows[0].deposit.status == \"due\" and .rows[0].progress.status == \"due\" and .rows[0].final == null" "the deposit and progress cells (0.2.37)"
 expect_jq '.rows[0].extras | length == 1 and .[0].status == "pending"' "the extra cell"
 expect_jq '.rows[0].deposit | has("totalCents") and has("overdue") and has("myobEntered") and has("description") and has("number")' "cell shape"
 req GET "/api/invoices/table?filter=due" "$ACCT"
 expect_jq "[.rows[].job.id] | index($J1) != null" "the due filter lists the job"
 expect_jq '.totals.dueCount >= 1' "the totals count due invoices"
 
-echo "--- Materials ordered makes the progress invoice due ---"
+echo "--- Materials ordered (the progress is already due from Ordering, 0.2.37) ---"
 req POST "/api/job-records/$J1/materials-ordered" "$DPM" '{}'
 expect_status 403 "dpm POST materials-ordered"
 req POST "/api/job-records/$J1/materials-ordered" "$ACCT" '{}'
@@ -212,8 +214,9 @@ req POST "/api/job-records/$J1/materials-ordered" "$ADMIN" '{"date":"2033-02-31"
 expect_status 400 "materials-ordered with a bad date"
 req POST /api/job-records/999999/materials-ordered "$ADMIN" '{}'
 expect_status 404 "materials-ordered for a missing job"
+# 0.2.37: the progress fell due at Ordering (caught up on placement), not at "materials ordered".
 m2a_find "$J1" progress
-[ -z "$M2A_INV" ] || fail "a progress invoice exists before materials are ordered"
+[ -n "$M2A_INV" ] || fail "the progress invoice should already exist (ready at Ordering)"
 ok
 req POST "/api/job-records/$J1/materials-ordered" "$ADMIN" '{}'
 expect_status 200 "admin POST materials-ordered"
@@ -222,7 +225,7 @@ req POST "/api/job-records/$J1/materials-ordered" "$ADMIN" '{}'
 expect_status 409 "materials-ordered twice"
 m2a_job_invoices "$J1"
 expect_jq '[.[] | select(.kind == "progress")] | length == 1' "one progress invoice"
-expect_jq '.[] | select(.kind == "progress") | .status == "due" and .dueReason == "materials_ordered" and .suggestedCents == 500001' "progress is due, 50% rounded"
+expect_jq '.[] | select(.kind == "progress") | .status == "due" and .readyStage == "ordering" and .suggestedCents == 500001' "progress is due, 50% rounded"
 PROG=$(jqr '[.[] | select(.kind == "progress")] | .[0].id')
 req GET "/api/audit?action=job.update&entityType=job&entityId=$J1&limit=1" "$ADMIN"
 expect_jq '.total >= 1' "the materials date is audited as job.update"
@@ -239,7 +242,7 @@ expect_status 200 "confirm complete"
 req GET "/api/job-records/$J1" "$ADMIN"
 expect_jq ".stage == \"complete\" and .completedDate == \"$M2A_TODAY\"" "the job is complete"
 m2a_job_invoices "$J1"
-expect_jq '.[] | select(.kind == "final") | .status == "due" and .dueReason == "completed" and .suggestedCents == 400000' "the final is due: value less deposit and progress"
+expect_jq '.[] | select(.kind == "final") | .status == "due" and .readyStage == "complete" and .suggestedCents == 400000' "the final is due: value less deposit and progress"
 expect_jq '.[] | select(.id == '"$EX1"') | .status == "due" and .dueReason == "completed"' "the pending extra became due"
 FIN=$(jqr '[.[] | select(.kind == "final")] | .[0].id')
 expect_jq '[.[] | select(.kind != "extra") | .suggestedCents] | add == 1000001' "the split adds up to the value exactly"
@@ -398,9 +401,13 @@ expect_status 200 "type a bill-to name"
 m2a_issue "$NOCLI" '{"expectedTotalCents":10000}'
 expect_jq '.billToName == "M2 Bill To Only"' "issued with the typed bill-to name"
 
-echo "--- issuing the final moves the job to invoiced ---"
+echo "--- sending the final (not issuing it) moves the job to invoiced (0.2.37) ---"
 m2a_issue "$FIN" '{"expectedTotalCents":400000}'
 expect_jq '.totalCents == 400000 and .gstCents == 36364' "final: value less deposit and progress"
+req GET "/api/job-records/$J1" "$ADMIN"
+expect_jq '.stage == "complete"' "issuing alone leaves the job at complete"
+req POST "/api/invoices/$FIN/sent" "$ACCT" '{}'
+expect_status 200 "mark the final sent"
 req GET "/api/job-records/$J1" "$ADMIN"
 expect_jq '.stage == "invoiced"' "the job is invoiced"
 req GET "/api/audit?action=job.stage&entityType=job&entityId=$J1&limit=1" "$ADMIN"

@@ -329,7 +329,12 @@ function syncReady(db, jobId, req) {
     const shown = require("./jobstage").pipelineStage(job);
     const at = split.idx(shown);
     if (at < 0) return 0;
-    if (at >= split.idx("complete") && !db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? LIMIT 1").get(jobId)) return 0;
+    // A job with no invoice at all that is complete, or already has more than one board row, predates
+    // invoice tracking (the old onCompleted and onScheduled rules): it gets none.
+    if (!db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? LIMIT 1").get(jobId)) {
+      if (at >= split.idx("complete")) return 0;
+      if (db.prepare("SELECT COUNT(*) AS n FROM week_rows WHERE job_id = ?").get(jobId).n > 1) return 0;
+    }
     const parts = split.forJob(job);
     const have = livePartNos(db, job, parts);
     let made = 0;
@@ -397,8 +402,12 @@ function heldFor(db, jobId, to) {
 // placed on the board). The board-placement trigger (onScheduled) stays as the fallback for jobs
 // that reach the board without a list. Never throws.
 // 0.2.37: the split's ready stages decide (syncReady); this stays as the hook handoffs calls.
+// Returns true when a deposit was raised by it (the Send to orders response's depositDue).
 function onOrderListSent(db, jobId, req) {
-  return syncReady(db, jobId, req) > 0;
+  const count = () => db.prepare("SELECT COUNT(*) AS n FROM invoices WHERE job_id = ? AND kind = 'deposit'").get(jobId).n;
+  const before = count();
+  syncReady(db, jobId, req);
+  return count() > before;
 }
 
 // The job now has a value: its deposit, progress and final invoices that were

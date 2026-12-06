@@ -134,9 +134,9 @@ expect_status 200 "admin orders line 2"
 expect_jq ".job.materialsOrderedDate == \"$M3B_TODAY\"" "ordering the last line sets the job's materials-ordered date"
 req GET "/api/invoices/job/$M3B_J" "$ADMIN"
 expect_status 200 "GET /api/invoices/job"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' \
-  "exactly one progress invoice is due, for materials_ordered"
-expect_jq '[.[] | select(.kind == "progress" and .status != "void")] | length == 1' "and it is the only live progress invoice"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' \
+  "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
+expect_jq '[.[] | select(.kind == "progress" and .status != "void")] | length == 0' "0.2.37: still no live progress invoice"
 
 req POST "/api/job-records/$M3B_J/materials-ordered" "$ADMIN" '{}'
 expect_status 409 "the Materials ordered button after the orders path"
@@ -148,7 +148,7 @@ req PATCH "/api/orders/$M3B_L3" "$ADMIN" '{"status":"ordered"}'
 expect_status 200 "admin orders line 3"
 expect_jq ".job.materialsOrderedDate == \"$M3B_TODAY\"" "the job date is unchanged"
 m3b_progress "$M3B_J"
-expect_eq "$M3B_PROGRESS" "1" "still exactly one live progress invoice after a later line is ordered"
+expect_eq "$M3B_PROGRESS" "0" "0.2.37: still no progress invoice after a later line is ordered"
 
 echo "--- undo: ordered back to to_order ---"
 m3b_line "$M3B_J" "M3 Undo Co"
@@ -302,8 +302,8 @@ req POST "/api/orders/$M3B_A2/cancel" "$ADMIN" '{}'
 expect_status 200 "admin cancels the last to_order line"
 expect_jq ".job.materialsOrderedDate == \"$M3B_TODAY\"" "the job's materials-ordered date is set"
 req GET "/api/invoices/job/$M3B_JA" "$ADMIN"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' \
-  "exactly one progress invoice is due"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' \
+  "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 
 m3b_job "CI M3 Cancel Dpm Job" false
 M3B_JD=$M3B_JOB
@@ -321,7 +321,7 @@ expect_eq "$M3B_PROGRESS" "0" "and no progress invoice is due"
 req POST "/api/job-records/$M3B_JD/materials-ordered" "$ADMIN" '{}'
 expect_status 200 "Todd uses the Materials ordered button instead"
 m3b_progress "$M3B_JD"
-expect_eq "$M3B_PROGRESS" "1" "now the progress invoice is due"
+expect_eq "$M3B_PROGRESS" "0" "0.2.37: ordering materials raises no progress invoice"
 
 # A job whose only line is cancelled has no lines left: nothing fires.
 m3b_job "CI M3 Cancel Only Job" false

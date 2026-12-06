@@ -146,8 +146,8 @@ expect_status 409 "marking an ordered line ordered again"
 expect_jq ".error == \"It was already marked ordered on $M10_TODAY_LABEL\"" "and says when"
 req GET "/api/invoices/job/$M10_J" "$ADMIN"
 expect_status 200 "GET /api/invoices/job"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' \
-  "Ordering's last line makes exactly one progress invoice due"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' \
+  "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 
 echo "--- the Workshop Manager receives ---"
 req PATCH "/api/orders/$M10_L1" "$WSMGR" "{\"status\":\"received\",\"receivedDate\":\"$M10_YESTERDAY\"}"

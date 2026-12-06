@@ -206,7 +206,7 @@ expect_jq "length == 2 and ([.[] | select(.id == $OD_O3)] | length) == 0" "the t
 od_card "$OD_J2"
 expect_jq '.toOrder == 0 and .ordered == 1 and .received == 1 and .finished == false' "the card keeps its ordered and received lines"
 req GET "/api/invoices/job/$OD_J2" "$ADMIN"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' "the progress invoice is due, as for a cancel"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 req POST "/api/job-records/$OD_J2/orders/delete-card" "$ORDR" '{"onlyToOrder":true}'
 expect_status 409 "nothing left to delete"
 req POST "/api/job-records/$OD_J2/orders/delete-card" "$ORDR" '{}'
@@ -252,13 +252,13 @@ expect_jq ".job.materialsOrderedDate == \"$OD_TODAY\"" "the job's materials-orde
 req GET "/api/job-records/$OD_J4" "$ADMIN"
 expect_jq ".materialsOrderedDate == \"$OD_TODAY\"" "on the job too"
 req GET "/api/invoices/job/$OD_J4" "$ADMIN"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' "the progress invoice is made due"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 req POST "/api/orders/$OD_P2/restore" "$ADMIN"
 expect_status 200 "restoring the line"
 req GET "/api/job-records/$OD_J4" "$ADMIN"
 expect_jq ".materialsOrderedDate == \"$OD_TODAY\"" "the materials-ordered date stays (not reversed)"
 req GET "/api/invoices/job/$OD_J4" "$ADMIN"
-expect_jq '[.[] | select(.kind == "progress" and .status == "due" and .dueReason == "materials_ordered")] | length == 1' "and so does the invoice"
+expect_jq '[.[] | select(.kind == "progress")] | length == 0' "0.2.37: ordering materials raises no progress invoice (it falls due at the Ordering stage)"
 req GET "/api/orders?status=to_order&jobId=$OD_J4" "$ORDR"
 expect_jq "length == 1 and .[0].id == $OD_P2" "the restored line is to order again"
 
