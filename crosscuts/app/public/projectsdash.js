@@ -63,6 +63,9 @@
           s.title = m.label + (m.done ? ": done" : ": not yet");
           marks.append(s);
         });
+        // Job % complete (look C, jobprogress.js), under the step marks.
+        var pct = window.JobProgress ? window.JobProgress.pips(j) : null;
+        if (pct) { var pbox = el("div", "pj-pct"); pbox.append(pct); marks.append(pbox); }
         tr.append(marks);
         var req = el("td", null, j.requestedInstallDate ? day(j.requestedInstallDate) : "Not set");
         if (j.promisedInstallDate) req.append(el("span", "pj-sub", "Promised " + day(j.promisedInstallDate)));

@@ -197,4 +197,36 @@ r.put("/", ACCESS, (req, res) => {
   }
 });
 
+// Job % complete (Todd 2026-12-06): the stage table, editable as from/to per stage
+// (lib/jobprogress.js). {stages: [{key, label, ranged, from, to}], defaults: {stage: {from, to}}}.
+const jobprogress = require("../lib/jobprogress");
+function progressView() {
+  const t = jobprogress.table(db);
+  return {
+    stages: jobprogress.STAGES.map((s) => ({ key: s.key, label: s.label, ranged: !!s.ranged, from: t[s.key].from, to: t[s.key].to })),
+    defaults: jobprogress.DEFAULT_TABLE,
+  };
+}
+
+r.get("/progress", ACCESS, (req, res) => {
+  res.json(progressView());
+});
+
+// Body {table: {stage: {from, to}}} for every stage, or {reset: true} for the built-in table.
+r.put("/progress", ACCESS, (req, res) => {
+  const body = req.body;
+  if (!body || typeof body !== "object" || Array.isArray(body)) return res.status(400).json({ error: "Body must be an object" });
+  try {
+    db.transaction(() => {
+      if (body.reset === true) settings.set(db, jobprogress.SETTING_KEY, null, req);
+      else jobprogress.setTable(db, req, body.table);
+    })();
+  } catch (e) {
+    if (e && e.status === 400) return res.status(400).json({ error: e.message });
+    console.error("settings progress error:", e);
+    return res.status(500).json({ error: "Server error" });
+  }
+  res.json(progressView());
+});
+
 module.exports = r.router;

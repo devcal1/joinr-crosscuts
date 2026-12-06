@@ -142,6 +142,7 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
   -webkit-touch-callout: none;
 }
 .pl-client { padding: 0 7px; font-size: 11px; line-height: 1.3; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-pct { margin-left: auto; }
 .pl-meta {
   display: flex;
   flex-wrap: wrap;

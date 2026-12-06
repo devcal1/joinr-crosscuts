@@ -236,6 +236,21 @@
       <p class="hint">The round-up is also sent automatically on Friday at noon, to everyone who can edit invoices.</p>
     </form>
 
+    <!-- Job % complete (Todd 2026-12-06, lib/jobprogress.js): the % each stage gives, from and to. -->
+    <section class="card hs-card" id="pctCard" aria-labelledby="pctTitle">
+      <div class="hs-sectionbar"><h2 id="pctTitle">Job % complete</h2></div>
+      <p class="text-muted small">Each job shows how far along it is, from its stage. Projects fills from its first to its last number as the project steps are done (drawn, check measured, nested, order list), Ordering as the order lines are ordered, and On board as the workshop stages go by. The other stages sit at one number. Lost shows the word, with no bar.</p>
+      <table class="hs-table us-pct-table">
+        <thead><tr><th scope="col">Stage</th><th scope="col">From %</th><th scope="col">To %</th></tr></thead>
+        <tbody id="pctRows"></tbody>
+      </table>
+      <p class="form-error" id="pctError" role="alert" hidden></p>
+      <div class="actions">
+        <button class="hs-btn hs-btn-primary" type="button" id="pctSave">Save</button>
+        <button class="hs-btn" type="button" id="pctReset">Back to the starting table</button>
+      </div>
+    </section>
+
     <!-- 0.2.26 (docs/plans/jobpage-contracts.md section C): the default supplier per materials section. -->
     <section class="card hs-card" id="msCard" aria-labelledby="msTitle">
       <div class="hs-sectionbar"><h2 id="msTitle">Default suppliers by section</h2></div>
