@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="jobreserve.css">
 <link rel="stylesheet" href="jobtabs.css">
 <link rel="stylesheet" href="jobsplit.css">
+<link rel="stylesheet" href="splitbar.css">
 <link rel="stylesheet" href="jobpicker.css">
 <link rel="stylesheet" href="jobmerge.css">
   <script src="/shell/busy.js"></script>
@@ -335,8 +336,10 @@
     <section id="invoices" class="jobinv" aria-labelledby="invoices-h" hidden>
       <div class="hs-sectionbar">
         <h2 id="invoices-h" data-cc-badge="invoices">Invoices</h2>
-        <a class="hs-btn hs-btn-quiet" href="/accounts.html">Accounts</a>
+        <a class="hs-btn hs-btn-quiet" href="/invoices.html">Invoices</a>
       </div>
+      <!-- 0.2.37 (docs/plans/invoices-tab-plan.md): the job's invoice split bar (mockup C). -->
+      <div id="invoiceSplit" class="jobinv-split"></div>
       <div id="invoicesBody"></div>
     </section>
   </main>
@@ -350,6 +353,7 @@
   <script src="drawers.js"></script>
   <script src="jobmaterials.js"></script>
   <script src="jobquote.js"></script>
+  <script src="splitbar.js"></script>
   <script src="job.js"></script>
   <script src="jobstone.js"></script>
   <script src="projectowner.js"></script>

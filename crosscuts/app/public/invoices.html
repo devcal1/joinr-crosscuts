@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoices - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="invoicesend.css">
+<link rel="stylesheet" href="invoicereminders.css">
+<link rel="stylesheet" href="splitbar.css">
+<link rel="stylesheet" href="invoices.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+  <!-- 0.2.37 (docs/plans/invoices-tab-plan.md): the invoicing work list, priority groups (mockup A). -->
+  <main class="iv-page">
+    <div class="iv-head">
+      <h1>Invoices</h1>
+      <a class="hs-btn" href="/accounts.html">Overdue client invoices</a>
+      <button id="settingsBtn" class="hs-btn" type="button" hidden>Settings</button>
+    </div>
+    <p class="iv-intro">Sending an invoice (email or Mark sent) moves its job to the next stage. A job is <b>held up</b> when it has reached the stage where an invoice is due and that invoice isn't sent yet.</p>
+    <div id="summary" class="iv-sum" role="status" aria-live="polite">Loading...</div>
+
+    <section aria-labelledby="heldH">
+      <h2 id="heldH" class="iv-grp iv-grp-held">Held up, send now <span id="heldN" class="iv-n"></span></h2>
+      <div class="iv-wrap"><table class="hs-table iv-table">
+        <thead><tr><th>Job</th><th>Part</th><th class="num">Amount</th><th>Split</th><th>Waiting</th><th>Sending moves to</th><th class="iv-act"><span class="iv-sr">Actions</span></th></tr></thead>
+        <tbody id="heldRows"></tbody>
+      </table></div>
+      <p id="heldEmpty" class="iv-empty" hidden>Nothing is held up.</p>
+    </section>
+
+    <section aria-labelledby="comingH">
+      <h2 id="comingH" class="iv-grp">Coming up next <span id="comingN" class="iv-n"></span></h2>
+      <div class="iv-wrap"><table class="hs-table iv-table">
+        <thead><tr><th>Job</th><th>Part</th><th class="num">Amount</th><th>Split</th><th>When</th><th>Then moves to</th><th class="iv-act"><span class="iv-sr">Actions</span></th></tr></thead>
+        <tbody id="comingRows"></tbody>
+      </table></div>
+      <p id="comingEmpty" class="iv-empty" hidden>Nothing coming up.</p>
+    </section>
+
+    <section aria-labelledby="awaitH">
+      <h2 id="awaitH" class="iv-grp">Sent, waiting for payment <span id="awaitN" class="iv-n"></span></h2>
+      <div class="iv-wrap"><table class="hs-table iv-table">
+        <thead><tr><th>Job</th><th>Part</th><th class="num">Amount</th><th>Number</th><th>Sent</th><th>Due</th><th class="iv-act"><span class="iv-sr">Actions</span></th></tr></thead>
+        <tbody id="awaitRows"></tbody>
+      </table></div>
+      <p id="awaitEmpty" class="iv-empty" hidden>Nothing waiting for payment.</p>
+    </section>
+  </main>
+
+  <dialog id="dlg" class="cc-dialog iv-dialog" aria-labelledby="dlgTitle"></dialog>
+
+  <script src="shared.js"></script>
+  <script src="invoicesend.js"></script>
+  <script src="invoicereminders.js"></script>
+  <script src="splitbar.js"></script>
+  <script src="invoices.js"></script>
+  <script src="/shell/shell.js"></script>
+</body>
+</html>

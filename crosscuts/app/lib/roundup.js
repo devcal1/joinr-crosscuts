@@ -33,8 +33,8 @@ function buildSummary(db, today) {
   // or the suggested split of the job value.
   const dueRows = db
     .prepare(
-      `SELECT i.id, i.kind, i.lines_custom, i.became_due_date, i.created_at,
-              j.name AS job_name, j.value_cents,
+      `SELECT i.id, i.kind, i.part_no, i.lines_custom, i.became_due_date, i.created_at,
+              j.name AS job_name, j.value_cents, j.invoice_split,
               (SELECT SUM(amount_cents) FROM invoice_lines l WHERE l.invoice_id = i.id) AS lines_sum
          FROM invoices i JOIN jobs j ON j.id = i.job_id
         WHERE i.status = 'due'`
@@ -43,7 +43,7 @@ function buildSummary(db, today) {
   let dueCents = 0;
   const waiting = [];
   for (const r of dueRows) {
-    const amount = r.lines_custom === 1 ? r.lines_sum : invoices.suggestedCents(r.value_cents, r.kind);
+    const amount = r.lines_custom === 1 ? r.lines_sum : invoices.partCents(r, { value_cents: r.value_cents, invoice_split: r.invoice_split });
     dueCents += amount || 0;
     waiting.push({
       invoiceId: r.id,

@@ -121,6 +121,8 @@ function markSent(db, req, id, body) {
       before: { sentDate: inv.sent_date || null, followUpDays: inv.followup_days },
       after: { sentDate: date, followUpDays: fill },
     });
+    // 0.2.37 (docs/plans/invoices-tab-plan.md): the first send moves the job to the part's next stage.
+    if (date && !inv.sent_date) require("./invoices").onSent(db, id, req);
   })();
 }
 

@@ -57,6 +57,8 @@ function setStage(db, jobId, to, req, extra, auditExtra) {
     before: { stage: job.stage },
     after: { stage: to, ...(auditExtra || {}) },
   });
+  // 0.2.37: invoice parts ready at the new stage fall due (never throws).
+  invoices.syncReady(db, jobId, req);
   return true;
 }
 
@@ -250,6 +252,8 @@ function moveStoredStage(db, jobId, { stage, from } = {}, req, { override = fals
     audit.log(req, { action: "job.stage", entityType: "job", entityId: jobId, before, after });
     // 0.2.2 (m23-contracts section 3): a Won job with no owner alerts those who may set one.
     if (stage === "won") require("./projectsteps").soon(db);
+    // 0.2.37: invoice parts ready at the new stage fall due (never throws).
+    invoices.syncReady(db, jobId, req);
     return { changed: true, from: current, to: stage, toStart };
   })();
 }
@@ -282,6 +286,8 @@ function setSentToOrdering(db, jobId, sent, req, auditExtra) {
     before: { sentToOrderingAt: job.sent_to_ordering_at },
     after: { sentToOrderingAt: v, ...(auditExtra || {}) },
   });
+  // 0.2.37: Projects -> Ordering is a shown-stage change; parts ready at Ordering fall due.
+  if (sent) invoices.syncReady(db, jobId, req);
   return true;
 }
 

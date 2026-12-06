@@ -6,6 +6,7 @@ const { defineRoutes } = require("../lib/routes");
 const audit = require("../lib/audit");
 const settings = require("../lib/settings");
 const invoices = require("../lib/invoices");
+const invoiceSplit = require("../lib/invoicesplit");
 const { sydneyToday, parseDateUTC } = require("../lib/time");
 
 const reminders = require("../lib/invoicereminders");
@@ -28,7 +29,7 @@ function handle(fn) {
       if (e && /UNIQUE constraint failed: invoices\.number/.test(e.message)) {
         return res.status(409).json({ error: "That invoice number is already used" });
       }
-      if (e && /UNIQUE constraint failed: invoices\.job_id/.test(e.message)) {
+      if (e && /UNIQUE constraint failed: (invoices\.job_id|index 'idx_invoices_one_live_part')/.test(e.message)) {
         return res.status(409).json({ error: "A live invoice of that kind already exists for this job" });
       }
       console.error("[invoices]", e);
@@ -122,6 +123,8 @@ r.get("/table", "accounts.view", handle((req, res) => {
     for (const inv of invs) {
       const cell = invoices.cellOf(db, inv, job, storedBy.get(inv.id), today);
       if (inv.kind === "extra") row.extras.push(cell);
+      // 0.2.37: a split with more than one progress part lists the others after the first.
+      else if (inv.kind === "progress" && row.progress) (row.progressMore = row.progressMore || []).push(cell);
       else row[inv.kind] = cell;
       if (inv.status === "due") totals.dueCount += 1;
       if (inv.status === "issued") totals.outstandingCents += cell.totalCents;
@@ -160,6 +163,40 @@ r.get("/summary", "accounts.view", handle((req, res) => {
     .prepare("SELECT COUNT(*) AS n FROM invoices WHERE status = 'issued' AND due_date IS NOT NULL AND due_date < ?")
     .get(today).n;
   res.json({ dueCount, overdueCount });
+}));
+
+// --- 0.2.37: Accounts > Invoices and invoice splits (docs/plans/invoices-tab-plan.md) -------------
+
+const invoiceQueue = require("../lib/invoicequeue");
+
+r.get("/queue", "accounts.view", handle((req, res) => {
+  res.json(invoiceQueue.queue(db));
+}));
+
+r.get("/split-default", "accounts.view", handle((req, res) => {
+  res.json({ parts: invoiceQueue.getDefault(db) });
+}));
+
+// The company default for NEW jobs (Todd 2026-12-06: existing jobs keep theirs).
+r.put("/split-default", "invoices.edit", handle((req, res) => {
+  const b = body(req);
+  const parts = db.transaction(() => invoiceQueue.saveDefault(db, b.parts, req))();
+  res.json({ parts });
+}));
+
+r.get("/split/:jobId", "accounts.view", handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  res.json(invoiceQueue.jobSplit(db, jobId));
+}));
+
+r.put("/split/:jobId", "invoices.edit", handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  const b = body(req);
+  // {reset: true} goes back to the company default.
+  const parts = b.reset === true ? invoiceQueue.getDefault(db) : b.parts;
+  res.json(invoiceQueue.saveJobSplit(db, jobId, parts, req));
 }));
 
 r.get("/job/:jobId", "accounts.view", handle((req, res) => {
@@ -230,19 +267,19 @@ r.post("/", "invoices.edit", handle((req, res) => {
       );
       insertLines(newId, [{ description, amountCents: amount }]);
     } else {
-      if (
-        db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? AND kind = ? AND status <> 'void' LIMIT 1").get(jobId, b.kind)
-      ) {
-        throw conflict(`This job already has a ${b.kind} invoice`);
-      }
-      newId = invoices.insertDue(db, jobId, b.kind, "manual");
+      // 0.2.37: the first part of the job's split of this kind that has no live invoice.
+      const parts = invoiceSplit.forJob(job);
+      const have = invoices.livePartNos(db, job, parts);
+      const partNo = parts.map((p, i) => i + 1).find((no) => invoiceSplit.kindFor(no, parts.length) === b.kind && !have.has(no));
+      if (!partNo) throw conflict(`This job already has a ${b.kind} invoice for every ${b.kind} part of its split`);
+      newId = invoices.insertDue(db, jobId, b.kind, "manual", null, partNo, null);
       if (hasDesc || hasAmount) {
         // A hand-typed line instead of the standard one.
-        const sug = invoices.suggestedCents(job.value_cents, b.kind);
+        const sug = invoices.partCents(invoices.getInvoice(db, newId), job);
         db.prepare("UPDATE invoices SET lines_custom = 1 WHERE id = ?").run(newId);
         insertLines(newId, [
           {
-            description: description || invoices.standardLine(job, b.kind),
+            description: description || invoices.standardLine(job, b.kind, invoices.getInvoice(db, newId)),
             amountCents: hasAmount ? amount : sug == null ? 0 : sug,
           },
         ]);

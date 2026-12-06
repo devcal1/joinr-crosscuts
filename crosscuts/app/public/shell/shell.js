@@ -79,6 +79,8 @@
       label: "Accounts",
       dept: "accounts",
       items: [
+        // 0.2.37 (docs/plans/invoices-tab-plan.md): the invoicing work list, first in Accounts.
+        { label: "Invoices", href: "/invoices.html", key: "accounts.view" },
         { label: "Overdue client invoices", href: "/accounts.html", key: "accounts.view" },
         { label: "Pay runs", href: "/payruns.html", key: "accounts.view" },
         { label: "BAS sales", href: "/bas.html", key: "accounts.view" },

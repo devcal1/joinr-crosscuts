@@ -160,6 +160,8 @@
         const td = el("td");
         if (r[k]) td.append(cellButton(r[k], `${KIND[k]} for ${r.job.name}`));
         else td.append(el("span", { class: "ac-none", text: "-" }));
+        // 0.2.37: a split with more than one progress part lists the others under the first.
+        if (k === "progress" && r.progressMore) for (const c of r.progressMore) td.append(cellButton(c, `${KIND[k]} for ${r.job.name}`));
         tr.append(td);
       }
       const ex = el("td");

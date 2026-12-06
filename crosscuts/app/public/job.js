@@ -583,8 +583,39 @@
     node.__when.textContent = v ? fmtDate(v) : "Not yet";
   }
 
+  // 0.2.37 (docs/plans/invoices-tab-plan.md): the job's invoice split bar (splitbar.js), editable by
+  // invoices.edit holders. Saving refreshes the invoices below (unissued parts follow the split).
+  async function loadSplit() {
+    const host = document.getElementById("invoiceSplit");
+    if (!host || !window.ccSplitBar) return;
+    let d;
+    try {
+      d = await api("/api/invoices/split/" + jobId);
+    } catch (e) {
+      host.replaceChildren(el("p", { class: "muted", text: "Could not load the invoice split: " + e.message }));
+      return;
+    }
+    const save = (bodyObj, msg) =>
+      api("/api/invoices/split/" + jobId, { method: "PUT", body: JSON.stringify(bodyObj) }).then((r) => {
+        setStatus(msg, "ok");
+        loadInvoicesTable();
+        return r;
+      });
+    window.ccSplitBar.mount(host, {
+      data: d,
+      editable: can("invoices.edit"),
+      title: d.custom ? "Invoice split" : "Invoice split (standard)",
+      onSave: (parts) => save({ parts }, "Invoice split saved."),
+      onReset: () => save({ reset: true }, "Invoice split reset to the company default."),
+    });
+  }
+  // Reload only the table (the split bar keeps its state).
+  function loadInvoicesTable() {
+    return loadInvoices(true);
+  }
+
   // The job's invoices, for anyone who can see accounts.
-  async function loadInvoices() {
+  async function loadInvoices(tableOnly) {
     if (!invoicesEl) return;
     if (isNew || !can("accounts.view")) {
       invoicesEl.hidden = true;
@@ -599,6 +630,7 @@
       return;
     }
     invoicesEl.hidden = false;
+    if (!tableOnly) loadSplit();
     if (!list.length) {
       invoicesBody.replaceChildren(el("p", { class: "muted", text: "No invoices yet." }));
       return;
@@ -618,7 +650,7 @@
         el(
           "tr",
           {},
-          el("td", {}, el("a", { href: "/accounts.html?invoice=" + inv.id, text: INVOICE_KINDS[inv.kind] || inv.kind })),
+          el("td", {}, el("a", { href: "/accounts.html?invoice=" + inv.id, text: inv.partLabel ? `${inv.partLabel} ${Number(Number(inv.partPct).toFixed(2))}%` : INVOICE_KINDS[inv.kind] || inv.kind })),
           el("td", { text: inv.number || "" }),
           el("td", {}, el("span", { class: "hs-badge " + (inv.overdue ? "hs-badge-stop" : INVOICE_BADGE[inv.status] || "hs-badge-na"), text: status })),
           el("td", { class: "num", text: fmtMoneyCents(inv.totalCents) }),
@@ -680,12 +712,16 @@
   async function moveStageTo(to) {
     let from = shownStage(job);
     if (from === "lead") from = "quoted";
+    // 0.2.37: an unsent invoice part this move would leave behind gets a warning (Todd: moves stay allowed).
+    const held = await heldInvoice(to);
     const ok = await confirmDialog(
-      `Move ${job.name} from ${stageLabel(from)} to ${stageLabel(to)}?`,
-      "The change is recorded in the job's audit trail with your name and the time.",
-      "Move",
+      held ? `The ${held} invoice hasn't been sent. Move anyway?` : `Move ${job.name} from ${stageLabel(from)} to ${stageLabel(to)}?`,
+      held
+        ? `Moving ${job.name} to ${stageLabel(to)} leaves the ${held} invoice in Accounts > Invoices, Held up, until it is sent. The change is recorded in the job's audit trail.`
+        : "The change is recorded in the job's audit trail with your name and the time.",
+      held ? "Move anyway" : "Move",
       "Cancel",
-      "hs-btn hs-btn-primary"
+      held ? "hs-btn hs-btn-check" : "hs-btn hs-btn-primary"
     );
     if (!ok) return;
     try {
@@ -783,10 +819,14 @@
       return;
     }
     if (stageChanged) {
+      const held = await heldInvoice(newStage);
       const go = await confirmDialog(
-        `Move ${job.name} from ${stageLabel(seenStage === "lead" ? "quoted" : seenStage)} to ${stageLabel(newStage)}?`,
-        "The change is recorded in the job's audit trail with your name and the time." + (hasFields ? " Your other changes are saved too." : ""),
-        "Move", "Cancel", "hs-btn hs-btn-primary"
+        held
+          ? `The ${held} invoice hasn't been sent. Move anyway?`
+          : `Move ${job.name} from ${stageLabel(seenStage === "lead" ? "quoted" : seenStage)} to ${stageLabel(newStage)}?`,
+        (held ? `It stays in Accounts > Invoices, Held up, until it is sent. ` : "") +
+          "The change is recorded in the job's audit trail with your name and the time." + (hasFields ? " Your other changes are saved too." : ""),
+        held ? "Move anyway" : "Move", "Cancel", held ? "hs-btn hs-btn-check" : "hs-btn hs-btn-primary"
       );
       if (!go) return;
     }
@@ -884,6 +924,17 @@
 
   // Resolves true only when the confirm button is pressed. Red is for this destructive confirm.
   // yesClass: the confirm button's class (red by default; a non-destructive confirm passes its own).
+  // 0.2.37: "Deposit 10%" when moving this job to `to` would leave that part's invoice unsent, else null.
+  async function heldInvoice(to) {
+    if (!jobId) return null;
+    try {
+      const r = await api("/api/job-records/" + jobId + "/held-invoice?to=" + encodeURIComponent(to));
+      return r.held ? `${r.held.label} ${Number(Number(r.held.pct).toFixed(2))}%` : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
   function confirmDialog(title, note, confirmLabel, keepLabel, yesClass) {
     return new Promise((resolve) => {
       let answer = false;

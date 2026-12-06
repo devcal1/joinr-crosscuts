@@ -407,6 +407,8 @@ function acceptTx(db, req, id) {
     if (upd.changes !== 1) throw conflict("This quote has already been dealt with");
 
     audit.log(req, { action: "job.create", entityType: "job", entityId: newId, after: values });
+    // 0.2.37: a Won job's deposit (or whatever part is ready at Won) falls due (never throws).
+    invoices.syncReady(db, newId, req);
     audit.log(req, {
       action: "joinr.accept",
       entityType: "joinr_intake",
