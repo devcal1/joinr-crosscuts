@@ -133,6 +133,9 @@
     if (j.clientName) box.append(item("Client", el("span", { class: "jo-sumval", text: j.clientName })));
     if (j.quoteNumber) box.append(item("Quote", el("span", { class: "jo-sumval", text: j.quoteNumber })));
     box.append(item("Stage", el("span", { class: "hs-badge hs-badge-teal", text: STAGE_LABEL[j.pipelineStage] || j.pipelineStage || "No stage" })));
+    // Job % complete (look C, jobprogress.js).
+    const pct = window.JobProgress ? window.JobProgress.pips(j) : null;
+    if (pct) box.append(item("Complete", pct));
     if (data.can.setOwner && owners.length) {
       const sel = el("select", { class: "hs-input", id: "pjOwnerSel", "aria-label": "Project manager" });
       sel.append(el("option", { value: "", text: "No project manager" }));

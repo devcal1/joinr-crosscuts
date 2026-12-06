@@ -246,6 +246,8 @@ function summary(db, jobId) {
       requestedInstallDate: job.requested_install_date || null,
       promisedInstallDate: job.promised_install_date || null,
       owner: owner ? { id: owner.id, name: owner.name, hue: owner.hue == null ? null : owner.hue } : null,
+      // Job % complete (lib/jobprogress.js).
+      ...require("./jobprogress").fields(require("./jobprogress").forRows(db, [job]).get(Number(job.id))),
     },
     hours: hours(db, jobId),
     // 0.2.2 (m23-contracts section 2): the steps, their marks and the check measures.

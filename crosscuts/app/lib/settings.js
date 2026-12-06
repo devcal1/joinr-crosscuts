@@ -76,6 +76,9 @@ const DEFAULTS = {
   "invoices.reminder_templates": null,
   "invoices.reminders_last_run": null,
   "invoices.reminders_on_since": null,
+  // Job % complete (Todd 2026-12-06; lib/jobprogress.js): the stage table as JSON
+  // {stage: {from, to}}; null means the built-in table. GET/PUT /api/settings/progress only.
+  "jobs.progress_table": null,
 };
 const KEYS = Object.keys(DEFAULTS);
 

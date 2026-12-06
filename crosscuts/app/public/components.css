@@ -254,3 +254,70 @@
 @media screen {
   :root:is([data-theme="light"], [data-theme="teal"]) .hs-lockup b { color: var(--teal-tint); }
 }
+
+/* ---------- job % complete (look C, Todd 2026-12-06; drawn by jobprogress.js) ---------- */
+
+/* Pips and the number: cards, lists, tables. */
+.hs-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.hs-pct-pips { display: inline-flex; gap: 2px; }
+.hs-pct-pips s { display: block; width: 5px; height: 6px; background: var(--raised); text-decoration: none; }
+.hs-pct-pips s.is-on { background: var(--teal); }
+.hs-pct-num { color: var(--teal-tint); font-weight: 700; font-variant-numeric: tabular-nums; }
+.hs-pct-word { color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; font-size: 10px; }
+
+/* The job page's stage line: one rail of stage steps filling teal. */
+.hs-pct-rail { display: flex; gap: 2px; width: 100%; }
+.hs-pct-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 24px;
+  position: relative;
+  overflow: hidden;
+  border: 0;
+  border-radius: 2px;
+  padding: 0;
+  background: var(--raised);
+  font-family: inherit;
+  text-align: left;
+}
+button.hs-pct-seg { cursor: pointer; }
+button.hs-pct-seg:hover em, button.hs-pct-seg:focus-visible em { color: var(--white); }
+.hs-pct-seg i { position: absolute; top: 0; bottom: 0; left: 0; width: 0; background: var(--teal-16); }
+.hs-pct-seg.is-current i { border-right: 2px solid var(--teal); }
+.hs-pct-seg.is-full i { width: 100%; border-right: 0; }
+.hs-pct-seg em {
+  position: relative;
+  display: block;
+  padding: 6px 0 0 6px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--label);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hs-pct-seg.is-current em { color: var(--teal-tint); }
+.hs-pct-seg.is-later em { color: var(--muted); }
+.hs-pct-readout {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--label);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+.hs-pct-readout b { color: var(--teal-tint); font-size: 15px; letter-spacing: 0; }
+.hs-pct-readout-word { color: var(--muted); font-weight: 700; }

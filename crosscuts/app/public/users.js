@@ -773,6 +773,62 @@
   );
   guarded(loadMail)();
 
+  // --- Job % complete (Todd 2026-12-06): the stage table, GET/PUT /api/settings/progress ---
+  let pctShown = [];
+  function showPctError(msg) {
+    $("pctError").textContent = msg || "";
+    $("pctError").hidden = !msg;
+  }
+  function pctInput(id, value, label) {
+    const input = h("input", { class: "hs-input us-pct-in", id, type: "number", min: "0", max: "100", step: "1", "aria-label": label });
+    input.value = String(value);
+    return input;
+  }
+  function fillPct(d) {
+    pctShown = d.stages;
+    $("pctRows").replaceChildren(
+      ...d.stages.map((s) =>
+        h(
+          "tr",
+          {},
+          h("td", { text: s.label }),
+          h("td", {}, pctInput("pct-from-" + s.key, s.from, s.label + (s.ranged ? " from %" : " %"))),
+          h("td", {}, s.ranged ? pctInput("pct-to-" + s.key, s.to, s.label + " to %") : h("span", { class: "text-muted", text: "One number" }))
+        )
+      )
+    );
+  }
+  async function savePct(body, btn) {
+    showPctError("");
+    btn.disabled = true;
+    try {
+      fillPct(await api("/api/settings/progress", { method: "PUT", body: JSON.stringify(body) }));
+      toast("Saved");
+    } catch (err) {
+      showPctError(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+  $("pctSave").addEventListener("click", () => {
+    const table = {};
+    try {
+      for (const s of pctShown) {
+        const from = intField("pct-from-" + s.key, s.label + (s.ranged ? " from" : ""));
+        table[s.key] = { from, to: s.ranged ? intField("pct-to-" + s.key, s.label + " to") : from };
+      }
+    } catch (err) {
+      showPctError(err.message);
+      return;
+    }
+    savePct({ table }, $("pctSave"));
+  });
+  $("pctReset").addEventListener("click", () => {
+    if (!confirm("Put every stage back to the starting table (Quoted 5 up to Invoiced 100)?")) return;
+    savePct({ reset: true }, $("pctReset"));
+  });
+  guarded(async () => fillPct(await api("/api/settings/progress")))();
+
   // --- Default suppliers by section (docs/plans/jobpage-contracts.md section C) ---
   let msShown = [];
   function showMsError(msg) {

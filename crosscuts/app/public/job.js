@@ -1,19 +1,9 @@
 // Job create/edit page (job.html or job.html?id=N). Talks to /api/job-records.
 (function () {
-  const STAGES = [
-    ["quoted", "Quoted"],
-    ["won", "Won"],
-    // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as Projects or Ordering;
-    // the page works in the shown names (job.pipelineStage), which the server takes as move targets.
-    ["projects", "Projects"],
-    ["ordering", "Ordering"],
-    ["ready_to_cut", "Ready to cut"],
-    ["on_board", "On board"],
-    ["complete", "Complete"],
-    ["invoiced", "Invoiced"],
-    ["lost", "Lost"],
-    ["archived", "Archived"],
-  ];
+  // The one list of pipeline stages, shared with the Pipeline board (jobprogress.js).
+  // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as Projects or Ordering;
+  // the page works in the shown names (job.pipelineStage), which the server takes as move targets.
+  const STAGES = window.JobProgress.STAGES;
   // Set automatically by the board (and later accounts); only users.admin may set them by hand.
   const DERIVED = new Set(["on_board", "complete", "invoiced"]);
   const MANUAL = ["quoted", "won", "projects", "ordering", "ready_to_cut", "lost", "archived"];
@@ -644,9 +634,10 @@
     });
   }
 
-  // The status line: every stage in pipeline order (STAGES above, the page's one list), the current
-  // one marked. The stages this user may move the job to are buttons; each move asks first, then goes
-  // by POST /api/job-records/:id/stage (jobs.edit), which audits job.stage with from, to, who and when.
+  // The status line (look C, Todd 2026-12-06): one rail of the pipeline stages filling teal up to the
+  // job's % complete (jobprogress.js), "NN% complete" under it, then Lost and Archived. The stages
+  // this user may move the job to are buttons; each move asks first, then goes by
+  // POST /api/job-records/:id/stage (jobs.edit), which audits job.stage with from, to, who and when.
   function renderStageLine() {
     if (!stageLineEl) return;
     stageLineEl.replaceChildren();
@@ -656,19 +647,9 @@
     if (cur === "lead") cur = "quoted";
     const editable = can("jobs.edit") && !boardLocked(job);
     const targets = new Set(editable ? allowedTargets(cur) : []);
-    stageLineEl.append(el("span", { class: "jo-stage-label", text: "Stage" }));
-    for (const [v, label] of STAGES) {
-      if (v === "lost") stageLineEl.append(el("span", { class: "jo-stage-gap", "aria-hidden": "true" }));
-      if (v === cur) {
-        stageLineEl.append(el("span", { class: "jo-stage-step is-current", "aria-current": "step", text: label }));
-      } else if (targets.has(v)) {
-        const b = el("button", { type: "button", class: "jo-stage-step", text: label, title: "Move to " + label });
-        b.addEventListener("click", () => moveStageTo(v));
-        stageLineEl.append(b);
-      } else {
-        stageLineEl.append(el("span", { class: "jo-stage-step", text: label }));
-      }
-    }
+    const line = window.JobProgress.rail(job, { current: cur, targets, onMove: moveStageTo });
+    stageLineEl.append(el("div", { class: "jo-stage-rail" }, line.rail, line.readout));
+    stageLineEl.append(el("span", { class: "jo-stage-label", text: targets.size ? "Move to" : "Also" }), ...line.others);
     if (can("jobs.edit") && boardLocked(job)) stageLineEl.append(el("span", { class: "jo-stage-note", text: "Moves from the board" }));
     if (can("audit.view")) {
       stageLineEl.append(el("a", { class: "jo-stage-link", href: "/audit.html?entityType=job&entityId=" + encodeURIComponent(jobId) + "&action=job.stage", text: "Stage history" }));

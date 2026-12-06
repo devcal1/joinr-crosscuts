@@ -134,6 +134,7 @@ button.jo-stage-step { color: var(--body); cursor: pointer; }
 button.jo-stage-step:hover, button.jo-stage-step:focus-visible { border-color: var(--teal); color: var(--white); }
 .jo-stage-step.is-current { border-color: var(--teal); color: var(--teal-tint); font-weight: bold; }
 .jo-stage-gap { width: 10px; }
+.jo-stage-rail { flex: 1 1 100%; min-width: 0; margin-bottom: 4px; white-space: normal; }
 .jo-stage-link { font-size: 12px; color: var(--teal-tint); margin-left: 6px; }
 .jo-stage-note { font-size: 12px; color: var(--muted); }
 @media print { .jo-stage { display: none; } }
