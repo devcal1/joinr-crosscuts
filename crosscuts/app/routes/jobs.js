@@ -441,6 +441,8 @@ r.post("/", "jobs.edit", handle((req, res) => {
     audit.log(req, { action: "job.create", entityType: "job", entityId: newId, after });
     // 0.2.2 (m23-contracts section 3): a new Won job alerts those who may set its owner.
     if (stage === "won") projectsteps.soon(db);
+    // 0.2.37: invoice parts ready at the starting stage fall due (never throws).
+    invoices.syncReady(db, Number(newId), req);
     return newId;
   })();
   res.status(201).json(loadOne(req, id));
@@ -514,6 +516,16 @@ r.patch("/:id", "jobs.edit", handle((req, res) => {
     }
   })();
   res.json(loadOne(req, id));
+}));
+
+// 0.2.37 (docs/plans/invoices-tab-plan.md): the unsent invoice part a hand move to ?to= would leave
+// behind, for the "Move anyway?" warning (Todd: hand moves stay allowed). {held: null | {label, pct, next}}.
+r.get("/:id/held-invoice", "jobs.view", handle((req, res) => {
+  const id = parseId(req);
+  if (!id || !db.prepare("SELECT 1 AS x FROM jobs WHERE id = ?").get(id)) return res.status(404).json({ error: "Not found" });
+  const to = typeof req.query.to === "string" ? req.query.to : "";
+  const h = invoices.heldFor(db, id, to);
+  res.json({ held: h ? { label: h.label, pct: h.pct, next: h.next } : null });
 }));
 
 // A hand move of the stage (pipeline). The pipeline rules apply to everyone,

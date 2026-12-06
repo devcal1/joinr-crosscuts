@@ -599,6 +599,18 @@
     const from = j.stage;
     if (to === from || !targetsFor(j).includes(to)) return;
 
+    // 0.2.37 (docs/plans/invoices-tab-plan.md): warn when the move leaves an unsent invoice part behind
+    // (Todd: hand moves stay allowed, with a warning).
+    try {
+      const h = await request("GET", `/api/job-records/${id}/held-invoice?to=${encodeURIComponent(to)}`);
+      if (h.ok && h.body && h.body.held) {
+        const p = Number(Number(h.body.held.pct).toFixed(2));
+        if (!window.confirm(`The ${h.body.held.label} ${p}% invoice for ${j.name} hasn't been sent. Move to ${LABEL[to]} anyway?`)) return;
+      }
+    } catch (e) {
+      /* no warning is better than no move */
+    }
+
     // Optimistic: show the card in its new column now.
     busy.add(id);
     const prevArchived = j.archived;

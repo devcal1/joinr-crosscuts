@@ -76,6 +76,12 @@ const DEFAULTS = {
   "invoices.reminder_templates": null,
   "invoices.reminders_last_run": null,
   "invoices.reminders_on_since": null,
+  // 0.2.37 (docs/plans/invoices-tab-plan.md): the company default invoice split (JSON parts, see
+  // lib/invoicesplit.js; null = the built-in 10 / 50 / 40), copied onto each NEW job by a trigger
+  // (migration 075). PUT /api/invoices/split-default only. split_since is the release date written
+  // by migration 075: only parts that became ready on or after it count as held up.
+  "invoices.split_default": null,
+  "invoices.split_since": null,
 };
 const KEYS = Object.keys(DEFAULTS);
 

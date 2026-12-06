@@ -10,6 +10,7 @@
 const audit = require("./audit");
 const notify = require("./notify");
 const settings = require("./settings");
+const split = require("./invoicesplit");
 const { DATE_RE, sydneyToday, addDays, parseDateUTC, formatDateUTC } = require("./time");
 
 // jobstage.js requires this file at load time, and issue() needs jobstage's
@@ -82,8 +83,9 @@ function getJob(db, id) {
 
 // --- amounts and lines -----------------------------------------------------
 
-// The 10 / 50 / 40 split of a GST-inclusive value; the three always add up to
-// the value exactly. A null value gives null; extras have no suggestion.
+// The built-in 10 / 50 / 40 split of a GST-inclusive value; the three always add up to
+// the value exactly. A null value gives null; extras have no suggestion. Kept for callers
+// without a job row; the job's own split is partCents (0.2.37, lib/invoicesplit.js).
 function suggestedCents(valueCents, kind) {
   if (valueCents == null) return null;
   const deposit = Math.round(valueCents * 0.1);
@@ -94,11 +96,31 @@ function suggestedCents(valueCents, kind) {
   return null;
 }
 
+// 0.2.37: the split part of an invoice row on its job ({partNo, part, n}, or null for extras).
+function partOf(inv, job) {
+  if (!inv || inv.kind === "extra") return null;
+  const parts = split.forJob(job);
+  const n = parts.length;
+  let partNo = split.partNoOf(inv, n);
+  if (partNo > n) partNo = n;
+  return { partNo, part: parts[partNo - 1], n, parts };
+}
+
+// The suggested amount of an invoice from its job's split (null: no value, or an extra).
+function partCents(inv, job) {
+  const p = partOf(inv, job);
+  if (!p || !job) return null;
+  return split.centsFor(job.value_cents, p.parts, p.partNo);
+}
+
 // "Deposit (10%) of quote JRQ22961: Smith kitchen, 12 Rose St" (the quote part
-// only when the job has a quote number). `job` is a jobs row.
-function standardLine(job, kind) {
-  const label = { deposit: "Deposit (10%)", progress: "Progress payment (50%)", final: "Final payment (40%)" }[kind];
+// only when the job has a quote number). `job` is a jobs row. `inv` (optional) picks the part of
+// the job's split; without it the kind's built-in label is used.
+function standardLine(job, kind, inv) {
+  let label = { deposit: "Deposit (10%)", progress: "Progress payment (50%)", final: "Final payment (40%)" }[kind];
   if (!label) return "";
+  const p = inv ? partOf(inv, job) : null;
+  if (p && p.part) label = `${p.part.label} (${split.pctLabel(p.part.pct)})`;
   const name = (job && job.name) || "";
   const site = job && (job.site_address || job.siteAddress);
   const quote = job && (job.quote_number || job.quoteNumber);
@@ -114,8 +136,8 @@ function linesOf(db, inv, job, stored) {
   if (live) {
     if (inv.kind === "extra") return [];
     const j = job || getJob(db, inv.job_id);
-    const cents = suggestedCents(j ? j.value_cents : null, inv.kind);
-    return [{ id: null, description: standardLine(j, inv.kind), amountCents: cents == null ? 0 : cents }];
+    const cents = partCents(inv, j);
+    return [{ id: null, description: standardLine(j, inv.kind, inv), amountCents: cents == null ? 0 : cents }];
   }
   const rows =
     stored ||
@@ -168,7 +190,11 @@ function present(db, inv, today) {
   out.lines = lines;
   out.totalCents = total;
   out.gstCents = inv.gst_cents != null ? inv.gst_cents : Math.round(total / 11);
-  out.suggestedCents = job ? suggestedCents(job.value_cents, inv.kind) : null;
+  out.suggestedCents = job ? partCents(inv, job) : null;
+  const p = partOf(inv, job);
+  out.partNo = p ? p.partNo : null;
+  out.partLabel = p && p.part ? p.part.label : null;
+  out.partPct = p && p.part ? p.part.pct : null;
   out.overdue = isOverdue(inv, t);
   out.job = presentJob(job);
   out.replacedById = replacedBy ? replacedBy.id : null;
@@ -184,8 +210,10 @@ function cellOf(db, inv, job, stored, today) {
   return {
     id: inv.id,
     kind: inv.kind,
+    partNo: inv.kind === "extra" ? null : partOf(inv, job) ? partOf(inv, job).partNo : null,
     status: inv.status,
     number: inv.number,
+    sentDate: inv.sent_date || null,
     totalCents: inv.total_cents != null ? inv.total_cents : sumLines(lines),
     issueDate: inv.issue_date,
     dueDate: inv.due_date,
@@ -224,20 +252,22 @@ function announceDue(db, invoiceId, req) {
   notify.toKey(db, "invoices.edit", {
     kind: "invoice.due",
     title: `${KIND_LABEL[inv.kind]} due: ${job ? job.name : "job " + inv.job_id}${hasAmount ? ", " + money(total) : ""}`,
-    body: DUE_BODY[inv.due_reason] || TRIGGER_BODY[inv.due_trigger] || "",
-    link: `/accounts.html?invoice=${invoiceId}`,
+    body: inv.ready_stage
+      ? `The job reached ${split.STAGE_LABEL[inv.ready_stage] || inv.ready_stage}.`
+      : DUE_BODY[inv.due_reason] || TRIGGER_BODY[inv.due_trigger] || "",
+    link: inv.ready_stage ? `/invoices.html?invoice=${invoiceId}` : `/accounts.html?invoice=${invoiceId}`,
     entityType: "invoice",
     entityId: invoiceId,
   });
 }
 
-function insertDue(db, jobId, kind, reason, trigger = null) {
+function insertDue(db, jobId, kind, reason, trigger = null, partNo = null, readyStage = null) {
   const info = db
     .prepare(
-      `INSERT INTO invoices (job_id, kind, status, became_due_date, due_reason, due_trigger)
-       VALUES (?, ?, 'due', ?, ?, ?)`
+      `INSERT INTO invoices (job_id, kind, status, became_due_date, due_reason, due_trigger, part_no, ready_stage)
+       VALUES (?, ?, 'due', ?, ?, ?, ?, ?)`
     )
-    .run(jobId, kind, sydneyToday(), reason, trigger);
+    .run(jobId, kind, sydneyToday(), reason, trigger, partNo, readyStage);
   return Number(info.lastInsertRowid);
 }
 
@@ -245,12 +275,14 @@ function insertDue(db, jobId, kind, reason, trigger = null) {
 // for a job with no value is held as 'pending' (its due_reason kept) and falls
 // due in onValueSet when the job gets one; the job's value holders and accounts
 // are told it is waiting. Otherwise it is due now, as before.
-function raise(db, jobId, kind, reason, req, trigger = null) {
+function raise(db, jobId, kind, reason, req, trigger = null, partNo = null, readyStage = null) {
   const job = getJob(db, jobId);
   if (job && job.value_cents == null) {
     const info = db
-      .prepare("INSERT INTO invoices (job_id, kind, status, due_reason, due_trigger) VALUES (?, ?, 'pending', ?, ?)")
-      .run(jobId, kind, reason, trigger);
+      .prepare(
+        "INSERT INTO invoices (job_id, kind, status, due_reason, due_trigger, part_no, ready_stage, became_due_date) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?)"
+      )
+      .run(jobId, kind, reason, trigger, partNo, readyStage, readyStage ? sydneyToday() : null);
     const id = Number(info.lastInsertRowid);
     audit.log(req, {
       action: "invoice.waiting",
@@ -269,22 +301,104 @@ function raise(db, jobId, kind, reason, req, trigger = null) {
     });
     return id;
   }
-  const id = insertDue(db, jobId, kind, reason, trigger);
+  const id = insertDue(db, jobId, kind, reason, trigger, partNo, readyStage);
   announceDue(db, id, req);
   return id;
+}
+
+// --- 0.2.37: the split's ready stages and sending (docs/plans/invoices-tab-plan.md) -------------
+
+// The part numbers of the job's split that already have a live (not void) invoice.
+function livePartNos(db, job, parts) {
+  const n = parts.length;
+  const out = new Set();
+  for (const inv of db.prepare("SELECT kind, part_no FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void'").all(job.id)) {
+    out.add(Math.min(split.partNoOf(inv, n), n));
+  }
+  return out;
+}
+
+// Raise every part of the job's split whose ready stage the job has reached and that has no live
+// invoice yet (a job that skips a stage catches up). Jobs that are lost or archived raise nothing,
+// and so does a job reaching Complete or later with no invoice at all (it predates invoice
+// tracking, as onCompleted always had it). Returns the number raised. Never throws.
+function syncReady(db, jobId, req) {
+  return hook(db, "syncReady", () => {
+    const job = getJob(db, jobId);
+    if (!job) return 0;
+    const shown = require("./jobstage").pipelineStage(job);
+    const at = split.idx(shown);
+    if (at < 0) return 0;
+    if (at >= split.idx("complete") && !db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? LIMIT 1").get(jobId)) return 0;
+    const parts = split.forJob(job);
+    const have = livePartNos(db, job, parts);
+    let made = 0;
+    parts.forEach((p, i) => {
+      const partNo = i + 1;
+      if (have.has(partNo) || split.idx(p.ready) > at) return;
+      raise(db, jobId, split.kindFor(partNo, parts.length), null, req, null, partNo, p.ready);
+      made += 1;
+    });
+    return made;
+  });
+}
+
+// An invoice was sent for the first time (email or Mark sent): move its job on to the part's
+// "moves job to" stage, when the job is still before it. Never throws: a stage rule that refuses
+// (e.g. the job is on the board) leaves the stage alone and the send stands.
+function onSent(db, invoiceId, req) {
+  return hook(db, "onSent", () => {
+    const inv = getInvoice(db, invoiceId);
+    const job = getJob(db, inv.job_id);
+    const p = partOf(inv, job);
+    if (!p || !p.part || !p.part.next) return false;
+    const jobstage = require("./jobstage");
+    const shown = jobstage.pipelineStage(job);
+    const at = split.idx(shown);
+    if (at < 0 || at >= split.idx(p.part.next)) return false;
+    if (p.part.next === "invoiced") return jobstage.setStage(db, job.id, "invoiced", req, null, { by: "invoice.sent", invoiceId });
+    try {
+      return db.transaction(() => jobstage.moveStage(db, job.id, { stage: p.part.next }, req, { override: true }).changed)();
+    } catch (e) {
+      console.error(`[invoices] onSent move to ${p.part.next} skipped:`, e && e.message);
+      return false;
+    }
+  });
+}
+
+// The unsent part a hand move would leave behind: the job sits at or past the part's ready stage,
+// before its "moves job to" stage, and `to` is at or past that stage. {invoiceId, label, pct, next}
+// or null. Read only; for the warning on hand moves (job page, Pipeline).
+function heldFor(db, jobId, to) {
+  const job = getJob(db, jobId);
+  if (!job) return null;
+  const at = split.idx(require("./jobstage").pipelineStage(job));
+  const target = split.idx(to);
+  if (at < 0 || target < 0) return null;
+  const parts = split.forJob(job);
+  const n = parts.length;
+  const invs = db
+    .prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status IN ('pending','due','issued') AND sent_date IS NULL ORDER BY id")
+    .all(jobId);
+  for (const inv of invs) {
+    const partNo = Math.min(split.partNoOf(inv, n), n);
+    const part = parts[partNo - 1];
+    if (!part || !part.next) continue;
+    const nx = split.idx(part.next);
+    if (at >= split.idx(part.ready) && at < nx && target >= nx) {
+      return { invoiceId: inv.id, label: part.label, pct: part.pct, next: part.next };
+    }
+  }
+  return null;
 }
 
 // M24 (docs/plans/m24-contracts.md section 3): Send to Ordering makes the deposit due, once: a job
 // with a deposit in any status gets no second one (a re-send after revision B, or a job already
 // placed on the board). The board-placement trigger (onScheduled) stays as the fallback for jobs
 // that reach the board without a list. Never throws.
+// 0.2.37: the split's ready stages decide (syncReady); this stays as the hook handoffs calls.
 function onOrderListSent(db, jobId, req) {
-  return hook(db, "onOrderListSent", () => {
-    if (!getJob(db, jobId)) return false;
-    if (db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? AND kind = 'deposit' LIMIT 1").get(jobId)) return false;
-    raise(db, jobId, "deposit", null, req, "order_list_sent");
-    return true;
-  });
+  return syncReady(db, jobId, req) > 0;
 }
 
 // The job now has a value: its deposit, progress and final invoices that were
@@ -314,29 +428,15 @@ function onValueSet(db, jobId, req) {
 // deposit in any status makes the deposit due, but only if that row is the
 // job's only week row: the caller has already inserted it, so the count must be
 // exactly 1 (a legacy job given a second row, in any week, gets no deposit).
+// 0.2.37: placement on the board and "materials ordered" no longer raise invoices themselves; the
+// split's ready stages do (syncReady, also run by every stage change). Kept as hooks for callers.
 function onScheduled(db, jobId, weekStart, req) {
-  return hook(db, "onScheduled", () => {
-    if (typeof weekStart !== "string" || !DATE_RE.test(weekStart)) return false;
-    if (!getJob(db, jobId)) return false;
-    if (db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? AND kind = 'deposit' LIMIT 1").get(jobId)) return false;
-    if (db.prepare("SELECT COUNT(*) AS n FROM week_rows WHERE job_id = ?").get(jobId).n !== 1) return false;
-    raise(db, jobId, "deposit", "scheduled", req);
-    return true;
-  });
+  if (typeof weekStart !== "string" || !DATE_RE.test(weekStart)) return false;
+  return syncReady(db, jobId, req) > 0;
 }
 
-// "Materials ordered": the progress invoice becomes due (unless one is live).
 function onMaterialsOrdered(db, jobId, date, req) {
-  return hook(db, "onMaterialsOrdered", () => {
-    if (!getJob(db, jobId)) return false;
-    if (
-      db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? AND kind = 'progress' AND status <> 'void' LIMIT 1").get(jobId)
-    ) {
-      return false;
-    }
-    raise(db, jobId, "progress", "materials_ordered", req);
-    return true;
-  });
+  return syncReady(db, jobId, req) > 0;
 }
 
 // The job is complete. Only for jobs that already have an invoice row (jobs
@@ -346,13 +446,8 @@ function onCompleted(db, jobId, req) {
   return hook(db, "onCompleted", () => {
     if (!getJob(db, jobId)) return false;
     if (!db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? LIMIT 1").get(jobId)) return false;
-    let made = false;
-    if (
-      !db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? AND kind = 'final' AND status <> 'void' LIMIT 1").get(jobId)
-    ) {
-      raise(db, jobId, "final", "completed", req);
-      made = true;
-    }
+    // 0.2.37: the final (and any other part ready by now) comes from the split's ready stages.
+    let made = syncReady(db, jobId, req) > 0;
     const pending = db
       .prepare("SELECT id FROM invoices WHERE job_id = ? AND kind = 'extra' AND status = 'pending' ORDER BY id")
       .all(jobId);
@@ -452,7 +547,7 @@ function issue(db, id, req, opts) {
       before: { status: "due" },
       after: { status: "issued", number, kind: inv.kind, jobId: inv.job_id, totalCents: total, gstCents: gst, issueDate: today, dueDate },
     });
-    if (inv.kind === "final") require("./jobstage").setStage(db, inv.job_id, "invoiced", req);
+    // 0.2.37: issuing no longer moves the stage; sending does (onSent).
     return getInvoice(db, id);
   })();
 }
@@ -477,10 +572,10 @@ function voidInvoice(db, id, reason, req) {
     // The old row is void first, so the one-live-per-kind index lets the copy in.
     const info = db
       .prepare(
-        `INSERT INTO invoices (job_id, kind, status, lines_custom, became_due_date, due_reason, replaces_id)
-         VALUES (?, ?, 'due', 1, ?, 'manual', ?)`
+        `INSERT INTO invoices (job_id, kind, status, lines_custom, became_due_date, due_reason, replaces_id, part_no, ready_stage)
+         VALUES (?, ?, 'due', 1, ?, 'manual', ?, ?, ?)`
       )
-      .run(inv.job_id, inv.kind, sydneyToday(), id);
+      .run(inv.job_id, inv.kind, sydneyToday(), id, inv.part_no, inv.ready_stage);
     const newId = Number(info.lastInsertRowid);
     const ins = db.prepare(
       "INSERT INTO invoice_lines (invoice_id, sort_order, description, amount_cents) VALUES (?, ?, ?, ?)"
@@ -629,6 +724,12 @@ module.exports = {
   onCompleted,
   onValueSet,
   suggestedCents,
+  partOf,
+  partCents,
+  syncReady,
+  onSent,
+  heldFor,
+  livePartNos,
   standardLine,
   linesFor,
   issue,
