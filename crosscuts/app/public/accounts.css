@@ -152,3 +152,6 @@ a.hs-btn:hover { text-decoration: none; }
   :root:is([data-theme="light"], [data-theme="teal"]) .ac-search,
   :root:is([data-theme="light"], [data-theme="teal"]) .ac-dialog .hs-input { color-scheme: light; }
 }
+
+/* Job % complete under the job name in the invoice table (jobprogress.js). */
+.ac-job .ac-pct { display: block; margin-top: 3px; }

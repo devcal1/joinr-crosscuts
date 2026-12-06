@@ -15,6 +15,7 @@ const joblink = require("../lib/joblink");
 const { HttpError, bad, sendError, can } = require("../lib/httperror");
 const { DATE_RE, parseDateUTC, formatDateUTC, sydneyToday } = require("../lib/time");
 
+const jobprogress = require("../lib/jobprogress");
 const r = defineRoutes("/api/job-records");
 
 // Stage lists and rules live in lib/jobstage.js. on_board / complete / invoiced
@@ -132,7 +133,7 @@ function camel(col) {
   return col.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 }
 
-function toJob(req, row, boardWeeks, inBacklog, people, activity) {
+function toJob(req, row, boardWeeks, inBacklog, people, activity, progress) {
   const showValue = can(req, "jobs.value");
   const out = {};
   for (const [col, v] of Object.entries(row)) {
@@ -160,6 +161,13 @@ function toJob(req, row, boardWeeks, inBacklog, people, activity) {
   // jobs-tradify-contracts 4.2: the project manager (the same person as owner) and last activity.
   out.projectManager = out.owner;
   out.lastActivityAt = latestIso([row.updated_at, row.created_at, activity && activity.get(row.id)]);
+  // Job % complete (lib/jobprogress.js): percentComplete 0..100 or null (no bar), percentLabel ("Lost"),
+  // and for the job page's rail the stage it is read from and how far through that stage it is.
+  const p = (progress || jobprogress.forRows(db, [row])).get(Number(row.id)) || null;
+  out.percentComplete = p ? p.percentComplete : null;
+  out.percentLabel = p ? p.percentLabel : null;
+  out.percentStage = p ? p.percentStage : null;
+  out.percentWithin = p ? p.percentWithin : null;
   return out;
 }
 
@@ -339,7 +347,8 @@ r.get("/", "jobs.view", handle((req, res) => {
   const backlog = backlogSet(null);
   const people = peopleMap(null);
   const activity = activityMap(null);
-  res.json(rows.map((row) => toJob(req, row, weeks.get(row.id) || [], backlog.has(row.id), people.get(row.id) || [], activity)));
+  const progress = jobprogress.forRows(db, rows);
+  res.json(rows.map((row) => toJob(req, row, weeks.get(row.id) || [], backlog.has(row.id), people.get(row.id) || [], activity, progress)));
 }));
 
 // 0.2.33 (docs/plans/job-merge-plan.md): search, merge, link to a Joinr quote, possible duplicates.
@@ -355,6 +364,18 @@ r.get("/search", ["jobs.view", "board.edit"], handle((req, res) => {
   if (kind !== "quotes") out.jobs = jobsearch.searchJobs(db, q, { limit, excludeId: Number.isInteger(exclude) ? exclude : null });
   if (kind !== "jobs") out.quotes = jobsearch.searchQuotes(db, q, { limit, statuses: req.query.won === "1" ? ["sent", "won"] : ["sent"] });
   res.json(out);
+}));
+
+// Job % complete for a set of jobs, for pages whose own API is not the job API (the dashboard's board
+// rows, the Accounts invoice table): ?ids=1,2,3 (at most 500) ->
+// {jobs: {"<id>": {percentComplete, percentLabel}}}. Ids that do not exist are left out.
+r.get("/progress", ["jobs.view", "board.view", "accounts.view"], handle((req, res) => {
+  const raw = typeof req.query.ids === "string" ? req.query.ids : "";
+  const ids = raw.split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0);
+  if (ids.length > 500) throw bad("ids: at most 500");
+  const out = {};
+  for (const [id, p] of jobprogress.forIds(db, ids)) out[id] = jobprogress.fields(p);
+  res.json({ jobs: out });
 }));
 
 // Board-typed jobs that look like another job or an open Joinr quote, not yet answered "Not a duplicate".

@@ -188,3 +188,7 @@ textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
   .ov-row .ov-eff { grid-column: 1 / -1; min-width: 0; text-align: left; }
   .inline { flex-wrap: wrap; }
 }
+
+/* Job % complete stage table (Admin). */
+.us-pct-table { max-width: 520px; }
+.us-pct-table .us-pct-in { width: 90px; }

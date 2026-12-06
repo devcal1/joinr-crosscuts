@@ -164,6 +164,7 @@ body {
 .pj-mine a { color: var(--white); font-weight: 700; }
 .pj-mine .pj-mk { margin-right: 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; color: var(--muted); }
 .pj-mine .pj-mk-done { color: var(--body); }
+.pj-mine .pj-pct { margin-top: 4px; }
 .pj-mine .pj-wait { color: var(--orange-tint); }
 .pj-mine .pj-sub { display: block; color: var(--label); font-size: 12px; }
 .pj-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }

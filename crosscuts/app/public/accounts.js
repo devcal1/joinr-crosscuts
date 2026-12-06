@@ -153,7 +153,9 @@
     rowsEl.replaceChildren();
     for (const r of data.rows) {
       const tr = el("tr");
-      tr.append(el("td", { class: "ac-job" }, el("a", { href: "/job.html?id=" + r.job.id, text: r.job.name })));
+      // Job % complete (look C): a slot under the job name, filled by fillProgress().
+      tr.append(el("td", { class: "ac-job" }, el("a", { href: "/job.html?id=" + r.job.id, text: r.job.name }),
+        window.JobProgress ? el("span", { class: "ac-pct", "data-job": String(r.job.id) }) : null));
       tr.append(el("td", { class: "ac-client", text: r.job.clientName || "" }));
       tr.append(el("td", { class: "num", text: r.job.valueCents == null ? "-" : fmtMoney(r.job.valueCents) }));
       for (const k of ["deposit", "progress", "final"]) {
@@ -170,6 +172,7 @@
       tr.append(ex);
       rowsEl.append(tr);
     }
+    fillProgress(rowsEl);
 
     const empty = $("empty");
     empty.hidden = data.rows.length > 0;
@@ -192,6 +195,26 @@
     part("Due to issue", String(t.dueCount));
     part("Not in MYOB", String(t.notInMyobCount));
     part("Jobs shown", String(data.rows.length));
+  }
+
+  // Job % complete for the table's jobs: one request (GET /api/job-records/progress), then pips and
+  // the number (or "Lost") in each slot. A slot with nothing to show is removed.
+  async function fillProgress(rowsEl) {
+    const slots = [...rowsEl.querySelectorAll(".ac-pct[data-job]")];
+    const ids = [...new Set(slots.map((s) => s.getAttribute("data-job")))];
+    if (!ids.length) return;
+    let jobs = {};
+    try {
+      const d = await api("/api/job-records/progress?ids=" + ids.slice(0, 500).join(","));
+      jobs = (d && d.jobs) || {};
+    } catch (e) {
+      /* the table stands without it */
+    }
+    for (const s of slots) {
+      const n = jobs[s.getAttribute("data-job")] ? window.JobProgress.pips(jobs[s.getAttribute("data-job")]) : null;
+      if (n) s.replaceChildren(n);
+      else s.remove();
+    }
   }
 
   async function loadTable() {

@@ -7,19 +7,9 @@
 // re-running them in place is not safe. The list keeps its filter, search, stage and scroll position in
 // sessionStorage across the load, so the switch looks like the right side changing.
 (function () {
-  const STAGES = [
-    ["quoted", "Quoted"],
-    ["won", "Won"],
-    // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as Projects or Ordering.
-    ["projects", "Projects"],
-    ["ordering", "Ordering"],
-    ["ready_to_cut", "Ready to cut"],
-    ["on_board", "On board"],
-    ["complete", "Complete"],
-    ["invoiced", "Invoiced"],
-    ["lost", "Lost"],
-    ["archived", "Archived"],
-  ];
+  // The one list of pipeline stages (jobprogress.js), shared with the job page and the Pipeline.
+  // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as Projects or Ordering.
+  const STAGES = window.JobProgress.STAGES;
   const STAGE_LABEL = { ...Object.fromEntries(STAGES), lead: "Quoted" }; // lead is retired: old rows read as Quoted
   const FILTER_LABEL = { mine: "My jobs", unassigned: "Unassigned", all: "All jobs" };
   const TAB_LABEL = {
@@ -184,7 +174,10 @@
         el("span", { class: "jd-rowtop" },
           j.jobNumber ? el("span", { class: "jd-rowno", text: j.jobNumber }) : null,
           el("span", { class: "jd-rowname", "data-cc-badge-link": "/job.html?id=" + j.id, text: j.name })),
-        el("span", { class: "jd-rowstage" + (ATTEND.has(st) ? " is-attend" : ""), text: (STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "") }));
+        el("span", { class: "jd-rowstage" + (ATTEND.has(st) ? " is-attend" : "") },
+          el("span", { text: (STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "") }),
+          // Job % complete (look C): pips and the number; the stage already says Lost.
+          j.percentComplete != null ? window.JobProgress.pips(j) : null));
       if (open) a.setAttribute("aria-current", "page");
       li.append(a);
       return li;

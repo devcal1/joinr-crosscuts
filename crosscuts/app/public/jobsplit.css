@@ -142,6 +142,8 @@
   color: var(--label);
 }
 .jd-rowstage.is-attend { color: var(--orange); }
+.jd-rowstage:has(.hs-pct) { display: flex; align-items: center; gap: 8px; }
+.jd-rowstage .hs-pct { margin-left: auto; letter-spacing: normal; }
 .jd-empty-row { padding: 10px; color: var(--label); font-size: 14px; }
 .jd-count { font-size: 13px; margin: 10px 0 0; }
 

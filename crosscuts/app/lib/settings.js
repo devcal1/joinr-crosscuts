@@ -82,6 +82,9 @@ const DEFAULTS = {
   // by migration 075: only parts that became ready on or after it count as held up.
   "invoices.split_default": null,
   "invoices.split_since": null,
+  // Job % complete (Todd 2026-12-06; lib/jobprogress.js): the stage table as JSON
+  // {stage: {from, to}}; null means the built-in table. GET/PUT /api/settings/progress only.
+  "jobs.progress_table": null,
 };
 const KEYS = Object.keys(DEFAULTS);
 
