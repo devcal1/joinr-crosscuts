@@ -158,6 +158,8 @@ body {
   text-transform: uppercase;
 }
 .dash-tt { flex: 1 1 auto; min-width: 0; color: var(--body); overflow-wrap: anywhere; }
+.dash-pct { flex: 0 0 auto; align-self: center; }
+.dash-pct:empty { display: none; }
 .dash-tm { flex: 0 0 auto; color: var(--label); font-size: 11px; white-space: nowrap; }
 .dash-tm.dash-tm-long { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .dash-it.timed .dash-tm { order: -1; flex: 0 0 auto; min-width: 40px; max-width: none; color: var(--white); font-weight: 700; }

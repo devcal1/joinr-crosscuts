@@ -7,19 +7,9 @@
 
   // The Lead column was removed 2026-10-17: the pipeline starts at Quoted. A job still at
   // the retired 'lead' stage (the DB still allows it) shows in Quoted; see colKey().
-  const COLUMNS = [
-    ["quoted", "Quoted"],
-    ["won", "Won"],
-    // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as two columns.
-    ["projects", "Projects"],
-    ["ordering", "Ordering"],
-    ["ready_to_cut", "Ready to cut"],
-    ["on_board", "On board"],
-    ["complete", "Complete"],
-    ["invoiced", "Invoiced"],
-    ["lost", "Lost"],
-    ["archived", "Archived"],
-  ];
+  // The one list of pipeline stages, shared with the job page (jobprogress.js).
+  // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as two columns.
+  const COLUMNS = window.JobProgress.STAGES;
   const LABEL = Object.fromEntries(COLUMNS);
   const MANUAL = ["quoted", "won", "projects", "ordering", "ready_to_cut", "lost", "archived"];
   // The column a stage is shown in: the retired 'lead' reads as Quoted.
@@ -481,6 +471,10 @@
     }
     if (j.sheetCount != null) meta.append(el("span", { text: `${j.sheetCount} ${j.sheetCount === 1 ? "sheet" : "sheets"}` }));
     if (j.valueCents != null) meta.append(el("span", { text: money.format(j.valueCents / 100) }));
+    // Job % complete (look C, Todd 2026-12-06): pips and the number, at the right of the meta line.
+    // (The Lost column already says Lost, so no word here.)
+    const pct = j.percentComplete != null ? window.JobProgress.pips(j) : null;
+    if (pct) meta.append(el("span", { class: "pl-pct" }, pct));
     if (meta.childNodes.length) card.append(meta);
     if (OWNER_FILTERED.has(j.stage)) {
       card.append(el("div", { class: "pl-owner", text: j.owner ? "Project manager " + j.owner.name : "No project manager" }));

@@ -297,6 +297,9 @@ function myProjects(db, req, { all = false } = {}) {
     )
     .all(...(everyone ? [] : [userId(req)]));
   const out = [];
+  // Job % complete (lib/jobprogress.js), batched for the list.
+  const jobprogress = require("./jobprogress");
+  const progress = jobprogress.forRows(db, rows.filter((j) => LIVE_SHOWN.includes(jobstage.pipelineStage(j))));
   for (const j of rows) {
     const shown = jobstage.pipelineStage(j);
     if (!LIVE_SHOWN.includes(shown)) continue;
@@ -316,6 +319,7 @@ function myProjects(db, req, { all = false } = {}) {
       waitingOn: waitingOn(db, j, facts),
       // 0.2.4 (docs/plans/m25-contracts.md section 4).
       openIssues: require("./issues").openCount(db, j.id),
+      ...jobprogress.fields(progress.get(Number(j.id))),
     });
   }
   return { all: everyone, canAll: can(req, "users.admin"), jobs: out };

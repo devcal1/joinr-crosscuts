@@ -155,6 +155,12 @@
     a.title = it.title;
     a.appendChild(el("span", "dash-kk", it.kind));
     a.appendChild(el("span", "dash-tt", it.title));
+    // Job % complete (look C): a slot filled by fillProgress() once the numbers are in.
+    if (it.jobId && window.JobProgress) {
+      var slot = el("span", "dash-pct");
+      slot.setAttribute("data-job", String(it.jobId));
+      a.appendChild(slot);
+    }
     if (it.tm) a.appendChild(el("span", "dash-tm" + (it.tmLong ? " dash-tm-long" : ""), it.tm));
     row.appendChild(a);
     if (it.task && opts && opts.done && window.ccTasks) {
@@ -243,7 +249,7 @@
     var tm = n + "/" + row.dates.length;
     var long = withNames && row.panel === "installing" && row.names[d] && row.names[d].length;
     if (long) tm += " · " + row.names[d].join(", ");
-    return { kind: row.kind, title: row.title, tm: tm, tmLong: !!long, st: st, href: row.href, date: d, order: KIND_ORDER[row.kind] };
+    return { kind: row.kind, title: row.title, tm: tm, tmLong: !!long, st: st, href: row.href, date: d, order: KIND_ORDER[row.kind], jobId: row.jobId };
   }
 
   function plannerItem(e, d, st) {
@@ -298,9 +304,30 @@
       get("/api/dashboard/week", board),
     ]).then(function (res) {
       renderDays(cc, R, D, { planner: res[0], sched: res[1], deliveries: res[2], mine: res[3], done: res[4], week: res[5] });
+      fillProgress();
       showGrid("has-days");
       ["day-yest", "day-today", "day-tom"].forEach(function (id) { $(id).hidden = false; });
     });
+  }
+
+  // Job % complete on the board rows: one request for every job shown (GET /api/job-records/progress),
+  // then pips and the number in each row's slot. A slot with nothing to show is removed.
+  function fillProgress() {
+    var slots = Array.prototype.slice.call(document.querySelectorAll(".dash-pct[data-job]"));
+    var ids = [];
+    slots.forEach(function (s) { var id = s.getAttribute("data-job"); if (ids.indexOf(id) < 0) ids.push(id); });
+    if (!ids.length) return;
+    api("/api/job-records/progress?ids=" + ids.slice(0, 500).join(","))
+      .then(function (d) {
+        var jobs = (d && d.jobs) || {};
+        slots.forEach(function (s) {
+          var j = jobs[s.getAttribute("data-job")];
+          var n = j && j.percentComplete != null ? window.JobProgress.pips(j) : null;
+          if (n) s.replaceChildren(n);
+          else s.remove();
+        });
+      })
+      .catch(function () { slots.forEach(function (s) { s.remove(); }); });
   }
 
   function renderDays(cc, R, D, src) {
