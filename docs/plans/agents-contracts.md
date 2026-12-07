@@ -344,3 +344,50 @@ The stage move card shows from and to and what the move sets off (stage date, To
 ### 13.3 Tests (`ci/smoke-agents.sh`, check 17)
 
 Both handbooks in `system` with the cache on the last; Projects tools only with jobs.view (the Workshop Manager gets none) and job values only with jobs.value; each Projects kind confirms through the normal code with "(via Ordering helper)" in the audit; the stage move refuses without CONFIRM and its card names the invoice falling due; a move to the current stage is refused at propose time; a stale materials line gives 409; an owner change from Ordering (no jobs.edit) is a suggestion that bells the owner; the Projects handbook reads, edits owner-only and restores; the keep-out marker reaches the stand-in through no Projects tool.
+
+## 14. Release 1.2: Planner (Todd, 2026-12-08)
+
+Todd's decision: the **same helper** (`agent.ordering`, no new key, no migration) also looks after the person's **own Planner**: what is on it, and booking, changing and cancelling their own events and reminders. The reasoning is in `agents-planner-plan.md`. Built locally as **0.2.40**, not pushed.
+
+- **On topic:** the person's own Planner bookings and reminders (`prompt.js`). A booking goes on the **Personal** layer unless the person names a layer; only layers they can post to (`layers.postableLayers`). Never book, change or cancel for someone else. The date and the person's name stay in the newest user turn, so the cache holds. The turn's key list now also names the person's `planner.*` keys.
+- **Same code as the page:** every kind runs `lib/planner/events.js` (`create`, `update`, `remove`) as the person with `req.ccVia = "Ordering helper"`, so the audit label ends `(via Ordering helper)` and a Personal event's audit entry stays redacted (`events.logEvent` does that; nothing here logs a title).
+- **No suggestions:** planner kinds have `suggest: false` and are offered only to people holding `planner.edit` (and `planner.view` or `planner.edit`). A login without `planner.edit` gets `my_planner` (with `planner.view`) and no Planner cards.
+- **A doomed card is never shown:** `prepare()` runs the real `events` function inside a transaction that is always rolled back (`dryRun`), so the planner's own 400s, 403s, occurrence check and 409 are what refuse. Nothing is kept, not the row and not the audit entry.
+
+### 14.1 Read tool (`lib/agents/tools-planner.js`, added to `TOOL_SETS` in `loop.js`)
+
+Through the same `strip()` fence as every tool (200-row cap per list, no keep-out fields, no prices).
+
+| Tool | Input | Calls | Key |
+|---|---|---|---|
+| `my_planner` | `from?`, `to?` (YYYY-MM-DD; default today to today + 14, Sydney; at most 62 days, longer is refused) | `events.listOccurrences` and `auto.listAuto`, exactly as `GET /api/planner/events`, on `layers.visibleLayers(user)` | planner.view |
+
+Result `{from, to, today, events, automatic}`. `events` are the hand-made occurrences: `eventId` (the series id), `occurrence` (its date), `layer`, `layerName`, `title`, `notes`, `allDay`, `start`, `end`, `startTime`, `endTime`, `repeat`, `repeatEvery`, `repeatUnit`, `repeatUntil`, `changedForThisDate`, `reminder`, `reminderLabel`, `remindsLayer`, `job {id, name}`, `createdBy`, `updatedAt`, `canChange`. `automatic` are installs, check measures, leave, tasks due and the rest, as information only (`source`, `layer`, `title`, dates, `startTime`, `overdue`): they cannot be changed here. Someone else's Personal events are never in the result: `listOccurrences` filters them in SQL and nothing widens that.
+
+### 14.2 Action kinds (`lib/agents/actions-planner.js`, merged into `actions.KINDS`)
+
+All: key `planner.edit`, `view` `planner.view` or `planner.edit`, `suggest: false`. One card per change.
+
+| Kind | Input | Confirm calls | Fingerprint | Typed CONFIRM |
+|---|---|---|---|---|
+| `book_planner_event` | `title`, `startDate`, `endDate?` (all-day), `allDay?` or `startTime` + `endTime?` (HH:MM, default one hour), `notes?`, `jobId?`, `reminder?`, `remindLayer?`, `layer?` (default `personal`; only `postableLayers`), `repeat?` (none, weekly, fortnightly, monthly, annually, custom), `repeatEvery?`, `repeatUnit?`, `repeatUntil?` | `events.create` | none (an add) | no |
+| `cancel_planner_event` | `eventId`, `scope?` (`one`, `later`, `all`; required for a repeating event), `occurrence?` (date, for `one` and `later`) | `events.remove` | the series' `updated_at`, with the occurrence and its exception row | **only a whole repeating series** (see below) |
+| `change_planner_event` | `eventId`, `scope?`, `occurrence?`, and any of `title`, `startDate`, `endDate`, `startTime`, `endTime`, `notes`, `reminder` (`""` clears it), `remindLayer` | `events.update` with `updatedAt` from the payload | the same | no |
+
+- **Reminders** are the planner's own: timed `start`, `min15`, `hour1`, `day1`; all-day `morning` (7:00), `day_before`. They ring the person's own bell through the existing sweep. `remindLayer` reaches a shared layer's audience only, as on the page.
+- **"Remind me at X to do Y"** with no event is a short Personal timed event at X (15 minutes) titled Y with reminder `start`. The tool description and the prompt say so; no new reminder type exists.
+- **Preconditions at propose time (cancel and change):** the event exists, the person can see and change it (`layers.canSee` and `canEdit`, through `events.getSeries`), and for `one` or `later` the date is a real occurrence (not cancelled): all by the dry run. A reminder change on a single occurrence (`scope: one`), a reminder that doesn't fit the event (an all-day one on a timed event), and a change that changes nothing are refused. A booking on a layer the person can't post to is refused with the layers they can.
+- **Typed CONFIRM** only when cancelling a whole repeating series: `scope: all` on a repeating event, or `later` from its first occurrence (as `events.guard` treats it). A single event, one occurrence, and `later` from a later date need none. `actions.propose()` stores `needs_typed` from `prepared.typed` when `prepare()` gives one, else from the kind's own `typed`; every other kind is unchanged. The card carries an orange warning (`preview.warning`), no red.
+- **Stale:** the fingerprint is recomputed by SQL at confirm (no request needed). A changed event gives the existing 409 and the card becomes `stale`; the planner's own `updatedAt` check also guards the write (its 409 marks the card `failed`, as for other kinds).
+- **Card preview:** the title and when (weekday, date, times or "all day"), then lines naming the layer in words ("On the Personal layer (only you can see it)"), the reminder in words (`REMINDER_LABELS`, "Reminder: 1 hour before"), the repeat, the scope for a repeating event ("Only the Wed 2026-12-16 occurrence"), and for a change each field as `old -> new`. A booking linked to a job shows the job. The panel's generic preview path renders all of it; the result keeps `plannerEventId`. The only panel change is one line in the welcome text.
+
+### 14.3 Tests (`ci/smoke-agents.sh`, check 18)
+
+- Book, as an Ordering login: a Personal timed event with reminder `hour1`, a Company-wide all-day event, a short reminder event, and three weekly series; the cards name the layer and reminder in words; a booking on the Accounts layer is refused at propose time; nothing is booked before Confirm.
+- `POST /api/planner/reminders/run` with an `at` past the fire time rings the owner's bell only (1 hour before, at start and 7:00 on the day), and no other login's bell carries it.
+- Cancel one occurrence of a weekly series (no CONFIRM; a date that isn't an occurrence, or no date, is refused); cancel this and later; cancel-all and later-from-the-first-date both need CONFIRM (400 without it, 400 for lower case, 200 with it); a single event needs none.
+- Change a reminder (card shows "1 hour before -> 15 minutes before"), clear one, and refuse an all-day reminder on a timed event, an unchanged value, an empty change, and a reminder on one occurrence.
+- Stale: the event is edited on the Planner page after the card was made, so Confirm gives 409 and the card is `stale` (a change card and a cancel card); the page's version stands.
+- `my_planner` carries the person's events with `canChange`, shows an admin's Company event as not changeable (a change or cancel of it makes no card), refuses a 71-day range, and another login's Personal event never appears in any request sent to the stand-in.
+- A login with `planner.edit` revoked gets `my_planner` and no Planner cards; the Ordering login gets all four tools; the fixed instructions cover the Planner; the date is in the newest turn.
+- Audit: the actor label ends `agord… (via Ordering helper)` on create, occurrence delete, delete and update, and a Personal event's title is in none of the audit rows.

@@ -124,7 +124,8 @@ const obj = (properties, required = []) => ({ type: "object", properties, requir
 // keys: any one allows the action, unless allowed(req) is given (a pair of keys, as the page checks
 // it). view: keys of which one is needed for the kind to be offered at all (Release 1.1). typed: hard
 // to undo (CONFIRM). suggest: a person without the key may send it to Todd.
-// prepare(db, input, req) -> {payload, preview, fingerprint}. run(db, req, payload).
+// prepare(db, input, req) -> {payload, preview, fingerprint, typed?}. run(db, req, payload). A `typed` in
+// the result (when given) overrides the kind's own for that card.
 // refingerprint(db, payload): the fingerprint as it is now (otherwise the switch below).
 // A preview may carry its own warning (shown in orange on a CONFIRM card).
 
@@ -611,6 +612,9 @@ Object.assign(
   require("./actions-projects")({ int, text, date, hash, bad, conflict, jobLabel, obj })
 );
 
+// Release 1.2 (Todd 2026-12-08): the person's own Planner bookings, changes and cancels.
+Object.assign(KINDS, require("./actions-planner")({ int, text, date, hash, bad, conflict, jobLabel, obj }));
+
 function allowedFor(req, k) {
   return k.allowed ? !!k.allowed(req) : has(req, k.keys);
 }
@@ -672,6 +676,7 @@ function summarizeResult(r) {
   const o = r.order || (r.id && r.jobId ? r : null);
   if (o && o.jobId) out.jobId = o.jobId;
   if (r.job && r.job.id) out.jobId = r.job.id;
+  if (r.planner && r.planner.id) out.plannerEventId = r.planner.id;
   return out;
 }
 
@@ -713,7 +718,8 @@ function propose(db, req, { kind, input, conversationId, dept = "ordering" }) {
         JSON.stringify(prepared.payload),
         JSON.stringify(prepared.preview),
         prepared.fingerprint,
-        k.typed ? 1 : 0,
+        // A kind may decide per card (prepare() gives `typed`): cancelling a whole repeating planner event.
+        (prepared.typed !== undefined ? prepared.typed : k.typed) ? 1 : 0,
         req.user.id,
         new Date().toISOString()
       );

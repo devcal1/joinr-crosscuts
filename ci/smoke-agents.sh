@@ -1,5 +1,5 @@
 # Department helpers smoke (0.2.38, docs/plans/agents-contracts.md section 10): the Ordering helper
-# (Release 1.1: and its Projects tools and cards, check 17)
+# (Release 1.1: and its Projects tools and cards, check 17; Release 1.2: its Planner tool and cards, check 18)
 # against a stand-in Claude. Sourced by ci/smoke.sh, so it shares that script's helpers (step, req,
 # expect_status, expect_jq, expect_eq, jqr, fail, ok, create_user, login, own_password, new_jar) and
 # the cookie jars ($ADMIN, the owner; $SCHED; $DPM, design_pm). No shebang and no `set`: the caller
@@ -488,6 +488,253 @@ req GET /api/agents/handbooks/ordering "$DPM"
 expect_jq '.body | test("Ordering handbook")' "the Ordering handbook is untouched"
 req GET /api/agents/handbooks/nope "$DPM"
 expect_status 404 "an unknown handbook"
+
+echo "--- 18. Planner (Release 1.2): my_planner, book, cancel and change the person's own events ---"
+AG_PTAG="ZZPLAN$AG_TAG"            # in the titles of events the person may see
+AG_OTHER="ZZOTHERPERSONAL$AG_TAG"  # someone else's Personal event: must never reach the stand-in
+AG_N7=$(date -d "$AG_TOMORROW + 7 days" +%F)
+AG_N14=$(date -d "$AG_TOMORROW + 14 days" +%F)
+AG_N21=$(date -d "$AG_TOMORROW + 21 days" +%F)
+AG_N70=$(date -d "$AG_TOMORROW + 70 days" +%F)
+ag_plist() { req GET "/api/planner/events?from=$2&to=$3" "$1"; expect_status 200 "planner list"; }
+ag_pid() { jqr ".events[] | select(.title | startswith(\"$1\")) | .eventId" | head -1; }
+
+echo "--- 18.0 setup: someone else's Personal event, a Company event only an admin can change, a login without planner.edit ---"
+req POST /api/planner/events "$DPM" "$(jq -nc --arg t "$AG_OTHER" --arg d "$AG_TOMORROW" '{title:$t,layer:"personal",allDay:true,startDate:$d}')"
+expect_status 201 "design_pm's own Personal event"
+req POST /api/planner/events "$ADMIN" "$(jq -nc --arg t "Company shutdown $AG_PTAG" --arg d "$AG_TOMORROW" '{title:$t,layer:"company",allDay:true,startDate:$d}')"
+expect_status 201 "an admin's Company event"
+AG_NOPW="AgNoPlan-Passw0rd-$AG_TAG"
+create_user "agnoplan$AG_TAG" "CI Ag No Planner" "Tmp-$AG_NOPW" ordering
+AG_NOPID=$CREATED_ID
+AG_NOP="$WORK/jar-agnop"
+new_jar "$AG_NOP"
+login "$AG_NOP" "agnoplan$AG_TAG" "Tmp-$AG_NOPW"
+expect_status 200 "login ordering without planner.edit"
+own_password "$AG_NOP" "Tmp-$AG_NOPW" "$AG_NOPW"
+req PUT "/api/users/$AG_NOPID/overrides/planner.edit" "$ADMIN" '{"effect":"revoke"}'
+expect_status 200 "planner.edit revoked for that login"
+
+echo "--- 18.1 bookings: Personal by default, a shared layer, a short reminder, repeats; a layer they can't post to is refused ---"
+ag_reset
+ag_script "$(jq -nc --arg d "$AG_TOMORROW" --arg t "$AG_PTAG" '{responses:[
+  {content:[
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Site visit " + $t),startDate:$d,startTime:"10:00",endTime:"11:00",reminder:"hour1",notes:"Take the laser"}},
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Company barbecue " + $t),startDate:$d,allDay:true,layer:"company",reminder:"morning"}},
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Ring stone supplier " + $t),startDate:$d,startTime:"14:00",endTime:"14:15",reminder:"start"}},
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Catch-up " + $t),startDate:$d,startTime:"08:00",endTime:"09:30",repeat:"weekly",reminder:"start"}},
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Stretch " + $t),startDate:$d,startTime:"07:00",endTime:"07:15",repeat:"weekly"}},
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Standup " + $t),startDate:$d,startTime:"06:30",endTime:"06:45",repeat:"weekly"}},
+    {type:"tool_use",name:"propose_book_planner_event",input:{title:("Accounts only " + $t),startDate:$d,allDay:true,layer:"accounts"}}
+  ]},
+  {content:[{type:"text",text:"Six cards below; the Accounts one I could not do."}]}]}')"
+ag_ask "$AG_ORD" "Book a site visit tomorrow 10 to 11 with a reminder an hour before, and a few others"
+expect_status 200 "ordering books"
+[ "$(printf '%s' "$BODY" | grep -c '^event: card')" = 6 ] || fail "expected 6 card events: ${BODY:0:800}"
+ok
+AG_R=$(ag_reqs)
+printf '%s' "$AG_R" | jq -e '.requests[1].body.messages[-1].content | length == 7 and ([.[] | select(.is_error == true)] | length == 1) and (.[6].content | test("can.t post to the Accounts layer"))' >/dev/null \
+  || fail "the Accounts booking wasn't refused at propose time: $(printf '%s' "$AG_R" | jq -c '.requests[1].body.messages[-1].content')"
+ok
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_N21"
+expect_jq "([.events[] | select(.title | contains(\"$AG_PTAG\"))] | length) == 1" "nothing booked before confirming (only the admin's Company event shows)"
+req GET /api/agents/actions "$AG_ORD"
+expect_jq ".mine | map(select(.kind == \"book_planner_event\")) | length == 6 and all(.[]; .mode == \"action\" and .needsTyped == false and .status == \"pending\")" "six pending booking cards, none typed"
+expect_jq ".mine | map(select(.kind == \"book_planner_event\" and (.preview.lines[0] | startswith(\"Site visit\"))))[0] | (.preview.changes | any(test(\"Personal layer\")) and any(test(\"Reminder: 1 hour before\")))" "the card names the layer and the reminder in words"
+expect_jq ".mine | map(select(.kind == \"book_planner_event\" and (.preview.lines[0] | startswith(\"Company barbecue\"))))[0] | (.preview.changes | any(test(\"Company-wide layer\")) and any(test(\"7:00 on the day\")))" "the shared-layer card says Company-wide and 7:00 on the day"
+AG_BK=$(jqr '[.mine[] | select(.kind == "book_planner_event") | .id] | join(" ")')
+for c in $AG_BK; do
+  req POST "/api/agents/actions/$c/confirm" "$AG_ORD" '{}'
+  expect_status 200 "confirm booking card $c"
+  expect_jq '.status == "confirmed"' "booking card $c confirmed"
+done
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_N21"
+expect_jq "(.events | map(select(.title == \"Site visit $AG_PTAG\"))[0] | .layer == \"personal\" and .reminder == \"hour1\" and .startTime == \"10:00\" and .endTime == \"11:00\") and (.events | map(select(.title == \"Company barbecue $AG_PTAG\"))[0] | .layer == \"company\" and .allDay == true) and (.events | map(select(.title == \"Ring stone supplier $AG_PTAG\"))[0] | .layer == \"personal\" and .reminder == \"start\") and ([.events[] | select(.title == \"Catch-up $AG_PTAG\")] | length == 4)" "booked: Personal with its reminder, a Company one, a short reminder, a weekly series (four in three weeks)"
+AG_SITE=$(ag_pid "Site visit"); AG_CATCH=$(ag_pid "Catch-up"); AG_STRETCH=$(ag_pid "Stretch"); AG_STAND=$(ag_pid "Standup"); AG_BBQ=$(ag_pid "Company barbecue")
+ag_plist "$ADMIN" "$AG_TOMORROW" "$AG_N21"
+expect_jq "([.events[] | select(.title | contains(\"$AG_PTAG\") and (startswith(\"Company\") | not))] | length) == 0" "the owner doesn't see the person's Personal events"
+req GET "/api/audit?entityType=planner_event&entityId=$AG_SITE" "$ADMIN"
+expect_jq "any(.rows[]; .action == \"planner.event.create\" and (.actorLabel | endswith(\"agord$AG_TAG (via Ordering helper)\")))" "audit: the booking says via Ordering helper"
+printf '%s' "$BODY" | grep -q "Site visit" && fail "a Personal event's title is in the audit log"
+ok
+
+echo "--- 18.2 the reminder rings only the owner's bell ---"
+AG_AT=$(docker exec "$CONTAINER" node -e "console.log(require('/app/lib/time').sydneyInstant('$AG_TOMORROW','09:05').toISOString())")
+req POST /api/planner/reminders/run "$ADMIN" "$(jq -nc --arg a "$AG_AT" '{at:$a,windowMinutes:360}')"
+expect_status 200 "the reminder sweep runs for tomorrow 09:05"
+expect_jq '.sent >= 2' "reminders were sent"
+req GET /api/notifications "$AG_ORD"
+expect_jq "any(.rows[]; .kind == \"planner.reminder\" and (.title | contains(\"Site visit $AG_PTAG\"))) and any(.rows[]; .kind == \"planner.reminder\" and (.title | contains(\"Catch-up $AG_PTAG\")))" "the person is belled for the 1-hour and the at-start reminders"
+for J in "$ADMIN" "$DPM" "$AG_WM"; do
+  req GET /api/notifications "$J"
+  printf '%s' "$BODY" | grep -q "$AG_PTAG" && fail "someone else's bell carries the person's reminder"
+done
+ok
+
+echo "--- 18.3 cancel one occurrence, then this and later ---"
+ag_reset
+ag_script "$(jq -nc --argjson e "$AG_CATCH" --arg d "$AG_N7" --arg bad "$(date -d "$AG_TOMORROW + 8 days" +%F)" '{responses:[{content:[
+  {type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$e,scope:"one",occurrence:$d}},
+  {type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$e,scope:"one",occurrence:$bad}},
+  {type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$e,scope:"one"}}
+]},{content:[{type:"text",text:"One card; the other two were not real."}]}]}')"
+ag_ask "$AG_ORD" "Cancel next Monday's catch-up"
+expect_status 200 "cancel one occurrence"
+[ "$(printf '%s' "$BODY" | grep -c '^event: card')" = 1 ] || fail "expected one card (a date that isn't an occurrence, or no date, is refused): ${BODY:0:600}"
+ag_reqs | jq -e '.requests[1].body.messages[-1].content | ([.[] | select(.is_error == true)] | length) == 2' >/dev/null || fail "the two bad cancels weren't refused"
+ok
+req GET /api/agents/actions "$AG_ORD"
+AG_PC1=$(jqr '.mine[] | select(.kind == "cancel_planner_event") | .id')
+expect_jq '.mine | map(select(.kind == "cancel_planner_event"))[0] | .needsTyped == false and .warning == null and (.preview.changes | any(test("Only the")))' "one occurrence: no CONFIRM"
+req POST "/api/agents/actions/$AG_PC1/confirm" "$AG_ORD" '{}'
+expect_status 200 "the occurrence is cancelled"
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_N21"
+expect_jq "([.events[] | select(.title == \"Catch-up $AG_PTAG\") | .start] | sort) == [\"$AG_TOMORROW\", \"$AG_N14\", \"$AG_N21\"]" "the series is otherwise whole"
+expect_jq "([.events[] | select(.title == \"Catch-up $AG_PTAG\") | .start] | index(\"$AG_N7\")) == null" "next week's catch-up is gone"
+req GET "/api/audit?entityType=planner_event&entityId=$AG_CATCH" "$ADMIN"
+expect_jq "any(.rows[]; .action == \"planner.event.occurrence.delete\" and (.actorLabel | endswith(\"(via Ordering helper)\")))" "audit: the occurrence delete says via Ordering helper"
+printf '%s' "$BODY" | grep -q "Catch-up" && fail "the Personal title is in the audit log"
+ok
+ag_reset
+ag_script "$(jq -nc --argjson e "$AG_CATCH" --arg d "$AG_N14" '{responses:[{content:[{type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$e,scope:"later",occurrence:$d}}]},{content:[{type:"text",text:"Card below."}]}]}')"
+ag_ask "$AG_ORD" "Stop the catch-up from the fortnight after"
+req GET /api/agents/actions "$AG_ORD"
+AG_PC2=$(jqr '.mine[] | select(.kind == "cancel_planner_event" and .status == "pending") | .id')
+expect_jq '.mine | map(select(.kind == "cancel_planner_event" and .status == "pending"))[0] | .needsTyped == false' "this and later (not from the first date): no CONFIRM"
+req POST "/api/agents/actions/$AG_PC2/confirm" "$AG_ORD" '{}'
+expect_status 200 "this and later is cancelled"
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_N21"
+expect_jq "[.events[] | select(.title == \"Catch-up $AG_PTAG\") | .start] == [\"$AG_TOMORROW\"]" "only the first catch-up is left"
+
+echo "--- 18.4 cancelling a whole repeating event needs CONFIRM ---"
+ag_reset
+ag_script "$(jq -nc --argjson a "$AG_STRETCH" --argjson b "$AG_STAND" --arg d "$AG_TOMORROW" '{responses:[{content:[
+  {type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$a,scope:"all"}},
+  {type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$b,scope:"later",occurrence:$d}}
+]},{content:[{type:"text",text:"Two cards; both need CONFIRM."}]}]}')"
+ag_ask "$AG_ORD" "Cancel my stretch and standup for good"
+expect_status 200 "cancel two whole series"
+req GET /api/agents/actions "$AG_ORD"
+AG_ALL=$(jqr ".mine[] | select(.kind == \"cancel_planner_event\" and .status == \"pending\" and (.preview.lines[0] | startswith(\"Stretch\"))) | .id")
+AG_LAT=$(jqr ".mine[] | select(.kind == \"cancel_planner_event\" and .status == \"pending\" and (.preview.lines[0] | startswith(\"Standup\"))) | .id")
+expect_jq '.mine | map(select(.kind == "cancel_planner_event" and .status == "pending")) | length == 2 and all(.[]; .needsTyped == true and (.warning | test("whole repeating")))' "scope all, and later from the first date, both ask for CONFIRM with the warning"
+req POST "/api/agents/actions/$AG_ALL/confirm" "$AG_ORD" '{}'
+expect_status 400 "cancel-all refuses without CONFIRM"
+req POST "/api/agents/actions/$AG_ALL/confirm" "$AG_ORD" '{"confirmText":"confirm"}'
+expect_status 400 "lower-case confirm is not CONFIRM"
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_N21"
+expect_jq "any(.events[]; .title == \"Stretch $AG_PTAG\")" "still there before CONFIRM"
+req POST "/api/agents/actions/$AG_ALL/confirm" "$AG_ORD" '{"confirmText":"CONFIRM"}'
+expect_status 200 "cancel-all with CONFIRM"
+req POST "/api/agents/actions/$AG_LAT/confirm" "$AG_ORD" '{"confirmText":"CONFIRM"}'
+expect_status 200 "later from the first date with CONFIRM"
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_N21"
+expect_jq "([.events[] | select(.title | startswith(\"Stretch\") or startswith(\"Standup\"))] | length) == 0" "both series are gone"
+req GET "/api/audit?entityType=planner_event&entityId=$AG_STRETCH" "$ADMIN"
+expect_jq "any(.rows[]; .action == \"planner.event.delete\" and (.actorLabel | endswith(\"(via Ordering helper)\")))" "audit: via Ordering helper"
+
+echo "--- 18.5 change a reminder, clear one; refusals at propose time ---"
+ag_reset
+ag_script "$(jq -nc --argjson s "$AG_SITE" --argjson b "$AG_BBQ" --argjson c "$AG_CATCH" --arg d "$AG_TOMORROW" '{responses:[{content:[
+  {type:"tool_use",name:"propose_change_planner_event",input:{eventId:$s,reminder:"min15"}},
+  {type:"tool_use",name:"propose_change_planner_event",input:{eventId:$b,reminder:""}},
+  {type:"tool_use",name:"propose_change_planner_event",input:{eventId:$s,reminder:"morning"}},
+  {type:"tool_use",name:"propose_change_planner_event",input:{eventId:$s,reminder:"hour1"}},
+  {type:"tool_use",name:"propose_change_planner_event",input:{eventId:$s}}
+]},{content:[{type:"text",text:"Two cards; the rest could not be done."}]}]}')"
+ag_ask "$AG_ORD" "Make the site visit reminder 15 minutes before, and drop the barbecue reminder"
+expect_status 200 "change reminders"
+[ "$(printf '%s' "$BODY" | grep -c '^event: card')" = 2 ] || fail "expected 2 cards (an all-day reminder on a timed event, an unchanged value and an empty change are refused): ${BODY:0:600}"
+ag_reqs | jq -e '.requests[1].body.messages[-1].content | ([.[] | select(.is_error == true)] | length) == 3' >/dev/null || fail "the three bad changes weren't refused"
+ok
+req GET /api/agents/actions "$AG_ORD"
+expect_jq '.mine | map(select(.kind == "change_planner_event" and .status == "pending")) | length == 2 and any(.[]; .preview.changes | any(test("1 hour before -> 15 minutes before"))) and any(.[]; .preview.changes | any(test("7:00 on the day -> none")))' "the cards show before and after in words"
+for c in $(jqr '[.mine[] | select(.kind == "change_planner_event" and .status == "pending") | .id] | join(" ")'); do
+  req POST "/api/agents/actions/$c/confirm" "$AG_ORD" '{}'
+  expect_status 200 "confirm change card $c"
+done
+req GET "/api/planner/events/$AG_SITE" "$AG_ORD"
+expect_jq '.reminder == "min15"' "the reminder is 15 minutes before"
+req GET "/api/planner/events/$AG_BBQ" "$AG_ORD"
+expect_jq '.reminder == null' "the barbecue's reminder is cleared"
+req GET "/api/audit?entityType=planner_event&entityId=$AG_SITE" "$ADMIN"
+expect_jq "any(.rows[]; .action == \"planner.event.update\" and (.actorLabel | endswith(\"agord$AG_TAG (via Ordering helper)\")))" "audit: the change says via Ordering helper"
+ag_reset
+ag_script "$(jq -nc --argjson c "$AG_CATCH" --arg d "$AG_TOMORROW" '{responses:[{content:[{type:"tool_use",name:"propose_change_planner_event",input:{eventId:$c,scope:"one",occurrence:$d,reminder:"min15"}}]},{content:[{type:"text",text:"I cannot do that."}]}]}')"
+ag_ask "$AG_ORD" "Change the reminder on just this catch-up"
+printf '%s' "$BODY" | grep -q '^event: card' && fail "a one-occurrence reminder change made a card"
+ok
+
+echo "--- 18.6 stale: the event changed on the Planner after the card was made ---"
+ag_reset
+ag_script "$(jq -nc --argjson s "$AG_SITE" '{responses:[{content:[{type:"tool_use",name:"propose_change_planner_event",input:{eventId:$s,title:"Site visit moved"}}]},{content:[{type:"text",text:"Card below."}]}]}')"
+ag_ask "$AG_ORD" "Rename the site visit"
+req GET /api/agents/actions "$AG_ORD"
+AG_ST=$(jqr '.mine[] | select(.kind == "change_planner_event" and .status == "pending") | .id')
+req GET "/api/planner/events/$AG_SITE" "$AG_ORD"
+AG_UPD=$(jqr '.updatedAt')
+req PATCH "/api/planner/events/$AG_SITE" "$AG_ORD" "$(jq -nc --arg u "$AG_UPD" --arg n "Changed on the page" '{updatedAt:$u,notes:$n}')"
+expect_status 200 "the person edits the event on the Planner page"
+req POST "/api/agents/actions/$AG_ST/confirm" "$AG_ORD" '{}'
+expect_status 409 "the stale card refuses"
+req GET "/api/agents/actions/$AG_ST" "$AG_ORD"
+expect_jq '.status == "stale"' "and is marked stale"
+req GET "/api/planner/events/$AG_SITE" "$AG_ORD"
+expect_jq '.title | startswith("Site visit ZZPLAN")' "the page's version stands"
+ag_reset
+ag_script "$(jq -nc --argjson s "$AG_SITE" '{responses:[{content:[{type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$s}}]},{content:[{type:"text",text:"Card below."}]}]}')"
+ag_ask "$AG_ORD" "Cancel the site visit"
+req GET /api/agents/actions "$AG_ORD"
+AG_ST2=$(jqr '.mine[] | select(.kind == "cancel_planner_event" and .status == "pending") | .id')
+expect_jq '.mine | map(select(.kind == "cancel_planner_event" and .status == "pending"))[0] | .needsTyped == false' "a single event: no CONFIRM"
+req GET "/api/planner/events/$AG_SITE" "$AG_ORD"
+req PATCH "/api/planner/events/$AG_SITE" "$AG_ORD" "$(jq -nc --arg u "$(jqr '.updatedAt')" '{updatedAt:$u,notes:"Again"}')"
+expect_status 200 "changed again on the page"
+req POST "/api/agents/actions/$AG_ST2/confirm" "$AG_ORD" '{}'
+expect_status 409 "the stale cancel refuses"
+req GET "/api/planner/events/$AG_SITE" "$AG_ORD"
+expect_status 200 "the event is still there"
+
+echo "--- 18.7 my_planner: only what the person sees; what they can't change can't be proposed ---"
+ag_reset
+ag_script "$(jq -nc --arg a "$AG_TOMORROW" --arg z "$AG_N70" '{responses:[{content:[
+  {type:"tool_use",name:"my_planner",input:{from:$a,to:$a}},
+  {type:"tool_use",name:"my_planner",input:{from:$a,to:$z}}
+]},{content:[{type:"text",text:"That is your day."}]}]}')"
+ag_ask "$AG_ORD" "What is on my planner tomorrow?"
+expect_status 200 "my_planner"
+AG_R=$(ag_reqs)
+AG_RES=$(printf '%s' "$AG_R" | jq -c '.requests[1].body.messages[-1].content')
+printf '%s' "$AG_RES" | jq -e --argjson s "$AG_SITE" '.[0].is_error != true and (.[0].content | fromjson | .events | any(.[]; .eventId == $s and .canChange == true and .layerName == "Personal" and .reminder == "min15" and .reminderLabel == "15 minutes before" and (.updatedAt | length > 0)))' >/dev/null \
+  || fail "my_planner didn't carry the person's event: ${AG_RES:0:1200}"
+printf '%s' "$AG_RES" | jq -e '.[0].content | fromjson | .events | any(.[]; (.title | startswith("Company shutdown")) and .canChange == false)' >/dev/null || fail "an admin's Company event should show as not changeable"
+printf '%s' "$AG_RES" | jq -e '.[1].is_error == true and (.[1].content | contains("62 days"))' >/dev/null || fail "a 71-day range wasn't refused"
+ok
+printf '%s' "$AG_R" | grep -q "$AG_OTHER" && fail "someone else's Personal event reached the stand-in"
+ag_plist "$AG_ORD" "$AG_TOMORROW" "$AG_TOMORROW"
+AG_CO=$(ag_pid "Company shutdown")
+ag_reset
+ag_script "$(jq -nc --argjson e "$AG_CO" '{responses:[{content:[{type:"tool_use",name:"propose_change_planner_event",input:{eventId:$e,title:"Nope"}},{type:"tool_use",name:"propose_cancel_planner_event",input:{eventId:$e}}]},{content:[{type:"text",text:"You cannot change that one."}]}]}')"
+ag_ask "$AG_ORD" "Rename the company shutdown"
+printf '%s' "$BODY" | grep -q '^event: card' && fail "a card for an event the person can't change"
+ag_reqs | jq -e '.requests[1].body.messages[-1].content | length == 2 and all(.[]; .is_error == true)' >/dev/null || fail "not refused"
+ok
+
+echo "--- 18.8 a login without planner.edit gets no Planner cards ---"
+ag_reset
+ag_ask "$AG_NOP" "Book me a haircut tomorrow at 3"
+expect_status 200 "ordering without planner.edit asks"
+AG_NT=$(ag_reqs | jq -c '[.requests[0].body.tools[].name]')
+printf '%s' "$AG_NT" | jq -e 'index("my_planner") != null and (map(select(test("planner_event"))) | length == 0) and index("propose_add_task") != null' >/dev/null || fail "tools without planner.edit: $AG_NT"
+ok
+ag_reset
+ag_ask "$AG_ORD" "What's on?"
+AG_OT=$(ag_reqs | jq -c '[.requests[0].body.tools[].name]')
+printf '%s' "$AG_OT" | jq -e 'index("my_planner") != null and index("propose_book_planner_event") != null and index("propose_cancel_planner_event") != null and index("propose_change_planner_event") != null' >/dev/null || fail "ordering tools lack Planner: $AG_OT"
+ok
+ag_reqs | jq -e '.requests[0].body.system[0].text | test("Planner") and test("Personal")' >/dev/null || fail "the fixed instructions don't cover the Planner"
+ag_reqs | jq -e --arg d "$AG_TODAY" '.requests[0].body.messages[-1].content[0].text | contains($d)' >/dev/null || fail "the date isn't in the newest turn"
+ok
 
 echo "--- 12. the cap: at the cap nothing is sent ---"
 ag_dbjs "db.prepare(\"INSERT INTO agent_usage (at, user_id, dept, purpose, model, cost_micro_usd) VALUES (?, NULL, 'ordering', 'chat', 'smoke', 60000000)\").run(new Date().toISOString());"

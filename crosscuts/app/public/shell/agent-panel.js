@@ -257,7 +257,7 @@
       h("p", {
         class: "cc-agent-note",
         text:
-          "Ask about orders, deliveries and stock, or where any job stands, active or past. Or ask for a change: order lines, marking ordered, receiving, stock, project steps and check measures, materials and hardware, the project owner, or a job’s stage. Every change comes back as a card for you to confirm.",
+          "Ask about orders, deliveries and stock, or where any job stands, active or past. Or ask for a change: order lines, marking ordered, receiving, stock, project steps and check measures, materials and hardware, the project owner, a job’s stage, or your own Planner bookings and reminders. Every change comes back as a card for you to confirm.",
       })
     );
   }
