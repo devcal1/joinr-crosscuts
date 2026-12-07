@@ -1,10 +1,10 @@
 # Department helpers (Claude agents): plan
 
-Status: **plan agreed with Todd, 2026-12-07; nothing built.** The direction and the section 10 answers are Todd's decisions of 2026-12-07 (`decisions.md`). Next: Todd corrects the handbook draft. The Ordering handbook draft is `docs/agents/ordering-handbook.md`.
+Status: **plan agreed with Todd, 2026-12-07; nothing built.** The direction and the section 10 answers are Todd's decisions of 2026-12-07 (`decisions.md`). The handbook (corrected by Todd) is `docs/agents/ordering-handbook.md`. Next: the Release 1 build spec.
 
 ## 1. What we're building
 
-Each department gets a **helper**: a chat panel inside Crosscuts that answers questions about the department's work and live data, and can prepare drafts for a person to confirm. There's also a **weekly digest** in the bell. Ordering goes first; the other departments reuse the same machinery later with their own handbook and tool list.
+Each department gets a **helper**: a chat panel inside Crosscuts that answers questions about the department's work and live data, and does the department's work through changes the person confirms. There's also a **weekly digest** in the bell. Ordering goes first; the other departments reuse the same machinery later with their own handbook and tool list.
 
 The helper runs on **Claude Sonnet 5.5** (`claude-sonnet-5-5`), called from the Crosscuts server with Anthropic's Node SDK (`@anthropic-ai/sdk`). This is approach A plus D from the 2026-12-07 discussion: no Managed Agents and no extra container.
 
@@ -15,12 +15,14 @@ Examples of what it should handle:
 - "What's overdue for delivery this week?"
 - "Has the fortnightly count been done?"
 - "How do we order stock edge tape again?"
-- "Add 2 more soft-close hinges to job 1042's order." The helper prepares a draft order line, and the person clicks Confirm.
+- "Add 2 more soft-close hinges to job 1042's order." The helper prepares the change, and the person clicks Confirm.
+- "The Polytec delivery came, except the white board." One receive card per line that arrived.
+- "Take the handles off 1042" or "I've ordered the Laminex lines, ref 88123." These need CONFIRM typed, because they can't be undone.
 
 ## 2. Settled (Todd, 2026-12-07)
 
 - A (built in) plus D (digests). Ordering first.
-- First release: **read, plus confirm-to-save drafts.** Nothing saves without the person's click.
+- First release: **read, plus confirm-to-save actions** covering the ordering work itself (section 4): add, change, remove and cancel order lines, mark ordered, receive, stock lines, Stock list items, reservations. Nothing saves without the person's click; people without the right key make suggestions for Todd to approve.
 - **Never sent to Anthropic:** payroll, pay runs, bonuses, employees, alarm codes, loans.
 - Handbook: Claude drafts it, Todd corrects it, then it lives as an editable page in Crosscuts.
 - Spend cap **US$50 a month.**
@@ -42,7 +44,7 @@ Examples of what it should handle:
 - **No direct database access.** Tools call existing `lib/` functions only. The helper never writes SQL and never touches the board or `photos.db` tables by any other route.
 - **Fail quietly.** With no key set, the internet down, the cap reached or an API error, the panel shows one plain line ("The Ordering helper isn't available right now"). Every other page carries on, and a fault in the helper can never stop the server or the board, the same wrapping as the backup and planner timers.
 
-## 4. Ordering tools (first release)
+## 4. Ordering tools and actions (first release)
 
 ### Read tools
 
@@ -67,21 +69,35 @@ Each one wraps an existing function, and the access in brackets is checked per p
 | My tasks | `tasks.list` | tasks.use |
 | Default supplier per section | `materials.listSectionSuppliers` | jobs.view |
 
-### Drafts
+### Actions (Todd, 2026-12-07: the helper does ordering work, not just answers)
 
-Claude calls a **propose** tool. The server checks the fields and stores the draft, and the panel shows it as a card with Confirm and Discard. **Confirm** runs the same code as the normal page, as the person, re-checking their keys at that moment. The normal audit entry is written, with "via Ordering helper" added.
+People ask the helper to **do** things: add to stock, order items, remove items from orders, and so on. Claude calls a **propose** tool. The server checks the fields against the live records and stores the proposal, and the panel shows it as a card. **Confirm** runs the same `lib/` code as the real page, as the person, re-checking their keys and the record's current state at that moment (if the line changed since, the card says so and doesn't save). The normal audit entry is written, with "via Ordering helper" added. Nothing saves without the click.
 
-| Draft | Saves through | Access at confirm |
-|---|---|---|
-| Order line(s) on a job | `orders.createLines` (the hardware batch path) | orders.edit |
-| Monthly stock line | `stocklines` create | orders.view |
-| Ordering note | `notes` create, dept ordering | notes.ordering |
-| Job note | `jobnotes.add` | jobs.view |
-| Personal task | `tasks.create` | tasks.use |
+| Action | Example | Saves through | Access at confirm |
+|---|---|---|---|
+| Add order line | "Add 4 more hinges to the Nguyen job" | `orders.createLine` | orders.edit |
+| Change order line | "Make that 6 sheets", "Supplier is Laminex" | `orders.updateLine` (quantity, description, supplier, expected date, notes) | orders.edit |
+| Remove a To order line | "Take the handles off 1042" | `orders` soft delete | orders.edit |
+| Cancel an ordered line | "Cancel the Blum order on 1042" | `orders` cancel | orders.edit |
+| Mark ordered (supplier order and PO) | "Ordered the Polytec lines for 1042 and 1045, ref 88123" | `orders.markOrderedMany` (job lines and stock lines, one supplier) | orders.mark_ordered |
+| Receive | "The Laminex delivery came" | `orders.updateLine` to received, with delivery note | orders.receive |
+| Add monthly stock line | "Need 2 more boxes of 30 mm screws" | `stocklines` create | orders.view |
+| Add or change Stock list item | "Add Titebond glue to stock, target 6" | `stock` items create / update | stock.count or stock.order |
+| Reserve stock for a job | "Cover the white board on 1042 from stock" | `reservations` create | orders.mark_ordered |
+| Ordering note, job note, personal task | "Remind me Friday to chase Polytec" | `notes`, `jobnotes.add`, `tasks.create` | notes.ordering, jobs.view, tasks.use |
 
-### Not in the first release (on purpose)
+**Cards (Todd, 2026-12-07):**
 
-The helper can't do any of these: mark ordered, make supplier orders, receive, cancel, delete, reserve stock, move a job's stage, or change settings. Those stay as clicks on the real pages. It also can't email anything; POs have no email path anyway.
+- **One card per line.** "Receive everything on the Laminex delivery" becomes one card per line, each confirmed on its own.
+- **Except mark ordered:** one card per supplier order, listing every line on it, so it makes one PO and is confirmed once.
+- **Hard-to-undo changes need typing.** Removing a line (only an admin can restore it), cancelling an ordered line (a cancelled line can't be changed back), and marking ordered (the PO can't be edited or deleted) show an orange warning saying exactly what can't be undone. The person types **CONFIRM** before the button works. Everything else is one click.
+- Existing refusals still apply and are explained in plain words: for example, a line with stock reserved can't be removed or cancelled until the reservation is released; a line needs a supplier before it can be marked ordered; nothing is received before it's ordered.
+
+**Suggestions (Todd, 2026-12-07).** If the person asking doesn't hold the key for an action (for example, a Projects login wants a new Stock list item, or someone without `orders.mark_ordered` says lines were ordered), the card becomes a **suggestion to Todd**. It bells the owner and the order managers with who asked and what. Todd opens it from the bell or the panel and approves it (it then saves **as Todd**, with the audit entry naming who suggested it) or declines it (the asker gets a bell saying so). Suggestions keep the same per-line and type-to-confirm rules and are re-checked against the live record when approved. Open suggestions are listed on a small "Suggestions" section of the helper panel for Todd.
+
+### Still not done by the helper
+
+Moving a job's stage, changing settings or prices, finishing or reopening stock counts, emailing anything (POs have no email path), restoring deleted lines, and anything outside Ordering. Those stay on the real pages.
 
 ## 5. Handbook page
 
@@ -97,7 +113,7 @@ The helper can't do any of these: mark ordered, make supplier orders, receive, c
 
 ## 7. Data, storage and spend
 
-- **Migration 076 (additive):** `agent_handbooks` and `agent_handbook_versions`, `agent_conversations` and `agent_messages` (the question, the answer, the tool names called; kept 90 days, then deleted by the nightly sweep), `agent_drafts` (pending, confirmed or discarded), and `agent_usage` (tokens per request, per day).
+- **Migration 076 (additive):** `agent_handbooks` and `agent_handbook_versions`, `agent_conversations` and `agent_messages` (the question, the answer, the tool names called; kept 90 days, then deleted by the nightly sweep), `agent_actions` (each proposed card: pending, confirmed, discarded, or a suggestion awaiting Todd, approved or declined, with who asked and who decided), and `agent_usage` (tokens per request, per day).
 - **Key:** Admin > Settings gets a write-only "Claude API key" box. It's stored in `/data/config/anthropic-api-key` with file mode 0600, the same pattern as the Resend key. `ANTHROPIC_API_KEY` in the environment wins (tests), and `ANTHROPIC_BASE_URL` points tests at the fake. Todd types the key himself.
 - **Spend cap, two layers:**
   1. Todd sets the US$50 monthly limit in the Claude Console. That's the hard stop.
@@ -121,7 +137,7 @@ The helper can't do any of these: mark ordered, make supplier orders, receive, c
 ## 9. Build, test and release
 
 - **Code:**
-  - `lib/agents/` holds the loop, the tools, drafts, the meter and the digest.
+  - `lib/agents/` holds the loop, the tools, actions and suggestions, the meter and the digest.
   - `routes/agents.js` holds the routes.
   - `public/shell/agent-panel.js` and `.css` hold the panel.
   - `public/handbook.html` is the handbook page.
@@ -132,13 +148,14 @@ The helper can't do any of these: mark ordered, make supplier orders, receive, c
     1. no key gives the plain message;
     2. tools are filtered by keys;
     3. the keep-out check;
-    4. a draft is confirmed through the normal route with its audit entry;
-    5. a draft can't be confirmed without the key;
+    4. each action confirms through the normal code with its audit entry, and refuses when the line changed after the card was made;
+    5. an action without the key becomes a suggestion, and Todd's approval saves it as him (decline bells the asker);
+    5a. hard-to-undo actions refuse without CONFIRM typed; mark ordered makes one PO per card;
     6. the cap pause;
     7. the digest figures and its skip-when-zero;
     8. the route guard.
 - **Releases** (version numbers set at build time):
-  1. **Release 1:** key, cap, handbook page, Ordering chat with read tools and drafts.
+  1. **Release 1:** key, cap, handbook page, Ordering chat with read tools, actions and suggestions.
   2. **Release 2:** Monday digest.
 - **Rehearsal before Release 1 ships:** I run about 60 real Ordering questions against a demo database (`.dev/agents-demo`) with the real API. I score the answers and show them to Todd, and tune the handbook and effort from that. Todd approved up to **US$15** for this (2026-12-07); I ask again right before running it.
 
