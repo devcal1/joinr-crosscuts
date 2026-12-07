@@ -1,6 +1,6 @@
 # Department helpers (Claude agents): plan
 
-Status: **draft for Todd's review, 2026-12-07. Nothing built.** The direction was decided by Todd on 2026-12-07 (`decisions.md`). Section 10 lists the remaining questions, with the default I'd use for each. The Ordering handbook draft is `docs/agents/ordering-handbook.md`.
+Status: **plan agreed with Todd, 2026-12-07; nothing built.** The direction and the section 10 answers are Todd's decisions of 2026-12-07 (`decisions.md`). Next: Todd corrects the handbook draft. The Ordering handbook draft is `docs/agents/ordering-handbook.md`.
 
 ## 1. What we're building
 
@@ -86,13 +86,13 @@ The helper can't do any of these: mark ordered, make supplier orders, receive, c
 ## 5. Handbook page
 
 - A new page, **Ordering > Helper handbook**, holds the department's reference text: plain text with headings, up to about 30 KB. It's seeded from `docs/agents/ordering-handbook.md` once Todd has corrected it.
-- **Who can edit:** `orders.mark_ordered` holders and the owner (my default). Every save is audited, and the previous versions are kept so one can be restored.
+- **Who can edit: the owner only** (Todd, 2026-12-07). The team suggests changes to Todd. Every save is audited, and the previous versions are kept so one can be restored.
 - The handbook goes first in every request and is cached by the API (prompt caching), so a long handbook costs little per question.
 
 ## 6. Weekly digest (second release)
 
 - **When:** Monday 07:00 Sydney, the same once-a-run timer pattern as the 07:00 task reminder (`tasks.reminder_last_run`), with `AGENT_DIGEST_DISABLED=1` to turn it off.
-- **Who:** a bell to `orders.mark_ordered` holders. It links to a digest page showing the text and the figures behind it.
+- **Who and where** (Todd, 2026-12-07): a bell to `orders.mark_ordered` holders, linking to a digest page showing the text and the figures behind it, **plus a copy posted in the Ordering message channel** (seen by `notes.ordering` holders; it's posted as "Ordering helper").
 - **How:** **the code works out the figures** (to order by supplier, overdue deliveries, ordered with no expected date, count due or not sent, all ordered with no install date). Claude then writes a short plain-English summary over those figures, so it can't invent a number. If Claude isn't reachable, the digest goes out with the figures alone. It's skipped when every count is zero, like the Friday round-up.
 
 ## 7. Data, storage and spend
@@ -114,8 +114,8 @@ The helper can't do any of these: mark ordered, make supplier orders, receive, c
 ## 8. Access and look
 
 - **New feature keys:** `agent.ordering` to use the helper, plus `agent.manage` for the key, the cap and the on/off switch (owner and admin). Every new route is declared with `defineRoutes` and an access value.
-- **Presets (default):** `agent.ordering` in the ordering preset and for admin and the owner. Not workshop_manager or the others until Todd says.
-- **Panel:** the trigger is a text button, "ASK ORDERING", in the Orders, Deliveries and Stock order page headers. It opens a right-hand panel on that page; the pages themselves don't change. It follows the house style: ink ground, teal accent, outlined uppercase text buttons, no icons. Draft cards use an orange left edge ("attend to this") until confirmed. Shell classes are `cc-` prefixed. The loading cursor rule already covers waiting answers.
+- **Presets** (Todd, 2026-12-07): `agent.ordering` in the ordering, workshop_manager and design_pm presets, plus admin and the owner. Tools still follow each person's own keys: for example, a workshop manager without `jobs.view` gets no job-page tools.
+- **Panel** (Todd, 2026-12-07): the trigger is a text button, "ASK ORDERING", in the Orders, Deliveries and Stock order page headers. It opens a right-hand panel on that page; the pages themselves don't change. It follows the house style: ink ground, teal accent, outlined uppercase text buttons, no icons. Draft cards use an orange left edge ("attend to this") until confirmed. Shell classes are `cc-` prefixed. The loading cursor rule already covers waiting answers.
 - **Phone:** the panel goes full screen under 768 px.
 
 ## 9. Build, test and release
@@ -140,13 +140,13 @@ The helper can't do any of these: mark ordered, make supplier orders, receive, c
 - **Releases** (version numbers set at build time):
   1. **Release 1:** key, cap, handbook page, Ordering chat with read tools and drafts.
   2. **Release 2:** Monday digest.
-- **Rehearsal before Release 1 ships:** I run 20 or so real Ordering questions against a demo database (`.dev/agents-demo`) with the real API. I score the answers and show them to Todd, and tune the handbook and effort from that. This spends a little real money on Todd's API account, and I'd ask first.
+- **Rehearsal before Release 1 ships:** I run about 60 real Ordering questions against a demo database (`.dev/agents-demo`) with the real API. I score the answers and show them to Todd, and tune the handbook and effort from that. Todd approved up to **US$15** for this (2026-12-07); I ask again right before running it.
 
-## 10. Questions for Todd (one at a time, defaults shown)
+## 10. Answers (Todd, 2026-12-07)
 
-1. **Where the panel opens:** "ASK ORDERING" in the Orders, Deliveries and Stock order headers (default), or a menu item under Ordering.
-2. **Who gets the Ordering helper:** the ordering preset, admin and owner (default), or also workshop_manager and design_pm.
-3. **Conversation keeping:** 90 days (default), 30 days, or not kept at all (each panel visit starts fresh).
-4. **Handbook editors:** `orders.mark_ordered` holders and the owner (default), or the owner only.
-5. **Digest:** Monday 07:00 to order managers (default), or another day or time, or also posted in the Ordering channel.
-6. **Rehearsal spend:** OK to spend up to about US$5 of real API use on the rehearsal (default yes).
+1. **Panel:** an "ASK ORDERING" button in the Orders, Deliveries and Stock order headers.
+2. **Who:** the ordering, workshop_manager and design_pm presets, plus admin and the owner.
+3. **Conversations:** kept 90 days.
+4. **Handbook editors:** the owner only.
+5. **Digest:** Monday 07:00, a bell to order managers plus a post in the Ordering channel.
+6. **Rehearsal:** up to US$15 (about 60 questions), asked again before running.
