@@ -13,8 +13,8 @@ const keyFile = require("./key");
 const meter = require("./meter");
 const handbooks = require("./handbooks");
 const prompt = require("./prompt");
-// Read tool sets, offered side by side by key (Release 1.1: Projects joins Ordering in one helper).
-const TOOL_SETS = [require("./tools-ordering"), require("./tools-projects")];
+// Read tool sets, offered side by side by key (Release 1.1: Projects joins Ordering in one helper; 1.2: the Planner).
+const TOOL_SETS = [require("./tools-ordering"), require("./tools-projects"), require("./tools-planner")];
 const actions = require("./actions");
 
 const MODEL = "claude-sonnet-5-5";
