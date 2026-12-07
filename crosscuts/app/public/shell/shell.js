@@ -1224,6 +1224,21 @@
     }
   });
 
+  // ---------- department helper (0.2.38, docs/plans/agents-contracts.md section 8) ----------
+  // A page opts in with data-cc-agent="ordering" on its header; for people with the helper's key the
+  // panel's script and styles load (the panel checks availability itself and adds the button).
+  function loadAgentPanel() {
+    var hostEl = document.querySelector("[data-cc-agent]");
+    if (!hostEl || window.ccAgentPanel) return;
+    var d = hostEl.getAttribute("data-cc-agent") || "ordering";
+    if (!cc.can("agent." + d)) return;
+    document.head.appendChild(h("link", { rel: "stylesheet", href: "/shell/agent-panel.css" }));
+    var s = document.createElement("script");
+    s.src = "/shell/agent-panel.js";
+    s.async = true;
+    document.body.appendChild(s);
+  }
+
   // ---------- boot ----------
   function boot() {
     var root = document.getElementById("cc-shell");
@@ -1250,6 +1265,7 @@
       if (user) startAlerts();
       resolveReady(cc);
       document.dispatchEvent(new Event("cc:ready"));
+      if (user && !devMode) loadAgentPanel();
       if (user && user.mustChangePassword && !devMode) {
         openPasswordDialog(
           user.passwordReason === "expired"

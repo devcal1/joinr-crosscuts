@@ -321,6 +321,36 @@
       </div>
     </section>
 
+    <!-- 0.2.38 (docs/plans/agents-contracts.md section 8): the department helpers (Claude), agent.manage. -->
+    <section class="card hs-card" id="helpersCard" aria-labelledby="helpersTitle" hidden>
+      <div class="hs-sectionbar"><h2 id="helpersTitle">Department helpers</h2></div>
+      <p class="text-muted small">The Ordering helper answers questions and prepares changes for people to confirm, using Claude (Anthropic). The key is kept on this server and is never shown again. Payroll, pay runs, bonuses, employees, alarm codes and loans are never sent. Also set a monthly limit in the Claude Console: it is the hard stop.</p>
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="agKey">Claude API key</label>
+          <input class="hs-input" id="agKey" type="password" maxlength="300" autocomplete="new-password" spellcheck="false">
+          <div class="hint" id="agKeyHint">Not set</div>
+        </div>
+        <div class="field">
+          <label for="agCap">Monthly cap (US$)</label>
+          <input class="hs-input" id="agCap" type="number" min="1" max="500" step="1">
+          <div class="hint" id="agSpent">This month so far: US$0.00</div>
+        </div>
+        <div class="field">
+          <label><input type="checkbox" id="agOn"> Helpers on</label>
+          <label><input type="checkbox" id="agOrdering"> Ordering helper on</label>
+        </div>
+      </div>
+
+      <p class="form-error" id="agError" role="alert" hidden></p>
+      <div class="actions">
+        <button class="hs-btn hs-btn-primary" type="button" id="agSave">Save</button>
+        <button class="hs-btn hs-btn-stop" type="button" id="agRemove" hidden>Remove key</button>
+        <a class="hs-btn" href="/handbook.html?dept=ordering">Ordering handbook</a>
+      </div>
+    </section>
+
     <section class="card hs-card" id="backups" aria-labelledby="backupTitle">
       <div class="hs-sectionbar"><h2 id="backupTitle">Backups</h2></div>
       <p class="text-muted small">Every night at 1:30 am an encrypted copy of the database is kept on this server. Every Saturday at 1:30 am everything the NAS doesn't have yet is copied to it. The passphrase and the NAS password are placed with the backup helper and are never shown here.</p>

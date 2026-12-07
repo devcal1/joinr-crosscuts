@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Helper handbook - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="handbook.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <!-- 0.2.38 (docs/plans/agents-contracts.md section 8): a department helper's handbook. Everyone with
+       the helper reads it; only the owner edits it (Todd 2026-12-07), and every save keeps a version. -->
+  <main class="hb-page">
+    <div class="hb-head">
+      <h1 id="hbTitle" tabindex="-1">Helper handbook</h1>
+      <div class="hb-btns">
+        <button type="button" id="hbEdit" class="hs-btn hs-btn-primary" hidden>Edit</button>
+        <button type="button" id="hbVersions" class="hs-btn" hidden>Versions</button>
+      </div>
+    </div>
+    <p class="hb-intro">The helper reads this before every answer. It says how the department works; the live numbers come from Crosscuts itself.</p>
+    <p id="hbMeta" class="hb-meta" role="status"></p>
+    <p id="hbError" class="hb-error" role="alert" hidden></p>
+
+    <article id="hbView" class="hb-view hs-card"></article>
+
+    <form id="hbForm" class="hb-form" hidden>
+      <label class="hs-label" for="hbBody">Handbook text (# for headings, - for lists)</label>
+      <textarea id="hbBody" class="hs-input hb-text" spellcheck="true"></textarea>
+      <p id="hbCount" class="hb-meta"></p>
+      <div class="hb-btns">
+        <button type="submit" id="hbSave" class="hs-btn hs-btn-primary">Save</button>
+        <button type="button" id="hbCancel" class="hs-btn">Cancel</button>
+      </div>
+    </form>
+
+    <section id="hbVersionList" class="hb-versions" hidden aria-labelledby="hbVersionsTitle">
+      <div class="hs-sectionbar"><h2 id="hbVersionsTitle">Earlier versions</h2></div>
+      <div id="hbVersionRows"></div>
+    </section>
+  </main>
+
+  <script src="handbook.js"></script>
+  <script src="shell/shell.js"></script>
+</body>
+</html>
