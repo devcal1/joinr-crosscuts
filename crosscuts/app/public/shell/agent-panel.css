@@ -1,0 +1,150 @@
+/* Department helper panel (0.2.38, docs/plans/agents-contracts.md section 8). Loaded by shell.js on
+   pages whose header carries data-cc-agent. House style: ink ground, surface panel, teal for the
+   working buttons, orange for cards waiting on the person and for what can't be undone. No icons,
+   no shadows, no red. Prefixed cc-agent- (non-negotiable 8). */
+
+.cc-agent-open-btn { margin-left: auto; }
+
+.cc-agent {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 420px;
+  max-width: 100vw;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border-left: 1px solid var(--hairline);
+  color: var(--body);
+  font-family: var(--font);
+  font-size: 14px;
+}
+.cc-agent[hidden] { display: none; }
+
+.cc-agent-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+.cc-agent-title {
+  flex: 1;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--white);
+}
+
+.cc-agent-body { flex: 1; overflow-y: auto; padding: 14px; }
+
+.cc-agent-note {
+  margin: 0 0 12px;
+  color: var(--label);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.cc-agent-section {
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--hairline);
+}
+.cc-agent-section-title {
+  margin: 0 0 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--orange-tint);
+}
+
+.cc-agent-msg { margin: 0 0 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.cc-agent-msg p { margin: 0 0 8px; }
+.cc-agent-msg ul { margin: 0 0 8px; padding-left: 18px; }
+.cc-agent-msg-user {
+  margin-left: 40px;
+  padding: 8px 10px;
+  background: var(--raised);
+  border-radius: var(--r-card);
+  color: var(--white);
+  white-space: pre-wrap;
+}
+.cc-agent-msg-error { color: var(--orange-tint); }
+
+.cc-agent-card {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: var(--ink);
+  border: 1px solid var(--hairline);
+  border-left: 3px solid var(--hairline);
+  border-radius: var(--r-card);
+}
+.cc-agent-card-pending { border-left-color: var(--orange); }
+.cc-agent-card-done { border-left-color: var(--teal); }
+.cc-agent-card-label {
+  margin: 0 0 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+.cc-agent-card-job { margin: 0 0 4px; color: var(--white); font-weight: 700; }
+.cc-agent-card ul { margin: 0 0 6px; padding-left: 18px; }
+.cc-agent-card li { margin: 0 0 2px; }
+.cc-agent-card-changes { color: var(--teal-tint); }
+.cc-agent-card-warn { margin: 6px 0; color: var(--orange-tint); font-weight: 700; }
+.cc-agent-card-who { margin: 0 0 6px; color: var(--label); font-size: 12px; }
+.cc-agent-card-state { margin: 6px 0 0; color: var(--label); font-size: 13px; }
+.cc-agent-card-state a { color: var(--teal-tint); }
+.cc-agent-card-error { margin: 6px 0 0; color: var(--orange-tint); }
+.cc-agent-card-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.cc-agent-typed { width: 130px; }
+
+.cc-agent-foot { padding: 10px 14px 12px; border-top: 1px solid var(--hairline); }
+.cc-agent-form { display: flex; gap: 8px; align-items: flex-end; }
+.cc-agent-input { flex: 1; min-height: 40px; max-height: 140px; resize: vertical; }
+.cc-agent-links { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; }
+.cc-agent-links a,
+.cc-agent-links button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--label);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.cc-agent-links a:hover,
+.cc-agent-links button:hover { color: var(--teal-tint); }
+
+.cc-agent-history-item {
+  display: block;
+  width: 100%;
+  margin: 0 0 6px;
+  padding: 8px 10px;
+  background: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-control);
+  color: var(--body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.cc-agent-history-item:hover { border-color: var(--teal); }
+.cc-agent-history-when { display: block; color: var(--label); font-size: 12px; }
+
+@media (max-width: 767px) {
+  .cc-agent { width: 100vw; border-left: 0; }
+  .cc-agent-msg-user { margin-left: 20px; }
+}
+
+@media print {
+  .cc-agent,
+  .cc-agent-open-btn { display: none !important; }
+}

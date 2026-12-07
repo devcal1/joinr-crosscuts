@@ -1,6 +1,6 @@
 # Department helpers, Release 1 (Ordering): build contracts
 
-Status: **draft for Todd's OK, 2026-12-07. Nothing built.** The reasoning and Todd's decisions are in `agents-plan.md` and `decisions.md` (2026-12-07). This file is the binding detail for the build. Release 1 = key, cap, handbook page, and the Ordering helper chat with read tools, actions and suggestions. The Monday digest is Release 2 and gets its own short contract later.
+Status: **approved by Todd 2026-12-07; built locally as 0.2.38 (not pushed).** The reasoning and Todd's decisions are in `agents-plan.md` and `decisions.md` (2026-12-07). This file is the binding detail for the build. Release 1 = key, cap, handbook page, and the Ordering helper chat with read tools, actions and suggestions. The Monday digest is Release 2 and gets its own short contract later.
 
 Target: **version 0.2.38, migration 076**, unless another release lands first. In that case it takes the next free numbers.
 
@@ -68,11 +68,11 @@ Plus indexes on `agent_actions(status, mode)`, `agent_actions(requested_by, stat
   - `agents.enabled` = `0`. Off until Todd turns it on.
   - `agents.monthly_cap_usd` = `50`.
   - `agents.ordering.enabled` = `1`.
-- **90-day sweep:** conversations whose `last_at` is over 90 days old are deleted, along with their messages, by the existing nightly backup sweep's hook (a new small `lib/agents/sweep.js` called from it). Actions are kept: they're the audit trail. Their `conversation_id` is set to null.
+- **90-day sweep:** conversations whose `last_at` is over 90 days old are deleted, along with their messages, by `lib/agents/sweep.js` (its own timer: at boot and every 6 hours; `AGENT_SWEEP_DISABLED=1` turns it off). Actions are kept: they're the audit trail. Their `conversation_id` is set to null.
 
 ## 4. The call to Claude
 
-- **Client:** `new Anthropic({ apiKey, baseURL })`. The key comes from `ANTHROPIC_API_KEY` in the environment (tests), else `/data/config/anthropic-api-key` (mode 0600). The base URL comes from `ANTHROPIC_BASE_URL`, else the default. The key is never logged, never returned by any route, never put in a page, and never sent anywhere except Anthropic.
+- **Client:** `new Anthropic({ apiKey, baseURL })`, both always passed so the SDK never falls back to environment variables or a login profile. The key comes from `ANTHROPIC_API_KEY` in the environment (tests), else `/data/config/anthropic-api-key` (mode 0600). The base URL comes from the file `/data/config/anthropic-base-url` (the smoke test's stand-in), else `https://api.anthropic.com`. The `ANTHROPIC_BASE_URL` environment variable is ignored on purpose: developer tools set one, and it must never redirect requests. SDK 1.x sends the key as `Authorization: Bearer`. The key is never logged, never returned by any route, never put in a page, and never sent anywhere except Anthropic.
 - **Request:**
   - `model: "claude-sonnet-5-5"`
   - `max_tokens: 16000`, streamed
@@ -253,7 +253,7 @@ Pending cards stay valid until confirmed or discarded; the fingerprint catches a
 ### `ci/fake-anthropic.js`
 - A stand-in for `POST /v1/messages` (streaming and not), on 127.0.0.1, port **4994** (clear of the fake Joinr ports 4999 and 4996).
 - It's scripted through `POST /_control/script` (a queue of responses: text, tool_use blocks, stop reasons, refusal, HTTP errors), with `GET /_control/requests` to inspect what Crosscuts sent (headers, model, tools, system, messages).
-- It requires the `x-api-key` header. It sends nothing anywhere.
+- It requires the key (as `x-api-key`, or `Authorization: Bearer` as SDK 1.x sends it). It sends nothing anywhere.
 
 ### `ci/smoke-agents.sh`
 Runs the server with `ANTHROPIC_BASE_URL` and `ANTHROPIC_API_KEY` pointing at the fake. Each numbered check must pass:

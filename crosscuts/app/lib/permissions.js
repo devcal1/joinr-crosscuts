@@ -54,11 +54,17 @@ const KEYS = [
   // 0.2.7 (docs/plans/m28-contracts.md section 4): Loans for Accounts (view, payments, interest,
   // Statement checked). Not owner-only; in the accounts preset, left out of admin's (ADMIN_EXCLUDED_KEYS).
   "loans.maintain",
+  // 0.2.38 (docs/plans/agents-contracts.md section 2): the department helpers (Claude). agent.ordering
+  // opens the Ordering helper; agent.manage holds the API key, the on/off switches and the monthly cap;
+  // agent.owner (owner-only) approves suggestions and edits the handbooks.
+  "agent.ordering",
+  "agent.manage",
+  "agent.owner",
 ];
 
 // M13 (docs/plans/m13-contracts.md section 3): owner-only keys. The admin preset doesn't get them;
 // the owner holds every key; only the owner grants or revokes them.
-const OWNER_ONLY_KEYS = ["bonuses.manage", "alarms.manage", "loans.manage"];
+const OWNER_ONLY_KEYS = ["bonuses.manage", "alarms.manage", "loans.manage", "agent.owner"];
 const OWNER_ONLY_SET = new Set(OWNER_ONLY_KEYS);
 // 0.2.7 (Todd 2026-10-28): ordinary keys the admin preset still leaves out, so the other admins
 // don't start seeing the loans. Any admin may grant them; the owner holds every key.
@@ -68,7 +74,8 @@ const ADMIN_EXCLUDED_SET = new Set(ADMIN_EXCLUDED_KEYS);
 const ROLES = ["admin", "accounts", "design_pm", "scheduling", "showroom", "workshop", "ordering", "workshop_manager"];
 
 const PRESETS = {
-  // M13: every key except the owner-only ones (35 keys since 0.2.6 added maintenance.manage).
+  // M13: every key except the owner-only ones (35 keys since 0.2.6 added maintenance.manage;
+  // 37 since 0.2.38 added agent.ordering and agent.manage).
   // 0.2.7: and except ADMIN_EXCLUDED_KEYS (still 35).
   admin: KEYS.filter((k) => !OWNER_ONLY_SET.has(k) && !ADMIN_EXCLUDED_SET.has(k)),
   accounts: [
@@ -83,6 +90,8 @@ const PRESETS = {
     "photos.admin", "design.view", "orders.edit", "inspections.edit",
     "scheduling.view", "tasks.use", "messages.use", "planner.view", "planner.edit",
     "orders.view", "orders.receive", "notes.design",
+    // 0.2.38 (Todd 2026-12-07): the Ordering helper.
+    "agent.ordering",
   ],
   scheduling: [
     "board.view", "board.edit", "workers.edit", "jobs.view", "photos.search",
@@ -101,6 +110,8 @@ const PRESETS = {
     "board.view", "jobs.view", "design.view", "photos.search", "orders.view", "orders.edit",
     "orders.mark_ordered", "orders.receive", "tasks.use", "messages.use", "planner.view", "planner.edit",
     "stock.count", "stock.order", "notes.ordering",
+    // 0.2.38 (Todd 2026-12-07): the Ordering helper.
+    "agent.ordering",
   ],
   workshop_manager: [
     "board.view", "orders.view", "orders.receive", "tasks.use", "messages.use",
@@ -108,6 +119,8 @@ const PRESETS = {
     // 0.2.6 (docs/plans/m27-contracts.md sections 4 and 5; Todd 2026-10-27: shift.report for the
     // End of shift page's Jobs cut 100% block).
     "maintenance.manage", "shift.report",
+    // 0.2.38 (Todd 2026-12-07): the Ordering helper.
+    "agent.ordering",
   ],
 };
 

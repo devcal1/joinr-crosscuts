@@ -1,0 +1,52 @@
+# How to use the department helpers (Ordering)
+
+For Todd first, then everyone with ordering access. The Ordering helper is a Claude assistant built into Crosscuts. It answers questions about orders, deliveries and stock, and it can prepare changes for you to confirm. It never saves anything on its own (decisions 2026-12-07, `docs/plans/agents-plan.md`).
+
+## 1. Turn it on (Todd, once)
+
+1. In the Claude Console (console.anthropic.com), the **crosscuts** workspace has a monthly spend limit of **US$50** (set 2026-12-07). The API key must be made in that workspace so the limit applies. This is the hard stop; Crosscuts' own cap is a second one.
+2. In Crosscuts open **Users** (as an administrator or the owner) and find **Department helpers**.
+3. Paste the API key into **Claude API key** and press **Save**. The hint under the box then shows only that a key is set. The key is stored in `data/config/anthropic-api-key` on the Umbrel, never in the database, and is never shown again. **Remove key** deletes it.
+4. Check **Monthly cap (US$)** says 50. **This month so far** shows what Crosscuts has used since the 1st (Sydney time).
+5. Tick **Helpers on** and **Ordering helper on**, and press **Save**.
+
+At 80% of the cap, everyone who can manage helpers gets a bell. At 100% the helper stops for the rest of the month and says so; raise the cap here if you need more.
+
+## 2. Who can use it
+
+People with the `agent.ordering` key: the Ordering, Workshop manager and Projects presets, plus admins and the owner. Change it per person in Users like any other key.
+
+Owner-only areas (payroll, pay runs, bonuses, employees, alarm codes, loans) are never sent to Claude, whoever asks.
+
+## 3. Asking a question
+
+1. On **Orders**, **Deliveries** or **Stock order**, press **ASK ORDERING** in the page header.
+2. Type a question, for example "What's still to order for the Nguyen kitchen?" or "Which Polytec orders are late?".
+3. The answer appears as it is written. The helper looks things up in Crosscuts as it goes; it only sees what you yourself could see (prices only if you can see prices).
+4. **Past chats** lists your earlier conversations. They are kept for 90 days, then deleted.
+
+## 4. Changes: the cards
+
+When you ask for a change ("add 4 more hinges to 1042", "mark the Smoke Hardware lines ordered"), the helper puts a card under its answer. Nothing has changed yet.
+
+- Read the card. **Confirm** saves it; **Discard** throws it away.
+- One card per line. Marking ordered is one card per supplier order.
+- **Remove**, **cancel** and **mark ordered** are hard to undo, so the card has an orange edge and asks you to type **CONFIRM** first.
+- If someone else changed the same line after the card was made, Confirm says the card is out of date. Ask again for a fresh one.
+- A saved change shows in the audit log as you, "via Ordering helper".
+
+What it can prepare: add, change, remove and cancel order lines; mark ordered and receive; stock lines; Stock list items; reserving stock; ordering notes, job notes and tasks.
+
+## 5. Suggestions to Todd
+
+If you ask for a change you don't have the key for, the card becomes a **suggestion** and Todd gets a bell. Todd opens it from the bell and presses **Approve** (it is saved as Todd, "suggested by" you) or **Decline**. You get a bell either way.
+
+## 6. The handbook
+
+The helper works from the Ordering handbook: how TH Cabinets orders, suppliers, rules of thumb. Open it from **Handbook** in the helper panel or **Ordering handbook** in Users. Everyone with the key can read it; only the owner can **Edit**. Every save keeps the previous version, and **Versions** can put an old one back. If the helper gets something wrong about how you work, fix the handbook rather than arguing with it.
+
+## 7. If it goes wrong
+
+- "Helpers are off", "no key" or "monthly cap reached": see section 1.
+- The helper said something wrong or refused: check the handbook, and tell Todd. Answers can be wrong; the cards are what you check before anything is saved.
+- Nothing is sent to Anthropic until a person presses Send in the panel.

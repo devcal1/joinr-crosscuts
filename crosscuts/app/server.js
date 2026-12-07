@@ -128,6 +128,8 @@ const routers = [
   require("./routes/projectsteps"),
   // Board placement and money triggers (0.2.3, docs/plans/m24-contracts.md).
   require("./routes/handoffs"),
+  // Department helpers, Claude (0.2.38, docs/plans/agents-contracts.md).
+  require("./routes/agents"),
   // Workshop end-of-shift report and job issues (0.2.4, docs/plans/m25-contracts.md).
   require("./routes/shift"),
   // Morning check, Confirm complete and Waiting on you (0.2.5, docs/plans/m26-contracts.md).
@@ -206,6 +208,12 @@ app.listen(PORT, () => {
     );
   } catch (e) {
     console.error(`[backup] start failed (${safeCode(e)})`);
+  }
+  // 0.2.38: the department helpers' 90-day conversation sweep (AGENT_SWEEP_DISABLED=1 turns it off).
+  try {
+    require("./lib/agents/sweep").start(require("./db"));
+  } catch (e) {
+    console.error(`[agents] sweep failed to start (${safeCode(e)})`);
   }
   // The planner reminder sweep, every 60 s (PLANNER_REMINDER_DISABLED=1 turns it off). Wrapped so a
   // fault at start can never stop the board (docs/plans/m7-contracts.md section 10).

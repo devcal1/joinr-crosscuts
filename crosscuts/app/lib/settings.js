@@ -85,6 +85,13 @@ const DEFAULTS = {
   // Job % complete (Todd 2026-12-06; lib/jobprogress.js): the stage table as JSON
   // {stage: {from, to}}; null means the built-in table. GET/PUT /api/settings/progress only.
   "jobs.progress_table": null,
+  // 0.2.38 (docs/plans/agents-contracts.md section 3): the department helpers. Changed through
+  // PUT /api/agents/settings only. enabled is off until Todd turns it on; the cap is US$ a month
+  // (Todd 2026-12-07: 50). cap80_month is the month the 80% bell was sent ({audit: false}).
+  "agents.enabled": "0",
+  "agents.ordering_enabled": "1",
+  "agents.monthly_cap_usd": "50",
+  "agents.cap80_month": null,
 };
 const KEYS = Object.keys(DEFAULTS);
 

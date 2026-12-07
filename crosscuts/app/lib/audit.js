@@ -61,9 +61,15 @@ function log(req, entry) {
           : req && req.actorLabel
             ? String(req.actorLabel) // a system actor, e.g. lib/intake's SYSTEM_REQ
             : "system";
+    // 0.2.38 (docs/plans/agents-contracts.md section 6.3): a change made through a department helper
+    // says so, and an approved suggestion names who suggested it.
+    let label = actorLabel;
+    if (req && typeof req.ccVia === "string" && req.ccVia) {
+      label += ` (via ${req.ccVia}${req.ccSuggestedBy ? `, suggested by ${req.ccSuggestedBy}` : ""})`;
+    }
     const params = [
       actorId,
-      actorLabel,
+      label,
       e.action,
       e.entityType === undefined || e.entityType === null ? null : String(e.entityType),
       e.entityId === undefined || e.entityId === null ? null : String(e.entityId),
@@ -77,7 +83,7 @@ function log(req, entry) {
       // An actor id that is not a real user trips the FK; keep the record anyway.
       if (actorId !== null && /FOREIGN KEY/i.test(String(err && err.message))) {
         params[0] = null;
-        params[1] = `${actorLabel} (id ${actorId})`;
+        params[1] = `${label} (id ${actorId})`;
         stmt().run(...params);
       } else {
         throw err;

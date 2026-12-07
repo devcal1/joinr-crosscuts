@@ -773,6 +773,63 @@
   );
   guarded(loadMail)();
 
+  // --- Department helpers (0.2.38, docs/plans/agents-contracts.md section 8): key, on/off, cap ---
+  function showAgError(msg) {
+    $("agError").textContent = msg || "";
+    $("agError").hidden = !msg;
+  }
+  let agKeyFromEnv = false;
+  function fillAgents(s) {
+    $("agKey").value = "";
+    agKeyFromEnv = !!(s.key && s.key.fromEnv);
+    const configured = !!(s.key && s.key.configured);
+    $("agKeyHint").textContent = configured
+      ? `Set, ending ••••${s.key.last4 || ""}${agKeyFromEnv ? " (set by the server's environment)" : ""}`
+      : "Not set: the helpers stay off until a key is saved";
+    $("agKey").placeholder = configured ? "Enter a new key to replace it" : "Paste the key from the Claude Console";
+    $("agKey").disabled = agKeyFromEnv;
+    $("agRemove").hidden = !configured || agKeyFromEnv;
+    $("agCap").value = String(s.monthlyCapUsd);
+    $("agSpent").textContent = `This month so far: US$${Number(s.monthToDateUsd).toFixed(2)}${s.warnAt80 ? " (over 80% of the cap)" : ""}`;
+    $("agOn").checked = !!s.enabled;
+    $("agOrdering").checked = !!(s.ordering && s.ordering.enabled);
+  }
+  async function loadAgents() {
+    if (!(window.cc && window.cc.can && window.cc.can("agent.manage"))) return;
+    $("helpersCard").hidden = false;
+    fillAgents(await api("/api/agents/settings"));
+  }
+  $("agSave").addEventListener("click", async () => {
+    showAgError("");
+    const btn = $("agSave");
+    btn.disabled = true;
+    try {
+      const key = $("agKey").value.trim();
+      if (key) fillAgents(await api("/api/agents/key", { method: "PUT", body: JSON.stringify({ key }) }));
+      const cap = Number($("agCap").value);
+      fillAgents(
+        await api("/api/agents/settings", {
+          method: "PUT",
+          body: JSON.stringify({ enabled: $("agOn").checked, ordering: { enabled: $("agOrdering").checked }, monthlyCapUsd: cap }),
+        })
+      );
+      toast("Saved");
+    } catch (err) {
+      showAgError(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  $("agRemove").addEventListener(
+    "click",
+    guarded(async () => {
+      if (!confirm("Remove the Claude API key? The helpers stop until a key is saved again.")) return;
+      showAgError("");
+      fillAgents(await api("/api/agents/key", { method: "DELETE" }));
+    })
+  );
+  if (window.cc && window.cc.ready) window.cc.ready.then(() => guarded(loadAgents)());
+
   // --- Job % complete (Todd 2026-12-06): the stage table, GET/PUT /api/settings/progress ---
   let pctShown = [];
   function showPctError(msg) {
