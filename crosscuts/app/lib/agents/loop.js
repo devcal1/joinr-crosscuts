@@ -13,7 +13,8 @@ const keyFile = require("./key");
 const meter = require("./meter");
 const handbooks = require("./handbooks");
 const prompt = require("./prompt");
-const readTools = require("./tools-ordering");
+// Read tool sets, offered side by side by key (Release 1.1: Projects joins Ordering in one helper).
+const TOOL_SETS = [require("./tools-ordering"), require("./tools-projects")];
 const actions = require("./actions");
 
 const MODEL = "claude-sonnet-5-5";
@@ -80,16 +81,24 @@ function textOf(content) {
 
 // The tool list for this person: read tools they hold a key for, then the propose_ tools. Fixed order
 // for a given key set, so the cached prefix holds.
+function readToolsFor(req) {
+  return TOOL_SETS.flatMap((set) => set.toolsFor(req).map((tool) => ({ tool, set })));
+}
+
 function toolsFor(req) {
-  const reads = readTools.toolsFor(req).map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
+  const reads = readToolsFor(req).map(({ tool: t }) => ({ name: t.name, description: t.description, input_schema: t.input_schema }));
   return [...reads, ...actions.toolDefs(req)];
 }
 
+// The fixed instructions, then each handbook the helper reads (Ordering, then Projects), with
+// cache_control on the last block so the whole prefix is cached.
 function systemFor(db, dept) {
-  return [
-    { type: "text", text: prompt.instructions(dept) },
-    { type: "text", text: handbooks.bodyText(db, dept) || "(The handbook is empty.)", cache_control: { type: "ephemeral" } },
-  ];
+  const books = prompt.handbooksFor(dept).map((d) => ({
+    type: "text",
+    text: handbooks.bodyText(db, d) || `(The ${prompt.DEPT_LABELS[d] || d} handbook is empty.)`,
+  }));
+  books[books.length - 1].cache_control = { type: "ephemeral" };
+  return [{ type: "text", text: prompt.instructions(dept) }, ...books];
 }
 
 async function runTool(db, req, block, conversationId, emit) {
@@ -101,9 +110,9 @@ async function runTool(db, req, block, conversationId, emit) {
       emit("card", out.card);
       return { content: JSON.stringify({ actionId: out.actionId, mode: out.mode, summary: out.summary }) };
     }
-    const tool = readTools.toolsFor(req).find((t) => t.name === name);
-    if (!tool) return { content: JSON.stringify({ error: "That tool isn't available to this person." }), is_error: true };
-    const out = await readTools.run(tool, { db, req }, input);
+    const found = readToolsFor(req).find(({ tool: t }) => t.name === name);
+    if (!found) return { content: JSON.stringify({ error: "That tool isn't available to this person." }), is_error: true };
+    const out = await found.set.run(found.tool, { db, req }, input);
     return { content: JSON.stringify(out === undefined ? null : out) };
   } catch (e) {
     if (e && typeof e.status === "number" && e.status >= 400 && e.status < 500) {

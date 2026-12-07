@@ -1,19 +1,48 @@
 // Department helper panel (0.2.38, docs/plans/agents-contracts.md section 8).
 //
-// shell.js loads this on pages whose header carries data-cc-agent="ordering", for people with
-// agent.ordering. It adds an "ASK ORDERING" button to that header (only when the helper is available)
-// and a right-hand panel: the conversation, the cards the helper proposes (Confirm / Discard, CONFIRM
-// typed for what can't be undone), Todd's suggestions to approve, past chats and the handbook link.
+// shell.js loads this on every shell page except the Board and Workers, for people with agent.ordering.
+// 0.2.39 (Todd, 2026-12-07): a slim HELPER tab on the right edge of the screen (only when the helper
+// is available) opens and closes a right-hand panel: the conversation, the cards the helper proposes
+// (Confirm / Discard, CONFIRM typed for what can't be undone), Todd's suggestions to approve, past
+// chats and the handbook link. The panel's left edge drags to make it wider (360 px to 75% of the
+// window). Open or closed, the width and the current chat are kept per login in this browser, so the
+// chat carries on from page to page; an answer left mid-way is picked up on the next page.
 // The server decides everything; this file only shows it. No icons.
 (function () {
   "use strict";
   if (window.ccAgentPanel) return;
   window.ccAgentPanel = true;
+  if (/^\/(schedule|workers|login|setup)\.html$/.test(location.pathname)) return;
 
-  var host = document.querySelector("[data-cc-agent]");
-  if (!host) return;
-  var dept = host.getAttribute("data-cc-agent") || "ordering";
-  var LABEL = { ordering: "Ordering" }[dept] || dept;
+  var dept = "ordering";
+  var LABEL = { ordering: "Ordering and Projects" }[dept] || dept;
+  var MIN_W = 360;
+  var DEFAULT_W = 420;
+  var POLL_MS = 3000;
+  var POLL_MAX_MS = 120000;
+  var unloading = false;
+  window.addEventListener("pagehide", function () { unloading = true; });
+  window.addEventListener("beforeunload", function () { unloading = true; });
+
+  // ---------- kept per login in this browser: {open, width, conversationId, pending} ----------
+  var storeKey = null;
+  function loadStore() {
+    if (!storeKey) return {};
+    try { return JSON.parse(localStorage.getItem(storeKey) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function saveStore(patch) {
+    if (!storeKey) return;
+    try {
+      var s = loadStore();
+      Object.keys(patch).forEach(function (k) {
+        if (patch[k] === null || patch[k] === undefined) delete s[k];
+        else s[k] = patch[k];
+      });
+      localStorage.setItem(storeKey, JSON.stringify(s));
+    } catch (e) { /* private mode or full: carry on without */ }
+  }
+  function maxW() { return Math.max(MIN_W, Math.floor(window.innerWidth * 0.75)); }
+  function clampW(w) { return Math.min(maxW(), Math.max(MIN_W, Math.round(Number(w) || DEFAULT_W))); }
 
   function h(tag, attrs, children) {
     var el = document.createElement(tag);
@@ -75,8 +104,14 @@
   }
 
   // ---------- state ----------
-  var state = { open: false, conversationId: null, asking: false, status: null, owner: false };
-  var panel, body, log, input, sendBtn, sugBox, noteEl, openBtn;
+  var state = { open: false, conversationId: null, turns: 0, asking: false, waiting: false, available: false, owner: false, width: DEFAULT_W };
+  var root, panel, body, log, input, sendBtn, sugBox, noteEl, tab;
+
+  function setConversation(id, turns) {
+    state.conversationId = id || null;
+    state.turns = id ? turns || 0 : 0;
+    saveStore({ conversationId: state.conversationId });
+  }
 
   function timeLabel(iso) {
     try {
@@ -222,16 +257,19 @@
       h("p", {
         class: "cc-agent-note",
         text:
-          "Ask about orders, deliveries and stock, or ask for a change: add or remove order lines, mark lines ordered, receive a delivery, add to stock. Every change comes back as a card for you to confirm.",
+          "Ask about orders, deliveries and stock, or where any job stands, active or past. Or ask for a change: order lines, marking ordered, receiving, stock, project steps and check measures, materials and hardware, the project owner, or a job’s stage. Every change comes back as a card for you to confirm.",
       })
     );
   }
 
   // ---------- asking (server-sent events over fetch) ----------
   async function ask(text) {
-    if (state.asking) return;
+    if (state.asking || state.waiting) return;
     state.asking = true;
     sendBtn.disabled = true;
+    // Kept until the answer arrives here: if the person leaves mid-answer, the next page picks it up.
+    saveStore({ pending: { text: text, at: Date.now(), conversationId: state.conversationId, turns: state.turns } });
+    var settled = false;
     addMessage("user", text);
     var answer = addMessage("assistant", "");
     var answerText = "";
@@ -245,6 +283,7 @@
         body: JSON.stringify({ conversationId: state.conversationId, text: text }),
       });
       if (!res.ok || !res.body) {
+        settled = true; // refused before it started: nothing will be stored
         var data = null;
         try { data = await res.json(); } catch (e) { data = null; }
         throw new Error((data && data.error) || "The " + LABEL + " helper isn't available right now.");
@@ -275,8 +314,12 @@
             cardsBox.appendChild(cardEl(d));
             scrollDown();
           } else if (ev === "done") {
-            state.conversationId = d.conversationId || state.conversationId;
+            settled = true;
+            setConversation(d.conversationId || state.conversationId, state.turns + 1);
+            saveStore({ pending: null });
           } else if (ev === "error") {
+            settled = true;
+            saveStore({ pending: null });
             if (!answerText) answer.remove();
             addMessage("error", d.message || "The helper isn't available right now.");
           }
@@ -284,14 +327,68 @@
       }
       if (!answerText && answer.parentNode && !cardsBox.childNodes.length) answer.remove();
     } catch (err) {
+      if (unloading) return; // leaving the page: the next page picks the answer up
       if (!answerText) answer.remove();
       addMessage("error", err.message);
-      if (/full/i.test(err.message)) state.conversationId = null;
+      if (/full/i.test(err.message)) setConversation(null);
     } finally {
-      state.asking = false;
-      sendBtn.disabled = false;
-      input.focus();
+      if (!unloading) {
+        if (settled) saveStore({ pending: null });
+        state.asking = false;
+        sendBtn.disabled = !state.available;
+        if (state.open) input.focus();
+        // The stream dropped without an answer or an error: the server may still store it.
+        if (!settled) resumePending(true);
+      }
     }
+  }
+
+  // ---------- an answer left mid-way on another page (or a dropped stream) ----------
+  // The server finishes and stores the turn even when the person has gone. Until it lands, a quiet line
+  // says so and the conversation is checked every 3 s, for at most 2 minutes.
+  function resumePending(shown) {
+    var p = loadStore().pending;
+    if (!p || !p.text) return false;
+    if (p.conversationId && p.conversationId === state.conversationId && state.turns > (p.turns || 0)) {
+      saveStore({ pending: null }); // it landed before this page loaded, and is on show
+      return false;
+    }
+    state.waiting = true;
+    input.disabled = true;
+    sendBtn.disabled = true;
+    if (!shown) addMessage("user", p.text);
+    var line = h("p", { class: "cc-agent-note cc-agent-waiting", text: "Still working on the last answer…" });
+    log.appendChild(line);
+    scrollDown();
+    var started = Date.now();
+    var finish = function (ok) {
+      state.waiting = false;
+      saveStore({ pending: null });
+      line.remove();
+      input.disabled = !state.available;
+      sendBtn.disabled = !state.available;
+      if (!ok) addMessage("error", "The last answer didn't come through. Try asking again.");
+    };
+    var check = async function () {
+      try {
+        if (p.conversationId) {
+          var c = await api("GET", "/api/agents/" + dept + "/conversations/" + p.conversationId);
+          if ((c.turns || 0) > (p.turns || 0)) { finish(true); showConversation(c); return; }
+        } else {
+          var list = await api("GET", "/api/agents/" + dept + "/conversations");
+          var hit = (list.conversations || []).find(function (c) {
+            return c.first === p.text && Date.parse(c.lastAt) >= p.at - 10 * 60 * 1000;
+          });
+          if (hit) { finish(true); await openConversation(hit.id); return; }
+        }
+      } catch (e) {
+        if (e.status === 404) { finish(false); return; }
+      }
+      if (Date.now() - started >= POLL_MAX_MS) { finish(false); return; }
+      setTimeout(check, POLL_MS);
+    };
+    check();
+    return true;
   }
 
   // ---------- suggestions (Todd) ----------
@@ -326,37 +423,109 @@
     }
   }
 
-  async function openConversation(id) {
+  function showConversation(c) {
+    setConversation(c.full ? null : c.id, c.turns);
+    log.replaceChildren();
+    c.messages.forEach(function (m) { addMessage(m.role, m.text); });
+    c.cards.forEach(function (card) { log.appendChild(cardEl(card)); });
+    if (c.full) addMessage("error", "This chat is full. Your next question starts a new one.");
+    scrollSoon();
+  }
+
+  async function openConversation(id, quiet) {
     try {
-      var c = await api("GET", "/api/agents/" + dept + "/conversations/" + id);
-      state.conversationId = c.full ? null : c.id;
-      log.replaceChildren();
-      c.messages.forEach(function (m) { addMessage(m.role, m.text); });
-      c.cards.forEach(function (card) { log.appendChild(cardEl(card)); });
-      if (c.full) addMessage("error", "This chat is full. Your next question starts a new one.");
-      scrollDown();
+      showConversation(await api("GET", "/api/agents/" + dept + "/conversations/" + id));
+      return true;
     } catch (err) {
+      if (quiet) { setConversation(null); return false; }
       addMessage("error", err.message);
+      return false;
     }
   }
 
+  // Cards waiting on the person that aren't already in the chat on show.
   async function showPendingCards() {
     try {
       var data = await api("GET", "/api/agents/actions");
-      if (data.mine.length) {
+      var mine = data.mine.filter(function (c) { return !log.querySelector('[data-card="' + c.id + '"]'); });
+      if (mine.length) {
         log.appendChild(h("p", { class: "cc-agent-section-title", text: "Waiting for you" }));
-        data.mine.forEach(function (c) { log.appendChild(cardEl(c)); });
+        mine.forEach(function (c) { log.appendChild(cardEl(c)); });
+        scrollSoon();
       }
     } catch (e) { /* ignore */ }
   }
 
+  // Keep the newest at the bottom in view, after layout (the panel may have just been shown).
+  function scrollSoon() {
+    scrollDown();
+    requestAnimationFrame(scrollDown);
+  }
+
   // ---------- panel ----------
+  function applyWidth(w) {
+    state.width = clampW(w);
+    root.style.setProperty("--cc-agent-w", state.width + "px");
+    if (handle) handle.setAttribute("aria-valuenow", String(state.width));
+  }
+
+  // The panel's left edge: drag it (or use the arrow keys on it) to make the chat wider or narrower.
+  var handle = null;
+  function buildHandle() {
+    handle = h("div", {
+      class: "cc-agent-resize",
+      role: "separator",
+      tabindex: "0",
+      "aria-orientation": "vertical",
+      "aria-label": "Drag to make the helper wider or narrower",
+      "aria-valuemin": String(MIN_W),
+    });
+    var dragging = false;
+    handle.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      dragging = true;
+      try { handle.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
+      document.documentElement.classList.add("cc-agent-dragging");
+    });
+    handle.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      applyWidth(document.documentElement.clientWidth - e.clientX); // the panel sits left of any scrollbar
+    });
+    var end = function () {
+      if (!dragging) return;
+      dragging = false;
+      document.documentElement.classList.remove("cc-agent-dragging");
+      saveStore({ width: state.width });
+    };
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+    handle.addEventListener("lostpointercapture", end);
+    handle.addEventListener("keydown", function (e) {
+      var step = e.shiftKey ? 80 : 20;
+      if (e.key === "ArrowLeft") applyWidth(state.width + step);
+      else if (e.key === "ArrowRight") applyWidth(state.width - step);
+      else return;
+      e.preventDefault();
+      saveStore({ width: state.width });
+    });
+    return handle;
+  }
+
   function build() {
-    panel = h("aside", { class: "cc-agent", role: "dialog", "aria-label": LABEL + " helper", hidden: true });
+    root = h("div", { class: "cc-agent-root" });
+    panel = h("aside", { class: "cc-agent", id: "cc-agent-panel", role: "complementary", "aria-label": LABEL + " helper", hidden: true });
+    panel.appendChild(buildHandle());
     var close = h("button", { class: "hs-btn hs-btn-quiet hs-btn-sm", type: "button", text: "Close" });
     close.addEventListener("click", function () { setOpen(false); });
     var fresh = h("button", { class: "hs-btn hs-btn-sm", type: "button", text: "New chat" });
-    fresh.addEventListener("click", function () { state.conversationId = null; welcome(); input.focus(); });
+    fresh.addEventListener("click", function () {
+      if (state.waiting) return;
+      setConversation(null);
+      welcome();
+      showPendingCards();
+      input.focus();
+    });
     panel.appendChild(h("div", { class: "cc-agent-head" }, [h("h2", { class: "cc-agent-title", text: LABEL + " helper" }), fresh, close]));
     body = h("div", { class: "cc-agent-body" });
     sugBox = h("div", { class: "cc-agent-section", hidden: true });
@@ -387,45 +556,79 @@
         h("div", { class: "cc-agent-links" }, [hist, h("a", { href: "/handbook.html?dept=" + dept, text: "Handbook" })]),
       ])
     );
-    document.body.appendChild(panel);
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && state.open && !panel.querySelector(".cc-agent-typed:focus")) setOpen(false);
+    // The edge tab: on the right edge when closed, on the panel's left edge when open.
+    tab = h("button", {
+      class: "cc-agent-tab",
+      type: "button",
+      "aria-expanded": "false",
+      "aria-controls": "cc-agent-panel",
+      title: "Open or close the " + LABEL + " helper",
+      text: "Helper",
     });
+    tab.addEventListener("click", function () { setOpen(!state.open); });
+    root.appendChild(tab);
+    root.appendChild(panel);
+    document.body.appendChild(root);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && state.open && panel.contains(document.activeElement) && !panel.querySelector(".cc-agent-typed:focus")) {
+        setOpen(false);
+      }
+    });
+    window.addEventListener("resize", function () { applyWidth(state.width); });
     welcome();
   }
 
-  function setOpen(open) {
+  // quiet: restoring the state on page load, so focus stays with the page.
+  function setOpen(open, quiet) {
     state.open = open;
     panel.hidden = !open;
-    if (openBtn) openBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    root.classList.toggle("cc-agent-open", open);
+    tab.setAttribute("aria-expanded", open ? "true" : "false");
+    saveStore({ open: open });
     if (open) {
       refreshSuggestions();
-      input.focus();
-    } else if (openBtn) {
-      openBtn.focus();
+      scrollSoon();
+      if (!quiet && !input.disabled) input.focus();
+    } else if (!quiet && panel.contains(document.activeElement)) {
+      tab.focus();
     }
   }
 
   async function start() {
+    if (!window.cc || !window.cc.me || !window.cc.me.id) return;
+    if (document.body.classList.contains("tv-mode")) return;
+    storeKey = "cc.helper." + dept + "." + window.cc.me.id;
     var st;
     try { st = await api("GET", "/api/agents/status"); } catch (e) { return; }
     state.owner = !!st.owner;
+    state.available = !!st.available;
     var params = new URLSearchParams(location.search);
     var wantSuggestion = params.get("suggestion");
     // Todd can still approve waiting suggestions when the helper itself is paused or off.
     if (!st.available && !(state.owner && wantSuggestion)) return;
+    var kept = loadStore();
     build();
+    applyWidth(kept.width || DEFAULT_W);
     if (!st.available) {
       noteEl.textContent = st.message || "The helper isn't available right now.";
       noteEl.hidden = false;
       input.disabled = true;
       sendBtn.disabled = true;
     }
-    openBtn = h("button", { class: "hs-btn cc-agent-open-btn", type: "button", "aria-expanded": "false", text: "Ask " + LABEL });
-    openBtn.addEventListener("click", function () { setOpen(!state.open); });
-    host.appendChild(openBtn);
-    if (st.available) await showPendingCards();
-    if (wantSuggestion || params.get("helper") === "1") setOpen(true);
+    var wantOpen = !!(wantSuggestion || params.get("helper") === "1" || kept.open);
+    if (wantOpen) setOpen(true, true);
+    if (st.available) {
+      if (kept.conversationId) await openConversation(kept.conversationId, true);
+      await showPendingCards();
+      resumePending();
+    }
+    if (wantSuggestion) {
+      await refreshSuggestions();
+      var card = sugBox && sugBox.querySelector('[data-card="' + CSS.escape(wantSuggestion) + '"]');
+      if (card) card.scrollIntoView({ block: "start" });
+    } else {
+      scrollSoon();
+    }
   }
 
   if (window.cc && window.cc.ready) window.cc.ready.then(start);

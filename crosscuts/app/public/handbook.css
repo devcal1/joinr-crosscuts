@@ -13,6 +13,9 @@ body { color: var(--body); font-family: var(--font); font-size: 15px; line-heigh
 .hb-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .hb-intro { color: var(--label); margin: 8px 0 4px; }
 .hb-meta { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
+/* Release 1.1: the link between the helper's two handbooks (Ordering, Projects). */
+.hb-switch { margin: 0 0 4px; font-size: 13px; color: var(--label); }
+.hb-switch a { color: var(--teal-tint); font-weight: 700; }
 .hb-error { color: var(--orange-tint); font-weight: 700; }
 
 .hb-view { padding: 20px 24px; }

@@ -4,7 +4,8 @@
 const audit = require("../audit");
 const { bad, notFound } = require("../httperror");
 
-const DEPTS = ["ordering"];
+// Release 1.1: the Ordering helper also reads the Projects handbook (Todd 2026-12-07).
+const DEPTS = ["ordering", "projects"];
 const BODY_MAX = 30000;
 
 function deptOr404(dept) {

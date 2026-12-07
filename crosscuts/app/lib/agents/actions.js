@@ -121,8 +121,12 @@ function stockItemRow(db, id) {
 const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 
 // ---------- the kinds ----------
-// keys: any one allows the action. typed: hard to undo (CONFIRM). suggest: a person without the key
-// may send it to Todd. prepare(db, input) -> {payload, preview, fingerprint}. run(db, req, payload).
+// keys: any one allows the action, unless allowed(req) is given (a pair of keys, as the page checks
+// it). view: keys of which one is needed for the kind to be offered at all (Release 1.1). typed: hard
+// to undo (CONFIRM). suggest: a person without the key may send it to Todd.
+// prepare(db, input, req) -> {payload, preview, fingerprint}. run(db, req, payload).
+// refingerprint(db, payload): the fingerprint as it is now (otherwise the switch below).
+// A preview may carry its own warning (shown in orange on a CONFIRM card).
 
 const KINDS = {
   add_order_line: {
@@ -601,10 +605,25 @@ const KINDS = {
   },
 };
 
+// Release 1.1 (Todd 2026-12-07): the Projects kinds, with the same machinery.
+Object.assign(
+  KINDS,
+  require("./actions-projects")({ int, text, date, hash, bad, conflict, jobLabel, obj })
+);
+
+function allowedFor(req, k) {
+  return k.allowed ? !!k.allowed(req) : has(req, k.keys);
+}
+
+function offered(req, k) {
+  return !k.view || has(req, k.view);
+}
+
 // What the person may do: which kinds are offered as tools at all. A kind with `suggest` is offered to
 // everyone using the helper (it becomes a suggestion without the key); the others only with the key.
+// A kind with `view` is offered only to people holding one of those keys.
 function kindsFor(req) {
-  return Object.entries(KINDS).filter(([, k]) => k.suggest || has(req, k.keys));
+  return Object.entries(KINDS).filter(([, k]) => offered(req, k) && (k.suggest || allowedFor(req, k)));
 }
 
 function toolDefs(req) {
@@ -619,6 +638,7 @@ function toolDefs(req) {
 
 function present(db, row) {
   const k = KINDS[row.kind] || {};
+  const preview = JSON.parse(row.preview_json);
   const who = (id) => {
     if (id == null) return null;
     const u = db.prepare("SELECT display_name, username FROM users WHERE id = ?").get(id);
@@ -631,8 +651,8 @@ function present(db, row) {
     mode: row.mode,
     status: row.status,
     needsTyped: Number(row.needs_typed) === 1,
-    warning: Number(row.needs_typed) === 1 ? k.warning || "This can't be undone." : null,
-    preview: JSON.parse(row.preview_json),
+    warning: Number(row.needs_typed) === 1 ? preview.warning || k.warning || "This can't be undone." : preview.warning || null,
+    preview,
     requestedBy: { id: row.requested_by, name: who(row.requested_by) },
     decidedBy: row.decided_by == null ? null : { id: row.decided_by, name: who(row.decided_by) },
     decidedAt: row.decided_at || null,
@@ -673,7 +693,8 @@ function summaryText(k, preview) {
 function propose(db, req, { kind, input, conversationId, dept = "ordering" }) {
   const k = KINDS[kind];
   if (!k) throw bad(`Unknown action ${kind}`);
-  const allowed = has(req, k.keys);
+  if (!offered(req, k)) throw forbidden();
+  const allowed = allowedFor(req, k);
   if (!allowed && !k.suggest) throw forbidden();
   const prepared = k.prepare(db, input || {}, req);
   const mode = allowed ? "action" : "suggestion";
@@ -722,7 +743,7 @@ function propose(db, req, { kind, input, conversationId, dept = "ordering" }) {
 async function execute(db, row, actingReq, { confirmText, suggestedBy } = {}) {
   const k = KINDS[row.kind];
   if (!k) throw conflict("This card is for an action Crosscuts no longer knows");
-  if (!has(actingReq, k.keys)) throw forbidden();
+  if (!allowedFor(actingReq, k)) throw forbidden();
   if (Number(row.needs_typed) === 1 && (typeof confirmText !== "string" || confirmText.trim() !== "CONFIRM")) {
     throw bad("Type CONFIRM to go ahead.");
   }
@@ -786,7 +807,7 @@ function refingerprint(db, kind, p) {
       return hash([r.id, r.supplier, r.code, r.item, r.link, r.target, r.active]);
     }
     default:
-      return null;
+      return KINDS[kind] && KINDS[kind].refingerprint ? KINDS[kind].refingerprint(db, p) : null;
   }
 }
 
