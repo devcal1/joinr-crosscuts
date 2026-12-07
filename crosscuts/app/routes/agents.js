@@ -55,6 +55,12 @@ function deptOr404(v) {
   return v;
 }
 
+// Release 1.1: the handbooks the helper reads (Ordering and Projects), read with agent.ordering.
+function handbookOr404(v) {
+  if (!handbooks.DEPTS.includes(v)) throw notFound();
+  return v;
+}
+
 function has(req, key) {
   return !!(req.user && req.user.perms && req.user.perms.has(key));
 }
@@ -87,15 +93,28 @@ r.post("/ordering/ask", "agent.ordering", handle(async (req, res) => {
     res.setHeader("X-Accel-Buffering", "no");
     if (res.flushHeaders) res.flushHeaders();
   };
+  // The person may leave the page (or lose the connection) mid-answer. Nothing aborts the turn on
+  // purpose: it carries on, is stored, and shows on their next page (0.2.39). Writes after the client
+  // has gone are skipped, so emitting to a closed response is harmless.
+  let gone = false;
+  res.on("close", () => {
+    gone = true;
+  });
+  const closed = () => gone || res.writableEnded || res.destroyed;
   const emit = (event, data) => {
+    if (closed()) return;
     open();
-    if (res.writableEnded) return;
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    try {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {
+      gone = true;
+    }
   };
   await loop.ask(db, req, { dept: "ordering", conversationId: b.conversationId, text: b.text }, (event, data) => {
     // Open the stream on the first event: validation errors above it still answer as JSON.
     emit(event, data);
   });
+  if (closed()) return;
   open();
   res.end();
 }));
@@ -107,7 +126,10 @@ r.get("/ordering/conversations", "agent.ordering", handle((req, res) => {
 }));
 
 r.get("/ordering/conversations/:id", "agent.ordering", handle((req, res) => {
-  res.json(loop.conversation(db, req, "ordering", idOr404(req.params.id)));
+  const out = loop.conversation(db, req, "ordering", idOr404(req.params.id));
+  // turns and lastAt let the panel tell when an answer it left mid-way has been stored (0.2.39).
+  const row = db.prepare("SELECT turns, last_at FROM agent_conversations WHERE id = ?").get(out.id);
+  res.json({ ...out, turns: row ? row.turns : 0, lastAt: row ? row.last_at : null });
 }));
 
 // ---------- cards ----------
@@ -142,19 +164,19 @@ r.post("/actions/:id/decline", "agent.owner", handle((req, res) => {
 // ---------- handbooks ----------
 
 r.get("/handbooks/:dept", "agent.ordering", handle((req, res) => {
-  res.json(handbooks.get(db, deptOr404(req.params.dept)));
+  res.json(handbooks.get(db, handbookOr404(req.params.dept)));
 }));
 
 r.put("/handbooks/:dept", "agent.owner", handle((req, res) => {
-  res.json(handbooks.put(db, req, deptOr404(req.params.dept), body(req)));
+  res.json(handbooks.put(db, req, handbookOr404(req.params.dept), body(req)));
 }));
 
 r.get("/handbooks/:dept/versions", "agent.owner", handle((req, res) => {
-  res.json({ versions: handbooks.versions(db, deptOr404(req.params.dept)) });
+  res.json({ versions: handbooks.versions(db, handbookOr404(req.params.dept)) });
 }));
 
 r.post("/handbooks/:dept/versions/:id/restore", "agent.owner", handle((req, res) => {
-  res.json(handbooks.restore(db, req, deptOr404(req.params.dept), idOr404(req.params.id)));
+  res.json(handbooks.restore(db, req, handbookOr404(req.params.dept), idOr404(req.params.id)));
 }));
 
 // ---------- settings and key ----------

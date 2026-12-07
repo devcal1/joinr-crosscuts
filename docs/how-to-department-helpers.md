@@ -37,6 +37,10 @@ When you ask for a change ("add 4 more hinges to 1042", "mark the Smoke Hardware
 
 What it can prepare: add, change, remove and cancel order lines; mark ordered and receive; stock lines; Stock list items; reserving stock; ordering notes, job notes and tasks.
 
+## 4a. Projects work (Release 1.1)
+
+The same helper (still **ASK ORDERING**, still the `agent.ordering` key) also helps with Projects work: jobs from Won through Projects and Ordering, their project pages, and past jobs. Ask "Which jobs have no owner?", "Where is the Nguyen kitchen at?", "What check measures are booked this week?" or "Find the Smith laundry we did last year". It can prepare cards to tick or untick Drawn, Check measured and Nested; book a check measure, mark it done or cancel it; add a materials or hardware line or set its colour, finish, brand, code or supplier; set a job's project owner (a Won job then moves to Projects); and move a job's stage. A stage move needs **CONFIRM** typed, and its card says the stage it moves from and to and what the move sets off, with any invoice that falls due in orange. The rights are the project page's own: ticking, booking and the owner need an admin, or someone who edits jobs and has Projects access; lines and stage moves need job editing. Job values only show to people who see them on the job page. The helper doesn't finalise order lists or send to Ordering; use the project page. It reads a second handbook, the **Projects handbook**, linked from the top of the Ordering handbook page.
+
 ## 5. Suggestions to Todd
 
 If you ask for a change you don't have the key for, the card becomes a **suggestion** and Todd gets a bell. Todd opens it from the bell and presses **Approve** (it is saved as Todd, "suggested by" you) or **Decline**. You get a bell either way.

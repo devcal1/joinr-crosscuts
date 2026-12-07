@@ -1,4 +1,5 @@
 # Department helpers smoke (0.2.38, docs/plans/agents-contracts.md section 10): the Ordering helper
+# (Release 1.1: and its Projects tools and cards, check 17)
 # against a stand-in Claude. Sourced by ci/smoke.sh, so it shares that script's helpers (step, req,
 # expect_status, expect_jq, expect_eq, jqr, fail, ok, create_user, login, own_password, new_jar) and
 # the cookie jars ($ADMIN, the owner; $SCHED; $DPM, design_pm). No shebang and no `set`: the caller
@@ -125,8 +126,8 @@ AG_R=$(ag_reqs)
 printf '%s' "$AG_R" | jq -e '.requests[0] as $r | $r.body.model == "claude-sonnet-5-5" and $r.body.stream == true and $r.body.output_config.effort == "medium" and ($r.body.tool_choice == null or $r.body.tool_choice.type == "auto") and $r.body.fallbacks == "default" and ($r.headers.beta | test("server-side-fallback-2026-07-01")) and $r.headers.apiKeyMatches == true' >/dev/null \
   || fail "request shape: $(printf '%s' "$AG_R" | jq -c '.requests[0] | {model:.body.model, stream:.body.stream, oc:.body.output_config, tc:.body.tool_choice, fb:.body.fallbacks, h:.headers}')"
 ok
-printf '%s' "$AG_R" | jq -e '.requests[0].body.system | length == 2 and .[1].cache_control.type == "ephemeral" and (.[1].text | test("Ordering handbook"))' >/dev/null \
-  || fail "the handbook isn't the cached system block"
+printf '%s' "$AG_R" | jq -e '.requests[0].body.system | length == 3 and (.[1].text | test("Ordering handbook")) and .[2].cache_control.type == "ephemeral" and (.[2].text | test("Projects handbook"))' >/dev/null \
+  || fail "the handbooks (Ordering, then Projects, cached last) aren't in system"
 ok
 # (the handbook text itself carries a date, so look for the turn's date line, not the bare date)
 printf '%s' "$AG_R" | jq -e --arg d "Today is $AG_TODAY" '(.requests[0].body.system | tostring | contains($d)) | not' >/dev/null || fail "the date is in system (breaks the cache)"
@@ -306,6 +307,187 @@ req POST "/api/agents/actions/$AG_OWN/confirm" "$DPM" '{}'
 expect_status 404 "someone else can't confirm it"
 req POST "/api/agents/actions/$AG_OWN/discard" "$AG_ORD" '{}'
 expect_status 200 "the asker discards it"
+
+echo "--- 17. Projects (Release 1.1): the handbook, tools per key, cards, CONFIRM, stale, suggestions ---"
+AG_DPM_ID=$(ag_dbjs "console.log(db.prepare(\"SELECT id FROM users WHERE username = 'dpm'\").get().id)")
+AG_TOMORROW=$(TZ=Australia/Sydney date -d tomorrow +%F)
+req POST /api/job-records "$ADMIN" "{\"name\":\"PJ $AG_TAG bathroom\",\"stage\":\"won\",\"clientName\":\"Smoke Client $AG_TAG\"}"
+expect_status 201 "a Won job with no owner"
+AG_PJ=$(jqr '.id')
+req POST "/api/job-records/$AG_PJ/materials" "$ADMIN" "{\"section\":\"boards\",\"name\":\"White melamine $AG_TAG\",\"qty\":3}"
+expect_status 201 "a materials line"
+AG_PL=$(jqr '.id')
+req POST /api/job-records "$ADMIN" "{\"name\":\"PJ $AG_TAG old laundry\",\"stage\":\"lost\",\"valueCents\":1234567}"
+expect_status 201 "a finished (lost) job with a value"
+AG_PO=$(jqr '.id')
+
+echo "--- 17.1 the system carries both handbooks, the cache on the last ---"
+ag_reset
+ag_script "$(jq -nc --argjson j "$AG_PJ" --arg t "$AG_TAG" '{responses:[{content:[
+  {type:"tool_use",name:"active_jobs",input:{}},
+  {type:"tool_use",name:"project_status",input:{jobId:$j}},
+  {type:"tool_use",name:"project_lines",input:{jobId:$j}},
+  {type:"tool_use",name:"past_jobs",input:{q:("PJ " + $t + " old")}},
+  {type:"tool_use",name:"jobs_without_owner",input:{}},
+  {type:"tool_use",name:"check_measures",input:{status:"all"}},
+  {type:"tool_use",name:"my_projects",input:{}},
+  {type:"tool_use",name:"project_owners",input:{}}
+]},{content:[{type:"text",text:"The bathroom is at Won with no owner."}]}]}')"
+ag_ask "$DPM" "Where is the PJ bathroom at, and which jobs have no owner?"
+expect_status 200 "design_pm asks a Projects question"
+AG_R=$(ag_reqs)
+printf '%s' "$AG_R" | jq -e '.requests[0].body.system | length == 3 and (.[1].text | test("Ordering handbook")) and .[1].cache_control == null and (.[2].text | test("Projects handbook")) and .[2].cache_control.type == "ephemeral"' >/dev/null \
+  || fail "system blocks: $(printf '%s' "$AG_R" | jq -c '[.requests[0].body.system[] | {start: .text[0:40], cache: .cache_control}]')"
+printf '%s' "$AG_R" | jq -e '.requests[0].body.system[0].text | test("Projects") and test("Ordering")' >/dev/null || fail "the fixed instructions don't name both areas"
+ok
+AG_RES=$(printf '%s' "$AG_R" | jq -c '.requests[1].body.messages[-1].content')
+printf '%s' "$AG_RES" | jq -e 'length == 8 and all(.[]; (.is_error // false) == false)' >/dev/null || fail "projects tool results: ${AG_RES:0:1500}"
+printf '%s' "$AG_RES" | jq -e --arg n "PJ $AG_TAG bathroom" '[.[].content] | join(" ") | contains($n)' >/dev/null || fail "the job isn't in the results"
+printf '%s' "$AG_RES" | jq -e --arg n "White melamine $AG_TAG" '.[2].content | contains($n)' >/dev/null || fail "project_lines didn't carry the line"
+printf '%s' "$AG_RES" | jq -e '.[3].content | fromjson | .jobs[0].valueCents == 1234567' >/dev/null || fail "design_pm (jobs.value) should see the past job's value: $(printf '%s' "$AG_RES" | jq -r '.[3].content')"
+printf '%s' "$AG_RES" | jq -e --argjson j "$AG_PJ" '.[4].content | fromjson | any(.[]; .jobId == $j)' >/dev/null || fail "jobs_without_owner misses the job"
+ok
+printf '%s' "$AG_R" | grep -q "$AG_MARK" && fail "the keep-out marker reached the stand-in through a Projects tool"
+ok
+
+echo "--- 17.2 tools per key: no jobs.view, no Projects tools; no jobs.value, no values ---"
+AG_PT='["active_jobs","project_status","project_lines","past_jobs","jobs_without_owner","check_measures","my_projects","project_owners","propose_set_project_step","propose_book_check_measure","propose_update_check_measure","propose_add_material_line","propose_set_line_details","propose_set_project_owner","propose_move_job_stage"]'
+printf '%s' "$AG_R" | jq -e --argjson pt "$AG_PT" '[.requests[0].body.tools[].name] as $n | all($pt[]; . as $t | $n | index($t) != null)' >/dev/null \
+  || fail "design_pm lacks Projects tools: $(printf '%s' "$AG_R" | jq -c '[.requests[0].body.tools[].name]')"
+ag_reset
+ag_ask "$AG_WM" "Which jobs have no owner?"
+expect_status 200 "the workshop manager (no jobs.view) asks"
+ag_reqs | jq -e --argjson pt "$AG_PT" '[.requests[0].body.tools[].name] as $n | all($pt[]; . as $t | $n | index($t) == null)' >/dev/null \
+  || fail "the workshop manager got Projects tools: $(ag_reqs | jq -c '[.requests[0].body.tools[].name]')"
+ok
+ag_reset
+ag_script "$(jq -nc --arg t "$AG_TAG" '{responses:[{content:[{type:"tool_use",name:"past_jobs",input:{q:("PJ " + $t + " old")}}]},{content:[{type:"text",text:"Found it."}]}]}')"
+ag_ask "$AG_ORD" "Find the old PJ laundry"
+expect_status 200 "ordering (no jobs.value) looks up a past job"
+AG_PAST=$(ag_reqs | jq -r '.requests[1].body.messages[-1].content[0].content')
+printf '%s' "$AG_PAST" | jq -e --argjson j "$AG_PO" '.jobs[0].jobId == $j and (.jobs[0] | has("valueCents") | not)' >/dev/null || fail "the value reached ordering: $AG_PAST"
+ok
+
+echo "--- 17.3 each Projects card confirms through the normal code, via Ordering helper ---"
+ag_reset
+ag_script "$(jq -nc --argjson j "$AG_PJ" --argjson l "$AG_PL" --argjson o "$AG_DPM_ID" --arg d "$AG_TOMORROW" --arg t "$AG_TAG" '{responses:[
+  {content:[
+    {type:"tool_use",name:"propose_set_project_owner",input:{jobId:$j,ownerId:$o}},
+    {type:"tool_use",name:"propose_set_project_step",input:{jobId:$j,step:"drawn",done:true}},
+    {type:"tool_use",name:"propose_book_check_measure",input:{jobId:$j,date:$d,time:"09:30",notes:"Side gate"}},
+    {type:"tool_use",name:"propose_add_material_line",input:{jobId:$j,section:"hardware",name:("Soft-close hinge " + $t),qty:8,brand:"Smoke",code:"H-110",supplier:"Smoke Hardware"}},
+    {type:"tool_use",name:"propose_set_line_details",input:{lineId:$l,colour:"Snow white",finish:"Matt",supplier:"Smoke Boards"}}
+  ]},
+  {content:[{type:"text",text:"Five cards below."}]}]}')"
+ag_ask "$DPM" "Make me the owner, tick drawn, book the check measure tomorrow 9:30, add 8 hinges and set the melamine colour"
+expect_status 200 "design_pm asks for five Projects changes"
+[ "$(printf '%s' "$BODY" | grep -c '^event: card')" = 5 ] || fail "expected 5 card events: ${BODY:0:1200}"
+ok
+req GET "/api/job-records/$AG_PJ" "$ADMIN"
+expect_jq '.owner == null and .pipelineStage == "won"' "nothing changed before confirming"
+req GET /api/agents/actions "$DPM"
+AG_PCARDS=$(jqr '[.mine[] | select(.kind == "set_project_owner" or .kind == "set_project_step" or .kind == "book_check_measure" or .kind == "add_material_line" or .kind == "set_line_details") | .id] | join(" ")')
+expect_eq "$(echo $AG_PCARDS | wc -w | tr -d ' ')" "5" "five pending Projects cards"
+expect_jq '.mine | map(select(.kind == "set_project_owner"))[0] | .mode == "action" and (.preview.changes | any(test("Won to Projects")))' "the owner card says it moves the job to Projects"
+for c in $AG_PCARDS; do
+  req POST "/api/agents/actions/$c/confirm" "$DPM" '{}'
+  expect_status 200 "confirm Projects card $c"
+  expect_jq '.status == "confirmed"' "Projects card $c confirmed"
+done
+req GET "/api/job-records/$AG_PJ/project" "$ADMIN"
+expect_jq "(.job.owner.id == $AG_DPM_ID) and .job.pipelineStage == \"projects\" and (.steps.drawn != null) and (.checkMeasures | any(.date == \"$AG_TOMORROW\" and .time == \"09:30\" and .status == \"booked\"))" "owner set (moved to Projects), drawn ticked, check measure booked"
+expect_jq "(.hardware | any(.name == \"Soft-close hinge $AG_TAG\" and .code == \"H-110\")) and (.materials | any(.id == $AG_PL and .colour == \"Snow white\" and .finish == \"Matt\" and .supplier == \"Smoke Boards\"))" "the hardware line added, the materials details set"
+req GET "/api/audit?entityType=job&entityId=$AG_PJ&limit=200" "$ADMIN"
+for a in job.owner job.step check_measure.create job.stage; do
+  expect_jq "any(.rows[]; .action == \"$a\" and (.actorLabel | contains(\"dpm (via Ordering helper)\")))" "audit $a via Ordering helper"
+done
+req GET "/api/audit?entityType=job_material&entityId=$AG_PL" "$ADMIN"
+expect_jq 'any(.rows[]; .action == "material.update" and (.actorLabel | contains("dpm (via Ordering helper)")))' "audit material.update via Ordering helper"
+req GET "/api/job-records/$AG_PJ/project" "$ADMIN"
+AG_CM=$(jqr '.checkMeasures[0].id')
+
+echo "--- 17.4 mark the check measure done; the stage move needs CONFIRM and says what it sets off ---"
+ag_reset
+ag_script "$(jq -nc --argjson j "$AG_PJ" --argjson cm "$AG_CM" '{responses:[
+  {content:[
+    {type:"tool_use",name:"propose_update_check_measure",input:{checkMeasureId:$cm,status:"done"}},
+    {type:"tool_use",name:"propose_move_job_stage",input:{jobId:$j,to:"ordering"}}
+  ]},
+  {content:[{type:"text",text:"Two cards; the move needs CONFIRM."}]}]}')"
+ag_ask "$DPM" "The check measure is done; move the bathroom to Ordering"
+expect_status 200 "design_pm asks"
+req GET /api/agents/actions "$DPM"
+AG_UC=$(jqr '.mine[] | select(.kind == "update_check_measure") | .id')
+AG_MV=$(jqr '.mine[] | select(.kind == "move_job_stage") | .id')
+expect_jq '.mine | map(select(.kind == "update_check_measure"))[0] | .needsTyped == false and (.preview.changes | any(test("Check measured")))' "done also ticks Check measured"
+expect_jq '.mine | map(select(.kind == "move_job_stage"))[0] | .needsTyped == true and (.preview.lines[0] == "Projects -> Ordering") and (.warning | test("falls due")) and (.preview.changes | any(test("No order lines")))' "the move card: from, to, the invoice falling due, no order lines"
+req POST "/api/agents/actions/$AG_UC/confirm" "$DPM" '{}'
+expect_status 200 "check measure done"
+req POST "/api/agents/actions/$AG_MV/confirm" "$DPM" '{}'
+expect_status 400 "the stage move refuses without CONFIRM"
+req POST "/api/agents/actions/$AG_MV/confirm" "$DPM" '{"confirmText":"confirm"}'
+expect_status 400 "lower-case confirm is not CONFIRM"
+req GET "/api/job-records/$AG_PJ" "$ADMIN"
+expect_jq '.pipelineStage == "projects"' "not moved yet"
+req POST "/api/agents/actions/$AG_MV/confirm" "$DPM" '{"confirmText":"CONFIRM"}'
+expect_status 200 "the stage move with CONFIRM"
+req GET "/api/job-records/$AG_PJ/project" "$ADMIN"
+expect_jq '.job.pipelineStage == "ordering" and .steps.check_measured != null and (.checkMeasures[0].status == "done")' "moved to Ordering; Check measured ticked"
+ag_reset
+ag_script "$(jq -nc --argjson j "$AG_PJ" '{responses:[{content:[{type:"tool_use",name:"propose_move_job_stage",input:{jobId:$j,to:"ordering"}}]},{content:[{type:"text",text:"It is already there."}]}]}')"
+ag_ask "$DPM" "Move it to Ordering again"
+printf '%s' "$BODY" | grep -q '^event: card' && fail "a move to the stage it is at made a card"
+ok
+
+echo "--- 17.5 stale: the materials line changed on the page after the card was made ---"
+ag_reset
+ag_script "$(jq -nc --argjson l "$AG_PL" '{responses:[{content:[{type:"tool_use",name:"propose_set_line_details",input:{lineId:$l,colour:"Black"}}]},{content:[{type:"text",text:"Card below."}]}]}')"
+ag_ask "$DPM" "Make the melamine black"
+req GET /api/agents/actions "$DPM"
+AG_SL=$(jqr '.mine[] | select(.kind == "set_line_details") | .id')
+req PATCH "/api/job-records/$AG_PJ/materials/$AG_PL" "$ADMIN" '{"colour":"Grey"}'
+expect_status 200 "someone changes the line on the project page"
+req POST "/api/agents/actions/$AG_SL/confirm" "$DPM" '{}'
+expect_status 409 "the stale line card refuses"
+req GET "/api/agents/actions/$AG_SL" "$DPM"
+expect_jq '.status == "stale"' "and is marked stale"
+req GET "/api/job-records/$AG_PJ/materials" "$ADMIN"
+expect_jq ".lines | map(select(.id == $AG_PL))[0].colour == \"Grey\"" "the page's change stands"
+
+echo "--- 17.6 an owner change from someone without the rights is a suggestion that bells the owner ---"
+ag_reset
+ag_script "$(jq -nc --argjson j "$AG_PJ" '{responses:[{content:[{type:"tool_use",name:"propose_set_project_owner",input:{jobId:$j,ownerId:null}}]},{content:[{type:"text",text:"I sent that to Todd."}]}]}')"
+ag_ask "$AG_ORD" "Take the owner off the PJ bathroom"
+expect_status 200 "ordering (no jobs.edit) asks"
+ag_reqs | jq -r '.requests[1].body.messages[-1].content[0].content' | jq -e '.mode == "suggestion"' >/dev/null || fail "not a suggestion"
+ok
+req GET /api/agents/actions "$AG_ORD"
+AG_PSG=$(jqr '.mine[] | select(.kind == "set_project_owner") | .id')
+req GET /api/notifications "$ADMIN"
+expect_jq "any(.rows[]; .kind == \"agent.suggestion\" and (.link | contains(\"suggestion=$AG_PSG\")))" "the owner is belled"
+req POST "/api/agents/actions/$AG_PSG/decline" "$ADMIN" '{"reason":"Keep the owner"}'
+expect_status 200 "the owner declines"
+req GET "/api/job-records/$AG_PJ" "$ADMIN"
+expect_jq ".owner.id == $AG_DPM_ID" "the owner stays"
+
+echo "--- 17.7 the Projects handbook: read, owner-only edit, versions ---"
+req GET /api/agents/handbooks/projects "$DPM"
+expect_status 200 "design_pm reads the Projects handbook"
+expect_jq '.body | test("Projects handbook")' "seeded by migration 077"
+AG_PHB=$(jqr '.body')
+req PUT /api/agents/handbooks/projects "$DPM" '{"body":"x"}'
+expect_status 403 "design_pm can't edit it"
+req PUT /api/agents/handbooks/projects "$ADMIN" "$(jq -nc --arg b "$AG_PHB
+Smoke line $AG_TAG" '{body:$b}')"
+expect_status 200 "the owner edits it"
+req GET /api/agents/handbooks/projects/versions "$ADMIN"
+expect_jq '.versions | length >= 1' "the old text is a version"
+req POST "/api/agents/handbooks/projects/versions/$(jqr '.versions[0].id')/restore" "$ADMIN" '{}'
+expect_status 200 "restore"
+req GET /api/agents/handbooks/ordering "$DPM"
+expect_jq '.body | test("Ordering handbook")' "the Ordering handbook is untouched"
+req GET /api/agents/handbooks/nope "$DPM"
+expect_status 404 "an unknown handbook"
 
 echo "--- 12. the cap: at the cap nothing is sent ---"
 ag_dbjs "db.prepare(\"INSERT INTO agent_usage (at, user_id, dept, purpose, model, cost_micro_usd) VALUES (?, NULL, 'ordering', 'chat', 'smoke', 60000000)\").run(new Date().toISOString());"

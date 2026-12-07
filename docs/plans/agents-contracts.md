@@ -300,3 +300,47 @@ It also runs in `.github/workflows/publish.yml` beside the other smokes, and in 
 6. CI green, then the store `image:` line and `version:`/`releaseNotes:`, pushed when Todd says, then Todd clicks Update.
 7. After the update, Todd pastes the API key into Admin settings, sets the cap, turns helpers on, and tries a few questions and one action.
 8. STATUS, history and the Drive status doc are updated after each push.
+
+## 13. Release 1.1: Projects (Todd, 2026-12-07)
+
+Todd's decision: **one helper, widened**. The Ordering helper also covers Projects work (jobs from Won through Projects and Ordering, their project pages, and looking up past jobs). The dept id stays `ordering`, the key `agent.ordering`, the routes and the panel as they are. Built locally, not pushed; the version is set at release.
+
+- **On topic:** Ordering and Projects work; anything else gets the one-sentence decline (`prompt.js`).
+- **Prompt:** `system` = the fixed instructions, then the Ordering handbook, then the Projects handbook, with `cache_control` on the last block (`prompt.handbooksFor`, `loop.systemFor`).
+- **Handbook:** a second `agent_handbooks` row, `dept = 'projects'`, drafted by Claude (`docs/agents/projects-handbook.md`) for Todd to correct. Read with `agent.ordering`; edit, versions and restore owner-only, as for Ordering. `handbook.html?dept=projects`; each handbook page links to the other. The handbook routes accept `ordering` and `projects` (`handbooks.DEPTS`); the Ordering text is untouched.
+- **Migration 077** (`077_agent_projects.sql`): `INSERT OR IGNORE` of the Projects handbook row. Nothing else.
+
+### 13.1 Read tools (`lib/agents/tools-projects.js`)
+
+Offered by key, beside the Ordering tools; results through the same `strip()` fence, with **jobs.value** as the money key (job values only for those who see them on the job page).
+
+| Tool | Input | Calls | Key |
+|---|---|---|---|
+| `active_jobs` | `stage?`, `ownerId?`, `noOwner?`, `mine?`, `includeQuoted?` | live jobs, `projectsteps.tileFacts` / `orderingOf`, `handoffs.boardOrdering`, `jobprogress.forRows`, `completion.awaitingConfirm` | jobs.view |
+| `project_status` | `jobId` | `projectjobs.summary`, `projectsteps.marksOf` / `waitingOn`, `jobnotes.list` (latest 15) | jobs.view |
+| `project_lines` | `jobId` | `projectjobs.summary` (materials, hardware, left out, missing supplier or quantity) | jobs.view |
+| `past_jobs` | `q?`, `from?`, `to?`, `stage?` | finished jobs (Complete, Invoiced, Archived, Lost), `jobsearch` word matching | jobs.view |
+| `jobs_without_owner` | none | the job list's `unassigned` rule (Won onwards) | jobs.view |
+| `check_measures` | `status?`, `from?`, `to?` | `check_measures` across jobs | jobs.view |
+| `my_projects` | `all?` | `projectsteps.myProjects` | design.view |
+| `project_owners` | none | `projectjobs.owners` | jobs.view |
+
+### 13.2 Action kinds (`lib/agents/actions-projects.js`, merged into `actions.KINDS`)
+
+Every kind is offered only with jobs.view (`view`). A kind may name its own rights check (`allowed(req)`) where the page checks a pair of keys. One card per change; suggestions to Todd without the rights (6.4).
+
+| Kind | Input | Confirm calls | Rights (as the page) | Fingerprint | Typed CONFIRM |
+|---|---|---|---|---|---|
+| `set_project_step` | jobId, step (drawn, check_measured, nested), done | `projectsteps.setStep` | users.admin, or jobs.edit + design.view | the step row | no |
+| `book_check_measure` | jobId, date, time?, host?, notes? | `projectsteps.bookCheckMeasure` | users.admin, or jobs.edit + design.view | none (an add) | no |
+| `update_check_measure` | checkMeasureId, status? (done, cancelled), date?, time?, notes? | `projectsteps.updateCheckMeasure` (done ticks Check measured) | users.admin, or jobs.edit + design.view | the booking | no |
+| `add_material_line` | jobId, section, name, qty?, unit?, notes?, colour?, finish?, brand?, code?, supplier? | `materials.create` | jobs.edit | none (an add) | no |
+| `set_line_details` | lineId, colour?, finish?, supplier?, brand?, code? | `materials.update` | jobs.edit | the line's details, name, qty, removed, left out | no |
+| `set_project_owner` | jobId, ownerId (or null) | `projectjobs.setOwner` (a Won job moves to Projects) | users.admin, or jobs.edit + design.view | owner, stage, sent | no |
+| `move_job_stage` | jobId, to (quoted, won, projects, ordering, ready_to_cut, lost, archived) | `jobstage.moveStage` with `from` (the Pipeline's rules, no admin override) | jobs.edit | stage, sent, archived, the job's invoices | **yes** |
+
+The stage move card shows from and to and what the move sets off (stage date, To start list, archive, owner alert, sent-to-Ordering by hand with no order lines). Invoice parts that would fall due (0.2.37 ready stages, mirroring `invoices.syncReady`) and an unsent part the move would pass (`invoices.heldFor`) are in the card's orange warning. A preview may carry its own `warning`; `present()` shows it.
+
+### 13.3 Tests (`ci/smoke-agents.sh`, check 17)
+
+Both handbooks in `system` with the cache on the last; Projects tools only with jobs.view (the Workshop Manager gets none) and job values only with jobs.value; each Projects kind confirms through the normal code with "(via Ordering helper)" in the audit; the stage move refuses without CONFIRM and its card names the invoice falling due; a move to the current stage is refused at propose time; a stale materials line gives 409; an owner change from Ordering (no jobs.edit) is a suggestion that bells the owner; the Projects handbook reads, edits owner-only and restores; the keep-out marker reaches the stand-in through no Projects tool.

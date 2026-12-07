@@ -1,18 +1,21 @@
 /* Department helper panel (0.2.38, docs/plans/agents-contracts.md section 8). Loaded by shell.js on
-   pages whose header carries data-cc-agent. House style: ink ground, surface panel, teal for the
-   working buttons, orange for cards waiting on the person and for what can't be undone. No icons,
-   no shadows, no red. Prefixed cc-agent- (non-negotiable 8). */
+   every shell page except the Board and Workers (0.2.39). House style: ink ground, surface panel, teal
+   for the working buttons, orange for cards waiting on the person and for what can't be undone. No
+   icons, no shadows, no red. Prefixed cc-agent- (non-negotiable 8).
+   The panel sits under the menu bar (#cc-shell is sticky, z-index 200, 52 px high), so the bar's menus
+   open over it; it overlays the page and never reflows it. Its width is --cc-agent-w on .cc-agent-root,
+   set by the drag handle (360 px to 75% of the window). */
 
-.cc-agent-open-btn { margin-left: auto; }
+.cc-agent-root { --cc-agent-w: 420px; --cc-agent-top: 52px; }
 
 .cc-agent {
   position: fixed;
-  top: 0;
+  top: var(--cc-agent-top);
   right: 0;
   bottom: 0;
-  width: 420px;
+  width: min(var(--cc-agent-w), 75vw);
   max-width: 100vw;
-  z-index: 900;
+  z-index: 190;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -22,6 +25,59 @@
   font-size: 14px;
 }
 .cc-agent[hidden] { display: none; }
+
+/* The drag handle: a thin strip on the panel's left edge; a hairline shows on hover and while dragging. */
+.cc-agent-resize {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 1;
+}
+.cc-agent-resize:hover,
+.cc-agent-resize:focus-visible,
+.cc-agent-dragging .cc-agent-resize {
+  outline: none;
+  background: linear-gradient(to right, transparent 3px, var(--teal) 3px, var(--teal) 5px, transparent 5px);
+}
+.cc-agent-dragging,
+.cc-agent-dragging * { cursor: col-resize !important; user-select: none !important; }
+
+/* The HELPER edge tab: outlined letterspaced text, on the window's right edge when closed and on the
+   panel's left edge when open (it closes it again). */
+.cc-agent-tab {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  z-index: 191;
+  transform: translateY(-50%);
+  writing-mode: vertical-rl;
+  margin: 0;
+  padding: 14px 6px;
+  background: var(--ink);
+  border: 1px solid var(--na);
+  border-right: 0;
+  border-radius: var(--r-control) 0 0 var(--r-control);
+  color: var(--body);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1;
+  cursor: pointer;
+}
+.cc-agent-tab:hover,
+.cc-agent-tab:focus-visible { border-color: var(--teal); color: var(--teal-tint); outline: none; }
+.cc-agent-open .cc-agent-tab {
+  right: min(var(--cc-agent-w), 75vw);
+  border-color: var(--teal);
+  color: var(--teal-tint);
+  background: var(--surface);
+}
 
 .cc-agent-head {
   display: flex;
@@ -95,6 +151,7 @@
   color: var(--label);
 }
 .cc-agent-card-job { margin: 0 0 4px; color: var(--white); font-weight: 700; }
+.cc-agent-card-job a { color: var(--teal-tint); }
 .cc-agent-card ul { margin: 0 0 6px; padding-left: 18px; }
 .cc-agent-card li { margin: 0 0 2px; }
 .cc-agent-card-changes { color: var(--teal-tint); }
@@ -139,12 +196,14 @@
 .cc-agent-history-item:hover { border-color: var(--teal); }
 .cc-agent-history-when { display: block; color: var(--label); font-size: 12px; }
 
+/* Phones: full screen under the bar, no dragging; the tab hides while open (Close closes). */
 @media (max-width: 767px) {
   .cc-agent { width: 100vw; border-left: 0; }
+  .cc-agent-resize { display: none; }
+  .cc-agent-open .cc-agent-tab { display: none; }
   .cc-agent-msg-user { margin-left: 20px; }
 }
 
 @media print {
-  .cc-agent,
-  .cc-agent-open-btn { display: none !important; }
+  .cc-agent-root { display: none !important; }
 }

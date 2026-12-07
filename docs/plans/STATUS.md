@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-07)
 
-- **Released: 0.2.38** = the Ordering helper (Claude), migration **076** (`agents-contracts.md`, how-to `how-to-department-helpers.md`). App pushed 2026-12-07 (CI run 47763171381 green, image `0.2.38@sha256:9949595e…`); store `801bdf0` pushed. Next migration **077**, next version **0.2.39**.
-- **Todd to try (0.2.37, if not done):** Accounts > Invoices, a job's split bar, sending a deposit.
-- **Next action:** Todd has updated to 0.2.38 and set up Users > Department helpers (2026-12-07); try ASK ORDERING on Orders (it shows only once set up and under the cap). Release 2 (Monday digest) later. Rehearsal report `review/agents-rehearsal/`.
+- **Released: 0.2.38** = the Ordering helper (Claude), migration **076** (`agents-contracts.md`, how-to `how-to-department-helpers.md`). App pushed 2026-12-07 (CI run 47763171381 green, image `0.2.38@sha256:9949595e…`); store `801bdf0` pushed. 
+- **Built, not pushed: 0.2.39** (migration 077): HELPER tab everywhere but Board/Workers, drag-to-widen, helper covers Projects (`agents-contracts.md` s.13). Awaiting Todd's look and push yes. Next: migration 078, version 0.2.40. His Ordering handbook still says no stage moves.
+- **Next action:** Todd has updated to 0.2.38 and set up Users > Department helpers (2026-12-07); try ASK ORDERING on Orders (it shows only once set up and under the cap). Release 2 (Monday digest) later.
 - **0.2.37 changes behaviour:** invoices fall due at the split's ready stages and sending moves the job on (details in `invoices-tab-plan.md`).
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).

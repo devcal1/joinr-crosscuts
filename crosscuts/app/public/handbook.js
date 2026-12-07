@@ -5,7 +5,9 @@
   "use strict";
   var $ = function (id) { return document.getElementById(id); };
   var dept = new URLSearchParams(location.search).get("dept") || "ordering";
-  var LABELS = { ordering: "Ordering" };
+  var LABELS = { ordering: "Ordering", projects: "Projects" };
+  // Release 1.1: the Ordering helper reads both handbooks; each links to the other.
+  var OTHER = { ordering: "projects", projects: "ordering" };
   var current = null;
 
   function h(tag, attrs, children) {
@@ -98,6 +100,14 @@
   async function load() {
     $("hbTitle").textContent = (LABELS[dept] || dept) + " helper handbook";
     document.title = (LABELS[dept] || dept) + " helper handbook - Crosscuts";
+    var other = OTHER[dept];
+    if (other) {
+      $("hbSwitch").replaceChildren(
+        document.createTextNode("The helper also reads the "),
+        h("a", { href: "/handbook.html?dept=" + other, text: LABELS[other] + " handbook" }),
+        document.createTextNode(".")
+      );
+    }
     try {
       fill(await api("GET", "/api/agents/handbooks/" + encodeURIComponent(dept)));
     } catch (err) { showError(err.message); }
