@@ -2,11 +2,11 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-07)
+## Start here (2026-12-08)
 
-- **Released: 0.2.38** = the Ordering helper (Claude), migration **076** (`agents-contracts.md`, how-to `how-to-department-helpers.md`). App pushed 2026-12-07 (CI run 47763171381 green, image `0.2.38@sha256:9949595e…`); store `801bdf0` pushed. 
-- **0.2.39 pushed** (migration 077, CI run 47796288752 green, image `0.2.39@sha256:5fe07e69…`): HELPER tab, drag-to-widen, helper covers Projects. Store `e0f93ee` pushed; Todd to click Update. Next: migration 078, version 0.2.40. His Ordering handbook still says no stage moves.
-- **Next action:** Todd has updated to 0.2.38 and set up Users > Department helpers (2026-12-07); try ASK ORDERING on Orders (it shows only once set up and under the cap). Release 2 (Monday digest) later.
+- **Released: 0.2.39** (store `e0f93ee`, CI run 47796288752, image `0.2.39@sha256:5fe07e69…`, migration 077): HELPER tab on every page but Board/Workers, drag-to-widen chat that carries across pages; the Ordering helper also covers Projects (`agents-contracts.md` s.13). Next migration **078**, next version **0.2.40**.
+- **Next action:** Todd clicks Update to 0.2.39, edits his Ordering handbook line saying the helper doesn't move job stages, checks the Projects handbook draft, and tries a Projects question and one change. Open: make cancelling a check measure typed CONFIRM? Release 2 (Monday digest) later.
+- **Unpushed:** docs-only commits in this repo (STATUS/history); push with the next app push.
 - **0.2.37 changes behaviour:** invoices fall due at the split's ready stages and sending moves the job on (details in `invoices-tab-plan.md`).
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
