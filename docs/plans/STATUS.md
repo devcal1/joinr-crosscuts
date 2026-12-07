@@ -7,6 +7,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Released: 0.2.37** = Accounts > Invoices + per-job invoice splits (migration **075**) + job % complete (`invoices-tab-plan.md`). App pushed 2026-12-06 (CI run 47595353714 green, image `0.2.37@sha256:1db8c471…`); store `eb53beb` pushed. Next migration **076**, next version **0.2.38**.
 - **Unpushed:** docs commits only.
 - **Next action:** Todd clicks Update, then tries Accounts > Invoices, a job's split bar, and sending a deposit (the job should move on).
+- **Helpers:** plan + Ordering handbook draft await Todd (`agents-plan.md`).
 - **0.2.37 changes behaviour:** invoices fall due at the split's ready stages (default deposit at Won, 50% at Ordering, final at Complete), not at Send to Ordering / board placement / materials ordered; sending (email or Mark sent) moves the job on; issuing no longer sets Invoiced. Live jobs: only parts that become ready after the release show as held up.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
