@@ -1,6 +1,6 @@
-# Ordering handbook (draft)
+# Ordering handbook
 
-DRAFT by Claude, 2026-12-07, for Todd to correct. Facts about how Crosscuts behaves come from the code as of 0.2.37. Anything marked **[Todd: …]** is how the business works, which the code can't tell me, so please fill those in or strike them. Once corrected, this becomes the Ordering > Helper handbook page, which the Ordering helper reads before every answer and the Ordering team can keep up to date.
+Drafted by Claude and corrected by Todd, 2026-12-07. Facts about how Crosscuts behaves come from the code as of 0.2.37; how the business works comes from Todd. This becomes the Ordering > Helper handbook page, which the Ordering helper reads before every answer. Only Todd edits it.
 
 ---
 
@@ -8,7 +8,7 @@ DRAFT by Claude, 2026-12-07, for Todd to correct. Facts about how Crosscuts beha
 
 Ordering turns each job's materials list into orders with suppliers. It tracks those orders until everything has arrived, and it keeps workshop stock (boards, edge tape and consumables) topped up. A job is with Ordering from when its order list is sent until everything is ordered. Ordering then follows deliveries until the job's materials are in.
 
-**[Todd: who does ordering day to day, who covers when they're away, and who signs off large orders?]**
+**Todd does all the ordering.** Anything the helper can't answer, or anything needing a decision, goes to Todd.
 
 ## 2. How a job comes to Ordering
 
@@ -16,9 +16,9 @@ Ordering turns each job's materials list into orders with suppliers. It tracks t
 2. Projects **finalises** the list and presses **Send to Ordering**. That needs a requested install date. Every line needs a supplier and a quantity above zero.
 3. Each line becomes an **order line** with status **To order**, and the job moves to the **Ordering** stage. Order managers get a bell: "sent to Ordering".
 4. A row for the job is put on the board's Manufacturing lane, the set number of weeks out (2 by default).
-5. Joinr's drawer lines aren't sent as order lines. **[Todd: drawer ordering has had no screen since 0.2.32. How are drawers ordered now?]**
+5. Joinr's drawer lines aren't sent as order lines. Todd orders drawers in the supplier's portal and records them in Crosscuts as order lines on the job, with the other items ordered.
 
-When a supplier is blank, Crosscuts suggests one: first the supplier used last time for the same item, then the default supplier for that section, which the admin sets on the Users page. **[Todd: list the usual supplier for each section, e.g. Boards = …, Edging = …, Hardware = …, Handles = …]**
+When a supplier is blank, Crosscuts suggests one: first the supplier used last time for the same item, then the default supplier for that section, which the admin sets on the Users page. Those defaults are the usual suppliers; the helper reads them from Crosscuts rather than from this handbook. If none is set for a section, it says so.
 
 ## 3. Order lines
 
@@ -42,11 +42,11 @@ Rules worth knowing:
 - On **Orders > Supplier orders > New supplier order**, pick one supplier. You see every To order line for that supplier across all jobs, plus that supplier's monthly stock lines. Nothing is ticked to start with.
 - Tick what's going on this order, set the ordered date (and the expected date and supplier reference if known), and press **Mark N ordered**.
 - Crosscuts makes a numbered PO (PO-0001, PO-0002, …) with a PDF. The PDF shows the business details from Admin settings and delivers to the business address.
-- **Crosscuts doesn't email POs.** Download or print the PDF and send it to the supplier yourself. **[Todd: how are POs sent: email, the supplier's portal, phone? Any supplier with its own ordering site or account number to quote?]**
+- **Crosscuts doesn't send POs.** Todd places most orders in each supplier's own portal; the Crosscuts PO is the record of what was ordered. The PDF can be downloaded or printed if a supplier needs it.
 - A saved PO can't be edited or deleted. If something was wrong, undo "ordered" on the lines and make a new order.
 - Lines marked ordered one at a time, without a supplier order, have no PO.
 
-**[Todd: lead times by supplier, cut-off days (e.g. "Polytec orders by Tuesday for Friday delivery"), minimum order amounts and freight rules.]**
+Lead times, cut-offs, minimum orders and freight aren't listed here. Use each line's expected date; if it has none, say so.
 
 ## 5. Deliveries
 
@@ -55,7 +55,7 @@ Rules worth knowing:
 - Every weekday at 7:00, order managers get a nudge about lines with no expected date and lines past their expected date.
 - When every line on a job has arrived (or is covered by stock that's been reserved and confirmed), the job's **materials in** date is set and Scheduling and the order managers are told.
 
-**[Todd: what to do when a delivery is short, damaged or wrong: who to call, and whether to cancel and re-add the line or leave a note?]**
+**Short, damaged or wrong deliveries:** receive what arrived, then add a new order line on the job for the missing or replacement item, with a note saying why. Todd sorts it out with the supplier.
 
 ## 6. When a job leaves Ordering
 
@@ -74,7 +74,7 @@ Rules worth knowing:
 - Stock lines go on a supplier order with that supplier's job lines (section 4).
 - **Send to monthly order** on the Stock order page is only for a count finished before 0.2.27 that was never sent.
 
-**[Todd: which items are stock and which are ordered per job? Any you always buy in bulk?]**
+The Stock list is the list of stock items. Anything not on it is ordered per job.
 
 ### Board and edge stocktakes
 
@@ -103,19 +103,18 @@ Supplier statements and invoices are on **Accounts > Supplier accounts**. That's
 
 ## 9. Not available right now
 
-- **Drawer orders and paint orders** have had no screen since 0.2.32. Old paint orders and drawer stock rows still show on Deliveries. **[Todd: still undecided whether to bring these back; what happens instead in the meantime?]**
+- **Drawer orders and paint orders** have had no screen of their own since 0.2.32. Todd orders both in the supplier's portal and records them as ordinary order lines on the job. Old paint orders and drawer stock rows still show on Deliveries.
 - POs can't be emailed, edited or deleted.
 - The Ordering notes wall is off the menu but still works at its address.
 - Stone benchtops are ordered from the job's benchtop page in Projects, not as order lines.
 
 ## 10. Words we use
 
-- **Order manager:** someone allowed to mark lines ordered and reserve stock.
+- **Order manager:** someone allowed to mark lines ordered and reserve stock (in practice, Todd).
 - **Job card:** a job's order lines grouped together on the Orders page.
 - **Materials in:** every line for the job has arrived.
 - **All ordered:** nothing left To order on the job.
 
-**[Todd: add any shop words, supplier nicknames or abbreviations people use, e.g. "HMR", "2-pac", board brand names.]**
 
 ## 11. How the helper should answer
 
