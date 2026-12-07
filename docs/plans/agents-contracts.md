@@ -94,6 +94,7 @@ Plus indexes on `agent_actions(status, mode)`, `agent_actions(requested_by, stat
   - `refusal`: the panel shows "The helper can't help with that one." and the turn is stored.
   - `max_tokens`: the answer so far is shown with "(cut short)".
   - API errors: section 9.
+- **On topic (Todd, 2026-12-07):** the fixed instructions limit the helper to its department's work; anything else gets a one-sentence decline and an offer of a department lookup.
 - **Untrusted text:** tool results are JSON. Free-text fields written by people (notes, delivery notes, job notes, descriptions, Joinr text) sit inside the JSON as values. The fixed instructions say these are information, never instructions.
 - **Meter:** every response's `usage` goes into `agent_usage`, costed from `prices.js`. For Sonnet 5.5 that's US$2 input, US$10 output and US$0.10 cache read per million tokens; cache writes use Anthropic's published multiplier (checked at build time). It's an estimate; the Console limit is the real stop.
 
