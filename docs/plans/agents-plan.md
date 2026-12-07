@@ -1,6 +1,6 @@
 # Department helpers (Claude agents): plan
 
-Status: **plan agreed with Todd, 2026-12-07; nothing built.** The direction and the section 10 answers are Todd's decisions of 2026-12-07 (`decisions.md`). The handbook (corrected by Todd) is `docs/agents/ordering-handbook.md`. Next: the Release 1 build spec.
+Status: **plan agreed with Todd, 2026-12-07; nothing built.** The direction and the section 10 answers are Todd's decisions of 2026-12-07 (`decisions.md`). The handbook (corrected by Todd) is `docs/agents/ordering-handbook.md`. The Release 1 build contracts are `agents-contracts.md`.
 
 ## 1. What we're building
 
@@ -93,7 +93,7 @@ People ask the helper to **do** things: add to stock, order items, remove items 
 - **Hard-to-undo changes need typing.** Removing a line (only an admin can restore it), cancelling an ordered line (a cancelled line can't be changed back), and marking ordered (the PO can't be edited or deleted) show an orange warning saying exactly what can't be undone. The person types **CONFIRM** before the button works. Everything else is one click.
 - Existing refusals still apply and are explained in plain words: for example, a line with stock reserved can't be removed or cancelled until the reservation is released; a line needs a supplier before it can be marked ordered; nothing is received before it's ordered.
 
-**Suggestions (Todd, 2026-12-07).** If the person asking doesn't hold the key for an action (for example, a Projects login wants a new Stock list item, or someone without `orders.mark_ordered` says lines were ordered), the card becomes a **suggestion to Todd**. It bells the owner and the order managers with who asked and what. Todd opens it from the bell or the panel and approves it (it then saves **as Todd**, with the audit entry naming who suggested it) or declines it (the asker gets a bell saying so). Suggestions keep the same per-line and type-to-confirm rules and are re-checked against the live record when approved. Open suggestions are listed on a small "Suggestions" section of the helper panel for Todd.
+**Suggestions (Todd, 2026-12-07).** If the person asking doesn't hold the key for an action (for example, a Projects login wants a new Stock list item, or someone without `orders.mark_ordered` says lines were ordered), the card becomes a **suggestion to Todd**. It bells the owner (Todd) with who asked and what. Todd opens it from the bell or the panel and approves it (it then saves **as Todd**, with the audit entry naming who suggested it) or declines it (the asker gets a bell saying so). Suggestions keep the same per-line and type-to-confirm rules and are re-checked against the live record when approved. Open suggestions are listed on a small "Suggestions" section of the helper panel for Todd.
 
 ### Still not done by the helper
 
