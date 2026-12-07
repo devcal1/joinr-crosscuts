@@ -4,10 +4,10 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-08)
 
-- **Released: 0.2.39** (store `e0f93ee`, CI run 47796288752, image `0.2.39@sha256:5fe07e69…`, migration 077): HELPER tab on every page but Board/Workers, drag-to-widen chat that carries across pages; the Ordering helper also covers Projects (`agents-contracts.md` s.13). Next migration **078**, next version **0.2.40**.
+- **Released: 0.2.39** (store `e0f93ee`, migration 077): HELPER tab on every page but Board/Workers, drag-to-widen chat that carries across pages; the Ordering helper also covers Projects (`agents-contracts.md` s.13). Next migration **078**, next version **0.2.41**.
+- **Built, not pushed: 0.2.40** (`6b9d37b`, no migration): the helper books, changes and cancels your own planner events, with reminders (`agents-planner-plan.md`). Quick smoke passed; full local smoke before push.
 - **Next action:** Todd clicks Update to 0.2.39, edits his Ordering handbook line saying the helper doesn't move job stages, checks the Projects handbook draft, and tries a Projects question and one change. Open: make cancelling a check measure typed CONFIRM? Release 2 (Monday digest) later.
-- **Unpushed:** docs-only commits in this repo (STATUS/history); push with the next app push.
-- **0.2.37 changes behaviour:** invoices fall due at the split's ready stages and sending moves the job on (details in `invoices-tab-plan.md`).
+- **Unpushed:** 0.2.40 and docs-only commits; push only on Todd's yes.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
