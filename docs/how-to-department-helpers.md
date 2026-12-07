@@ -20,7 +20,7 @@ Owner-only areas (payroll, pay runs, bonuses, employees, alarm codes, loans) are
 
 ## 3. Asking a question
 
-1. On **Orders**, **Deliveries** or **Stock order**, press **ASK ORDERING** in the page header.
+1. On **Orders**, **Deliveries** or **Stock order**, press **ASK ORDERING** in the page header. The button only shows once the helper is set up (step 1: key saved, both ticks on, Save) and while the month is under the cap; reload the page after setting it up.
 2. Type a question, for example "What's still to order for the Nguyen kitchen?" or "Which Polytec orders are late?".
 3. The answer appears as it is written. The helper looks things up in Crosscuts as it goes; it only sees what you yourself could see (prices only if you can see prices).
 4. **Past chats** lists your earlier conversations. They are kept for 90 days, then deleted.
