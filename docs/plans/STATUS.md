@@ -5,8 +5,8 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-08)
 
 - **Released: 0.2.40** (store `ccd6eed`, CI run 47940963572, no migration): the helper books, changes and cancels your own planner events, with reminders (`agents-planner-plan.md`). 0.2.39 (migration 077) is the one before. Next migration **078**, next version **0.2.41**.
-- **Next action:** Todd clicks Update to 0.2.40, asks the helper to book a test event with a reminder and cancel it; edits his Ordering handbook line saying the helper doesn't move job stages; checks the Projects handbook draft. Open: make cancelling a check measure typed CONFIRM? Release 2 (Monday digest) later; a planner-only helper for Accounts/Scheduling maybe later.
-- **Unpushed:** nothing but this STATUS/history commit.
+- **Next action:** build the **Monday Ordering digest** (helper Release 2) as 0.2.41 with migration 078, from `agents-digest-plan.md` (approved by Todd 2026-12-08). Todd, meanwhile: click Update to 0.2.40, have the helper book a test event with a reminder and cancel it, edit his Ordering handbook line saying the helper doesn't move job stages, check the Projects handbook draft. Open: make cancelling a check measure typed CONFIRM? A planner-only helper for Accounts/Scheduling maybe later.
+- **Unpushed:** docs only (STATUS/history, the digest plan).
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
