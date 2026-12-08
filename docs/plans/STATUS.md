@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-08)
 
-- **Released: 0.2.40** (store `ccd6eed`, CI run 47940963572, no migration): the helper books, changes and cancels your own planner events, with reminders (`agents-planner-plan.md`). 0.2.39 (migration 077) is the one before. Next migration **078**, next version **0.2.41**.
-- **Next action:** build the **Monday Ordering digest** (helper Release 2) as 0.2.41 with migration 078, from `agents-digest-plan.md` (approved by Todd 2026-12-08). Todd, meanwhile: click Update to 0.2.40, have the helper book a test event with a reminder and cancel it, edit his Ordering handbook line saying the helper doesn't move job stages, check the Projects handbook draft. Open: make cancelling a check measure typed CONFIRM? A planner-only helper for Accounts/Scheduling maybe later.
-- **Unpushed:** docs only (STATUS/history, the digest plan).
+- **Built, not pushed: 0.2.41** (app `c17d0c1`, migration 078): the Monday Ordering digest (`agents-digest-plan.md`). Full local smoke passed. Released before it: 0.2.40 (store `ccd6eed`, no migration). Next migration **079**, next version **0.2.42**.
+- **Next action:** Todd looks at `review/agents-digest/` and says whether to push 0.2.41 (then CI, pin the store, push the store, each with his OK). Todd, meanwhile: Update to 0.2.40 and test the planner helper; edit his Ordering handbook line on job stages; check the Projects handbook draft. Open: typed CONFIRM for cancelling a check measure? Planner-only helper for Accounts/Scheduling later.
+- **Unpushed:** 0.2.41 and docs.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
@@ -27,7 +27,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23). The yeses are spent: any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs; Joinr's weekly Dependency audit fails; dev's stored Crosscuts secret hash mismatch; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view; deleting an order line keeps its stock reservation. Known gap: the job Overview has no heading to badge.
-- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`, `review/dashboard/`, `review/dashboard-build/`, `review/invoices/`, `review/job-percent/`, `review/invoices-build/`, `review/agents/`. Demo data: `.dev/theme-demo` (3260), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude).
+- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`, `review/dashboard/`, `review/dashboard-build/`, `review/invoices/`, `review/job-percent/`, `review/invoices-build/`, `review/agents/`, `review/agents-digest/`. Demo data: `.dev/theme-demo` (3260), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude), `.dev/digest-demo` (3274).
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (left as is; Todd to say).
 - **Agent worktrees:** five from 2026-12-03 and one from 2026-12-06 (% complete, merged) under `.claude/worktrees/`; remove with Todd's OK.
 
