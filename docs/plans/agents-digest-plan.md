@@ -1,6 +1,6 @@
 # Monday Ordering digest (helper Release 2): plan
 
-Status: **draft, for Todd's approval (2026-12-08).** Builds as **0.2.41** with migration **078**. The direction was settled on 2026-12-07 (`agents-plan.md` sections 6 and 10, `decisions.md`). This plan adds the build detail and the few points still open, which are at the end.
+Status: **approved by Todd, 2026-12-08 (answers in section 8); nothing built.** Builds as **0.2.41** with migration **078**. The direction was settled on 2026-12-07 (`agents-plan.md` sections 6 and 10, `decisions.md`). This plan adds the build detail and the few points still open, which are at the end.
 
 ## 1. What it does
 
@@ -10,7 +10,7 @@ Every Monday at 07:00 Sydney, Crosscuts works out where Ordering stands, Claude 
 - **a post in the Ordering message channel**, seen by `notes.ordering` holders and shown as from "Ordering helper";
 - **a digest page** with the summary and the figures behind it. Every line links to the real job, order or page.
 
-If every figure is zero, nothing is sent, the same as the Friday round-up.
+If every figure is zero, nothing is sent, the same as the Friday round-up. **If the helpers are switched off in settings (`agents.enabled` or `agents.ordering_enabled`), no digest is sent at all** (Todd, 2026-12-08); the Monday is still marked as done.
 
 ## 2. The figures (the code works them out; Claude only words them)
 
@@ -34,7 +34,7 @@ For figures 1, 3, 5 and 8, the page lists the oldest five items by name. The bel
 - One call to `claude-sonnet-5-5`: no tools, effort `low`, at most 1,500 output tokens, a 60-second timeout. The prompt is the figures as JSON plus a short instruction: write 3 to 6 plain sentences for the order managers, say what most needs doing this week first, use only the numbers given, and invent nothing.
 - **What goes to Anthropic:** the counts, job names and numbers, and supplier names. No prices, no notes text, no people's names, and nothing on the keep-out list. Because no typed text is sent, nobody can steer the summary by writing in a note.
 - The cost goes into the meter with purpose `digest` (already allowed by migration 076). Roughly 2K tokens in and 300 out, so well under one US cent a week.
-- **Falls back to the figures alone** if there's no key, the helpers are switched off, the cap is reached, or the call fails or times out. The page then says "Summary not available this week; figures below." The digest still goes out.
+- **Falls back to the figures alone** if there's no key, the cap is reached, or the call fails or times out. The page then says "Summary not available this week; figures below." The digest still goes out.
 - A check stops a summary from going out with a number that isn't in the figures. Every number Claude writes must appear in the figures; if one doesn't, the figures-only text is used instead.
 
 ## 4. Timing and safety
@@ -72,8 +72,8 @@ For figures 1, 3, 5 and 8, the page lists the oldest five items by name. The bel
 - `ci/smoke.sh` key count unchanged. `docs/how-to-ordering-helper.md` gains a Digest section. CLAUDE.md doesn't change.
 - Full local smoke run (one at a time), screenshots of the digest page and the channel post in `review/agents-digest/` on made-up data, then Todd's look before any push.
 
-## 8. Open points for Todd
+## 8. Answers (Todd, 2026-12-08, one question at a time)
 
-1. How the channel post shows: as "Ordering helper" through the new `messages.via` column (recommended), or plainly as Todd's own message starting "Ordering helper:" (no migration).
-2. When the helpers are switched off in settings: send the digest with figures only (recommended), or send no digest at all.
-3. Who can open the digest page: `orders.view` holders (recommended), or only `orders.mark_ordered` holders (the bell's readers).
+1. **Channel post:** shown as "Ordering helper" through the new `messages.via` column (migration 078).
+2. **Helpers switched off:** no digest at all. (No key, the cap reached or a failed call still send the figures alone.)
+3. **Digest page:** anyone with `orders.view`.
