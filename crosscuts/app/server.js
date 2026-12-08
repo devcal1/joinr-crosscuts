@@ -215,6 +215,12 @@ app.listen(PORT, () => {
   } catch (e) {
     console.error(`[agents] sweep failed to start (${safeCode(e)})`);
   }
+  // 0.2.41: the Monday Ordering digest (AGENT_DIGEST_DISABLED=1 turns it off; docs/plans/agents-digest-plan.md).
+  try {
+    require("./lib/agents/digest").start(require("./db"));
+  } catch (e) {
+    console.error(`[agents] digest failed to start (${safeCode(e)})`);
+  }
   // The planner reminder sweep, every 60 s (PLANNER_REMINDER_DISABLED=1 turns it off). Wrapped so a
   // fault at start can never stop the board (docs/plans/m7-contracts.md section 10).
   try {

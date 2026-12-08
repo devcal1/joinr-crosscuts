@@ -146,7 +146,8 @@
 
   function messageNode(m) {
     var mine = m.author && m.author.id === myId;
-    var li = el("li", { class: "ms-msg" + (mine ? " ms-mine" : ""), "data-id": String(m.id) });
+    var helper = !!(m.author && m.author.helper);
+    var li = el("li", { class: "ms-msg" + (mine ? " ms-mine" : "") + (helper ? " ms-helper" : ""), "data-id": String(m.id) });
     var head = el(
       "div",
       { class: "ms-msg-head" },
@@ -165,6 +166,10 @@
     if (m.removed) body.textContent = "Removed";
     else appendRich(body, m.body);
     li.append(body);
+    // 0.2.41: a helper's post (the Monday Ordering digest) carries a link to its page.
+    if (!m.removed && m.link && m.link.charAt(0) === "/" && m.link.charAt(1) !== "/") {
+      li.append(el("p", { class: "ms-msg-link" }, el("a", { class: "hs-btn", href: m.link, text: "Open digest" })));
+    }
     return li;
   }
 

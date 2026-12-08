@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordering digest - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="digest.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <!-- 0.2.41 (docs/plans/agents-digest-plan.md): the Monday Ordering digest. Claude's summary (or the
+       figures alone) and the figures behind it. Read with orders.view; ?preview=1 builds one without
+       sending (agent.manage). -->
+  <main class="dg-page">
+    <div class="dg-head">
+      <h1 id="dgTitle" tabindex="-1">Ordering digest</h1>
+      <div class="dg-btns">
+        <button type="button" id="dgPrint" class="hs-btn">Print</button>
+      </div>
+    </div>
+    <p id="dgBanner" class="dg-banner" role="status" hidden></p>
+    <p id="dgMeta" class="dg-meta"></p>
+    <p id="dgError" class="dg-error" role="alert" hidden></p>
+
+    <article id="dgView" class="dg-view" hidden>
+      <p id="dgSummary" class="dg-summary hs-card"></p>
+      <div id="dgFigures" class="dg-figures"></div>
+    </article>
+
+    <section id="dgList" class="dg-list" hidden aria-labelledby="dgListTitle">
+      <div class="hs-sectionbar"><h2 id="dgListTitle">Earlier digests</h2></div>
+      <div id="dgListRows"></div>
+    </section>
+  </main>
+
+  <script src="digest.js"></script>
+  <script src="shell/shell.js"></script>
+</body>
+</html>

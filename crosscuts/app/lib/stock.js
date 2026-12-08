@@ -829,6 +829,24 @@ function stockCountNext(db, today = sydneyToday()) {
   return { state: "later", period: cur, date: Periods.addDays(cur, DUE_FROM) };
 }
 
+// Counts counted but not sent to the monthly order (rule G: counted before 0.2.27, not sent, with an
+// order quantity in a group not ordered), oldest first: [{period, label}]. The dashboard and the Monday
+// digest (0.2.41) both use it.
+function toSendPeriods(db) {
+  return db
+    .prepare(
+      `SELECT o.period FROM stock_orders o
+        WHERE o.counted_at IS NOT NULL AND o.sent_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM stock_orders n WHERE n.period > o.period AND n.sent_at IS NOT NULL)
+          AND EXISTS (SELECT 1 FROM stock_order_lines l
+                       WHERE l.stock_order_id = o.id AND l.order_qty > 0
+                         AND NOT EXISTS (SELECT 1 FROM stock_order_groups g WHERE g.stock_order_id = o.id AND g.supplier = l.supplier))
+        ORDER BY o.period`
+    )
+    .all()
+    .map((r) => ({ period: r.period, label: Periods.stockLabel(r.period) }));
+}
+
 // GET /api/stock/summary: only the parts the user's keys allow (section 11.8). Each part is null
 // (or an empty list) when the dashboard has nothing to say.
 //   stock.count: stockCount, boardCount: {period, label} | null (a count due and not finished).
@@ -847,18 +865,7 @@ function summary(db, user, today = sydneyToday()) {
   if (holds(user, "stock.order")) {
     out.drawers = require("./drawers").summary(db);
     out.stockToOrder = stocklines.toOrderMonths(db);
-    out.stockToSend = db
-      .prepare(
-        `SELECT o.period FROM stock_orders o
-          WHERE o.counted_at IS NOT NULL AND o.sent_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM stock_orders n WHERE n.period > o.period AND n.sent_at IS NOT NULL)
-            AND EXISTS (SELECT 1 FROM stock_order_lines l
-                         WHERE l.stock_order_id = o.id AND l.order_qty > 0
-                           AND NOT EXISTS (SELECT 1 FROM stock_order_groups g WHERE g.stock_order_id = o.id AND g.supplier = l.supplier))
-          ORDER BY o.period`
-      )
-      .all()
-      .map((r) => ({ period: r.period, label: Periods.stockLabel(r.period) }));
+    out.stockToSend = toSendPeriods(db);
   }
   return out;
 }
@@ -868,6 +875,7 @@ module.exports = {
   cycleSettings,
   saveCycle,
   stockCountDue,
+  toSendPeriods,
   stockCountNext,
   countMonth,
   items,

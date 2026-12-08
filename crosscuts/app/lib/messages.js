@@ -58,11 +58,13 @@ function present(row, user) {
   return {
     id: row.id,
     channelId: row.channel_id,
-    author: { id: row.author_id, name: row.author_name || "Unknown" },
+    // 0.2.41 (migration 078): a helper's post shows as the helper, not as the login it is stored under.
+    author: row.via === "ordering-helper" ? { id: null, name: "Ordering helper", helper: true } : { id: row.author_id, name: row.author_name || "Unknown" },
+    link: row.via && typeof row.link === "string" && row.link.startsWith("/") ? row.link : null,
     body: removed ? null : row.body,
     removed,
     createdAt: row.created_at,
-    canRemove: !removed && (row.author_id === user.id || isAdmin(user)),
+    canRemove: !removed && ((row.author_id === user.id && !row.via) || isAdmin(user)),
   };
 }
 

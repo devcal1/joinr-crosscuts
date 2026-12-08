@@ -53,4 +53,23 @@ The helper works from the Ordering handbook: how TH Cabinets orders, suppliers, 
 
 - "Helpers are off", "no key" or "monthly cap reached": see section 1.
 - The helper said something wrong or refused: check the handbook, and tell Todd. Answers can be wrong; the cards are what you check before anything is saved.
-- Nothing is sent to Anthropic until a person presses Send in the panel.
+- Nothing is sent to Anthropic until a person presses Send in the panel, except the Monday digest's figures (section 8), which carry no prices, notes or people's names.
+
+## 8. The Monday Ordering digest (0.2.41)
+
+Every **Monday at 7:00** (Sydney), Crosscuts works out where Ordering stands and sends a short digest:
+
+- **A bell** to everyone who marks lines ordered (the order managers), linking to the digest page.
+- **A post in the Ordering channel** on Messages, shown as **Ordering helper**, with an **Open digest** button.
+- **The digest page** (`/digest.html`), open to anyone who can see Orders: Claude's summary first, then the figures behind it, each linked to the job or page: lines to order by supplier, the oldest still to order, overdue deliveries, deliveries due this week, ordered lines with no expected date, jobs with everything ordered and no install date, stock lines to order, and the stock count (due, or counted but not sent). The last 12 digests are listed underneath. **Print** prints it black on white.
+
+How the summary is made: the code counts everything, and Claude only words it. Claude gets the counts, job names and numbers, supplier names and dates, never prices, order line descriptions, notes or people's names. If the summary uses a number that isn't in the figures, or Claude can't be reached, there's no key, or the monthly cap is used up, the digest goes out with the figures in plain sentences instead ("Summary not available this week"). It costs well under a cent a week, counted in the helpers' monthly total.
+
+When nothing goes out:
+
+- Every figure is zero.
+- The helpers (or the Ordering helper) are switched off on the Users page: then there's no digest at all (Todd, 2026-12-08).
+- If the server was off at 7:00 on Monday, the digest goes when it starts, any time up to the next Monday. It never goes twice for the same week.
+
+**Testing it (owner and admins, Users > Department helpers > Monday Ordering digest):** **Preview digest** builds one and shows it without storing or sending it. **Send digest now** sends one straight away (bells, channel post and page); Monday's still goes out as usual. **Past digests** opens the list.
+

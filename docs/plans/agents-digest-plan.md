@@ -1,6 +1,6 @@
 # Monday Ordering digest (helper Release 2): plan
 
-Status: **approved by Todd, 2026-12-08 (answers in section 8); nothing built.** Builds as **0.2.41** with migration **078**. The direction was settled on 2026-12-07 (`agents-plan.md` sections 6 and 10, `decisions.md`). This plan adds the build detail and the few points still open, which are at the end.
+Status: **approved by Todd, 2026-12-08 (answers in section 8); built locally as 0.2.41 (not pushed).** Built as planned, plus: `messages.link`; the summary's dates are checked as dates (so a wrong count can't pass by matching a day of the month); the CI container runs with `AGENT_DIGEST_DISABLED=1` and the suite runs the timer's own function itself. Builds as **0.2.41** with migration **078**. The direction was settled on 2026-12-07 (`agents-plan.md` sections 6 and 10, `decisions.md`). This plan adds the build detail and the few points still open, which are at the end.
 
 ## 1. What it does
 
@@ -48,7 +48,7 @@ For figures 1, 3, 5 and 8, the page lists the oldest five items by name. The bel
 ## 5. Storage (migration 078, additive)
 
 - `agent_digests`: id, dept (`ordering`), week (the Monday's date), figures as JSON, summary text, source (`claude` or `figures`), sent bell count, channel message id, created_at, and forced (whether it came from Send now).
-- `messages.via TEXT` (nullable). When it is `ordering-helper`, the Messages page shows the author as **Ordering helper** instead of the stored author. The message is stored under the owner's user id, because `author_id` can't be empty and changing that would rebuild the table, which isn't additive.
+- `messages.via TEXT` and `messages.link TEXT` (both nullable; `link` is the digest page, shown as an **Open digest** button, as the Messages page only links full web addresses). When it is `ordering-helper`, the Messages page shows the author as **Ordering helper** instead of the stored author. The message is stored under the owner's user id, because `author_id` can't be empty and changing that would rebuild the table, which isn't additive.
 
 ## 6. Page and access
 

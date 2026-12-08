@@ -79,6 +79,8 @@ const PAGE_ACCESS = {
   // 0.2.38 (docs/plans/agents-contracts.md section 8): a department helper's handbook (read with the
   // helper's key; only the owner edits, checked by the API).
   "/handbook.html": "agent.ordering",
+  // 0.2.41 (docs/plans/agents-digest-plan.md, Todd 2026-12-08): the Monday Ordering digest, for orders.view.
+  "/digest.html": "orders.view",
 };
 
 // Department notes (docs/plans/notes-contracts.md): anyone holding any of the five department keys

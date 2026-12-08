@@ -10,6 +10,7 @@ const meter = require("../lib/agents/meter");
 const handbooks = require("../lib/agents/handbooks");
 const actions = require("../lib/agents/actions");
 const loop = require("../lib/agents/loop");
+const digest = require("../lib/agents/digest");
 
 const r = defineRoutes("/api/agents");
 const DEPTS = ["ordering"];
@@ -177,6 +178,28 @@ r.get("/handbooks/:dept/versions", "agent.owner", handle((req, res) => {
 
 r.post("/handbooks/:dept/versions/:id/restore", "agent.owner", handle((req, res) => {
   res.json(handbooks.restore(db, req, handbookOr404(req.params.dept), idOr404(req.params.id)));
+}));
+
+// ---------- the Monday Ordering digest (0.2.41, docs/plans/agents-digest-plan.md) ----------
+
+r.get("/digests", "orders.view", handle((req, res) => {
+  res.json({ digests: digest.list(db) });
+}));
+
+r.get("/digests/:id", "orders.view", handle((req, res) => {
+  const d = digest.get(db, idOr404(req.params.id));
+  if (!d) throw notFound();
+  res.json(d);
+}));
+
+r.post("/digests/preview", "agent.manage", handle(async (req, res) => {
+  res.json(await digest.preview(db));
+}));
+
+r.post("/digests/send-now", "agent.manage", handle(async (req, res) => {
+  const out = await digest.sendNow(db, req);
+  if (out.sent) audit.log(req, { action: "agent.digest.send_now", entityType: "agent_digest", entityId: out.digest.id, after: { bells: out.digest.bells, source: out.digest.source } });
+  res.json(out);
 }));
 
 // ---------- settings and key ----------
