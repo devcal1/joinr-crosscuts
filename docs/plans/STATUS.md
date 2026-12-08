@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-08)
 
-- **Built, not pushed: 0.2.41** (app `c17d0c1`, migration 078): the Monday Ordering digest (`agents-digest-plan.md`). Full local smoke passed. Released before it: 0.2.40 (store `ccd6eed`, no migration). Next migration **079**, next version **0.2.42**.
-- **Next action:** Todd looks at `review/agents-digest/` and says whether to push 0.2.41 (then CI, pin the store, push the store, each with his OK). Todd, meanwhile: Update to 0.2.40 and test the planner helper; edit his Ordering handbook line on job stages; check the Projects handbook draft. Open: typed CONFIRM for cancelling a check measure? Planner-only helper for Accounts/Scheduling later.
-- **Unpushed:** 0.2.41 and docs.
+- **Pushed, store not pushed: 0.2.41** (app `c17d0c1`, migration 078, CI run 48053692775 green; image `0.2.41@sha256:25941ea14600a26029df3a39061c85bf8fef78e03969d0373d9c6ac0df7b234e`): the Monday Ordering digest. Store commit `4afc0f3` (pin, version, releaseNotes) waits for Todd's push. Released before it: 0.2.40 (store `ccd6eed`). Next migration **079**, next version **0.2.42**.
+- **Next action:** Todd says whether to push the store (`4afc0f3`); then Update and try Preview digest. Todd, meanwhile: test the planner helper; edit his Ordering handbook line on job stages; check the Projects handbook draft. Open: typed CONFIRM for cancelling a check measure? Planner-only helper for Accounts/Scheduling later.
+- **Unpushed:** store `4afc0f3`; crosscuts docs commit after `0b579a5`.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
