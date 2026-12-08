@@ -222,8 +222,10 @@ start_container() { # name image host-dir mount-root
   # counted requests; the old image ignores it. INVOICE_EMAIL_SWEEP_DISABLED=1 likewise (ci/smoke-invoice-send.sh):
   # the suite asks for the delivery check itself. INVOICE_REMINDERS_SWEEP_DISABLED=1 likewise
   # (ci/smoke-invoice-reminders.sh): the suite triggers each reminder run itself (POST /api/invoice-reminders/run).
+  # AGENT_DIGEST_DISABLED=1 likewise (ci/smoke-agents-digest.sh, 0.2.41): the suite moves the Monday
+  # marker and runs the digest timer's own function itself, so the real timer mustn't race it.
   docker run -d --name "$name" -p "$PORT:3000" -e BACKUP_SCHEDULE_DISABLED=1 -e JOINR_OPEN_QUOTES_TIMER_DISABLED=1 -e INVOICE_EMAIL_SWEEP_DISABLED=1 \
-    -e INVOICE_REMINDERS_SWEEP_DISABLED=1 \
+    -e INVOICE_REMINDERS_SWEEP_DISABLED=1 -e AGENT_DIGEST_DISABLED=1 \
     -v "$dir/db:$root/db" -v "$dir/uploads:$root/uploads" -v "$dir/config:$root/config" \
     "$image" >/dev/null
 }
@@ -1357,6 +1359,8 @@ for f in intake quotepdf materials; do
 done
 # Department helpers suite (ci/smoke-agents.sh, 0.2.38, the Ordering helper against a stand-in Claude): same rules.
 [ -f "$(dirname "$0")/smoke-agents.sh" ] && source "$(dirname "$0")/smoke-agents.sh"
+# Monday Ordering digest suite (ci/smoke-agents-digest.sh, 0.2.41, against the same stand-in Claude): same rules.
+[ -f "$(dirname "$0")/smoke-agents-digest.sh" ] && source "$(dirname "$0")/smoke-agents-digest.sh"
 # Backup suite (ci/smoke-backup.sh, docs/plans/backup-contracts.md section 16.3): same rules.
 [ -f "$(dirname "$0")/smoke-backup.sh" ] && source "$(dirname "$0")/smoke-backup.sh"
 

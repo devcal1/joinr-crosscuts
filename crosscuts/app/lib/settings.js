@@ -92,6 +92,9 @@ const DEFAULTS = {
   "agents.ordering_enabled": "1",
   "agents.monthly_cap_usd": "50",
   "agents.cap80_month": null,
+  // 0.2.41 (docs/plans/agents-digest-plan.md): the Monday the Ordering digest last ran for (the timer
+  // only, {audit: false}; seeded on first start so an upgrade never sends a stale digest).
+  "agents.digest_last_run": null,
 };
 const KEYS = Object.keys(DEFAULTS);
 

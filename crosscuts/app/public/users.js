@@ -828,6 +828,25 @@
       fillAgents(await api("/api/agents/key", { method: "DELETE" }));
     })
   );
+  // 0.2.41: Send the Monday Ordering digest now (agent.manage).
+  $("agDigestSend").addEventListener(
+    "click",
+    guarded(async () => {
+      if (!confirm("Send the Ordering digest now? The order managers get a bell and it is posted in the Ordering channel.")) return;
+      showAgError("");
+      const btn = $("agDigestSend");
+      btn.disabled = true;
+      try {
+        const out = await api("/api/agents/digests/send-now", { method: "POST", body: "{}" });
+        if (out.sent) location.href = "/digest.html?id=" + out.digest.id;
+        else toast(out.message || "Nothing to send");
+      } catch (err) {
+        showAgError(err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    })
+  );
   if (window.cc && window.cc.ready) window.cc.ready.then(() => guarded(loadAgents)());
 
   // --- Job % complete (Todd 2026-12-06): the stage table, GET/PUT /api/settings/progress ---

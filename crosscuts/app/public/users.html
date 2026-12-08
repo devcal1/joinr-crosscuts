@@ -349,6 +349,15 @@
         <button class="hs-btn hs-btn-stop" type="button" id="agRemove" hidden>Remove key</button>
         <a class="hs-btn" href="/handbook.html?dept=ordering">Ordering handbook</a>
       </div>
+
+      <!-- 0.2.41 (docs/plans/agents-digest-plan.md): the Monday Ordering digest. -->
+      <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Monday Ordering digest</h3></div>
+      <p class="text-muted small">Every Monday at 7:00 the order managers get a bell and the Ordering channel gets a post: where Ordering stands, summarised by Claude from the figures. Nothing is sent when every figure is zero or the helpers are off. Preview builds one without sending it; Send now sends one straight away (Monday's still goes out as usual).</p>
+      <div class="actions">
+        <a class="hs-btn" href="/digest.html?preview=1">Preview digest</a>
+        <button class="hs-btn" type="button" id="agDigestSend">Send digest now</button>
+        <a class="hs-btn" href="/digest.html">Past digests</a>
+      </div>
     </section>
 
     <section class="card hs-card" id="backups" aria-labelledby="backupTitle">
