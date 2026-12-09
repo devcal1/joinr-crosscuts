@@ -320,7 +320,7 @@ expect_jq '.setupNeeded == false and .loggedIn == true' "auth status after setup
 
 req GET /api/auth/me "$ADMIN"
 expect_status 200 "me as admin"
-expect_jq '(.user.roles | index("admin")) != null and (.user.perms | length) == 42 and .user.isOwner == true' "setup user is the owner, an admin with all 42 keys"
+expect_jq '(.user.roles | index("admin")) != null and (.user.perms | length) == 43 and .user.isOwner == true' "setup user is the owner, an admin with all 43 keys"
 
 # ============================================================================
 step "b. logged out: every routed API is 401, pages redirect"
@@ -988,8 +988,8 @@ esac
 req GET /api/users/meta "$ADMIN"
 expect_status 200 "admin GET /api/users/meta"
 expect_jq '.roles | index("workshop") != null' "the roles include workshop"
-expect_jq '.keys | length == 42' "42 feature keys (M10 adds orders.view and orders.receive; M11 stock.count and stock.order; M13 bonuses.manage, alarms.manage and loans.manage; department notes add the five notes.* keys; M23 notes.workshop; M25 shift.report; M27 maintenance.manage; M28 loans.maintain; 0.2.38 agent.ordering, agent.manage and agent.owner)"
-expect_jq '.presets.admin | length == 37 and (index("notes.scheduling") != null) and (index("notes.design") != null) and (index("notes.ordering") != null) and (index("notes.accounts") != null) and (index("notes.admin") != null) and (index("notes.workshop") != null) and (index("bonuses.manage") == null) and (index("alarms.manage") == null) and (index("loans.manage") == null) and (index("loans.maintain") == null) and (index("agent.owner") == null) and (index("agent.manage") != null)' "the admin preset is the 37 keys (all six notes.* keys) without the four owner-only keys (M13's three and 0.2.38's agent.owner) or loans.maintain (M28: accounts preset, left out of admin's)"
+expect_jq '.keys | length == 43' "43 feature keys (M10 adds orders.view and orders.receive; M11 stock.count and stock.order; M13 bonuses.manage, alarms.manage and loans.manage; department notes add the five notes.* keys; M23 notes.workshop; M25 shift.report; M27 maintenance.manage; M28 loans.maintain; 0.2.38 agent.ordering, agent.manage and agent.owner; 0.2.43 catalogue.admin)"
+expect_jq '.presets.admin | length == 37 and (index("notes.scheduling") != null) and (index("notes.design") != null) and (index("notes.ordering") != null) and (index("notes.accounts") != null) and (index("notes.admin") != null) and (index("notes.workshop") != null) and (index("bonuses.manage") == null) and (index("alarms.manage") == null) and (index("loans.manage") == null) and (index("loans.maintain") == null) and (index("agent.owner") == null) and (index("catalogue.admin") == null) and (index("agent.manage") != null)' "the admin preset is the 37 keys (all six notes.* keys) without the five owner-only keys (M13's three, 0.2.38's agent.owner and 0.2.43's catalogue.admin) or loans.maintain (M28: accounts preset, left out of admin's)"
 expect_jq '.presets.workshop == ["board.view","orders.view","planner.view","notes.workshop","shift.report"]' "the workshop preset is board.view, planner.view and orders.view (0.2.27) (and M23's notes.workshop, M25's shift.report)"
 # M10 (docs/plans/m10-contracts.md section 10.1): the two new roles and their presets.
 expect_jq '.roles | index("ordering") != null and index("workshop_manager") != null' "the roles include ordering and workshop_manager"
@@ -1354,7 +1354,8 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 # Delete order lines and cards suite (ci/smoke-order-delete.sh, 0.2.23, soft delete and restore): same rules.
 [ -f "$(dirname "$0")/smoke-order-delete.sh" ] && source "$(dirname "$0")/smoke-order-delete.sh"
 # Job page suites (0.2.26, docs/plans/jobpage-contracts.md: Intake and Undo, Quote PDF, Orders & materials): same rules.
-for f in intake quotepdf materials; do
+# 0.2.43 adds lanes (docs/plans/orders-materials-plan.md: the catalogue filter, drawers as ordinary lines, the lanes' order actions).
+for f in intake quotepdf materials lanes; do
   [ -f "$(dirname "$0")/smoke-jobpage-$f.sh" ] && source "$(dirname "$0")/smoke-jobpage-$f.sh"
 done
 # Department helpers suite (ci/smoke-agents.sh, 0.2.38, the Ordering helper against a stand-in Claude): same rules.
