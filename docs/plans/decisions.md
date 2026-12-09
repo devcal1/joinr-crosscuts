@@ -48,3 +48,7 @@ The rules themselves live in CLAUDE.md "Look and feel" (style) and `docs/plans/b
 ## 2026-12-09: Joinr revision guard (`joinr-revision-guard-plan.md`)
 
 After 115 Osbourne St kept revision 1's value and Materials when revision 2 was won, Todd chose: a job out of step with Joinr (a different revision won, or the quote not won) is blocked from ordering and invoicing; a value difference alone is not blocked; an admin may go ahead anyway with a typed reason (audited); the bell also goes to the job's project manager and the order managers; and a "Use revision N" button brings the job into step.
+
+## 2026-12-09: Orders & materials revamp and catalogue filter (mockups `review/orders-materials/`)
+
+Todd chose: the job's Orders & materials tab becomes **layout B, status lanes** (Needs a person, To order by supplier, Ordered with overdue first, In); Mark ordered and Receive work from the lanes for anyone with the order keys; order lines typed straight into Orders show in their own "Added by hand" group under the lanes; a quiet one-line count at the foot names the quote items the filter left out. Drawers are ordinary material lines from now on, **for new quotes only** (existing jobs and their drawer grid lines are left as they are). A **Catalogue filter** page (owner only, in the Admin menu) switches each Joinr catalogue item (section + name) on or off as an order line; switching one off drops its not-yet-ordered lines on every job, while ordered or received lines stay.
