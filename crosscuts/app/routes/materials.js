@@ -5,7 +5,8 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const materials = require("../lib/materials");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const ordercard = require("../lib/ordercard");
+const { bad, notFound, sendError, can } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
@@ -56,6 +57,16 @@ r.post("/job-records/:id/materials/prefill", "jobs.edit", handle((req, res) => {
   const id = jobIdOf(req);
   const out = materials.prefill(db, req, id);
   res.json({ ...out, ...materials.list(db, id) });
+}));
+
+// 0.2.44: the Send to order card popup (lib/ordercard.js): every line, then Save or Save & send in one
+// transaction. Sending also needs orders.edit, as send-now does.
+r.get("/job-records/:id/order-card", "jobs.edit", handle((req, res) => {
+  res.json({ ...ordercard.get(db, jobIdOf(req)), can: { send: can(req, "orders.edit") } });
+}));
+
+r.post("/job-records/:id/order-card", "jobs.edit", handle((req, res) => {
+  res.json(ordercard.save(db, req, jobIdOf(req), body(req)));
 }));
 
 // 0.2.26: the default supplier per section, edited on the Users admin page.

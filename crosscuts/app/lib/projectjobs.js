@@ -18,7 +18,6 @@ const { sydneyToday } = require("./time");
 
 const HARDWARE_SECTIONS = new Set(["hardware", "handles"]);
 const NOTES_MAX = 5000;
-const DESCRIPTION_MAX = 500;
 const DAY_IDX = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, wknd: 5 }; // Weekend counts as one person-day, dated Saturday
 
 // The stages a job can be sent to Ordering from (send() and the send preview).
@@ -177,13 +176,13 @@ function fingerprint(lines) {
 const unsentAfterSend = (latest, lines) => !!(latest && latest.sent_at && lines.some((l) => l.orderId == null));
 const changedSince = (latest, lines) => latest.fingerprint !== fingerprint(lines) || unsentAfterSend(latest, lines);
 
-// The lines a finalise refuses: no supplier, or no quantity above 0.
+// The lines a finalise or send refuses: no supplier, no quantity above 0, or (0.2.44, Todd 2026-12-10) no
+// colour in a section that needs one. Ordered, received and stock-covered lines never hold anything up.
 function problemsOf(lines) {
   const out = [];
   for (const l of lines) {
-    const missing = [];
-    if (!l.supplier) missing.push("supplier");
-    if (l.qty == null || !(l.qty > 0)) missing.push("quantity");
+    if (l.orderLock) continue;
+    const missing = materials.missingOf(l);
     if (missing.length) out.push({ id: l.id, name: l.name, missing });
   }
   return out;
@@ -203,6 +202,15 @@ const LIST_SELECT = `SELECT l.*, uf.display_name AS finalised_by_name, us.displa
 
 function revisions(db, jobId) {
   return db.prepare(`${LIST_SELECT} WHERE l.job_id = ? ORDER BY l.id ASC`).all(jobId);
+}
+
+// The lines a revision froze.
+function frozenLines(rev) {
+  try {
+    return JSON.parse(rev.lines_json);
+  } catch (_) {
+    return [];
+  }
 }
 
 // A, B, ... Z, then AA, AB, ...
@@ -295,23 +303,21 @@ function setNotes(db, req, jobId, v) {
 
 // ---- finalise and send -------------------------------------------------------------------------
 
-function finalise(db, req, jobId) {
+// opts.resend: freeze a revision even though the list matches the last one (sendCard, when a ticked line
+// has no live order line any more).
+function finalise(db, req, jobId, opts = {}) {
   return db.transaction(() => {
     requireJob(db, jobId);
     const lines = liveLines(db, jobId);
     if (!lines.length) throw bad("Add materials or hardware before finalising");
     const problems = problemsOf(lines);
     if (problems.length) {
-      throw new HttpError(
-        400,
-        `${problems.length} line${problems.length === 1 ? " needs" : "s need"} a supplier and a quantity before finalising`,
-        { problems }
-      );
+      throw new HttpError(400, `${materials.problemText(problems)} before finalising`, { problems });
     }
     const revs = revisions(db, jobId);
     const fp = fingerprint(lines);
     const latest = revs.length ? revs[revs.length - 1] : null;
-    if (latest && latest.fingerprint === fp && !unsentAfterSend(latest, lines)) {
+    if (latest && latest.fingerprint === fp && !unsentAfterSend(latest, lines) && !opts.resend) {
       throw conflict(`Nothing has changed since revision ${latest.revision}`);
     }
     const revision = nextRevision(revs.length);
@@ -337,12 +343,7 @@ function orderList(db, jobId, revision) {
   const rev = typeof revision === "string" ? revision.trim().toUpperCase() : "";
   const row = rev && db.prepare(`${LIST_SELECT} WHERE l.job_id = ? AND l.revision = ?`).get(jobId, rev);
   if (!row) throw notFound();
-  let lines = [];
-  try {
-    lines = JSON.parse(row.lines_json);
-  } catch (_) {
-    lines = [];
-  }
+  const lines = frozenLines(row);
   const owner = job.project_owner_id == null ? null : db.prepare("SELECT display_name FROM users WHERE id = ?").get(job.project_owner_id);
   const latest = db.prepare("SELECT revision FROM project_order_lists WHERE job_id = ? ORDER BY id DESC LIMIT 1").get(jobId);
   return {
@@ -362,21 +363,25 @@ function orderList(db, jobId, revision) {
   };
 }
 
-const fmtQty = (q) => String(Math.round(q * 1000) / 1000);
-
-// "Hinge soft close, Blum 71B3550, 24 each" / "Board, Polytec Black Wenge, Matt, 12 sheets".
-function orderDescription(l) {
-  const parts = [l.name];
-  for (const k of ["brand", "code", "colour", "finish"]) if (l[k]) parts.push(l[k]);
-  if (l.qty != null) parts.push(fmtQty(l.qty) + (l.unit ? " " + l.unit : ""));
-  const s = parts.join(", ");
-  return s.length > DESCRIPTION_MAX ? s.slice(0, DESCRIPTION_MAX) : s;
+// What a To order line's order line must change to, given the line as it was last sent and as it is now.
+// Only what the change touches: an edit made on Ordering > Orders to anything else stays.
+function orderPatch(was, now, orderQty) {
+  const patch = {};
+  if (was.supplier !== now.supplier) patch.supplier = now.supplier;
+  const text = materials.orderDescription(now);
+  if (materials.orderDescription(was) !== text) patch.description = text;
+  if ((was.notes || "") !== (now.notes || "")) patch.notes = now.notes || "";
+  if (was.qty !== now.qty && orderQty != null) patch.quantity = Math.round(now.qty * 100) / 100;
+  return Object.keys(patch).length ? patch : null;
 }
 
 // Needs a finalised latest revision with no changes since. Each frozen line still live and without
 // a live order line becomes a to_order order line from its supplier (suppliers A to Z, then the
-// list's order); lines already ordered are skipped. The job moves to Ordering (from Won or Projects).
-function send(db, req, jobId) {
+// list's order). 0.2.44 (Todd 2026-12-10): a line still To order whose material line changed since it was
+// last sent has its order line updated, through orders.updateLine; ordered, received, reserved and
+// unchanged lines are skipped. The job moves to Ordering (from Won or Projects).
+// opts.was: Map of line id -> the line before this save, for a line in no sent revision (sendCard).
+function send(db, req, jobId, opts = {}) {
   const orders = require("./orders");
   return db.transaction(() => {
     const job = requireJob(db, jobId);
@@ -390,30 +395,39 @@ function send(db, req, jobId) {
     const revs = revisions(db, jobId);
     const latest = revs.length ? revs[revs.length - 1] : null;
     if (!latest) throw conflict("Finalise the order list first");
-    if (latest.fingerprint !== fingerprint(liveLines(db, jobId))) {
+    const live = liveLines(db, jobId);
+    if (latest.fingerprint !== fingerprint(live)) {
       throw conflict(`The list has changed since revision ${latest.revision}. Finalise it again first.`);
     }
     if (latest.sent_at) throw conflict(`Revision ${latest.revision} has already been sent to Ordering`);
-    let lines = [];
-    try {
-      lines = JSON.parse(latest.lines_json);
-    } catch (_) {
-      lines = [];
-    }
-    lines = lines
+    // A revision finalised before 0.2.44 may hold a line with no colour.
+    const problems = problemsOf(live);
+    if (problems.length) throw new HttpError(400, `${materials.problemText(problems)} before sending`, { problems });
+    const sentBefore = revs.filter((r) => r.sent_at).pop() || null;
+    const was = new Map(sentBefore ? frozenLines(sentBefore).map((l) => [l.id, l]) : []);
+    const lines = frozenLines(latest)
       .map((l, i) => ({ ...l, i }))
       .sort((a, b) => a.supplier.localeCompare(b.supplier, "en", { sensitivity: "base" }) || a.i - b.i);
+    const removed = [...was.values()].filter((l) => !lines.some((x) => x.id === l.id)).length;
     const created = [];
+    const updated = [];
     const skipped = [];
     const now = nowIso();
     for (const l of lines) {
       const row = db.prepare(`${materials.SELECT} WHERE m.id = ? AND m.job_id = ? AND m.removed_at IS NULL`).get(l.id, jobId);
       if (!row) continue;
-      if (materials.present(row).ordered) {
-        skipped.push({ id: l.id, reason: "already ordered" });
+      const line = materials.present(row);
+      if (line.ordered) {
+        const before = was.get(l.id) || (opts.was && opts.was.get(l.id));
+        const orderQty = db.prepare("SELECT quantity FROM orders WHERE id = ?").get(line.orderId).quantity;
+        const patch = line.orderLock || !before ? null : orderPatch(before, l, orderQty);
+        if (patch) {
+          orders.updateLine(db, line.orderId, patch, req);
+          updated.push({ id: l.id, orderId: line.orderId });
+        } else skipped.push({ id: l.id, reason: "already ordered" });
         continue;
       }
-      const r = orders.createLine(db, jobId, { supplier: l.supplier, description: orderDescription(l), notes: l.notes || "" }, req);
+      const r = orders.createLine(db, jobId, { supplier: l.supplier, description: materials.orderDescription(l), notes: l.notes || "" }, req);
       db.prepare("UPDATE job_materials SET order_id = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(r.order.id, now, userId(req), l.id);
       created.push({ id: l.id, orderId: r.order.id, supplier: l.supplier });
     }
@@ -426,13 +440,23 @@ function send(db, req, jobId) {
       action: "project.send",
       entityType: "job",
       entityId: jobId,
-      after: { revision: latest.revision, created, skipped, suppliers },
+      after: { revision: latest.revision, created, updated, removed, skipped, suppliers },
     });
     // 0.2.2 (m23-contracts section 5): the order managers are told.
-    require("./projectsteps").sentAlert(db, req, jobId, { revision: latest.revision, created: created.length, suppliers });
-    return {
+    require("./projectsteps").sentAlert(db, req, jobId, {
       revision: latest.revision,
       created: created.length,
+      updated: updated.length,
+      removed,
+      suppliers,
+      again: !!sentBefore,
+    });
+    return {
+      revision: latest.revision,
+      first: !sentBefore,
+      created: created.length,
+      updated: updated.length,
+      removed,
       skipped: skipped.length,
       suppliers,
       depositDue: !!handoff.deposit,
@@ -458,7 +482,7 @@ function sendPreview(db, jobId) {
   const shown = jobstage.pipelineStage(job);
   const reasons = [];
   if (!lines.length) reasons.push("Add materials before sending.");
-  if (problems.length) reasons.push(`${problems.length} line${problems.length === 1 ? " needs" : "s need"} a supplier and a quantity.`);
+  if (problems.length) reasons.push(`${materials.problemText(problems)}.`);
   if (!job.requested_install_date) reasons.push("Enter a requested install date.");
   if (!SENDABLE_STAGES.includes(shown)) reasons.push("This job's stage cannot be sent to Ordering.");
   if (!changed && latest.sent_at) reasons.push(`Revision ${latest.revision} has already been sent. Change a line to send another.`);
@@ -474,6 +498,7 @@ function sendPreview(db, jobId) {
     reasons,
     fingerprint: fp,
     latest: latest ? { revision: latest.revision, sentAt: latest.sent_at || null, changed } : null,
+    sent: revs.some((r) => r.sent_at),
     revision: changed ? nextRevision(revs.length) : latest.revision,
     willFinalise: changed,
     requestedInstallDate: job.requested_install_date || null,
@@ -502,7 +527,25 @@ function sendNow(db, req, jobId, fp) {
   })();
 }
 
+// The Send to order card popup's send (lib/ordercard.js, inside its transaction): like sendNow, but every
+// ticked line ends up on the card, so a line whose order line was cancelled or deleted on Orders is sent again.
+function sendCard(db, req, jobId, was) {
+  return db.transaction(() => {
+    const revs = revisions(db, jobId);
+    const latest = revs.length ? revs[revs.length - 1] : null;
+    const live = liveLines(db, jobId);
+    const problems = problemsOf(live);
+    if (problems.length) throw new HttpError(400, `${materials.problemText(problems)} before sending`, { problems });
+    const resend = !!(latest && latest.sent_at && live.some((l) => !l.ordered));
+    if (!latest || resend || changedSince(latest, live)) finalise(db, req, jobId, { resend });
+    else if (latest.sent_at) throw conflict("Nothing on the order card has changed since it was sent. Press Save to keep other changes.");
+    return send(db, req, jobId, { was });
+  })();
+}
+
 module.exports = {
+  sendCard,
+  problemsOf,
   SENDABLE_STAGES,
   sendPreview,
   sendNow,
@@ -518,6 +561,5 @@ module.exports = {
   finalise,
   orderList,
   send,
-  orderDescription,
   nextRevision,
 };

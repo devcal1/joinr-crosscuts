@@ -374,15 +374,21 @@ function ownerSweep(db) {
 }
 
 // On Send to Ordering: the order managers (orders.mark_ordered) are told, except the sender.
-function sentAlert(db, req, jobId, { revision, created, suppliers }) {
+// 0.2.44: a later send that changed or took off lines says so; one that changed no order line tells nobody.
+function sentAlert(db, req, jobId, { revision, created, updated = 0, removed = 0, suppliers, again = false }) {
+  if (again && !created && !updated && !removed) return null;
   const job = db.prepare("SELECT name FROM jobs WHERE id = ?").get(jobId);
   const s = suppliers.length;
+  const parts = [created ? `${created} added` : "", updated ? `${updated} changed` : "", removed ? `${removed} taken off` : ""].filter(Boolean);
   return notify.toKey(
     db,
     "orders.mark_ordered",
     {
       kind: SENT_KIND,
-      title: `Order list for ${job ? job.name : "a job"} sent: ${created} ${created === 1 ? "line" : "lines"}, ${s} ${s === 1 ? "supplier" : "suppliers"}`,
+      title:
+        updated || removed
+          ? `Order card for ${job ? job.name : "a job"} updated: ${parts.join(", ")}`
+          : `Order list for ${job ? job.name : "a job"} sent: ${created} ${created === 1 ? "line" : "lines"}, ${s} ${s === 1 ? "supplier" : "suppliers"}`,
       body: `Revision ${revision}`,
       link: `/orders.html?job=${jobId}`,
       entityType: "job",

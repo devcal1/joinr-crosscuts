@@ -21,10 +21,15 @@
 // 0.2.43 (docs/plans/orders-materials-plan.md; migration 080): Joinr drawer lines on new quotes are
 // ordinary lines (old drawer jobs keep theirs left out, oldDrawerJob); a Joinr line records its catalogue
 // item (lib/catalogue.js) and comes in left out when that item is switched off (skip_reason 'catalogue').
+//
+// 0.2.44 (docs/how-to-orders-materials.md; Todd 2026-12-10): missingOf() is the one rule for what a line
+// still needs before it can be sent (supplier, quantity, and a colour in COLOUR_SECTIONS), and
+// orderDescription() the one text an order line gets (no unit, no brand). The Send to order card popup is
+// lib/ordercard.js.
 const audit = require("./audit");
 const catalogue = require("./catalogue");
 const joinrQuote = require("./joinr-quote");
-const { bad, notFound, conflict } = require("./httperror");
+const { HttpError, bad, notFound, conflict } = require("./httperror");
 
 // The sections a typed line may use, in the order the page lists them.
 const SECTIONS = [
@@ -39,6 +44,8 @@ const SECTIONS = [
   { id: "paint", label: "Paint and finish" },
   { id: "other", label: "Other" },
 ];
+// Sections whose lines can't be sent without a colour (Todd 2026-12-10).
+const COLOUR_SECTIONS = new Set(["boards", "edging", "doors", "benchtop", "handles"]);
 const SECTION_IDS = new Set(SECTIONS.map((s) => s.id));
 const SECTION_ORDER = new Map(SECTIONS.map((s, i) => [s.id, i]));
 
@@ -69,7 +76,15 @@ function requireJob(db, jobId) {
   return job;
 }
 
-const SELECT = `SELECT m.*, CASE WHEN o.deleted_at IS NOT NULL THEN 'cancelled' ELSE o.status END AS order_status, o.expected_date AS order_expected
+// order_lock: why a line's live order line can't change from the job any more ('ordered', 'received',
+// 'stock' while stock is reserved for it, 'paint' on a paint order), or null.
+const SELECT = `SELECT m.*, CASE WHEN o.deleted_at IS NOT NULL THEN 'cancelled' ELSE o.status END AS order_status, o.expected_date AS order_expected,
+                       CASE WHEN o.id IS NULL OR o.deleted_at IS NOT NULL OR o.status = 'cancelled' THEN NULL
+                            WHEN o.status IN ('ordered', 'received') THEN o.status
+                            WHEN EXISTS (SELECT 1 FROM stock_reservations sr WHERE sr.order_id = o.id
+                                          AND (sr.status IN ('reserved', 'confirmed') OR (sr.status = 'cut' AND sr.covers = 1))) THEN 'stock'
+                            WHEN EXISTS (SELECT 1 FROM paint_order_jobs pj WHERE pj.order_id = o.id) THEN 'paint'
+                       END AS order_lock
                   FROM job_materials m LEFT JOIN orders o ON o.id = m.order_id`;
 
 function parseSuggested(v) {
@@ -116,6 +131,8 @@ function present(r) {
     orderStatus: r.order_status || null,
     orderExpected: r.order_expected || null,
     ordered,
+    // 0.2.44: ordered, received, stock or paint once its order line can't be changed from the job, else null.
+    orderLock: r.order_lock || null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -212,7 +229,8 @@ const auditShape = (r) => ({
 
 // ---- typed lines -----------------------------------------------------------------------------
 
-function create(db, req, jobId, body) {
+// opts.prefill false (the Send to order card popup): what the person left empty stays empty.
+function create(db, req, jobId, body, opts = {}) {
   requireJob(db, jobId);
   if (!body || typeof body !== "object" || Array.isArray(body)) throw bad("JSON body required");
   const section = body.section === undefined || body.section === null ? "other" : sectionOf(body.section);
@@ -238,7 +256,7 @@ function create(db, req, jobId, body) {
       entityId: id,
       after: { jobId, ...auditShape({ section, name, qty, unit, notes }), ...det },
     });
-    prefill(db, req, jobId);
+    if (opts.prefill !== false) prefill(db, req, jobId);
     return present(db.prepare(`${SELECT} WHERE m.id = ?`).get(id));
   })();
 }
@@ -664,10 +682,30 @@ function fmtQty(q) {
   return String(Math.round(q * 1000) / 1000);
 }
 
-// "Board sheets, 24 sheets" (the name, then the quantity and unit when it has them).
+// An order line's text: "Edging 1mm ABS, Natural Oak, 120" (the item, its code, colour and finish, then the
+// quantity). No unit and no brand (Todd 2026-12-10).
 function orderDescription(l) {
-  const q = l.qty == null ? "" : fmtQty(l.qty) + (l.unit ? " " + l.unit : "");
-  return cut(q ? `${l.name}, ${q}` : l.name, 500);
+  const parts = [l.name];
+  for (const k of ["code", "colour", "finish"]) if (l[k]) parts.push(l[k]);
+  if (l.qty != null) parts.push(fmtQty(l.qty));
+  return cut(parts.join(", "), 500);
+}
+
+// What a line still needs before it can go to Orders: "supplier", "quantity", "colour".
+function missingOf(l) {
+  const missing = [];
+  if (!l.supplier) missing.push("supplier");
+  if (l.qty == null || !(l.qty > 0)) missing.push("quantity");
+  if (COLOUR_SECTIONS.has(l.section) && !String(l.colour || "").trim()) missing.push("colour");
+  return missing;
+}
+
+// problems [{id, name, missing}] in words: "2 lines need a supplier and a quantity and 1 line needs a colour".
+function problemText(problems) {
+  const n = (c) => `${c} line${c === 1 ? " needs" : "s need"}`;
+  const must = problems.filter((p) => p.missing.includes("supplier") || p.missing.includes("quantity")).length;
+  const colour = problems.filter((p) => p.missing.includes("colour")).length;
+  return [must ? `${n(must)} a supplier and a quantity` : "", colour ? `${n(colour)} a colour` : ""].filter(Boolean).join(" and ");
 }
 
 // Turns the chosen, not-yet-ordered lines into to_order order lines on the job (never automatic).
@@ -675,7 +713,7 @@ function orderDescription(l) {
 // A line that already has a live order line is skipped (so a second press adds nothing); a line
 // whose order line was cancelled gets a new one. Each new order line is a plain to_order line: it
 // never marks anything ordered (the all-ordered rule runs only when a line is marked ordered, and
-// a new to_order line stops it holding).
+// a new to_order line stops it holding). 0.2.44: a line that needs a colour and has none refuses the lot.
 function toOrders(db, req, jobId, body) {
   const orders = require("./orders");
   requireJob(db, jobId);
@@ -695,6 +733,14 @@ function toOrders(db, req, jobId, body) {
     const created = [];
     const skipped = [];
     let state = null;
+    const problems = [];
+    for (const id of ids) {
+      const row = db.prepare(`${SELECT} WHERE m.id = ? AND m.job_id = ? AND m.removed_at IS NULL`).get(id, jobId);
+      if (row && !row.skip_order && !present(row).ordered && missingOf(row).includes("colour")) {
+        problems.push({ id: row.id, name: row.name, missing: ["colour"] });
+      }
+    }
+    if (problems.length) throw new HttpError(400, `${problemText(problems)} before ordering`, { problems });
     for (const id of ids) {
       const row = db.prepare(`${SELECT} WHERE m.id = ? AND m.job_id = ? AND m.removed_at IS NULL`).get(id, jobId);
       if (!row) throw notFound();
@@ -752,4 +798,7 @@ module.exports = {
   setSectionSuppliers,
   linesFromPayload,
   orderDescription,
+  missingOf,
+  problemText,
+  COLOUR_SECTIONS,
 };
