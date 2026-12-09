@@ -3,7 +3,6 @@
 // decisions. Every write is one transaction and is audited. The wire shape of `payload` is
 // docs/integrations/joinr-crosscuts-intake.md.
 const audit = require("./audit");
-const drawers = require("./drawers");
 const invoices = require("./invoices");
 const jobstage = require("./jobstage");
 const materials = require("./materials");
@@ -328,17 +327,6 @@ function camelJob(user, row) {
 
 const isEmpty = (v) => v == null || v === "";
 
-// M11 (docs/plans/m11-contracts.md section 4.5): the stored payload's drawer lines when Joinr
-// reported them (a list), else null (an older Joinr, or a record stored before M11).
-function payloadDrawers(payload) {
-  try {
-    const p = JSON.parse(payload);
-    return p && typeof p === "object" && Array.isArray(p.drawers) ? p.drawers : null;
-  } catch (_) {
-    return null;
-  }
-}
-
 // The job's Materials list is prefilled from the quote (lib/materials.js; 2026-10-18). A failure here
 // is logged and rolled back to its own savepoint: it must never stop the job being made.
 function fillMaterials(db, req, jobId, payload, intakeId) {
@@ -422,9 +410,7 @@ function acceptTx(db, req, id) {
       entityId: row.id,
       after: { jobId: newId, rootQuoteId: row.root_quote_id, quoteNumber: row.quote_number },
     });
-    // M11: the quote's drawer lines become the job's drawer grid(s), unchecked.
-    const lines = payloadDrawers(row.payload);
-    if (lines) drawers.fillFromJoinr(db, newId, lines, req, { quoteNumber: str(row.quote_number, 100) });
+    // 0.2.43 (Todd 2026-12-09): no drawer grid any more; the quote's drawers are ordinary Materials lines.
     fillMaterials(db, req, newId, row.payload, row.id);
     return newId;
   })();
@@ -528,9 +514,7 @@ function linkTx(db, req, id, jid) {
     });
     // Link filled an empty value: an invoice waiting for one falls due.
     if ("value_cents" in after) invoices.onValueSet(db, jid, req);
-    // M11: as Accept; a brand the job already has a to_order drawer line for is skipped.
-    const lines = payloadDrawers(row.payload);
-    if (lines) drawers.fillFromJoinr(db, jid, lines, req, { quoteNumber: str(row.quote_number, 100) });
+    // 0.2.43: as Accept, no drawer grid.
     fillMaterials(db, req, jid, row.payload, row.id);
     return jid;
   })();

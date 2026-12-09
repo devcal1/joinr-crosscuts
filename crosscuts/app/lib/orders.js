@@ -475,19 +475,8 @@ function updateLine(db, orderId, patch, req, opts = {}) {
   const link = links.linkOf(db, orderId);
   if (link && !opts.via) {
     if (link.kind === "paint") throw conflict(`This line is part of paint order ${link.paintOrderId}; change it there`);
-    if (link.kind === "drawers") {
-      if (has("status") && line.status === "to_order" && patch.status === "ordered") {
-        throw conflict("Drawer lines are ordered with the drawer order, not line by line");
-      }
-      // Contracts section 15.17: a line on a placed drawer order goes back only through Undo order
-      // on the Drawer order page (lib/drawers.js, which calls with opts.via).
-      if (has("status") && line.status === "ordered" && patch.status === "to_order" && link.drawerOrderId != null) {
-        throw conflict("These drawers are on a placed drawer order. Undo that drawer order first.");
-      }
-      if (("supplier" in text && text.supplier !== line.supplier) || ("description" in text && text.description !== line.description)) {
-        throw conflict("The drawer grid sets this line; change the grid");
-      }
-    }
+    // 0.2.43 (Todd 2026-12-09): an old drawer grid line is a plain line now (the Drawer order page and the
+    // grid editing are retired), so nothing more is refused for it here.
   }
 
   // The permission checks live here, so no caller can bypass them (plan Q1). The whole PATCH is
@@ -724,7 +713,6 @@ function deleteRefusal(db, line) {
   if (line.status !== "to_order") return "This item is already ordered or received. Undo ordered first.";
   const link = links.linkOf(db, line.id);
   if (link && link.kind === "paint") return `This line is part of paint order ${link.paintOrderId}; change it there`;
-  if (link && link.kind === "drawers") return "This line is part of a drawer order; change it through the drawer order";
   if (hasLiveReservation(db, line.id)) return RESERVED_MSG;
   return null;
 }
@@ -1008,7 +996,7 @@ function markOrderedMany(db, orderIdsIn, { orderedDate, expectedDate, supplierRe
       const row = loadLine(db, id);
       const o = row && present(row);
       if (o && o.deletedAt) throw conflict("This item was deleted. Reload and try again.");
-      if (!o || o.status !== "to_order" || o.reservedFromStock || o.kind === "drawers" || o.kind === "paint") {
+      if (!o || o.status !== "to_order" || o.reservedFromStock || o.kind === "paint") {
         if (!o) throw conflict("An item you ticked no longer exists. Reload and try again.");
         const job = db.prepare("SELECT name, job_number FROM jobs WHERE id = ?").get(o.jobId);
         const where = [job && job.job_number, job && job.name].filter(Boolean).join(" ");
@@ -1099,4 +1087,8 @@ module.exports = {
   allOrdered,
   afterReservation,
   COVERED_SQL,
+  // 0.2.43: the catalogue filter (lib/catalogue.js) removes To order lines as Delete does, in its own transaction.
+  deleteRefusalOf: deleteRefusal,
+  softDeleteOf: softDelete,
+  afterLinesGone: afterLineGone,
 };

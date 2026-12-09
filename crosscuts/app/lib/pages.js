@@ -81,6 +81,8 @@ const PAGE_ACCESS = {
   "/handbook.html": "agent.ordering",
   // 0.2.41 (docs/plans/agents-digest-plan.md, Todd 2026-12-08): the Monday Ordering digest, for orders.view.
   "/digest.html": "orders.view",
+  // 0.2.43 (Todd 2026-12-09; docs/plans/orders-materials-plan.md): Admin > Catalogue filter, owner only.
+  "/catalogue.html": "catalogue.admin",
 };
 
 // Department notes (docs/plans/notes-contracts.md): anyone holding any of the five department keys

@@ -341,7 +341,8 @@ function materialLines(quote) {
       let notes = roomName;
       if (l.section === "innerDrawers") notes += " (inner drawers)";
       else if (!SECTION_MAP[l.section] && l.sectionTitle) notes += ` (${l.sectionTitle})`;
-      out.push({ key: `q:${roomKey}:${l.section}:${lower(l.name)}`, section, name: l.name, qty: l.qty, unit: l.unit || null, notes });
+      // 0.2.43: `cat` is the Joinr catalogue item the line is (section id + name; lib/catalogue.js).
+      out.push({ key: `q:${roomKey}:${l.section}:${lower(l.name)}`, section, name: l.name, qty: l.qty, unit: l.unit || null, notes, cat: { section: l.section, sectionTitle: l.sectionTitle || null, name: l.name } });
     }
     // Additional items are materials too, bar a credit (a negative price takes something off).
     for (const c of room.customItems || []) {

@@ -60,11 +60,13 @@ const KEYS = [
   "agent.ordering",
   "agent.manage",
   "agent.owner",
+  // 0.2.43 (Todd 2026-12-09; docs/plans/orders-materials-plan.md): Admin > Catalogue filter, owner only.
+  "catalogue.admin",
 ];
 
 // M13 (docs/plans/m13-contracts.md section 3): owner-only keys. The admin preset doesn't get them;
 // the owner holds every key; only the owner grants or revokes them.
-const OWNER_ONLY_KEYS = ["bonuses.manage", "alarms.manage", "loans.manage", "agent.owner"];
+const OWNER_ONLY_KEYS = ["bonuses.manage", "alarms.manage", "loans.manage", "agent.owner", "catalogue.admin"];
 const OWNER_ONLY_SET = new Set(OWNER_ONLY_KEYS);
 // 0.2.7 (Todd 2026-10-28): ordinary keys the admin preset still leaves out, so the other admins
 // don't start seeing the loans. Any admin may grant them; the owner holds every key.
