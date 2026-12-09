@@ -1,4 +1,4 @@
-# Joinr → Crosscuts intake: shared contract (version 5, 2026-11-23)
+# Joinr → Crosscuts intake: shared contract (version 6, 2026-12-09)
 
 This document is committed, identical, in both repos: `devcal1/joinr-crosscuts` (`docs/integrations/joinr-crosscuts-intake.md`) and `devcal1/tenon-quotr` (`docs/integrations/joinr-crosscuts-intake.md`). Change it only in both at once, with a version bump here, and with Todd's OK. Approved by Todd 2026-10-11 (Crosscuts `docs/plans/m6-plan.md` §10).
 
@@ -11,6 +11,8 @@ This document is committed, identical, in both repos: `devcal1/joinr-crosscuts` 
 **Version 4 (task J4, Todd's two yeses 2026-10-18)** adds one optional won-quotes item field, `quote`: the **whole quote** — every room, every priced line of every section, the additional items, the labour, the options and the totals, money figures included (Todd, 2026-10-18: "Send all materials and labour, preferably everything, from Joinr's quote; we can work with it (or disregard it) in Crosscuts"; he chose to include rates, costs, markups, the tier and the margin, and Crosscuts shows them only to its job-value holders). It is the section "The quote object (version 4)" below, with one paging note under "Response". **Every other field and rule is unchanged**, the won-quotes wire `contract` number stays **1** (the field is optional, as version 2's `drawers` was: an older Crosscuts ignores it, and a Joinr that does not send it is read as "not reported"), and the open-quotes list (version 3) is untouched. Version 4 was written in `tenon-quotr` first, from version 3; the two copies are identical once the Crosscuts copy is updated to it.
 
 **Version 5 (task J5, Todd's two yeses 2026-11-23)** adds a third, separate endpoint: the **quote PDF** (`GET {base}/api/integrations/crosscuts/quote-pdf?quoteId={uuid}`), a won quote's customer document as a file. It is the section "Quote PDF (version 5)" below. **Nothing above that section changes**: both earlier endpoints, their items and their wire `contract` numbers (**1** and **3**) are as before, and an older Crosscuts that never calls the new endpoint works as before. The answer is a file, so it carries no `contract` number. Version 5 was written in `tenon-quotr` first; the two copies are identical once the Crosscuts copy is updated to it.
+
+**Version 6 (stage S26, Todd's OK 2026-12-09)** adds a sixth quote status, **`cancelled`**. When someone starts a revision of a job whose won quote is live, Joinr moves that won quote to `cancelled` (standing `superseded`). A cancelled quote is read-only in Joinr and can't be edited again. An owner or Admin can **Reinstate as won**, which moves it back to `won`. On the won-quotes feed, cancelling is an ordinary **`unwon`** item whose `status` is `cancelled`, and reinstating is an ordinary **`won`** item for the same `quoteId`. The open-quotes list never lists a cancelled quote, and the quote PDF answers 404 for one, because it isn't won. **The wire `contract` numbers stay 1 and 3**: nothing else changes, and no new field is added. **Order of going live (agreed with the Crosscuts session):** Crosscuts accepts `cancelled` and its release is installed on the Umbrel BEFORE Joinr can produce one. Crosscuts up to 0.2.41 refuses an item with an unknown status, logs it as skipped and moves its cursor past it, so a cancelled event sent too early would be lost for good.
 
 ## Purpose
 
@@ -59,7 +61,7 @@ Accept: application/json
 | `rootQuoteId` | uuid | the id shared by all revisions of the quote (Crosscuts' key) |
 | `revision` | integer | revision number |
 | `quoteNumber` | string \| null | e.g. `JRQ23104`, as typed in Joinr |
-| `status` | `draft`\|`ready`\|`sent`\|`won`\|`lost` | the quote's status now |
+| `status` | `draft`\|`ready`\|`sent`\|`won`\|`lost`\|`cancelled` (version 6) | the quote's status now |
 | `standing` | `active`\|`alternative`\|`superseded` | |
 | `deletedAt` | ISO UTC \| null | soft-deleted in Joinr |
 | `wonAt` | ISO UTC \| null | when it was last marked won (from the event) |
@@ -87,7 +89,7 @@ Accept: application/json
 ## Which events produce an item
 
 - **`won`:** the quote's status changed to `won`.
-- **`unwon`:** a quote that was `won` changed to any other status (including `lost`).
+- **`unwon`:** a quote that was `won` changed to any other status (including `lost`, and, since version 6, `cancelled`: a revision of the job was started in Joinr, so the job is changing and the cancelled quote should no longer be ordered or invoiced against).
 - **`deleted`:** a quote that was `won` (or had been sent as `won` earlier) was soft-deleted.
 - **`changed`:** a quote currently `won` was edited in a way that changes any item field (Joinr may send `changed` for any save of a won quote; Crosscuts compares fields itself).
 - A revision of a won quote that is itself marked `won` produces a `won` item with the same `rootQuoteId` and its own `quoteId`.
@@ -115,10 +117,6 @@ Accept: application/json
 ## What Crosscuts does with an item (for reference; not binding on Joinr)
 
 One intake record per `rootQuoteId`. `won` → shown as new (or updated if not yet decided); after a decision (accepted, linked, ignored), any later item marks the record "Changed in Joinr" and alerts Design/PM; jobs are never edited or deleted automatically. The key is kept in a file on the Umbrel, never in a URL or a log.
-
-**Out of step (Crosscuts 0.2.42).** Each job remembers the revision (`quoteId`) it was built from. While the record holds a different won revision, or the quote isn't won any more (ready, sent, lost or deleted), the job is "out of step": an orange banner shows on the job page and ordering and invoicing are refused until someone presses **Use revision N** (or an admin goes ahead anyway with a reason). Once a record holds a won revision, an item for a *different* revision that isn't won only counts as seen, so a late "won to sent" for an older revision can't replace the newer won one. How-to: `docs/how-to-project-jobs.md`, "Out of step with Joinr".
-
-**Status `cancelled` (accepted by Crosscuts 0.2.42; not yet part of this contract).** Joinr plans a sixth quote status: New revision on a won quote moves it won → cancelled (standing superseded) and sends an `unwon` item with status `cancelled`; Reinstate as won sends an ordinary `won` item for the same revision. Crosscuts 0.2.42 already accepts `cancelled` in `status`: the record is flagged "Changed in Joinr" with the words "The quote was revised in Joinr (this version was cancelled)", and the job is out of step (not won) until the new revision is won (Use revision N) or the old one is reinstated. The contract number stays at 5 until Todd approves the Joinr side's version 6 wording.
 
 **Hours (M13, Crosscuts copy only):** Joinr's `estimatedHours.factory` and `estimatedHours.site` are **half the hours typed on the quote** (Joinr's engine halves them for its overhead sum), so Crosscuts doubles them back for the quoted factory and install hours on a job's bonus; `office` and `travel` aren't used.
 
@@ -288,7 +286,7 @@ Accept: application/json
 
 ### Which quotes are listed
 
-- Status `sent` or `won`, not soft-deleted, **not archived**. Drafts, ready, lost, deleted, archived and superseded quotes are never listed.
+- Status `sent` or `won`, not soft-deleted, **not archived**. Drafts, ready, lost, cancelled (version 6), deleted, archived and superseded quotes are never listed.
 - **One line per job** (`rootQuoteId`), chosen in this order among the job's quotes that are not deleted and not archived:
   1. its **active** sent or won quote. When a won quote has an active revision beside it (a variation on a won job), the **won** quote is the line;
   2. otherwise its **newest sent quote that has been set aside** (standing `alternative`, newest by when it was created). This is the **revision rule** (Todd, 2026-10-17: keep showing the last sent revision while revising): revising a sent quote in Joinr sets the sent one aside and makes a new draft revision, and the job keeps showing the sent revision until the new one is sent; then the line moves to the new revision (its own `quoteId`, `quoteNumber`, value and `url`). A job whose quotes have all been set aside also shows its newest sent one, since "set aside" in Joinr means still on the table;
@@ -380,7 +378,7 @@ Accept: application/pdf
 
 ### Which quotes are served
 
-A quote of the key's organisation whose status is `won` now and which is not deleted in Joinr. Archived quotes and every standing are served, as the won-quotes backfill does. Anything else (an id that does not exist, another organisation's quote, a quote that is not won, a deleted one) is **one and the same 404**, so nothing can be told apart.
+A quote of the key's organisation whose status is `won` now and which is not deleted in Joinr. Archived quotes and every standing are served, as the won-quotes backfill does. Anything else (an id that does not exist, another organisation's quote, a quote that is not won (a cancelled one included, version 6), a deleted one) is **one and the same 404**, so nothing can be told apart.
 
 ### Response
 
