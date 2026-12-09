@@ -4,12 +4,13 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-09)
 
-- **Released: 0.2.42** Joinr revision guard (`joinr-revision-guard-plan.md`), migration **079**: app `139221e`, CI run 48215254120 green, image `0.2.42@sha256:06a6ac00a69455e3621b6a914b43f19d124bdc902f85dea806f600db38eb4513`, store `038769b` pushed 2026-12-09. Next migration **080**, next version **0.2.43**.
-- **Next action:** Todd presses Use revision 2 on job 20 (115 Osbourne), the only job out of step. 0.2.42 is installed (079 applied). Joinr S26 is live (2026-12-09): New revision on a won quote now sends an `unwon` item with status `cancelled`; contract v6 is identical in both repos (`b760a707…`).
-- **Unpushed:** docs commits after `4ad1077` (STATUS, history, contract v6 `528a1e1`).
-- **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
-- **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
-- **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
+- **Built locally, not pushed: 0.2.43** Orders & materials lanes and the owner-only catalogue filter (`orders-materials-plan.md`, how-to `how-to-orders-materials.md`), migration **080**. Drawers on new quotes are ordinary lines; drawer write routes retired. Full local smoke passed (11077 assertions); review `review/orders-materials-build/`. Next migration **081**, next version **0.2.44**.
+- **Next action:** Todd looks at the review page, then says push (app commits after `9bf9441`) and release 0.2.43.
+- **Released: 0.2.42** (Joinr revision guard, 079), installed. Todd still to press Use revision 2 on job 20 (115 Osbourne).
+- **Unpushed:** everything after `4ad1077` (docs, contract v6 `528a1e1`, decisions, the 0.2.43 commits).
+- **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added.
+- **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
+- **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint ordering? Remove the remaining drawer read routes and the old drawers how-to? Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view?
 
 ## Todd's live to-dos (as of 2026-12-02, "if not done")
 
@@ -27,7 +28,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23). The yeses are spent: any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs; Joinr's weekly Dependency audit fails; dev's stored Crosscuts secret hash mismatch; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view; deleting an order line keeps its stock reservation. Known gap: the job Overview has no heading to badge.
-- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`, `review/dashboard/`, `review/dashboard-build/`, `review/invoices/`, `review/job-percent/`, `review/invoices-build/`, `review/agents/`, `review/agents-digest/`, `review/joinr-guard/`. Demo data: `.dev/theme-demo` (3260), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude), `.dev/digest-demo` (3274), `.dev/guard-demo` (3276, stand-in Joinr 4993).
+- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`, `review/dashboard/`, `review/dashboard-build/`, `review/invoices/`, `review/job-percent/`, `review/invoices-build/`, `review/agents/`, `review/agents-digest/`, `review/joinr-guard/`, `review/orders-materials/`, `review/orders-materials-build/`. Demo data: `.dev/theme-demo` (3260), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude), `.dev/digest-demo` (3274), `.dev/guard-demo` (3276, stand-in Joinr 4993), `.dev/om-build` (3282, stand-in Joinr 4987).
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (left as is; Todd to say).
 - **Agent worktrees:** five from 2026-12-03 and one from 2026-12-06 (% complete, merged) under `.claude/worktrees/`; remove with Todd's OK.
 
