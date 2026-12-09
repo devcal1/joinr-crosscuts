@@ -6,7 +6,7 @@
 #
 # Covered: who can open, save and send; the colour rule in all five sections and none of the others; every
 # refusal, with everything rolled back; Save on incomplete lines; unit and brand kept but out of the order
-# text; a resend (changed, added, unticked, ticked again, cancelled on Orders); ordered, received and
+# text, the number in the Qty; a resend (changed, added, unticked, ticked again, cancelled on Orders); ordered, received and
 # stock-covered lines locked and never holding anything up; a list or an order line changed by someone else;
 # the deposit, the stage and the board place once only; the pages.
 
@@ -50,7 +50,9 @@ oc_open() { # JOB [JAR]: opens the popup; keeps what it must send back in OC_BAS
 oc_save() { # JOB JSON [JAR]: posts OC_BASE + JSON
   req POST "/api/job-records/$1/order-card" "${3:-$DPM}" "$(jq -nc --argjson b "$OC_BASE" --argjson p "$2" '$b + $p')"
 }
-oc_desc() { oc_sql "SELECT o.description AS d FROM orders o JOIN job_materials m ON m.order_id = o.id WHERE m.id = ? AND o.deleted_at IS NULL" "$1" | jq -r '.[0].d // "none"'; }
+oc_desc() { # LINE ID -> "its order line's text | its Qty"
+  oc_sql "SELECT o.description AS d, o.quantity AS q FROM orders o JOIN job_materials m ON m.order_id = o.id WHERE m.id = ? AND o.deleted_at IS NULL" "$1"     | jq -r '.[0] | if . == null then "none" else "\(.d) | \(if .q == null then "blank" else .q end)" end'
+}
 
 echo "--- who can open it ---"
 oc_job "main"; OC_J=$OC_ID
@@ -138,9 +140,9 @@ oc_open "$OC_J"
 oc_save "$OC_J" "{\"send\":true,\"requestedInstallDate\":\"2031-05-06\",\"lines\":[$OC_FILL]}"
 expect_status 200 "sent in one go"
 expect_jq '.sent.revision == "A" and .sent.first == true and .sent.created == 4 and .sent.updated == 0 and .sent.removed == 0 and .sent.suppliers == ["OC Boards Co","OC Hardware Co","OC Other Co"] and .sent.stageMoved == true' "revision A, four order lines, the job moves to Ordering"
-expect_eq "$(oc_desc "$OC_EDGE")" "$OC_TAG Edging 1mm ABS, Natural Oak, 130" "the edging's order text: no unit"
-expect_eq "$(oc_desc "$OC_BOARD")" "$OC_TAG Board 16mm, Natural Oak, Matt, 12" "the board's: no unit or brand"
-expect_eq "$(oc_desc "$OC_HINGE")" "$OC_TAG Hinge, 71B3550, 24" "the hinge's: its code, no brand"
+expect_eq "$(oc_desc "$OC_EDGE")" "$OC_TAG Edging 1mm ABS, Natural Oak | 130" "the edging's order text has no unit, and its number is the Qty"
+expect_eq "$(oc_desc "$OC_BOARD")" "$OC_TAG Board 16mm, Natural Oak, Matt | 12" "the board's: no unit or brand"
+expect_eq "$(oc_desc "$OC_HINGE")" "$OC_TAG Hinge, 71B3550 | 24" "the hinge's: its code, no brand"
 expect_eq "$(oc_sql "SELECT brand, unit FROM job_materials WHERE id = ?" "$OC_BOARD" | jq -c '.[0]')" '{"brand":"Polytec","unit":"sheets"}' "the stored brand and unit are untouched"
 OC_DEP1=$(oc_deposits "$OC_J")
 OC_ROWS1=$(oc_n "SELECT COUNT(*) AS n FROM week_rows WHERE job_id = ?" "$OC_J")
@@ -167,7 +169,7 @@ expect_status 200 "ordering marks the board ordered"
 oc_save "$OC_J" "{\"send\":true,\"lines\":[{\"id\":$OC_HINGE,\"qty\":30}]}"
 expect_status 409 "the whole save is refused"
 expect_jq ".stale == true and .moved == [$OC_BOARD] and (.error | startswith(\"$OC_TAG Board 16mm has been marked ordered\"))" "and names the line"
-expect_eq "$(oc_sql "SELECT qty FROM job_materials WHERE id = ?" "$OC_HINGE" | jq -r '.[0].qty') $(oc_desc "$OC_HINGE")" "24 $OC_TAG Hinge, 71B3550, 24" "the hinge was not saved either"
+expect_eq "$(oc_sql "SELECT qty FROM job_materials WHERE id = ?" "$OC_HINGE" | jq -r '.[0].qty') $(oc_desc "$OC_HINGE")" "24 $OC_TAG Hinge, 71B3550 | 24" "the hinge was not saved either"
 oc_open "$OC_J"
 expect_jq ".lines[] | select(.id == $OC_BOARD) | .state == \"ordered\"" "opened again: the board is locked"
 req PATCH "/api/job-records/$OC_J/materials/$OC_OUT" "$DPM" '{"notes":"Changed by someone"}'
@@ -189,7 +191,7 @@ oc_save "$OC_J" "{\"send\":true,\"lines\":[{\"id\":$OC_HINGE,\"qty\":30,\"notes\
 expect_status 200 "Save & send again"
 expect_jq '.sent.revision == "B" and .sent.first == false and .sent.created == 1 and .sent.updated == 1 and .sent.removed == 1 and .takenOff == 1 and .sent.stageMoved == false and .sent.depositDue == false and .sent.boardWeek == null' "revision B: one added, one changed, one taken off"
 expect_eq "$(oc_n "SELECT order_id AS n FROM job_materials WHERE id = ?" "$OC_HINGE")" "$OC_O_HINGE" "the hinge keeps its order line"
-expect_eq "$(oc_sql "SELECT supplier, description, notes, status FROM orders WHERE id = ?" "$OC_O_HINGE" | jq -c '.[0]')" "{\"supplier\":\"OC Other Co\",\"description\":\"$OC_TAG Hinge, 71B3550, 30\",\"notes\":\"Soft close\",\"status\":\"to_order\"}" "updated in place"
+expect_eq "$(oc_sql "SELECT supplier, description, quantity, notes, status FROM orders WHERE id = ?" "$OC_O_HINGE" | jq -c '.[0]')" "{\"supplier\":\"OC Other Co\",\"description\":\"$OC_TAG Hinge, 71B3550\",\"quantity\":30,\"notes\":\"Soft close\",\"status\":\"to_order\"}" "updated in place"
 expect_eq "$(oc_n "SELECT (deleted_at IS NOT NULL) AS n FROM orders WHERE id = ?" "$OC_O_EDGE")" "1" "the unticked edging's order line is soft-deleted"
 expect_eq "$(oc_sql "SELECT order_id, skip_order, skip_reason FROM job_materials WHERE id = ?" "$OC_EDGE" | jq -c '.[0]')" '{"order_id":null,"skip_order":1,"skip_reason":"person"}' "and the line is left out by a person"
 expect_eq "$(oc_sql "SELECT updated_at AS u, description AS d FROM orders WHERE id = ?" "$OC_O_ADDED")" "$OC_U_ADDED" "a line that did not change was not written"
@@ -211,19 +213,19 @@ expect_status 200 "tick the edging again"
 expect_jq '.sent.revision == "C" and .sent.created == 1 and .sent.updated == 1' "one added, one changed"
 [ "$(oc_n "SELECT order_id AS n FROM job_materials WHERE id = ?" "$OC_EDGE")" != "$OC_O_EDGE" ] || fail "the edging reused its deleted order line"
 ok
-expect_eq "$(oc_sql "SELECT description, notes FROM orders WHERE id = ?" "$OC_O_HINGE" | jq -c '.[0]')" "{\"description\":\"$OC_TAG Hinge, 71B3550, 32\",\"notes\":\"Ring first\"}" "only the quantity changed on the order line"
+expect_eq "$(oc_sql "SELECT description, quantity, notes FROM orders WHERE id = ?" "$OC_O_HINGE" | jq -c '.[0]')" "{\"description\":\"$OC_TAG Hinge, 71B3550\",\"quantity\":32,\"notes\":\"Ring first\"}" "only the quantity changed on the order line"
 
 echo "--- Save alone after a send: kept for the next Save & send ---"
 oc_open "$OC_J"
 oc_save "$OC_J" "{\"send\":false,\"lines\":[{\"id\":$OC_EDGE,\"colour\":\"Black\"}]}"
 expect_status 200 "Save a colour on a sent line"
-expect_eq "$(oc_desc "$OC_EDGE")" "$OC_TAG Edging 1mm ABS, Natural Oak, 130" "the card does not change on Save"
+expect_eq "$(oc_desc "$OC_EDGE")" "$OC_TAG Edging 1mm ABS, Natural Oak | 130" "the card does not change on Save"
 oc_open "$OC_J"
 expect_jq '.changed == true' "the popup knows the card is behind"
 oc_save "$OC_J" '{"send":true,"lines":[]}'
 expect_status 200 "Save & send with nothing more typed"
 expect_jq '.sent.updated == 1 and .sent.created == 0' "the saved change goes out"
-expect_eq "$(oc_desc "$OC_EDGE")" "$OC_TAG Edging 1mm ABS, Black, 130" "the card matches"
+expect_eq "$(oc_desc "$OC_EDGE")" "$OC_TAG Edging 1mm ABS, Black | 130" "the card matches"
 
 echo "--- without orders.edit a sent line can't be taken off ---"
 oc_open "$OC_J" "$OC_JE"
@@ -260,6 +262,68 @@ req PATCH "/api/orders/$OC_OB" "$ORDR" '{"status":"received"}'
 expect_status 200 "the board comes in"
 oc_open "$OC_J"
 expect_jq ".lines[] | select(.id == $OC_BOARD) | .state == \"received\"" "received: locked"
+
+echo "--- the number is the Qty (Todd 2026-12-10): old lines, decimals, edits made on Orders ---"
+oc_job "old wording"; OC_W=$OC_ID
+oc_open "$OC_W"
+oc_save "$OC_W" "{\"send\":true,\"requestedInstallDate\":\"2031-05-06\",\"added\":[$(for n in A B C D E F; do printf '{\"section\":\"boards\",\"name\":\"%s W%s\",\"qty\":12,\"supplier\":\"OC Boards Co\",\"colour\":\"White\"},' "$OC_TAG" "$n"; done){\"section\":\"edging\",\"name\":\"$OC_TAG Tape\",\"qty\":4.2,\"supplier\":\"OC Boards Co\",\"colour\":\"White\"},{\"section\":\"edging\",\"name\":\"$OC_TAG Thirds\",\"qty\":33.333,\"supplier\":\"OC Boards Co\",\"colour\":\"White\"}]}"
+expect_status 200 "eight lines sent"
+oc_wid() { oc_n "SELECT id AS n FROM job_materials WHERE job_id = ? AND name = ?" "$OC_W" "$OC_TAG $1"; }
+expect_eq "$(oc_desc "$(oc_wid Tape)")" "$OC_TAG Tape, White | 4.2" "4.2 m survives as the Qty"
+expect_eq "$(oc_desc "$(oc_wid Thirds)")" "$OC_TAG Thirds, White | 33.33" "three decimals go to the two an order line holds"
+OC_WA=$(oc_wid WA); OC_WB=$(oc_wid WB); OC_WC=$(oc_wid WC); OC_WD=$(oc_wid WD); OC_WE=$(oc_wid WE); OC_WF=$(oc_wid WF)
+# As sent before 0.2.44: brand and unit on the line, all of it in the order text, no Qty. WE's text was then
+# typed over on Orders, and so was WF's, keeping its number at the end.
+docker exec "$CONTAINER" node -e '
+const D = require("better-sqlite3"); const d = new D("/data/db/photos.db"); d.pragma("busy_timeout = 5000");
+const c = require("crypto"); const [job, tag, e, f] = process.argv.slice(1);
+for (const m of d.prepare("SELECT id, name, order_id FROM job_materials WHERE job_id = ? AND section = ?").all(Number(job), "boards")) {
+  d.prepare("UPDATE job_materials SET brand = ?, unit = ? WHERE id = ?").run("Polytec", "sheets", m.id);
+  const t = m.id === Number(e) ? tag + " typed on Orders" : m.id === Number(f) ? tag + " typed on Orders, 12 sheets" : m.name + ", Polytec, White, 12 sheets";
+  d.prepare("UPDATE orders SET description = ?, quantity = NULL WHERE id = ?").run(t, m.order_id);
+}
+const r = d.prepare("SELECT id, lines_json FROM project_order_lists WHERE job_id = ?").get(Number(job));
+const t = JSON.stringify(JSON.parse(r.lines_json).map((l) => (l.section === "boards" ? { ...l, brand: "Polytec", unit: "sheets" } : l)));
+d.prepare("UPDATE project_order_lists SET lines_json = ?, fingerprint = ? WHERE id = ?").run(t, c.createHash("sha256").update(t).digest("hex"), r.id);' "$OC_W" "$OC_TAG" "$OC_WE" "$OC_WF"
+oc_open "$OC_W"
+expect_jq '.changed == false' "old wording alone is not a change"
+oc_save "$OC_W" '{"send":true,"lines":[]}'
+expect_status 409 "so there is nothing to send"
+oc_save "$OC_W" "{\"send\":true,\"lines\":[{\"id\":$OC_WA,\"colour\":\"Black\"},{\"id\":$OC_WB,\"qty\":14},{\"id\":$OC_WC,\"notes\":\"Kitchen\"},{\"id\":$OC_WE,\"qty\":14},{\"id\":$OC_WF,\"qty\":14}]}"
+expect_status 200 "change five of them"
+expect_jq '.sent.updated == 5 and .sent.created == 0' "five updated; the sixth and the two tapes skipped"
+expect_eq "$(oc_desc "$OC_WA")" "$OC_TAG WA, Black | 12" "a new colour: the new text, and its Qty filled with it"
+expect_eq "$(oc_desc "$OC_WB")" "$OC_TAG WB, White | 14" "a new quantity: the same, not in both places"
+expect_eq "$(oc_desc "$OC_WC")" "$OC_TAG WC, Polytec, White, 12 sheets | blank" "only a note changed: the text and its number stay as they were"
+expect_eq "$(oc_desc "$OC_WD")" "$OC_TAG WD, Polytec, White, 12 sheets | blank" "nobody changed this one: not rewritten"
+expect_eq "$(oc_desc "$OC_WE")" "$OC_TAG typed on Orders | 14" "a text typed on Orders is kept; only the Qty comes in"
+expect_eq "$(oc_desc "$OC_WF")" "$OC_TAG typed on Orders | 14" "and its old number comes off the end"
+OC_OA=$(oc_n "SELECT order_id AS n FROM job_materials WHERE id = ?" "$OC_WA")
+req PATCH "/api/orders/$OC_OA" "$ADMIN" '{"quantity":13}'
+expect_status 200 "the Qty is changed on Orders"
+oc_open "$OC_W"
+oc_save "$OC_W" "{\"send\":true,\"lines\":[{\"id\":$OC_WA,\"finish\":\"Matt\"}]}"
+expect_status 200 "then a finish in the popup"
+expect_eq "$(oc_desc "$OC_WA")" "$OC_TAG WA, Black, Matt | 13" "the Qty set on Orders is kept"
+OC_OD=$(oc_n "SELECT order_id AS n FROM job_materials WHERE id = ?" "$OC_WD")
+oc_open "$OC_W"
+oc_save "$OC_W" "{\"send\":false,\"lines\":[{\"id\":$OC_WD,\"send\":false}]}"
+oc_open "$OC_W"
+oc_save "$OC_W" "{\"send\":true,\"lines\":[{\"id\":$OC_WD,\"send\":true}]}"
+expect_status 200 "an old line taken off and sent again"
+expect_eq "$(oc_desc "$OC_WD")" "$OC_TAG WD, White | 12" "comes back in the new wording"
+req POST "/api/orders/$OC_OD/restore" "$ADMIN"
+expect_status 409 "its deleted old line can't be restored beside it"
+req GET "/api/orders?status=to_order&jobId=$OC_W" "$ORDR"
+expect_jq "[.[] | select(.description == \"$OC_TAG Tape, White\") | .quantity] == [4.2]" "the Orders page gets the Qty"
+OC_OT=$(oc_n "SELECT order_id AS n FROM job_materials WHERE id = ?" "$(oc_wid Tape)")
+req POST /api/orders/mark-ordered "$ORDR" "{\"orderIds\":[$OC_OA,$OC_OT],\"expectedDate\":\"2031-04-01\"}"
+expect_status 200 "one supplier order for two of them"
+OC_PO=$(jqr '.supplierOrder.id')
+req GET "/api/supplier-orders/$OC_PO" "$ORDR"
+expect_jq "[.snapshot.items[] | select(.description == \"$OC_TAG Tape, White\") | .quantity] == [4.2]" "the saved PO carries the Qty"
+req GET /api/orders/deliveries "$ORDR"
+expect_jq "[.groups[].lines[] | select(.id == $OC_OT) | .quantity] == [4.2]" "and so does Deliveries"
 
 echo "--- the colour rule, section by section, on every way of sending ---"
 oc_job "sections"; OC_S=$OC_ID
