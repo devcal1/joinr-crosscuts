@@ -237,6 +237,8 @@ M22_INTAKE=$(m22_exec "INSERT INTO joinr_intake (root_quote_id, quote_id, joinr_
   "$M22_ROOT" "$M22_ROOT" "$(jq -nc --arg r "$M22_ROOT" '{rootQuoteId:$r, quoteId:$r, estimatedHours:{factory:10.5, site:4}, spec:{benchtop:"stone"}}')" "$M22_H") \
   || fail "inserting the joinr_intake row failed"
 [ -n "$M22_INTAKE" ] || fail "no intake id"
+# 0.2.42: as Accept does, the job is built from this revision (else it is out of step with Joinr).
+m22_exec "UPDATE jobs SET joinr_quote_id = ? WHERE id = ?" "$M22_ROOT" "$M22_H" >/dev/null || fail "setting joinr_quote_id failed"
 ok
 board_worker "M22 Hours Worker $M22_TAG"
 M22_HW=$(jqr '.id')

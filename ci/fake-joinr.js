@@ -14,6 +14,8 @@
 //                            raw merged); the fake assigns `cursor` (1, 2, 3 ...). With
 //                            "_verbatim": true the body is stored as sent (cursor still
 //                            assigned unless given), for invalid-item tests. Returns the item.
+//                            `status` is passed through as given: draft, ready, sent, won, lost, or
+//                            (Crosscuts 0.2.42) cancelled, which an unwon item carries after New revision.
 //                            `drawers` (M11, contract version 2: [{section, name, qty}]) is
 //                            sent only when the body gives it, so an item without it is what an
 //                            older Joinr sends; "drawers": null is sent as null.

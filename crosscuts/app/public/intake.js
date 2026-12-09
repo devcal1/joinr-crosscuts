@@ -163,7 +163,9 @@
 
   function eventText(it) {
     switch (it.lastEvent) {
-      case "unwon": return "Joinr says this quote is no longer won (now " + it.joinrStatus + ").";
+      case "unwon":
+        if (it.joinrStatus === "cancelled") return "The quote was revised in Joinr (this version was cancelled).";
+        return "Joinr says this quote is no longer won (now " + it.joinrStatus + ").";
       case "deleted": return "This quote was deleted in Joinr.";
       case "won": return "Joinr marked a quote won again (a new revision, or won once more).";
       default: return "This quote was edited in Joinr.";

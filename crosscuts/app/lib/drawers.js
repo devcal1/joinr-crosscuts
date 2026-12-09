@@ -337,6 +337,32 @@ function fillFromJoinr(db, jobId, payloadDrawers, req, { quoteNumber, noUnmapped
   })();
 }
 
+// 0.2.42 (joinr-revision-guard-plan section 5): Use revision N refreshes the drawers "the same way" as
+// the Materials list. A brand with no live line gets one (as Accept and Link fill); a line still to
+// order that was made from Joinr is refilled with the revision's counts (unchecked, as Refill does)
+// when they differ. Lines a person made, ordered lines and brands the revision dropped are left alone:
+// nothing is deleted. Inside the caller's transaction. Returns {created: [orderId], refilled: [orderId]}.
+function refreshFromJoinr(db, req, jobId) {
+  const p = payloadFor(db, jobId);
+  if (!p.drawers) return { created: [], refilled: [] };
+  return db.transaction(() => {
+    const { created } = fillFromJoinr(db, jobId, p.drawers, req, { quoteNumber: p.quoteNumber, noUnmappedNotice: true });
+    const { mapped, byBrand } = mapEntries(db, p.drawers);
+    const refilled = [];
+    for (const brand of Drawers.BRANDS) {
+      const open = openLineOf(db, jobId, brand.id);
+      if (!open || created.includes(open.id)) continue;
+      const row = toOrderRow(db, open.id);
+      const counts = byBrand[brand.id];
+      if (row.source !== "joinr" || !counts || !counts.length) continue;
+      if (sameCounts(countsOf(db, row.id, row.brand), counts)) continue;
+      rewrite(db, req, row, counts, { checked: false, source: "joinr", joinrLines: linesForLine(mapped), action: "order.drawers_refill" });
+      refilled.push(row.id);
+    }
+    return { created, refilled };
+  })();
+}
+
 // --- a job's drawer lines (section 6.1) --------------------------------------------------------
 
 // True when a line filled from Joinr no longer matches what Joinr now sends: a stored entry gone,
@@ -1057,6 +1083,7 @@ function summary(db) {
 
 module.exports = {
   fillFromJoinr,
+  refreshFromJoinr,
   fillForJob,
   forJob,
   createForJob,

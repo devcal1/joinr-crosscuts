@@ -457,7 +457,11 @@
 
     const handle = el("div", { class: "pl-handle", text: j.name });
     handle.title = j.name + (j.clientName ? " · " + j.clientName : "") + (ctx.editable ? " (drag to another column)" : "");
+    // 0.2.42: out of step with Joinr (a different revision is won, or the quote isn't won): ordering waits.
     card.append(handle);
+    if (j.joinrOutOfStep) {
+      card.append(el("div", { class: "pl-guard" }, el("span", { class: "jg-tag", title: "Out of step with Joinr: open the job", text: "Out of step" })));
+    }
     if (j.clientName) card.append(el("div", { class: "pl-client", text: j.clientName }));
 
     const meta = el("div", { class: "pl-meta" });

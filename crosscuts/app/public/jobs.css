@@ -329,3 +329,36 @@ a.hs-btn:hover { text-decoration: none; }
   :root:is([data-theme="light"], [data-theme="teal"]) .jo-dialog textarea.hs-input,
   :root:is([data-theme="light"], [data-theme="teal"]) .jo-dialog .hs-input { color-scheme: light; }
 }
+
+/* 0.2.42 (docs/plans/joinr-revision-guard-plan.md): out of step with Joinr. The banner on the job page
+   (jobguard.js) is an orange-outlined callout; the small tag sits on Jobs list rows and Pipeline tiles.
+   Text stays white or body; tokens only, so Light and Teal follow. */
+.jg-banner { border: 1px solid var(--orange); border-left-width: var(--accent-border); margin: 0 0 10px; overflow-wrap: anywhere; }
+.jg-banner .jg-p { margin: 0 0 6px; color: var(--white); font-size: 14px; }
+.jg-banner .jg-p.muted { color: var(--body); font-size: 13px; }
+.jg-banner .jg-override { color: var(--body); }
+.jg-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.jg-acts .hs-btn { white-space: normal; text-align: center; }
+.jg-msg { color: var(--orange-tint); font-size: 13px; }
+.jg-dialog { width: min(94vw, 520px); }
+.jg-list { margin: 0; padding-left: 18px; color: var(--body); font-size: 13px; }
+.jg-list li { margin: 0 0 4px; }
+.jg-issued { border: 1px solid var(--orange); border-radius: var(--r-card); padding: 8px 10px; }
+.jg-issued-h { margin: 0 0 4px; color: var(--orange-tint); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.jg-issued-p { margin: 0 0 4px; color: var(--white); font-size: 13px; }
+.jg-issued-p.muted { color: var(--label); }
+.jg-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--orange);
+  border-radius: var(--r-control);
+  color: var(--orange-tint);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.jo-built { color: var(--body); }

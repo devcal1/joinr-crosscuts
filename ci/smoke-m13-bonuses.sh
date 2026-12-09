@@ -100,6 +100,8 @@ const [root, job, payload] = process.argv.slice(1);
 const info = d.prepare(
   "INSERT INTO joinr_intake (root_quote_id, quote_id, joinr_status, last_event, payload, state, job_id) VALUES (?, ?, ?, ?, ?, ?, ?)"
 ).run(root, root, "won", "won", payload, "accepted", Number(job));
+// 0.2.42: as Accept does, the job is built from this revision (else it is out of step with Joinr).
+d.prepare("UPDATE jobs SET joinr_quote_id = ? WHERE id = ?").run(root, Number(job));
 console.log(String(info.lastInsertRowid));
 d.close();' "$M13_B_ROOT" "$M13_B_JOB" "$M13_B_PAYLOAD" | tr -d '\r') \
   || fail "inserting the joinr_intake row failed: ${M13_B_INTAKE:-}"

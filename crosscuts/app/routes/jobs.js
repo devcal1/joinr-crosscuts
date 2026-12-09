@@ -16,6 +16,7 @@ const { HttpError, bad, sendError, can } = require("../lib/httperror");
 const { DATE_RE, parseDateUTC, formatDateUTC, sydneyToday } = require("../lib/time");
 
 const jobprogress = require("../lib/jobprogress");
+const joinrguard = require("../lib/joinrguard");
 const r = defineRoutes("/api/job-records");
 
 // Stage lists and rules live in lib/jobstage.js. on_board / complete / invoiced
@@ -133,7 +134,7 @@ function camel(col) {
   return col.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 }
 
-function toJob(req, row, boardWeeks, inBacklog, people, activity, progress) {
+function toJob(req, row, boardWeeks, inBacklog, people, activity, progress, guards) {
   const showValue = can(req, "jobs.value");
   const out = {};
   for (const [col, v] of Object.entries(row)) {
@@ -168,6 +169,12 @@ function toJob(req, row, boardWeeks, inBacklog, people, activity, progress) {
   out.percentLabel = p ? p.percentLabel : null;
   out.percentStage = p ? p.percentStage : null;
   out.percentWithin = p ? p.percentWithin : null;
+  // 0.2.42 (docs/plans/joinr-revision-guard-plan.md): out of step with Joinr (the orange tag on the Jobs
+  // list and the Pipeline tile). One job's GET carries the whole state for the job page's banner.
+  const g = guards ? guards.get(Number(row.id)) || null : joinrguard.stateFor(db, row.id);
+  out.joinrOutOfStep = !!(g && g.outOfStep);
+  out.joinrBlocked = !!(g && g.blocked);
+  if (!guards) out.joinrGuard = g;
   return out;
 }
 
@@ -348,7 +355,8 @@ r.get("/", "jobs.view", handle((req, res) => {
   const people = peopleMap(null);
   const activity = activityMap(null);
   const progress = jobprogress.forRows(db, rows);
-  res.json(rows.map((row) => toJob(req, row, weeks.get(row.id) || [], backlog.has(row.id), people.get(row.id) || [], activity, progress)));
+  const guards = joinrguard.mapForJobs(db);
+  res.json(rows.map((row) => toJob(req, row, weeks.get(row.id) || [], backlog.has(row.id), people.get(row.id) || [], activity, progress, guards)));
 }));
 
 // 0.2.33 (docs/plans/job-merge-plan.md): search, merge, link to a Joinr quote, possible duplicates.
@@ -427,6 +435,30 @@ r.get("/:id", "jobs.view", handle((req, res) => {
   const job = id && loadOne(req, id);
   if (!job) return res.status(404).json({ error: "Not found" });
   res.json(job);
+}));
+
+// 0.2.42 (docs/plans/joinr-revision-guard-plan.md sections 4 and 5): the Joinr revision guard.
+// GET  /:id/joinr/use-revision -> what Use revision N would do (the confirm lists issued invoices).
+// POST /:id/joinr/use-revision {quoteId?} -> brings the job into step (value needs jobs.value).
+// POST /:id/joinr/override {reason} -> an admin's Go ahead anyway (reason required, up to 300).
+r.get("/:id/joinr/use-revision", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  res.json(joinrguard.revisionPreview(db, req, id));
+}));
+
+r.post("/:id/joinr/use-revision", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const out = joinrguard.useRevision(db, req, id, req.body);
+  res.json({ ...out, job: loadOne(req, id) });
+}));
+
+r.post("/:id/joinr/override", "users.admin", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const state = joinrguard.override(db, req, id, req.body);
+  res.json({ state, job: loadOne(req, id) });
 }));
 
 r.post("/", "jobs.edit", handle((req, res) => {

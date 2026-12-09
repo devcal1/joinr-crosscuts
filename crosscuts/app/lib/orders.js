@@ -10,6 +10,7 @@ const invoices = require("./invoices");
 const notify = require("./notify");
 const links = require("./orderlinks");
 const purchaseorders = require("./purchaseorders");
+const joinrguard = require("./joinrguard");
 const { bad, notFound, conflict, forbidden, can } = require("./httperror");
 const { sydneyToday, addDays } = require("./time");
 
@@ -527,6 +528,8 @@ function updateLine(db, orderId, patch, req, opts = {}) {
     if (key === "to_order>ordered" && db.prepare(`SELECT 1 FROM orders WHERE id = ? AND ${COVERED_SQL}`).get(orderId)) {
       throw conflict("This line is wholly reserved from stock");
     }
+    // 0.2.42 (joinr-revision-guard-plan section 4): not while the job is out of step with Joinr.
+    if (key === "to_order>ordered") joinrguard.assertJob(db, line.job_id);
     if (key === "to_order>ordered") changes.ordered_date = orderedDateIn || todayStr;
     else if (key === "ordered>received") {
       changes.received_date = receivedDateIn || todayStr;
@@ -1024,6 +1027,8 @@ function markOrderedMany(db, orderIdsIn, { orderedDate, expectedDate, supplierRe
       patch.notes = notes;
       return { id, jobId: o.jobId, patch, supplier: o.supplier };
     });
+    // 0.2.42: a job out of step with Joinr can't be ordered for; every such job is named. Stock lines never are.
+    joinrguard.assertJobs(db, plan.map((p) => p.jobId));
     const stocklines = require("./stocklines");
     const stockRows = stocklines.planOrder(db, stockIds);
     // 0.2.23: one saved order is for one supplier (compared trimmed, any case). Checked before any write.

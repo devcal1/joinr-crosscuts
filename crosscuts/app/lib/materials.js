@@ -650,6 +650,8 @@ function toOrders(db, req, jobId, body) {
     if (!ids.includes(n)) ids.push(n);
   }
   const supplier = textOf("supplier", body.supplier, SUPPLIER_MAX);
+  // 0.2.42 (joinr-revision-guard-plan section 4): not while the job is out of step with Joinr.
+  require("./joinrguard").assertJob(db, jobId);
   return db.transaction(() => {
     const created = [];
     const skipped = [];
