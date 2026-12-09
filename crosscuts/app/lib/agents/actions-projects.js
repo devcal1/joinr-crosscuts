@@ -404,7 +404,8 @@ module.exports = function projectKinds(h) {
         }
         if (!changes.length) throw bad("Nothing would change");
         const line = materials.present(r);
-        if (line.ordered) changes.push("This line is already ordered: its order line doesn't change. Tell Ordering, who can edit it on Orders.");
+        if (line.ordered && !line.orderLock) changes.push("This line is on the order card, still To order: the card changes when someone presses Save & send on the job's Orders & materials tab.");
+        else if (line.ordered) changes.push("This line is already ordered: its order line doesn't change. Tell Ordering, who can edit it on Orders.");
         const list = projectjobs.listState(db, j.id);
         if (list.current && !list.changed) changes.push(`The order list will show Changed since revision ${list.current.revision}.`);
         return {

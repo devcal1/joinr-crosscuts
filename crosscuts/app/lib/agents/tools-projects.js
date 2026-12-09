@@ -130,7 +130,7 @@ const TOOLS = [
   {
     name: "project_status",
     description:
-      "One job's project status: stage, owner, the steps (who ticked each and when), check measure bookings, hours quoted vs days booked on the board, % complete, the order list state (finalised revision, changed since, sent), what it is waiting on, counts of materials and hardware lines, lines missing a supplier or quantity, project notes and the latest job notes.",
+      "One job's project status: stage, owner, the steps (who ticked each and when), check measure bookings, hours quoted vs days booked on the board, % complete, the order list state (finalised revision, changed since, sent), what it is waiting on, counts of materials and hardware lines, lines missing a supplier, quantity or colour (boards, edging, doors, benchtops and handles need a colour before sending), project notes and the latest job notes.",
     keys: ["jobs.view"],
     input_schema: obj({ jobId: { type: "integer" } }, ["jobId"]),
     run: ({ db, req }, i) => {
@@ -178,7 +178,7 @@ const TOOLS = [
   {
     name: "project_lines",
     description:
-      "A job's project page lines with their ids: materials (colour, finish, supplier) and hardware and handles (brand, code, supplier), lines left out of the order, and lines missing a supplier or quantity. Use the lineId to propose a change to a line.",
+      "A job's project page lines with their ids: materials (colour, finish, supplier) and hardware and handles (brand, code, supplier), lines left out of the order, and lines missing a supplier, quantity or colour (boards, edging, doors, benchtops and handles need one before sending). Use the lineId to propose a change to a line.",
     keys: ["jobs.view"],
     input_schema: obj({ jobId: { type: "integer" } }, ["jobId"]),
     run: ({ db }, i) => {
