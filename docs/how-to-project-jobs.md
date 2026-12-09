@@ -70,6 +70,8 @@ Click **Projects** in the menu (the Projects notes wall). **My projects** lists 
 
 ## Finalise the order list
 
+Since 0.2.43 the job page's **Orders & materials** tab shows the lines in lanes (Needs a person, To order, Ordered, In), and you send, mark ordered and receive from there: see [how-to-orders-materials.md](how-to-orders-materials.md).
+
 When every line has a supplier and a quantity, click **Finalise order list**. Lines still missing either are outlined in orange and listed under the button. Finalising freezes the list as **revision A**. **Print revision A** gives an A4 sheet grouped by supplier, with a tick box per line.
 
 If you change anything afterwards (a colour, a quantity, a new line), the page says **Changed since revision A**. Finalise again to make revision B. Old revisions stay printable from the link under the status line.

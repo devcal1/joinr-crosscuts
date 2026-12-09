@@ -1,5 +1,7 @@
 # How to order drawers in Crosscuts
 
+> **Retired in 0.2.43 (Todd, 2026-12-09).** Drawers on new quotes are ordinary lines on the job's Orders & materials tab ([how-to-orders-materials.md](how-to-orders-materials.md)). An old drawer grid order line is ordered like any plain line. The grid, the Drawer order page, the name list and the settings can no longer be changed: their write routes are gone, while the read routes and receiving the stock row of an old placed order remain. This page is kept for history.
+
 For Todd, Projects, Ordering and the Workshop Manager. Drawers aren't ordered line by line. Each job has a **drawer grid**. The **Drawer order** page adds up every checked grid, per brand (EDGE and DTC), and Ordering places one order from it. The Workshop Manager receives the delivery on **Deliveries**.
 
 Who does what:
