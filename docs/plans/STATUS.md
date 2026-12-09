@@ -4,10 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-09)
 
-- **Built locally, not pushed: 0.2.43** Orders & materials lanes and the owner-only catalogue filter (`orders-materials-plan.md`, how-to `how-to-orders-materials.md`), migration **080**. Drawers on new quotes are ordinary lines; drawer write routes retired. Full local smoke passed (11077 assertions); review `review/orders-materials-build/`. Next migration **081**, next version **0.2.44**.
-- **Next action:** Todd looks at the review page, then says push (app commits after `9bf9441`) and release 0.2.43.
-- **Released: 0.2.42** (Joinr revision guard, 079), installed. Todd still to press Use revision 2 on job 20 (115 Osbourne).
-- **Unpushed:** everything after `4ad1077` (docs, contract v6 `528a1e1`, decisions, the 0.2.43 commits).
+- **Released: 0.2.43** Orders & materials lanes and the owner-only catalogue filter (`orders-materials-plan.md`, how-to `how-to-orders-materials.md`), migration **080**: app `1df50be` (push `c575689`), CI run 48302412909 green, image `0.2.43@sha256:bea16369b53b8b420b318c87385012231163da7dbc208d822a4a6254497a5d5b`, store `1aa8287` pushed 2026-12-09. Next migration **081**, next version **0.2.44**.
+- **Next action:** Todd clicks Update to install 0.2.43, then switches off on Admin > Catalogue filter the items that should not become order lines. Still: Use revision 2 on job 20 (115 Osbourne).
+- **Unpushed:** nothing beyond this STATUS/history update.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint ordering? Remove the remaining drawer read routes and the old drawers how-to? Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view?
