@@ -1,0 +1,121 @@
+/* The Send to order card button and popup on the job page (ordercard.js, jobmaterials.js; 0.2.44, mockup
+   review/order-card, Todd 2026-12-10). Loaded by job.html after jobmaterials.css. Prefix oc-. Teal text is a
+   suggestion, orange holds up sending. The note drawing (.oc-noteicon) is a named exception for this popup. */
+
+/* The big button: the house outlined button, large, with a faint teal wash */
+.oc-open { display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; width: 100%; box-sizing: border-box; margin: 10px 0 14px; padding: 18px 22px; background: var(--teal-16); border: 2px solid var(--teal); border-radius: var(--r-card); color: var(--white); font: 400 14px/1.4 var(--font); text-align: left; cursor: pointer; }
+.oc-open[hidden] { display: none; }
+.oc-open:hover { background: var(--teal-8); }
+.oc-open:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: 2px; }
+.oc-open b { font-size: 20px; letter-spacing: 0.1em; text-transform: uppercase; }
+.oc-open span { font-size: 13px; color: var(--body); text-align: right; }
+.oc-open em { font-style: normal; font-weight: 700; color: var(--orange-tint); }
+.oc-done { margin: 0 0 14px; padding: 12px 16px; font-size: 14px; border: 1px solid var(--go); border-radius: var(--r-card); color: var(--label); }
+.oc-done b { color: var(--white); }
+
+/* The popup */
+.cc-dialog.oc-dialog { width: min(96vw, 1320px); max-width: none; height: min(92vh, 900px); max-height: none; overflow: hidden; }
+.oc-pop { display: flex; flex-direction: column; height: 100%; }
+.oc-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px 22px; padding: 16px 20px 12px; border-bottom: 1px solid var(--hairline); }
+.oc-titles { min-width: 0; }
+.oc-title { margin: 0; font-size: 20px; color: var(--white); }
+.oc-sub { margin: 2px 0 0; font-size: 13px; color: var(--label); overflow-wrap: anywhere; }
+.oc-install { display: flex; flex: none; flex-direction: column; gap: 3px; }
+.oc-lab { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.oc-chk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 8px 20px; border-bottom: 1px solid var(--hairline); font-size: 13px; }
+.oc-chk b { color: var(--white); }
+.oc-chk .oc-att, .oc-chk .oc-att b { color: var(--orange-tint); }
+.oc-ok { color: var(--go-tint); font-weight: 700; }
+.oc-key { margin-left: auto; font-size: 12px; color: var(--label); }
+.oc-key .oc-sug { color: var(--teal-tint); }
+.oc-body { flex: 1; min-height: 0; overflow: auto; }
+
+.oc-table { width: 100%; min-width: 900px; border-collapse: collapse; table-layout: fixed; }
+.oc-table thead th { position: sticky; top: 0; z-index: 1; padding: 6px 4px; background: var(--raised); text-align: left; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.oc-table td { padding: 3px 4px; vertical-align: middle; }
+.oc-table tr > .oc-c0 { width: 92px; padding-left: 20px; }
+.oc-table .oc-c1 { width: 26%; }
+.oc-table .oc-c2 { width: 80px; }
+.oc-table .oc-c3 { width: 16%; }
+.oc-table .oc-c4 { width: 11%; }
+.oc-table .oc-c5 { width: 17%; }
+.oc-table tr > .oc-c7 { width: 74px; padding-right: 20px; text-align: center; }
+.oc-line td { border-top: 1px solid var(--hairline); }
+.oc-sec th { padding: 12px 20px 4px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal-tint); }
+.oc-none td { padding: 20px; color: var(--label); }
+.oc-plab { display: none; }
+.oc-st { display: block; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--teal-tint); }
+.oc-was { margin-top: 3px; color: var(--orange-tint); }
+.oc-table input[type="checkbox"] { display: block; width: 16px; height: 16px; margin: 0; accent-color: var(--teal); }
+.oc-dialog .hs-input { color-scheme: dark; }
+.oc-table .hs-input { width: 100%; min-height: 0; padding: 5px 7px; font-size: 13px; }
+.oc-table .hs-input.oc-name { font-weight: 700; color: var(--white); }
+.oc-c2 .hs-input { text-align: right; }
+.oc-table .hs-input.oc-sug { color: var(--teal-tint); }
+.oc-table .hs-input.oc-miss { border-color: var(--orange); }
+.oc-table .hs-input.oc-miss::placeholder { color: var(--orange-tint); opacity: 1; }
+.oc-off .hs-input { opacity: 0.4; }
+.oc-table .oc-lock .hs-input { border-color: transparent; background: none; color: var(--muted); opacity: 1; }
+
+/* The note button, and the note's own box under the line */
+.oc-note { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 28px; padding: 0; background: none; border: 1px solid transparent; border-radius: var(--r-control); color: var(--muted); cursor: pointer; }
+.oc-note.oc-has { color: var(--teal-tint); }
+.oc-note:hover, .oc-note:focus-visible, .oc-note[aria-expanded="true"] { border-color: var(--teal); outline: none; }
+.oc-nrow td { padding: 2px 20px 10px 4px; }
+.oc-nlab { display: flex; flex-direction: column; gap: 3px; }
+.oc-nrow textarea.hs-input { resize: vertical; padding: 6px 8px; }
+
+.oc-err { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 20px; border-top: 1px solid var(--orange); font-size: 13px; color: var(--orange-tint); }
+.oc-err[hidden] { display: none; }
+.oc-foot { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--hairline); }
+.oc-foot .hs-btn { flex: none; }
+.oc-msg { flex: 1; min-width: 0; font-size: 13px; color: var(--label); }
+.oc-msg.oc-att { color: var(--orange-tint); }
+.oc-foot .oc-go { padding: 13px 26px; font-size: 14px; border-width: 2px; background: var(--teal-16); }
+.oc-foot .oc-go:disabled { background: none; }
+
+/* A phone: the popup fills the screen and each line is a small block with its labels */
+@media (max-width: 820px) {
+  .oc-open { flex-direction: column; align-items: flex-start; padding: 16px; }
+  .oc-open b { font-size: 18px; }
+  .oc-open span { text-align: left; }
+  .cc-dialog.oc-dialog { width: 100vw; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .oc-head { flex-wrap: wrap; align-items: flex-start; padding: 12px 14px 10px; }
+  .oc-chk { padding: 8px 14px; }
+  .oc-key { margin-left: 0; }
+  .oc-table { display: block; min-width: 0; }
+  .oc-table thead { display: none; }
+  .oc-table tbody, .oc-sec, .oc-sec th, .oc-none, .oc-none td { display: block; }
+  .oc-sec th { padding: 14px 14px 4px; }
+  .oc-line { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 8px; padding: 8px 14px 10px; border-top: 1px solid var(--hairline); }
+  .oc-table .oc-line > td { display: block; width: auto; min-width: 0; padding: 0; border: 0; }
+  .oc-table .oc-line > .oc-c0 { display: flex; align-items: center; gap: 10px; position: absolute; left: 14px; top: 16px; }
+  .oc-table .oc-line > .oc-c1 { grid-column: 1 / -1; margin: 0 48px 0 34px; }
+  .oc-table .oc-line > .oc-c3 { grid-column: 2 / -1; }
+  .oc-table .oc-line > .oc-c7 { position: absolute; right: 10px; top: 8px; }
+  .oc-table .oc-line.oc-tagged > .oc-c0 { grid-column: 1 / -1; position: static; min-height: 24px; }
+  .oc-table .oc-line.oc-tagged > .oc-c1 { margin: 0; }
+  .oc-table .oc-lock .hs-input { padding-left: 0; text-align: left; }
+  .oc-plab { display: block; margin-bottom: 2px; }
+  .oc-c1 .oc-plab { display: none; }
+  .oc-table .hs-input { padding: 8px; font-size: 16px; }
+  .oc-table input[type="checkbox"] { width: 22px; height: 22px; }
+  .oc-note { width: 40px; height: 38px; }
+  .oc-nrow { display: block; padding: 0 14px 10px; }
+  .oc-nrow td { display: block; padding: 0; }
+  .oc-nrow td:first-child { display: none; }
+  .oc-err { padding: 10px 14px; }
+  .oc-foot { flex-wrap: wrap; gap: 8px; padding: 10px 14px 14px; }
+  .oc-msg { order: -1; flex: 1 0 100%; }
+  .oc-foot #ocAdd { margin-right: auto; }
+  .oc-foot .oc-go { flex: 1 0 100%; }
+}
+
+@media print {
+  .oc-open, .oc-done { display: none !important; }
+}
+
+/* Light mode: native controls follow the light scheme. */
+@media screen {
+  :root:is([data-theme="light"], [data-theme="teal"]) .oc-dialog .hs-input { color-scheme: light; }
+}

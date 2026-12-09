@@ -29,6 +29,9 @@
 //   - Benchtop designer shape diagrams (approved by Todd on 2026-10-24): the Add piece buttons
 //     (Straight, L left, L right, U) carry a small thin white line diagram of each shape (inline <svg class="bt-shapeicon">), only
 //     in benchtop.html and benchtop.css; an inline <svg> or bt-shapeicon anywhere else is refused
+//   - Send to order card note icon (approved by Todd on 2026-12-10): one small line drawing of a note, the
+//     single inline <svg class="oc-noteicon"> in ordercard.js, styled only in ordercard.css; any other
+//     inline <svg> there, or oc-noteicon anywhere else, is refused
 //   - print styles: the paper colours between the comments
 //     "style-check: print-start" and "style-check: print-end"
 // If this check fails, fix the page, not the check.
@@ -52,6 +55,9 @@ const CURSOR_DOT_OK = new Set(["shell/shell.css", "shell/busy.js"]);
 const DEPT_FILE = "shell/shell.css";
 // Exception eight: the Add piece shape diagrams on the Benchtop designer page only.
 const SHAPE_ICON_OK = new Set(["benchtop.html", "benchtop.css"]);
+// The Send to order card popup's note icon: this one drawing, once, in this one file.
+const NOTE_ICON_FILE = "ordercard.js";
+const NOTE_ICON_RE = /<svg class="oc-noteicon"/g;
 const DEPT_LAYERS = new Set(["--layer-scheduling", "--layer-design", "--layer-install", "--layer-accounts"]);
 
 const HEX = "(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})";
@@ -71,6 +77,7 @@ const RULES = [
   ["cursor image outside the loading cursor rule", /\bcursor\s*:[^;{}]*\burl\(/, f => f !== CURSOR_FILE],
   ["loading cursor image outside the shell", /cursor-dot/, f => !CURSOR_DOT_OK.has(f)],
   ["inline SVG icon outside the Benchtop designer's Add piece buttons and the Notes react marks", /<svg/, f => !SHAPE_ICON_OK.has(f) && !NOTES_SVG_OK.has(f)],
+  ["order card note icon outside the Send to order card popup", /oc-noteicon/, f => f !== NOTE_ICON_FILE && f !== "ordercard.css"],
   ["red new-badge class outside the shell (exception nine)", /\bcc-new\b/, f => !f.startsWith("shell/")],
   ["Benchtop shape diagram class outside the Benchtop designer", /bt-shapeicon/, f => !SHAPE_ICON_OK.has(f)],
   ["icon (Phosphor) outside the board", /phosphor|["'\s]ph ph-|["'\s]ph-[a-z]/, f => !PHOSPHOR_OK.has(f)],
@@ -91,6 +98,7 @@ for (const file of walk(ROOT)) {
   const rel = path.relative(ROOT, file).split(path.sep).join("/");
   const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
   let inPrint = false;
+  let noteIcons = 0;
   lines.forEach((raw, i) => {
     if (raw.includes("style-check: print-start")) inPrint = true;
     if (raw.includes("style-check: print-end")) { inPrint = false; return; }
@@ -106,7 +114,9 @@ for (const file of walk(ROOT)) {
       problems.push(`${rel}:${i + 1}: Notes paper token outside the Notes page: ${raw.trim().slice(0, 140)}`);
     }
     // Token references (var(--orange)) are how colours should be used.
-    const line = code.replace(/var\(--[\w-]+\)/g, "var()");
+    let line = code.replace(/var\(--[\w-]+\)/g, "var()");
+    // The first note icon in ordercard.js is the approved one; a second, or any other <svg>, still fails.
+    if (rel === NOTE_ICON_FILE) line = line.replace(NOTE_ICON_RE, m => (++noteIcons === 1 ? "" : m));
     for (const [label, re, applies] of RULES) {
       if (!applies(rel)) continue;
       if (inPrint && /colour|named/.test(label)) continue;

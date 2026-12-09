@@ -24,7 +24,6 @@
 .jm-p-ord { background: var(--teal); }
 .jm-p-to { background: var(--na); }
 .jm-p-need { background: var(--orange); }
-.jm-why { margin: 6px 0 0; font-size: 12px; color: var(--label); }
 #ordersSummary { margin: 0 0 4px; }
 
 .jm-tools { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
@@ -125,7 +124,7 @@
 }
 
 @media print {
-  #jmSend, #jmUpdate, #jmAddBtn, #jmFill, .jm-acts, .jm-hacts, .jm-sg .hs-btn, .jm-mo, .jm-quick, .jm-prog { display: none !important; }
+  #jmUpdate, #jmAddBtn, #jmFill, .jm-acts, .jm-hacts, .jm-sg .hs-btn, .jm-mo, .jm-quick, .jm-prog { display: none !important; }
   .jm-lanes { grid-template-columns: minmax(0, 1fr); }
   /* style-check: print-start */
   .jm-lane, .jm-card, .jm-top, .jm-hand { background: #fff; color: #000; border-color: #000; }
