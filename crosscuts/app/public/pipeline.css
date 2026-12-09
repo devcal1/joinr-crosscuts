@@ -353,3 +353,21 @@ a.pl-joinr:hover { background: var(--raised); color: var(--white); text-decorati
 @media screen {
   :root:is([data-theme="light"], [data-theme="teal"]) .pl-joinr-warn { color: var(--orange-tint); }
 }
+
+/* 0.2.42 (docs/plans/joinr-revision-guard-plan.md): the job is out of step with Joinr (as jobs.css .jg-tag). */
+.pl-guard { margin: 2px 0 4px; }
+.pl-guard .jg-tag { margin-left: 0; }
+.jg-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border: 1px solid var(--orange);
+  border-radius: var(--r-control);
+  color: var(--orange-tint);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+}

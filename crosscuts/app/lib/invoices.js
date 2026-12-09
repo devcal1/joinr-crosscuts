@@ -492,6 +492,8 @@ function issue(db, id, req, opts) {
   return db.transaction(() => {
     const inv = getInvoice(db, id);
     if (inv.status !== "due") throw conflict(`Only a due invoice can be issued (this one is ${inv.status})`);
+    // 0.2.42 (joinr-revision-guard-plan section 4): not while the job is out of step with Joinr.
+    require("./joinrguard").assertJob(db, inv.job_id);
     if (!settings.businessReady(db)) {
       throw conflict("Business details are not set up yet (trading name, ABN and address are needed in Settings)");
     }

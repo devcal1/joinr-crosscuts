@@ -8,6 +8,7 @@ const invoices = require("./invoices");
 const jobstage = require("./jobstage");
 const materials = require("./materials");
 const joinrQuote = require("./joinr-quote");
+const joinrguard = require("./joinrguard");
 const teamTasks = require("./team-tasks");
 const { HttpError, bad, notFound, conflict } = require("./httperror");
 const { DATE_RE, sydneyToday } = require("./time");
@@ -272,7 +273,11 @@ function matches(db, id) {
 function forJob(db, user, jobId) {
   const n = parseId(jobId);
   const row = n && db.prepare(SELECT + " WHERE i.job_id = ? ORDER BY i.id DESC LIMIT 1").get(n);
-  return row ? toObject(db, user, row) : null;
+  if (!row) return null;
+  const obj = toObject(db, user, row);
+  // 0.2.42: the job's Joinr revision guard state (lib/joinrguard.js), for the job page's From Joinr section.
+  obj.guard = joinrguard.stateFor(db, n);
+  return obj;
 }
 
 // ---- decisions ---------------------------------------------------------------------------
@@ -405,6 +410,8 @@ function acceptTx(db, req, id) {
       )
       .run(newId, user ? user.id : null, now, row.id);
     if (upd.changes !== 1) throw conflict("This quote has already been dealt with");
+    // 0.2.42 (joinr-revision-guard-plan section 7): the job is built from this revision.
+    joinrguard.markApplied(db, newId, row.id);
 
     audit.log(req, { action: "job.create", entityType: "job", entityId: newId, after: values });
     // 0.2.37: a Won job's deposit (or whatever part is ready at Won) falls due (never throws).
@@ -509,6 +516,8 @@ function linkTx(db, req, id, jid) {
       )
       .run(jid, user ? user.id : null, now, row.id);
     if (upd.changes !== 1) throw conflict("This quote has already been dealt with");
+    // 0.2.42: as Accept, the job now follows this revision.
+    joinrguard.markApplied(db, jid, row.id);
 
     audit.log(req, { action: "job.update", entityType: "job", entityId: jid, before, after });
     audit.log(req, {

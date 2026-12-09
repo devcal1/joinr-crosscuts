@@ -1361,6 +1361,8 @@ done
 [ -f "$(dirname "$0")/smoke-agents.sh" ] && source "$(dirname "$0")/smoke-agents.sh"
 # Monday Ordering digest suite (ci/smoke-agents-digest.sh, 0.2.41, against the same stand-in Claude): same rules.
 [ -f "$(dirname "$0")/smoke-agents-digest.sh" ] && source "$(dirname "$0")/smoke-agents-digest.sh"
+# Joinr revision guard suite (ci/smoke-joinr-guard.sh, 0.2.42, out of step with Joinr: blocks, Use revision, override): same rules.
+[ -f "$(dirname "$0")/smoke-joinr-guard.sh" ] && source "$(dirname "$0")/smoke-joinr-guard.sh"
 # Backup suite (ci/smoke-backup.sh, docs/plans/backup-contracts.md section 16.3): same rules.
 [ -f "$(dirname "$0")/smoke-backup.sh" ] && source "$(dirname "$0")/smoke-backup.sh"
 

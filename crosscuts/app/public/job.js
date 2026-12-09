@@ -2245,7 +2245,9 @@
   }
   function joinrEventText(it) {
     switch (it.lastEvent) {
-      case "unwon": return "Joinr says this quote is no longer won (now " + it.joinrStatus + ").";
+      case "unwon":
+        if (it.joinrStatus === "cancelled") return "The quote was revised in Joinr (this version was cancelled).";
+        return "Joinr says this quote is no longer won (now " + it.joinrStatus + ").";
       case "deleted": return "This quote was deleted in Joinr.";
       case "won": return "Joinr marked a quote won again (a new revision, or won once more).";
       default: return "This quote was edited in Joinr.";
@@ -2260,6 +2262,14 @@
     const url = typeof (it.quote && it.quote.url) === "string" && /^https?:\/\/\S+$/i.test(it.quote.url) ? it.quote.url : null;
     const status = String(it.joinrStatus || "");
     const items = [sumItem("Quote number", el("span", { class: "jo-sumval", text: it.quoteNumber || "None" }))];
+    // 0.2.42 (joinr-revision-guard-plan section 2): the Joinr revision the job was built from.
+    const g = it.guard;
+    if (g && g.linked) {
+      const built = g.heldQuoteId
+        ? "Joinr revision " + (g.heldRevision == null ? "?" : g.heldRevision) + (g.heldWonAt ? ", won " + fmtInstant(g.heldWonAt) : "")
+        : "Not recorded yet";
+      items.push(sumItem("Job built from", el("span", { class: "jo-sumval jo-built", text: built })));
+    }
     if (url) {
       items.push(sumItem("Quote", el("a", { class: "jo-sumval", href: url, target: "_blank", rel: "noopener noreferrer", text: "Open in Joinr" })));
     }
@@ -2306,6 +2316,12 @@
         const acts = el("div", { class: "jo-joinr-acts" });
         // The Materials list is never rewritten by itself: this refreshes the lines Joinr made (not the
         // ones a person edited or removed) and flags the ones the quote no longer has.
+        // 0.2.42: the same Use revision N as the banner at the top (jobguard.js).
+        if (g && g.reason === "revision" && window.JobGuard) {
+          const ubtn = el("button", { type: "button", class: "hs-btn hs-btn-check", text: "Use revision " + (g.joinrRevision == null ? "" : g.joinrRevision) });
+          ubtn.addEventListener("click", () => window.JobGuard.useRevision(ubtn));
+          acts.append(ubtn);
+        }
         if (window.JobMaterials) {
           const mbtn = el("button", { type: "button", class: "hs-btn", text: "Update materials from Joinr" });
           mbtn.addEventListener("click", () => updateMaterialsFromJoinr(mbtn));

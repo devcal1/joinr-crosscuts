@@ -138,6 +138,8 @@ const FILL = [
   "job_type", "value_cents", "enquiry_date", "quoted_date", "won_date", "design_signed_off_date", "materials_ordered_date",
   "materials_in_date", "ready_to_cut_date", "promised_install_date", "requested_install_date", "completed_date",
   "installed_date", "design_folder_url", "joinr_quote_url", "quote_number", "external_ref", "project_owner_id", "sent_to_ordering_at",
+  // 0.2.42: the Joinr revision the job was built from travels with its Joinr record.
+  "joinr_quote_id", "joinr_revision", "joinr_won_at", "joinr_applied_at",
 ];
 
 function appended(keepText, dupText, dupName, max) {

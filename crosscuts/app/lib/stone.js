@@ -390,6 +390,8 @@ function send(db, req, id, body) {
     if (b.expectUpdatedAt !== undefined && b.expectUpdatedAt !== row.updated_at) {
       throw conflict("This stone order was changed by someone else");
     }
+    // 0.2.42 (joinr-revision-guard-plan section 4): not while the job is out of step with Joinr.
+    require("./joinrguard").assertJob(db, row.job_id);
     const sentDate = sentDateInput(b);
     const today = sydneyToday();
     const date = sentDate || today;

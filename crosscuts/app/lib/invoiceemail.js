@@ -207,6 +207,8 @@ async function send(db, req, id, body) {
     throw conflict(`Only an issued invoice can be sent (this one is ${inv.status})`);
   }
   const m = parseBody(body);
+  // 0.2.42: sending marks the invoice sent, so it waits too while the job is out of step with Joinr.
+  require("./joinrguard").assertJob(db, inv.job_id);
   if (!resend.keyStatus().configured) throw conflict(resend.NOT_SET_UP);
   const from = fromSetting(db);
   if (!from) throw conflict("The From address for invoice emails isn't valid. An administrator needs to fix it.");

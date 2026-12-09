@@ -108,6 +108,9 @@ function markSent(db, req, id, body) {
       throw conflict(`Only an issued invoice can be marked sent (this one is ${inv.status})`);
     }
     if (date && inv.issue_date && date < inv.issue_date) throw bad("The sent date can't be before the issue date");
+    // 0.2.42 (joinr-revision-guard-plan section 4): Mark sent waits while the job is out of step with Joinr
+    // (clearing the sent mark is still allowed).
+    if (date) require("./joinrguard").assertJob(db, inv.job_id);
     let fill = inv.followup_days;
     if (date && fill == null) {
       const c = clientDays(db, inv.client_name);

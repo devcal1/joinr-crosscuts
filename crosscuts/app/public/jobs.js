@@ -173,7 +173,9 @@
       const a = el("a", { href: "/job.html?id=" + j.id, "data-id": String(j.id) },
         el("span", { class: "jd-rowtop" },
           j.jobNumber ? el("span", { class: "jd-rowno", text: j.jobNumber }) : null,
-          el("span", { class: "jd-rowname", "data-cc-badge-link": "/job.html?id=" + j.id, text: j.name })),
+          el("span", { class: "jd-rowname", "data-cc-badge-link": "/job.html?id=" + j.id, text: j.name }),
+          // 0.2.42: out of step with Joinr (docs/plans/joinr-revision-guard-plan.md).
+          j.joinrOutOfStep ? el("span", { class: "jg-tag", title: "Out of step with Joinr", text: "Out of step" }) : null),
         el("span", { class: "jd-rowstage" + (ATTEND.has(st) ? " is-attend" : "") },
           el("span", { text: (STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "") }),
           // Job % complete (look C): pips and the number; the stage already says Lost.

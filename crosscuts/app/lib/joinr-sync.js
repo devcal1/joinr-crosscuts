@@ -14,6 +14,7 @@ const config = require("./joinr-config");
 const notify = require("./notify");
 const joinrQuote = require("./joinr-quote");
 const intake = require("./intake");
+const joinrguard = require("./joinrguard");
 
 const PATH = "/api/integrations/crosscuts/won-quotes";
 const TIMEOUT_MS = 15 * 1000;
@@ -25,7 +26,9 @@ const FIRST_TICK_MS = 30 * 1000;
 const NOT_SET_UP = "Joinr is not set up";
 
 const EVENTS = ["won", "unwon", "changed", "deleted"];
-const STATUSES = ["draft", "ready", "sent", "won", "lost"];
+// 0.2.42: "cancelled" (Joinr's New revision on a won quote moves it won -> cancelled, superseded; it arrives
+// as an unwon item). Accepted ahead of the Joinr side's contract v6, which Todd still has to approve.
+const STATUSES = ["draft", "ready", "sent", "won", "lost", "cancelled"];
 const STANDINGS = ["active", "alternative", "superseded"];
 const BENCHTOPS = ["laminate", "stone", "none"];
 const HOUR_KEYS = ["office", "factory", "site", "travel"];
@@ -511,6 +514,8 @@ function alert(db, kind, id, title, body) {
 
 function changeBody(item, row, fields) {
   if (item.event === "deleted" || item.deletedAt) return "The quote was deleted in Joinr. The job has not been changed.";
+  // 0.2.42: Joinr's New revision cancels the won version (won -> cancelled, superseded).
+  if (item.status === "cancelled") return "The quote was revised in Joinr (this version was cancelled). The job has not been changed.";
   if (item.event === "unwon" || item.status !== "won") {
     return `The quote is no longer won in Joinr (status ${item.status}). The job has not been changed.`;
   }
@@ -520,6 +525,46 @@ function changeBody(item, row, fields) {
   return fields.length
     ? `Changed in Joinr: ${fields.join(", ")}. The job has not been changed.`
     : "The quote was updated in Joinr. The job has not been changed.";
+}
+
+// 0.2.42 (joinr-revision-guard-plan section 2, "Who is told"): when a change puts a decided job out of
+// step with Joinr (or out of step in a new way), the job's project manager and every
+// orders.mark_ordered holder get a bell linking to the job page (one each, however many keys they
+// hold), besides the Design alert above, which is unchanged and links to the Intake page. Unread
+// repeats are not written again.
+function tellOutOfStep(db, jobId, before) {
+  const after = joinrguard.stateFor(db, jobId);
+  if (!after.outOfStep) return;
+  if (
+    before.outOfStep &&
+    before.reason === after.reason &&
+    before.joinrQuoteId === after.joinrQuoteId &&
+    before.joinrStatus === after.joinrStatus
+  ) {
+    return;
+  }
+  const job = db.prepare("SELECT id, name, job_number, project_owner_id FROM jobs WHERE id = ?").get(jobId);
+  if (!job) return;
+  const ids = [job.project_owner_id, ...notify.usersWithKey(db, "orders.mark_ordered")].filter((id) => id != null);
+  const reason =
+    after.reason === "revision"
+      ? `${after.joinrRevision == null ? "A new revision" : "Revision " + after.joinrRevision} of the quote was won in Joinr.`
+      : after.joinrStatus === "cancelled"
+        ? "The quote was revised in Joinr (this version was cancelled)."
+        : `The quote isn't won in Joinr (it's ${after.joinrStatus}).`;
+  notify.toUsers(
+    db,
+    ids,
+    {
+      kind: "joinr.out_of_step",
+      title: `Out of step with Joinr: ${[job.job_number, job.name].filter(Boolean).join(" ")}`.slice(0, 200),
+      body: `${reason} Ordering and invoicing are stopped on this job until it is brought into step.`.slice(0, 500),
+      link: `/job.html?id=${job.id}`,
+      entityType: "job",
+      entityId: job.id,
+    },
+    { dedupeUnread: true }
+  );
 }
 
 // Applies one validated item in its own transaction (nested in a caller's transaction it
@@ -644,6 +689,21 @@ function applyItemInner(db, item) {
       return { action: "updated" };
     }
 
+    // 0.2.42 (joinr-revision-guard-plan section 6): once a decided record holds a won, live revision,
+    // an event for a DIFFERENT revision that isn't won (an older revision's "won to sent" arriving late,
+    // a superseded revision) only records that it was seen; it never replaces the won revision. A
+    // deleted event for the held revision itself still counts (it has the same quoteId).
+    if (
+      row.joinr_status === "won" &&
+      !(stored && stored.deletedAt) &&
+      row.last_event !== "deleted" &&
+      item.quoteId !== row.quote_id &&
+      !isLive(item)
+    ) {
+      db.prepare("UPDATE joinr_intake SET last_seen_at = ? WHERE id = ?").run(now, row.id);
+      return { action: row.state === "ignored" ? "ignored" : "skipped" };
+    }
+
     // After a decision only a real difference from the stored payload counts (M6 · 4.3):
     // changedFields already compares the revision (quoteId), status and deletedAt, so an
     // unwon/deleted/won event for something Crosscuts already holds is not a change by itself.
@@ -669,8 +729,10 @@ function applyItemInner(db, item) {
 
     // accepted or linked
     const body = changeBody(item, row, fields);
+    const before = row.job_id != null ? joinrguard.stateFor(db, row.job_id) : null;
     update(", changed = 1");
     alert(db, "joinr.changed", row.id, titleFor("Changed in Joinr", item), body);
+    if (before) tellOutOfStep(db, row.job_id, before);
     return { action: "flagged" };
   })();
 }
