@@ -27,7 +27,7 @@ Since 0.2.44 the big **SEND TO ORDER CARD** button above the lanes is the only w
 
 The first send moves the job to Ordering, puts it on the board and makes the deposit due, as before. Sending again does none of that twice. The order managers get a bell each time something on the card changes.
 
-**Order text.** A new or changed line reads item, code, colour, finish, quantity, for example "Edging 1mm ABS, Natural Oak, 120". It has no unit and no brand. Lines already on Orders keep their old wording unless someone changes them here.
+**Order text.** A new or changed line reads item, code, colour, finish, for example "Edging 1mm ABS, Natural Oak", and its number goes in the **Qty** column (120). It has no unit and no brand. Qty holds 2 decimals, so 4.2 stays 4.2. Lines sent before 0.2.44 keep their old wording, with the number in the text. If the text or quantity of one is changed here, it gets the new wording and its Qty together. A Qty changed on Orders is kept unless the quantity is also changed here.
 
 **If someone else changes the list while you have it open**, nothing is saved and the message names the line, for example one just marked ordered. Press **Load the latest, keep my typing**, check it, then save again. Closing with unsaved typing asks first.
 

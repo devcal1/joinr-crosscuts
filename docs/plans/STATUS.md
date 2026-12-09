@@ -4,8 +4,8 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-10)
 
-- **Built locally, not pushed: 0.2.44** Send to order card (popup on a job's Orders & materials tab; how-to `how-to-orders-materials.md`), no migration. Full local smoke passed (11239 assertions); review `review/order-card-build/`. Next migration **081**, next version **0.2.45**.
-- **Next action:** Todd looks at the review page and says where the note icon exception goes (CLAUDE.md is at its 14,000 byte cap, so it is only in `decisions.md` and the style check so far), then says push.
+- **Built locally, not pushed: 0.2.44** Send to order card (popup on a job's Orders & materials tab; how-to `how-to-orders-materials.md`), no migration. Full local smoke passed (11268 assertions); review `review/order-card-build/`. Next migration **081**, next version **0.2.45**.
+- **Next action:** Todd looks at the review page, then says push. CLAUDE.md is at its 14,000 byte cap: a new rule needs something shortened first.
 - **Released: 0.2.43** (app `c575689`, store `1aa8287`). Todd still to click Update, switch off unwanted items on Admin > Catalogue filter, and Use revision 2 on job 20 (115 Osbourne).
 - **Unpushed:** everything after `c575689`.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added.
