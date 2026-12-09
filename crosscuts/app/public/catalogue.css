@@ -1,0 +1,61 @@
+@import url('tokens.css');
+@import url('components.css');
+
+/* Admin > Catalogue filter (0.2.43, catalogue.html). House style from components.css. Prefix ct-. */
+html, body { margin: 0; background: var(--ink); }
+body { color: var(--body); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+
+.ct-page { max-width: 1200px; margin: 0 auto; padding: 28px 24px 56px; }
+.ct-head { display: flex; align-items: center; gap: 12px; }
+.ct-head h1 { margin: 0; color: var(--white); font-size: 26px; font-weight: 700; }
+.ct-head h1:focus { outline: none; }
+.ct-intro { max-width: 900px; margin: 6px 0 12px; font-size: 13px; }
+.ct-status { min-height: 1.4em; margin: 0 0 8px; font-size: 13px; color: var(--label); }
+.ct-status.ok { color: var(--teal-tint); }
+.ct-status.err { color: var(--stop-tint); }
+.ct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+.ct-tools .hs-input { padding: 6px 10px; font-size: 13px; }
+#ctFind { width: 240px; }
+#ctSection { width: 200px; }
+.ct-seg { display: inline-flex; border: 1px solid var(--na); border-radius: var(--r-badge); overflow: hidden; }
+.ct-segb { border: 0; background: none; padding: 6px 10px; font: 700 10px/1.2 var(--font); letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); cursor: pointer; }
+.ct-segb[aria-pressed="true"] { background: var(--teal-16); color: var(--teal-tint); }
+.ct-segb:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.ct-last { margin-left: auto; font-size: 12px; color: var(--label); }
+
+.ct-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ct-table th { text-align: left; padding: 6px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); border-bottom: 1px solid var(--hairline); }
+.ct-table td { padding: 6px 10px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+.ct-table th.ct-num, .ct-table td.ct-num { text-align: right; font-variant-numeric: tabular-nums; }
+.ct-table tr.ct-sec td { background: var(--surface); border-top: 10px solid var(--ink); border-left: 3px solid var(--label); padding: 8px 10px; }
+.ct-sec b { color: var(--white); font-size: 14px; margin-right: 10px; }
+.ct-sec .ct-sub { font-size: 12px; color: var(--label); }
+.ct-secacts { float: right; display: flex; gap: 6px; }
+.ct-table td.ct-name { color: var(--white); }
+.ct-table tr.ct-off td.ct-name { color: var(--muted); }
+.ct-mut { color: var(--muted); }
+.ct-new { margin-left: 6px; }
+
+/* The on/off switch: a button with role switch. */
+.ct-sw { display: inline-flex; align-items: center; gap: 8px; border: 0; background: none; padding: 2px 0; cursor: pointer; font: inherit; }
+.ct-sw:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.ct-track { position: relative; display: inline-block; width: 34px; height: 18px; border-radius: 9px; background: var(--na); border: 1px solid var(--na); box-sizing: border-box; }
+.ct-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--label); }
+.ct-sw[aria-checked="true"] .ct-track { background: var(--teal); border-color: var(--teal); }
+.ct-sw[aria-checked="true"] .ct-track::after { left: 18px; background: var(--on-accent); }
+.ct-swl { width: 96px; text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.ct-sw[aria-checked="true"] .ct-swl { color: var(--teal-tint); }
+.ct-sw:disabled { opacity: 0.5; cursor: default; }
+
+.ct-confirm { max-width: 900px; margin: 0 0 12px; padding: 10px 14px; background: var(--raised); border: 1px solid var(--orange); border-radius: var(--r-card); font-size: 13px; }
+.ct-confirm h2 { margin: 0; font-size: 14px; color: var(--white); }
+.ct-confirm p { margin: 4px 0 8px; }
+.ct-confirmacts { display: flex; justify-content: flex-end; gap: 8px; }
+.ct-empty { color: var(--label); }
+.ct-note { max-width: 900px; margin-top: 18px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--hairline); border-left: 3px solid var(--label); border-radius: var(--r-card); font-size: 13px; }
+.ct-note b { color: var(--white); }
+
+@media (max-width: 720px) {
+  .ct-table { min-width: 640px; }
+  .ct-last { margin-left: 0; }
+}

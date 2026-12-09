@@ -21,10 +21,8 @@
 //
 // M11 (docs/plans/m11-contracts.md section 11.8): a line that belongs to a paint order (`kind:
 // "paint"`) is managed entirely by that order, so actions() offers none of its own, only `link`
-// ({href, text}, or null when the user can't open the paint order page). A job's drawer line
-// (`kind: "drawers"`) is ordered from the Drawer order page, so it gets no markOrdered, and its
-// Edit offers the notes and the three dates to the same people as any other line (contracts section
-// 15.14), but not the supplier or description (the grid sets them).
+// ({href, text}, or null when the user can't open the paint order page). 0.2.43: an old drawer grid
+// line (`kind: "drawers"`) gets the same actions and Edit as any other line.
 //
 // `line` is an order object (lib/orders.js present(), with jobName when the list has it). Each
 // dialog resolves to the server's response, or null when the user cancels (Cancel, Escape, the
@@ -339,22 +337,7 @@
         link: href ? { href, text: "Open paint order " + line.paintOrderId } : null,
       };
     }
-    if (kind === "drawers") {
-      return {
-        receive: s === "ordered" && receive,
-        note: placed && receive,
-        undoReceived: s === "received" && receive,
-        // The same people as any other line (contracts section 15.14); the dialog leaves supplier and
-        // description out, as the grid sets them.
-        edit: live && (edit || (placed && mark) || (s === "received" && receive)),
-        markOrdered: false, // ordered from the Drawer order page
-        // Not once it is on a placed drawer order: only Undo order on the Drawer order page takes
-        // it back (contracts section 15.17); the server refuses it with a message too.
-        undoOrdered: s === "ordered" && mark && !(line.drawers && line.drawers.drawerOrderId != null),
-        cancel: live && edit,
-        link: null,
-      };
-    }
+    // 0.2.43 (Todd 2026-12-09): an old drawer grid line is ordered, edited and cancelled like any other line.
     return {
       receive: s === "ordered" && receive,
       note: placed && receive,
@@ -481,14 +464,7 @@
     const read = []; // [key, input, before, kind], in the order they show
     let list = null;
     const editText = can("orders.edit");
-    // A drawer line: its grid sets the supplier and description, so those two aren't offered; the
-    // dates and notes are, to the same people as any other line (contracts section 15.14).
-    const drawers = line.kind === "drawers";
-    if (editText && drawers) {
-      const exp = dateInput(line.expectedDate || "", null, null);
-      top.push(fieldBox("Expected", exp, { hint: "Empty for no date yet." }));
-      read.push(["expectedDate", exp, line.expectedDate || null, "date-or-null"]);
-    } else if (editText) {
+    if (editText) {
       list = el("datalist", { id: "ou-suppliers" });
       const sup = textInput(line.supplier, SUPPLIER_MAX, "ou-suppliers");
       const desc = textInput(line.description, DESCRIPTION_MAX);

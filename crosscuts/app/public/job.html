@@ -139,21 +139,23 @@
       <div id="fqBody"></div>
     </section>
 
-    <!-- The job's materials list (jobmaterials.js; docs/plans/materials-contracts.md) -->
+    <!-- 0.2.43 (docs/plans/orders-materials-plan.md, layout B chosen by Todd 2026-12-09): the job's Orders &
+         materials as status lanes (jobmaterials.js): the summary and Send revision, the four lanes (Needs a
+         person, To order by supplier, Ordered by PO, In), the order lines added by hand, then the lines left
+         out and the quote items the catalogue filter leaves out. -->
     <section id="materials" class="jo-sec" aria-labelledby="materials-h" hidden>
       <div class="hs-sectionbar">
-        <h2 id="materials-h" tabindex="-1">Materials</h2>
+        <h2 id="materials-h" tabindex="-1" data-cc-badge="orders">Orders &amp; materials</h2>
         <button id="jmFill" class="hs-btn hs-btn-primary" type="button" hidden>Fill from Joinr</button>
       </div>
       <p id="jmStatus" class="jo-status muted" role="status"></p>
-      <!-- 0.2.26 (docs/plans/jobpage-contracts.md section C): the summary and Send to orders, the progress
-           by supplier once sent, the list, then the lines left out of the order. -->
-      <div id="jmSummary" class="jm-summary hs-card"></div>
-      <div id="jmProgress" class="jm-progress"></div>
-      <div id="jmBody"></div>
-      <div id="jmFoot"></div>
-      <datalist id="jmSuppliers"></datalist>
-      <p class="jm-addrow"><button id="jmAddBtn" class="hs-btn" type="button" aria-expanded="false" aria-controls="jmForm" hidden>Add a line</button></p>
+      <div id="jmSummary" class="jm-summary"></div>
+      <div id="ordersSummary" class="jo-summary"></div>
+      <p id="ordersStatus" class="jo-status muted" role="status"></p>
+      <div class="jm-tools">
+        <span id="jmToolsNote" class="jm-toolsnote"></span>
+        <button id="jmAddBtn" class="hs-btn hs-btn-sm" type="button" aria-expanded="false" aria-controls="jmForm" hidden>Add a line</button>
+      </div>
       <form id="jmForm" class="jo-form" novalidate hidden>
         <h3 class="jo-formh">Add a line</h3>
         <div class="jm-addgrid">
@@ -180,15 +182,20 @@
         </div>
         <div class="jo-actions"><button id="jmAdd" class="hs-btn hs-btn-primary" type="submit">Add line</button></div>
       </form>
+      <div id="jmBody"></div>
+      <div id="jmHand"></div>
+      <div id="jmFoot"></div>
+      <datalist id="jmSuppliers"></datalist>
     </section>
 
+    <!-- Before 0.2.43 the order lines had their own section. It stays in the page, always hidden, so job.js
+         (which still keeps the job's Materials ordered / in state) finds its elements; the lanes above show
+         every order line. -->
     <section id="orders" class="jo-sec" aria-labelledby="orders-h" hidden>
       <div class="hs-sectionbar">
-        <h2 id="orders-h" data-cc-badge="orders">Orders</h2>
+        <h2 id="orders-h">Orders</h2>
         <button id="showCancelled" class="hs-btn hs-btn-quiet" type="button" aria-pressed="false">Show cancelled</button>
       </div>
-      <div id="ordersSummary" class="jo-summary"></div>
-      <p id="ordersStatus" class="jo-status muted" role="status"></p>
       <div id="ordersBody"></div>
       <div id="drawersBlock" class="dw-jblock" hidden>
         <div class="dw-jhead">
