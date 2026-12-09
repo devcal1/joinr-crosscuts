@@ -15,6 +15,25 @@ A Won job with no owner sends one alert (the bell) to every admin: "X needs a pr
 
 On the Pipeline, tiles in the **Projects** and **Ordering** columns are filled with the owner's worker colour, with their name on the tile. A grey tile reads **No owner**, so you can see which jobs still need one. (The owner's colour comes from the board worker linked to their login: Admin > Users, Board worker. With no worker linked, the tile stays grey but shows the name.)
 
+## Out of step with Joinr
+
+A job made from a Joinr quote remembers which revision it was built from. The From Joinr section on the job page says so ("Job built from Joinr revision 2, won 9 Dec").
+
+If Joinr changes under it, an orange **Out of step with Joinr** banner shows at the top of the job page, and an **Out of step** tag shows on the Jobs list and the Pipeline tile. That happens when:
+
+- **another revision is won** in Joinr (for example you revised the quote and the client accepted revision 2), or
+- **the quote isn't won any more** in Joinr (it's back to ready or sent, lost or deleted), or
+- **the quote was revised in Joinr**: pressing New revision on a won quote cancels that version until the new revision is won. Win the new revision in Joinr and press Use revision N here, or reinstate the old one in Joinr and the job goes back in step by itself.
+
+While the banner is up, nobody can mark order lines ordered, add Materials to orders, send a stone order, issue an invoice or mark one sent; the Ordering helper's cards are refused too. Receiving deliveries, cancelling and editing still work. Mark reviewed doesn't take the banner away. The project manager and the order managers get a bell when it happens.
+
+**To bring the job into step:**
+
+- **Another revision won:** press **Use revision N** on the banner (you need to be able to edit jobs; if the job value changes, you also need to see prices). The confirm lists what changes: the job value becomes the revision's value, Materials update from the revision (lines someone edited are kept, lines the new quote dropped are marked No longer in Joinr, nothing is deleted) and drawers refresh the same way. Invoices not yet issued use the new value. Invoices already issued are never changed; the confirm lists them so Accounts can credit or adjust them by hand. Client, site, phone and email aren't changed.
+- **The quote isn't won:** there's nothing to use. Mark the right revision won in Joinr (the job then shows Use revision N, or goes back in step), or move the job to Lost.
+
+**Going ahead anyway (admins only).** If the work has to go ahead before Joinr is sorted out, an admin presses **Go ahead anyway** and types a reason (up to 300 characters). Ordering and invoicing open for that job until Joinr changes the quote again; the banner stays, showing who overrode it, when and why, and the reason is in the audit log.
+
 ## Move a job into Projects
 
 Drag the tile from **Won** to **Projects** on the Pipeline, or use **Move to…**. On the job page, the stage list has Projects and Ordering in place of the old "Design / ordering".
