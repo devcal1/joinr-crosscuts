@@ -5,7 +5,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-08)
 
 - **Released: 0.2.41** (app `c17d0c1`, migration 078, CI run 48053692775 green; image `0.2.41@sha256:25941ea14600a26029df3a39061c85bf8fef78e03969d0373d9c6ac0df7b234e`): the Monday Ordering digest. Store `4afc0f3` pushed. Released before it: 0.2.40 (store `ccd6eed`). Next migration **079**, next version **0.2.42**.
-- **Next action:** Todd clicks Update to 0.2.41 and tries Preview digest. Todd, meanwhile: test the planner helper; edit his Ordering handbook line on job stages; check the Projects handbook draft. Open: typed CONFIRM for cancelling a check measure? Planner-only helper for Accounts/Scheduling later.
+- **Next action:** Todd says go to build the Joinr revision guard (`joinr-revision-guard-plan.md`, answered 2026-12-09; 0.2.42, migration 079). Cause: 115 Osbourne (job 20) still has revision 1's $11,988.45 and Materials after revision 2 ($16,385.48) was won; nothing ordered, deposit not issued. Todd, meanwhile: set job 20's value and press Update materials from Joinr; Update to 0.2.41.
 - **Unpushed:** crosscuts docs commits after `0b579a5`.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).

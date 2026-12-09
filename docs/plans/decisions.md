@@ -44,3 +44,7 @@ The rules themselves live in CLAUDE.md "Look and feel" (style) and `docs/plans/b
 - Teal mode (Todd, 2026-12-04): a third look beside Dark and Light, palette A, lavender ground with teal still the working accent; behaves like Light (board chips, JPG, print, TV login). Plan: `docs/plans/theme-teal-plan.md`.
 - Browser clock and calendar glyphs on time and date inputs are allowed (not icons): Todd, 2026-10-16.
 - 2026-12-08 (Todd): **Monday Ordering digest** (`agents-digest-plan.md`, 0.2.41, migration 078): the channel copy shows as "Ordering helper" (new `messages.via` column); helpers switched off means no digest at all (no key, cap reached or a failed call still send figures only); the digest page is open to `orders.view`.
+
+## 2026-12-09: Joinr revision guard (`joinr-revision-guard-plan.md`)
+
+After 115 Osbourne St kept revision 1's value and Materials when revision 2 was won, Todd chose: a job out of step with Joinr (a different revision won, or the quote not won) is blocked from ordering and invoicing; a value difference alone is not blocked; an admin may go ahead anyway with a typed reason (audited); the bell also goes to the job's project manager and the order managers; and a "Use revision N" button brings the job into step.
