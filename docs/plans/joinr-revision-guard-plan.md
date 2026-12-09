@@ -1,6 +1,6 @@
 # Joinr revision guard: plan
 
-Status: **points answered by Todd, 2026-12-09 (section 9); waiting for the go to build.** It would build as **0.2.42** with migration **079**. It is Crosscuts-only: nothing in Joinr changes.
+Status: **built 2026-12-09 as 0.2.42 with migration 079 (not pushed); points answered by Todd the same day (section 9).** Built differently in small ways: see `history/2026-12.md`, 2026-12-09. It is Crosscuts-only: nothing in Joinr changes.
 
 ## 1. Why: 115 Osbourne St (JRQ23184, job 20)
 
