@@ -116,7 +116,7 @@ expect_jq '.supplier == "JP Default Handles Co" and .suggested == ["supplier"]' 
 jp_line "$JP_J1" hardware "$JP_TAG Hinge" 24 each
 JP_HINGE=$JP_LID
 expect_jq '.supplier == null and .suggested == [] and .prefilledAt != null' "no default for hardware: nothing suggested, but looked at"
-jp_line "$JP_J1" boards "$JP_TAG Typed board" 2 sheets '{"supplier":"JP Typed Co","brand":"JP Typed Brand"}'
+jp_line "$JP_J1" boards "$JP_TAG Typed board" 2 sheets '{"supplier":"JP Typed Co","brand":"JP Typed Brand","colour":"White"}'
 JP_TYPED=$JP_LID
 expect_jq '.supplier == "JP Typed Co" and .brand == "JP Typed Brand" and .suggested == []' "a typed supplier is never replaced by a suggestion"
 req PATCH "/api/job-records/$JP_J1/materials/$JP_BOARD" "$DPM" '{"supplier":"JP Own Supplier"}'
@@ -135,7 +135,7 @@ expect_jq '(.lines[0] | has("suggested") and has("skipOrder") and has("prefilled
 
 # --- send-now on J1, which also makes history ---------------------------------------------------------
 echo "--- send to orders: access, then a first real send ---"
-req PATCH "/api/job-records/$JP_J1/materials/$JP_BOARD" "$DPM" '{"supplier":"JP Own Supplier"}'
+req PATCH "/api/job-records/$JP_J1/materials/$JP_BOARD" "$DPM" '{"supplier":"JP Own Supplier","colour":"White"}'
 req PATCH "/api/job-records/$JP_J1/materials/$JP_HANDLE" "$DPM" '{"supplier":"JP Hist Supplier","brand":"JP Brand","code":"JP-1","colour":"Black","finish":"Satin"}'
 expect_status 200 "full details on the handle"
 req PATCH "/api/job-records/$JP_J1/materials/$JP_HINGE" "$DPM" '{"supplier":"JP Hist Supplier"}'
@@ -270,6 +270,8 @@ expect_status 200 "prefill on open"
 expect_jq '(.lines[] | select(.name == "'"$JP_TAG"' Drawer Box") | .skipOrder == false and .skipReason == null) and (.lines[] | select(.name == "'"$JP_TAG"' Joinr Board") | .skipOrder == false and .supplier == "JP Default Boards Co" and .origin == "joinr")' "0.2.43: the drawers line is an ordinary line; the board line is suggested a supplier and stays a JOINR line"
 JP_DRAWER=$(jqr '.lines[] | select(.name == "'"$JP_TAG"' Drawer Box") | .id')
 JP_JBOARD=$(jqr '.lines[] | select(.name == "'"$JP_TAG"' Joinr Board") | .id')
+req PATCH "/api/job-records/$JP_J4/materials/$JP_JBOARD" "$DPM" '{"colour":"White"}'
+expect_status 200 "a colour for the board (0.2.44: needed before sending)"
 req PATCH "/api/job-records/$JP_J4/materials/$JP_DRAWER" "$DPM" '{"skipOrder":true}'
 expect_status 200 "a person leaves the drawers line out"
 expect_jq '.skipOrder == true and .skipReason == "person" and .origin == "joinr" and .overridden == false' "left out by a person, still a JOINR line"
@@ -375,7 +377,7 @@ echo "--- a double click cannot send twice ---"
 jp_job "double"
 JP_J8=$JP_ID
 jp_line "$JP_J8" hardware "$JP_TAG Double A" 3 each '{"supplier":"JP Dbl Co"}'
-jp_line "$JP_J8" boards "$JP_TAG Double B" 3 sheets '{"supplier":"JP Dbl Co"}'
+jp_line "$JP_J8" boards "$JP_TAG Double B" 3 sheets '{"supplier":"JP Dbl Co","colour":"White"}'
 req PATCH "/api/job-records/$JP_J8" "$DPM" '{"requestedInstallDate":"2031-05-06"}'
 req GET "/api/job-records/$JP_J8/project/send-preview" "$DPM"
 JP_FP8=$(jqr '.fingerprint')
@@ -408,7 +410,7 @@ case $BODY in *'id="jmSummary"'*'id="jmBody"'*'id="jmHand"'*'id="jmFoot"'*) ok ;
 case $BODY in *'id="jmToOrders"'*|*'id="jmOrderBar"'*) fail "job.html still has the Create order lines bar" ;; *) ok ;; esac
 req GET /jobmaterials.js "$DPM"
 case $BODY in *'/project/send-preview'*) ok ;; *) fail "jobmaterials.js does not call send-preview" ;; esac
-case $BODY in *'/project/send-now'*) ok ;; *) fail "jobmaterials.js does not call send-now" ;; esac
+case $BODY in *'OrderCard.open'*) ok ;; *) fail "jobmaterials.js does not open the Send to order card popup (0.2.44)" ;; esac
 req GET /users.html "$ADMIN"
 case $BODY in *'id="msGrid"'*) ok ;; *) fail "users.html has no section defaults card" ;; esac
 

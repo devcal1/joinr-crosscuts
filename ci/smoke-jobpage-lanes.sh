@@ -191,8 +191,8 @@ echo "--- job A: send, then order the board ---"
 req GET "/api/job-records/$LN_A/materials" "$DPM"
 LN_IDS=$(jqr '[.lines[].id] | map(tostring) | join(" ")')
 for id in $LN_IDS; do
-  req PATCH "/api/job-records/$LN_A/materials/$id" "$DPM" '{"supplier":"LN Supply Co"}'
-  expect_status 200 "a supplier for line $id"
+  req PATCH "/api/job-records/$LN_A/materials/$id" "$DPM" '{"supplier":"LN Supply Co","colour":"LN White"}'
+  expect_status 200 "a supplier and a colour for line $id"
 done
 req PATCH "/api/job-records/$LN_A" "$DPM" '{"requestedInstallDate":"2031-07-01"}'
 expect_status 200 "requested install"

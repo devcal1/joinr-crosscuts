@@ -182,13 +182,13 @@ echo "--- reserve instead of order ---"
 req POST /api/job-records "$DPM" "{\"name\":\"$M27_TAG kitchen\",\"stage\":\"won\"}"
 expect_status 201 "a job"
 M27_J=$(jqr '.id')
-req POST "/api/job-records/$M27_J/materials" "$DPM" "{\"section\":\"boards\",\"name\":\"$M27_TAG white melamine\",\"qty\":12,\"unit\":\"sheets\"}"
+req POST "/api/job-records/$M27_J/materials" "$DPM" "{\"section\":\"boards\",\"name\":\"$M27_TAG white melamine\",\"qty\":12,\"unit\":\"sheets\",\"colour\":\"White\"}"
 expect_status 201 "a boards line"
 M27_LB=$(jqr '.id')
-req POST "/api/job-records/$M27_J/materials" "$DPM" "{\"section\":\"edging\",\"name\":\"$M27_TAG white tape\",\"qty\":4,\"unit\":\"rolls\"}"
+req POST "/api/job-records/$M27_J/materials" "$DPM" "{\"section\":\"edging\",\"name\":\"$M27_TAG white tape\",\"qty\":4,\"unit\":\"rolls\",\"colour\":\"White\"}"
 expect_status 201 "an edging line"
 M27_LE=$(jqr '.id')
-req POST "/api/job-records/$M27_J/materials" "$DPM" "{\"section\":\"handles\",\"name\":\"$M27_TAG handle\",\"qty\":4}"
+req POST "/api/job-records/$M27_J/materials" "$DPM" "{\"section\":\"handles\",\"name\":\"$M27_TAG handle\",\"qty\":4,\"colour\":\"Black\"}"
 M27_LH=$(jqr '.id')
 req POST "/api/job-records/$M27_J/materials/to-orders" "$DPM" "{\"ids\":[$M27_LB,$M27_LE,$M27_LH],\"supplier\":\"$M27_TAG Boards Co\"}"
 expect_status 200 "the lines go to Ordering"
