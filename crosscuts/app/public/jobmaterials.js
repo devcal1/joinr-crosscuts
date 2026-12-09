@@ -1,7 +1,8 @@
 // The job page's Orders & materials tab as status lanes (0.2.43; docs/plans/orders-materials-plan.md,
 // layout B chosen by Todd 2026-12-09; the list itself is docs/plans/jobpage-contracts.md section C).
 //
-// One card per material line, in four lanes by where it is up to:
+// The Send to order card button above the lanes opens the popup that checks, saves and sends the lines
+// (0.2.44; ordercard.js). One card per material line, in four lanes by where it is up to:
 //   Needs a person  not sent, no supplier or no quantity (the missing field is right on the card);
 //   To order        "Ready to send" (complete, not sent), then the sent lines by supplier, each supplier
 //                   with Mark N ordered (a small form: ordered date, expected, supplier ref; it makes the PO);
@@ -24,13 +25,11 @@
   let can = () => false;
   let onOrdersChanged = () => {};
   let onJobState = () => {};
-  let onSent = () => location.reload();
   let started = false;
   let data = null; // GET .../materials: {lines, sections, joinr}
   let prev = null; // GET .../project/send-preview
   let orders = []; // GET .../orders: the job's live order lines
   let suppliers = []; // datalist
-  let sending = false;
   let busy = false;
   let seq = 0;
   const open = new Set(); // card keys ("m12" a material line, "o34" an order line added by hand) that are open
@@ -65,13 +64,14 @@
     if (!m) return "";
     return Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + (short ? "" : " " + m[1]);
   }
-  function sydneyToday() {
+  function sydneyDay(t) {
     try {
-      return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t));
     } catch (e) {
       return "";
     }
   }
+  const sydneyToday = () => sydneyDay(Date.now());
 
   function sectionLabel(id) {
     const s = data && data.sections.find((x) => x.id === id);
@@ -367,7 +367,6 @@
       return;
     }
     const canEdit = can("jobs.edit");
-    const canSend = canEdit && can("orders.edit");
     let toOrder = m.ready.length;
     for (const ls of m.toOrder.values()) toOrder += ls.length;
     let ordered = 0;
@@ -388,7 +387,7 @@
       el(
         "span",
         { class: "jm-sub" },
-        latest && latest.sentAt ? "Revision " + latest.revision + " sent " + fmtDay(latest.sentAt, true) + "." + (latest.changed ? " Changed since." : "") : "Not sent yet."
+        latest && latest.sentAt ? "Revision " + latest.revision + " sent " + fmtDay(sydneyDay(latest.sentAt), true) + "." + (latest.changed ? " Changed since." : "") : "Not sent yet."
       )
     );
     if (canEdit && data.joinr.linked && data.joinr.hasJoinrLines) {
@@ -399,17 +398,6 @@
         upd.disabled = false;
       });
       acts.append(upd);
-    }
-    let why = null;
-    if (canSend) {
-      const send = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", id: "jmSend", text: "Send" + (prev && prev.revision ? " revision " + prev.revision : " to orders") });
-      send.disabled = sending || !prev || !prev.ready;
-      send.addEventListener("click", onSend);
-      acts.append(send);
-      if (prev && !prev.ready && prev.reasons.length) {
-        why = el("p", { class: "jm-why", id: "jmWhy", text: "Send is off until: " + prev.reasons.join(" ") });
-        send.setAttribute("aria-describedby", "jmWhy");
-      }
     }
     const n = m.lines.length || 1;
     const inn = m.inn.length;
@@ -429,7 +417,7 @@
       ),
       el("div", { class: "jm-prog", "aria-hidden": "true" }, seg(inn, "jm-p-in"), seg(ordered, "jm-p-ord"), seg(toOrder, "jm-p-to"), seg(m.needs.length, "jm-p-need"))
     );
-    if (why) box.append(why);
+    renderCardButton(canEdit);
     const hand = m.byHand.length;
     $("jmToolsNote").textContent =
       m.lines.length + (m.lines.length === 1 ? " line" : " lines") + " from the quote and typed" + (hand ? ", " + hand + " added by hand" : "");
@@ -623,7 +611,9 @@
     for (const ls of m.toOrder.values()) toCount += ls.length;
     const to = laneBox("jm-l-to", "To order", toCount, "One supplier is one PO.");
     if (m.ready.length) {
-      to.append(groupHead("Ready to send", "Send " + (prev && prev.revision ? "revision " + prev.revision : "to orders") + " to order them"));
+      const noColour = prev ? prev.problems.filter((p) => p.missing.includes("colour") && m.ready.some((l) => l.id === p.id)).length : 0;
+      const first = noColour ? noColour + (noColour === 1 ? " needs" : " need") + " a colour first. " : "";
+      to.append(groupHead("Ready to send", first + "Send to order card puts these on Orders"));
       for (const l of m.ready) to.append(card(l, { showSupplier: true }));
     }
     const sups = [...m.toOrder.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
@@ -771,7 +761,7 @@
     try {
       prev = await api("/api/job-records/" + jobId + "/project/send-preview");
     } catch (e) {
-      /* the lanes still work without the preview; Send stays off */
+      /* the lanes still work without the preview; the Send to order card button stays hidden */
     }
   }
 
@@ -934,46 +924,86 @@
     }
   }
 
-  // Send: the confirm says what will happen (from the preview), then one POST.
-  async function onSend() {
-    if (sending || !prev || !prev.ready) return;
-    const p = prev;
-    const paras = [];
-    const n = p.lineCount;
-    const sup = p.suppliers.length;
-    paras.push(n + (n === 1 ? " line" : " lines") + " to " + sup + (sup === 1 ? " supplier" : " suppliers") + " as revision " + p.revision + ". Requested install " + fmtDay(p.requestedInstallDate) + ".");
-    const will = [];
-    if (p.stage === "won" || p.stage === "projects") will.push("the job moves to Ordering");
-    if (p.depositWillBeRaised) will.push(p.depositWaitsForValue ? "the deposit waits for a job value" : "the 10% deposit becomes due");
-    if (p.boardWeek) will.push("it goes on the board in the week of " + fmtDay(p.boardWeek));
-    will.push("the order managers are told");
-    paras.push(will.map((t, i) => (i === 0 ? t.charAt(0).toUpperCase() + t.slice(1) : t)).join(", ").replace(/, ([^,]*)$/, " and $1") + ".");
-    const yes = await confirmDialog("Send revision " + p.revision + "?", paras, "Send revision " + p.revision, { primary: true, keepLabel: "Not yet" });
-    if (!yes) {
-      const b = $("jmSend");
-      if (b) b.focus();
+  // ---- the Send to order card button (the popup is ordercard.js) ---------------------------------------
+
+  function renderCardButton(canEdit) {
+    $("jmCard").hidden = !canEdit || !prev;
+    if (!prev) return;
+    const left = prev.lines.filter((l) => !l.orderLock).length;
+    const colours = prev.problems.filter((p) => p.missing.includes("colour")).length;
+    const must = prev.problems.filter((p) => p.missing.includes("supplier") || p.missing.includes("quantity")).length;
+    const gaps = [colours ? colours + (colours === 1 ? " colour" : " colours") + " to choose" : "", must ? must + " missing a supplier or quantity" : ""].filter(Boolean).join(", ");
+    let text;
+    if (prev.sent) text = prev.latest.changed || prev.lines.some((l) => !l.ordered) ? "Sent, then changed. Save & send to update the card" : "Sent. Open to change lines not ordered yet, or add more";
+    else if (!prev.lines.length) text = "No lines yet. Open to add them";
+    else text = left + (left === 1 ? " line" : " lines") + " to check" + (gaps ? "" : ". All filled in");
+    $("jmCardSub").replaceChildren(text + (gaps ? ". " : ""), gaps ? el("em", { text: gaps }) : "");
+  }
+
+  async function openCard() {
+    setLine("", "muted");
+    try {
+      await window.OrderCard.open({ jobId, opener: $("jmCard"), onSaved });
+    } catch (e) {
+      setLine(errText(e), "err");
+    }
+  }
+
+  const DONE_KEY = "cc-order-card-done";
+  const nLines = (n) => n + (n === 1 ? " line" : " lines");
+
+  function showDone(bold, rest) {
+    $("jmDone").hidden = false;
+    $("jmDone").replaceChildren(el("b", { text: bold }), " " + rest);
+  }
+
+  // The popup saved (r.sent null) or sent. Says what happened, and redraws.
+  async function onSaved(r) {
+    const s = r.sent;
+    if (!s) {
+      $("jmDone").hidden = true;
+      refreshJob();
+      await load(true);
+      setLine("Saved. " + (r.takenOff ? nLines(r.takenOff) + " taken off the card." : "Nothing was sent to Orders."), "ok");
+      onOrdersChanged();
       return;
     }
-    if (sending) return;
-    sending = true;
-    render();
-    setLine("Sending to orders...", "muted");
+    const told = " The order managers have been told.";
+    let said;
+    if (s.first) {
+      const sup = s.suppliers.length;
+      said = ["Order card sent.", nLines(s.created) + " to " + sup + (sup === 1 ? " supplier" : " suppliers") + (s.created === 1 ? " is" : " are") + " on Orders, to order." + told];
+    } else {
+      const parts = [s.created ? nLines(s.created) + " added" : "", s.updated ? nLines(s.updated) + " changed" : "", s.removed ? nLines(s.removed) + " taken off" : ""].filter(Boolean);
+      said = ["Order card updated.", (parts.length ? parts.join(", ") + "." + told : "No order line needed changing.") + " Ordered lines were not touched."];
+    }
+    if (s.depositDue) said[1] += " The 10% deposit is now due.";
+    if (s.boardWeek) said[1] += " The job is on the board in the week of " + fmtDay(s.boardWeek) + ".";
+    // A first send moves the job, so the whole page is out of date: reload, and say it after.
+    if (s.stageMoved || s.depositDue || s.boardWeek) {
+      try {
+        sessionStorage.setItem(DONE_KEY, JSON.stringify({ jobId, said }));
+      } catch (e) {
+        /* the page still reloads */
+      }
+      location.reload();
+      return;
+    }
+    showDone(...said);
+    refreshJob();
+    await load(true);
+    onOrdersChanged();
+  }
+
+  function doneAfterReload() {
     try {
-      const r = await api("/api/job-records/" + jobId + "/project/send-now", { method: "POST", body: JSON.stringify({ fingerprint: p.fingerprint }) });
-      const k = r.created || 0;
-      setLine("Sent as revision " + r.revision + ": " + k + (k === 1 ? " order line" : " order lines") + " created, to order.", "ok");
-      onOrdersChanged();
-      setTimeout(() => {
-        try {
-          onSent(r);
-        } catch (e) {
-          /* the page is already showing the result */
-        }
-      }, 1200);
+      const d = JSON.parse(sessionStorage.getItem(DONE_KEY) || "null");
+      sessionStorage.removeItem(DONE_KEY);
+      if (!d || d.jobId !== jobId) return;
+      showDone(...d.said);
+      $("jmDone").focus({ preventScroll: true });
     } catch (e) {
-      sending = false;
-      await load(true);
-      setLine(errText(e), "err");
+      /* a convenience */
     }
   }
 
@@ -1056,7 +1086,6 @@
     can = opts.can;
     if (opts.onOrdersChanged) onOrdersChanged = opts.onOrdersChanged;
     if (opts.onJobState) onJobState = opts.onJobState;
-    if (opts.onSent) onSent = opts.onSent;
     $("materials").hidden = false;
     $("jmFill").addEventListener("click", onFill);
     $("jmForm").addEventListener("submit", onAdd);
@@ -1067,7 +1096,9 @@
       if (!f.hidden) $("jmName").focus();
     });
     for (const id of ["jmBody", "jmHand", "jmFoot"]) $(id).addEventListener("click", onClick);
+    $("jmCard").addEventListener("click", openCard);
     const ok = await load();
+    doneAfterReload();
     if (data) fillSectionSelect();
     loadSuppliers();
     await prefillOnOpen();

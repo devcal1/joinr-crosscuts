@@ -381,7 +381,7 @@
     const input = el("input", props);
     input.value = value;
     const p = problemOf(line.id);
-    if (p && ((key === "supplier" && p.missing.includes("supplier")) || (key === "qty" && p.missing.includes("quantity")))) {
+    if (p && ((key === "supplier" && p.missing.includes("supplier")) || (key === "qty" && p.missing.includes("quantity")) || (key === "colour" && p.missing.includes("colour")))) {
       input.classList.add("pj-missing");
     }
     if (!data.can.edit || line.ordered) input.disabled = true;
@@ -566,7 +566,8 @@
     if (data.problems.length && lines) {
       const ul = el("ul", { class: "pj-problems" });
       for (const p of data.problems) ul.append(el("li", { text: `${p.name}: needs ${p.missing.join(" and ")}` }));
-      box.append(el("p", { class: "pj-small", text: "Before finalising, every line needs a supplier and a quantity:" }), ul);
+      box.append(el("p", { class: "pj-small", text: "Before finalising, every line needs a supplier and a quantity, and boards, edging, doors, benchtops and handles a colour:" }), ul);
+      box.append(el("p", { class: "pj-small" }, el("a", { href: `/job.html?id=${jobId}#materials`, text: "Fill them in on Orders & materials" })));
     }
 
     const fin = $("pjFinalise");
