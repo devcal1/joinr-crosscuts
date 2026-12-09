@@ -364,14 +364,30 @@ function orderList(db, jobId, revision) {
 }
 
 // What a To order line's order line must change to, given the line as it was last sent and as it is now.
-// Only what the change touches: an edit made on Ordering > Orders to anything else stays.
-function orderPatch(was, now, orderQty) {
+// Only what the change touches: an edit made on Ordering > Orders to anything else stays. `was` and `now`
+// are compared in today's wording, so an order line in the old wording (its number in the text, no
+// quantity) is not a change by itself. Once its text or quantity does change, it gets the new text and
+// its quantity together, so the number is never lost or in both places.
+function orderPatch(was, now, order) {
   const patch = {};
   if (was.supplier !== now.supplier) patch.supplier = now.supplier;
-  const text = materials.orderDescription(now);
-  if (materials.orderDescription(was) !== text) patch.description = text;
   if ((was.notes || "") !== (now.notes || "")) patch.notes = now.notes || "";
-  if (was.qty !== now.qty && orderQty != null) patch.quantity = Math.round(now.qty * 100) / 100;
+  const text = materials.orderDescription(now);
+  const textWas = materials.orderDescription(was);
+  const qty = materials.orderQuantity(now);
+  const qtyChanged = was.qty !== now.qty;
+  if (textWas !== text) patch.description = text;
+  else if (qtyChanged && order.description !== text) {
+    // The old wording, or a text someone typed on Orders: drop the old number off the end, keep the rest.
+    const old = materials.oldOrderDescription(was);
+    const tail = [old.tail, materials.oldOrderDescription({ ...was, unit: null }).tail].find((t) => t && order.description.endsWith(", " + t));
+    if (order.description === old.text) patch.description = text;
+    else if (tail) patch.description = order.description.slice(0, -(tail.length + 2));
+  }
+  const numberWasInText = order.quantity == null && order.description !== textWas;
+  if (qtyChanged || (patch.description !== undefined && numberWasInText)) {
+    if (order.quantity !== qty) patch.quantity = qty;
+  }
   return Object.keys(patch).length ? patch : null;
 }
 
@@ -419,15 +435,15 @@ function send(db, req, jobId, opts = {}) {
       const line = materials.present(row);
       if (line.ordered) {
         const before = was.get(l.id) || (opts.was && opts.was.get(l.id));
-        const orderQty = db.prepare("SELECT quantity FROM orders WHERE id = ?").get(line.orderId).quantity;
-        const patch = line.orderLock || !before ? null : orderPatch(before, l, orderQty);
+        const order = db.prepare("SELECT description, quantity FROM orders WHERE id = ?").get(line.orderId);
+        const patch = line.orderLock || !before ? null : orderPatch(before, l, order);
         if (patch) {
           orders.updateLine(db, line.orderId, patch, req);
           updated.push({ id: l.id, orderId: line.orderId });
         } else skipped.push({ id: l.id, reason: "already ordered" });
         continue;
       }
-      const r = orders.createLine(db, jobId, { supplier: l.supplier, description: materials.orderDescription(l), notes: l.notes || "" }, req);
+      const r = orders.createLine(db, jobId, { supplier: l.supplier, description: materials.orderDescription(l), quantity: materials.orderQuantity(l), notes: l.notes || "" }, req);
       db.prepare("UPDATE job_materials SET order_id = ?, updated_at = ?, updated_by = ? WHERE id = ?").run(r.order.id, now, userId(req), l.id);
       created.push({ id: l.id, orderId: r.order.id, supplier: l.supplier });
     }

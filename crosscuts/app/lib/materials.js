@@ -24,7 +24,7 @@
 //
 // 0.2.44 (docs/how-to-orders-materials.md; Todd 2026-12-10): missingOf() is the one rule for what a line
 // still needs before it can be sent (supplier, quantity, and a colour in COLOUR_SECTIONS), and
-// orderDescription() the one text an order line gets (no unit, no brand). The Send to order card popup is
+// orderDescription() the one text an order line gets (no unit, no brand; the number is in its quantity). The Send to order card popup is
 // lib/ordercard.js.
 const audit = require("./audit");
 const catalogue = require("./catalogue");
@@ -682,13 +682,32 @@ function fmtQty(q) {
   return String(Math.round(q * 1000) / 1000);
 }
 
-// An order line's text: "Edging 1mm ABS, Natural Oak, 120" (the item, its code, colour and finish, then the
-// quantity). No unit and no brand (Todd 2026-12-10).
+// An order line's quantity: the line's own, to 2 decimals as orders.quantity holds it (a tiny one becomes
+// 0.01, never nothing). null when there is none, or it is past what an order line can hold.
+const ORDER_QTY_MAX = 99999;
+function orderQuantity(l) {
+  if (l.qty == null || !(l.qty > 0) || l.qty > ORDER_QTY_MAX) return null;
+  return Math.max(Math.round(l.qty * 100) / 100, 0.01);
+}
+
+// An order line's text: "Edging 1mm ABS, Natural Oak" (the item, its code, colour and finish). No unit and no
+// brand, and the number is in orders.quantity, not here (Todd 2026-12-10). Only a quantity orderQuantity
+// can't carry stays in the text, so it is never lost.
 function orderDescription(l) {
   const parts = [l.name];
   for (const k of ["code", "colour", "finish"]) if (l[k]) parts.push(l[k]);
-  if (l.qty != null) parts.push(fmtQty(l.qty));
+  if (l.qty != null && orderQuantity(l) == null) parts.push(fmtQty(l.qty));
   return cut(parts.join(", "), 500);
+}
+
+// The same line's text as it was made before 0.2.44: "Edging 1mm ABS, Polytec, Natural Oak, 120 m".
+// `tail` is its last part, the quantity and unit.
+function oldOrderDescription(l) {
+  const parts = [l.name];
+  for (const k of ["brand", "code", "colour", "finish"]) if (l[k]) parts.push(l[k]);
+  const tail = l.qty == null ? "" : fmtQty(l.qty) + (l.unit ? " " + l.unit : "");
+  if (tail) parts.push(tail);
+  return { text: cut(parts.join(", "), 500), tail };
 }
 
 // What a line still needs before it can go to Orders: "supplier", "quantity", "colour".
@@ -755,7 +774,7 @@ function toOrders(db, req, jobId, body) {
       const r = orders.createLine(
         db,
         jobId,
-        { supplier, description: orderDescription(row), notes: row.notes },
+        { supplier, description: orderDescription(row), quantity: orderQuantity(row), notes: row.notes },
         req,
         { blankSupplier: true }
       );
@@ -798,6 +817,8 @@ module.exports = {
   setSectionSuppliers,
   linesFromPayload,
   orderDescription,
+  orderQuantity,
+  oldOrderDescription,
   missingOf,
   problemText,
   COLOUR_SECTIONS,

@@ -13,6 +13,7 @@
 //   OrderUI.fmtQty(q)          -> "24", "2.4", "2.45", or "" when there is no quantity
 //   OrderUI.noteBlock(line)    -> HTMLElement | null
 //   OrderUI.actions(line)      -> {receive, note, undoReceived, edit, markOrdered, undoOrdered, cancel, link}
+//   OrderUI.itemText(line)     -> "Board 16mm, White, 22" (the description, then the quantity when there is one)
 //   OrderUI.kindLabel(line)    -> HTMLElement | null  ("PAINT ORDER <id>" or "DRAWERS", for under the description)
 //   OrderUI.paintLink(line)    -> HTMLAnchorElement | null  ("Open paint order <id>", when the user may open it)
 //   OrderUI.receiveItem(item, send)      -> as receive, for a stock, paint or drawer-stock delivery (M11)
@@ -112,10 +113,15 @@
     return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
   }
 
+  // "Board 16mm, White, 22": the description, then the quantity when there is one.
+  function itemText(line) {
+    return [line.description || "", fmtQty(line.quantity)].filter(Boolean).join(", ");
+  }
+
   // "Job name: Supplier, description" (the job name only when the list carries it).
   function lineName(line) {
     let s = line.supplier || "";
-    if (line.description) s += ", " + line.description;
+    if (line.description) s += ", " + itemText(line);
     return line.jobName ? `${line.jobName}: ${s}` : s;
   }
 
@@ -611,7 +617,7 @@
   }
 
   window.OrderUI = {
-    fmtQty, receive, note, undoReceived, edit, noteBlock, actions, kindLabel, paintLink, receiveItem, undoReceivedItem,
+    fmtQty, itemText, receive, note, undoReceived, edit, noteBlock, actions, kindLabel, paintLink, receiveItem, undoReceivedItem,
     // The frame the dialogs above are built on, for the M11 pages: dialog(spec) as described at
     // dialog(); field(label, input, {wide, hint}); the inputs; and the date helpers. fail(message,
     // field, refused) is the M13 pages' sentence that names its input.
