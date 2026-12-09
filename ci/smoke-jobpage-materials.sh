@@ -257,7 +257,7 @@ req POST "/api/job-records/$JP_J5/materials/prefill" "$DPM" '{}'
 expect_jq '.held == false and (.lines | all(.prefilledAt != null))' "once the list has changed, prefill runs"
 
 # --- drawers and left-out lines ----------------------------------------------------------------------
-echo "--- Joinr drawers are left out of the order; nothing is ordered twice ---"
+echo "--- 0.2.43: a new quote's Joinr drawers line is ordinary; left-out lines; nothing is ordered twice ---"
 jp_job "drawers"
 JP_J4=$JP_ID
 JP_INS="INSERT INTO job_materials (job_id, position, section, name, qty, unit, source, joinr_key) VALUES ($JP_J4"
@@ -267,9 +267,12 @@ req GET "/api/job-records/$JP_J4/materials" "$DPM"
 expect_jq '(.lines | length) == 2 and (.lines | all(.prefilledAt == null and .skipOrder == false))' "made the old way: not looked at yet"
 req POST "/api/job-records/$JP_J4/materials/prefill" "$DPM" '{}'
 expect_status 200 "prefill on open"
-expect_jq '(.lines[] | select(.name == "'"$JP_TAG"' Drawer Box") | .skipOrder == true and .supplier == null) and (.lines[] | select(.name == "'"$JP_TAG"' Joinr Board") | .skipOrder == false and .supplier == "JP Default Boards Co" and .origin == "joinr")' "the drawers line is left out; the board line is suggested a supplier and stays a JOINR line"
+expect_jq '(.lines[] | select(.name == "'"$JP_TAG"' Drawer Box") | .skipOrder == false and .skipReason == null) and (.lines[] | select(.name == "'"$JP_TAG"' Joinr Board") | .skipOrder == false and .supplier == "JP Default Boards Co" and .origin == "joinr")' "0.2.43: the drawers line is an ordinary line; the board line is suggested a supplier and stays a JOINR line"
 JP_DRAWER=$(jqr '.lines[] | select(.name == "'"$JP_TAG"' Drawer Box") | .id')
 JP_JBOARD=$(jqr '.lines[] | select(.name == "'"$JP_TAG"' Joinr Board") | .id')
+req PATCH "/api/job-records/$JP_J4/materials/$JP_DRAWER" "$DPM" '{"skipOrder":true}'
+expect_status 200 "a person leaves the drawers line out"
+expect_jq '.skipOrder == true and .skipReason == "person" and .origin == "joinr" and .overridden == false' "left out by a person, still a JOINR line"
 jp_line "$JP_J4" drawers "$JP_TAG Typed drawer" 2 each '{"supplier":"JP Drawer Co"}'
 expect_jq '.skipOrder == false' "a typed drawers line is not left out"
 JP_TDRAWER=$JP_LID
@@ -303,6 +306,25 @@ req PATCH "/api/job-records/$JP_J4/materials/$JP_JBOARD" "$DPM" '{"skipOrder":tr
 expect_status 409 "an ordered line cannot be left out"
 req GET "/api/job-records/$JP_J4/project/order-lists/A" "$DPM"
 expect_jq '([.materials[], .hardware[]] | length) == 2 and ([.materials[], .hardware[]] | map(.name) | index("'"$JP_TAG"' Drawer Box")) == null' "the frozen list has no drawers line"
+
+echo "--- 0.2.43: an old drawer job keeps its Joinr drawers lines left out ---"
+jp_job "old drawers (left out before)"
+JP_J7=$JP_ID
+JP_INS7="INSERT INTO job_materials (job_id, position, section, name, qty, unit, source, joinr_key, skip_order, prefilled_at) VALUES ($JP_J7"
+expect_eq "$(jp_x "$JP_INS7, 1, 'drawers', '$JP_TAG Old Box', 4, 'each', 'joinr', 'jp:o1', 1, '2026-12-01T00:00:00.000Z')")" "ok" "a Joinr drawers line prefill left out before 0.2.43"
+expect_eq "$(jp_x "$JP_INS7, 2, 'drawers', '$JP_TAG New Box', 2, 'each', 'joinr', 'jp:o2', 0, NULL)")" "ok" "a new Joinr drawers line on the same job"
+req POST "/api/job-records/$JP_J7/materials/prefill" "$DPM" '{}'
+expect_status 200 "prefill on the old drawer job"
+expect_jq '(.lines[] | select(.name == "'"$JP_TAG"' New Box") | .skipOrder == true and .skipReason == null) and (.lines[] | select(.name == "'"$JP_TAG"' Old Box") | .skipOrder == true)' "the new drawers line is left out as before (an old drawer job)"
+jp_job "old drawers (grid line)"
+JP_J8=$JP_ID
+req POST "/api/job-records/$JP_J8/orders" "$ADMIN" '{"supplier":"JP Drawer Co","description":"Drawers (EDGE): 2 x Mid 126/500","quantity":2}'
+expect_status 201 "an order line to stand for an old drawer grid line"
+JP_GRID=$(jqr '.order.id // .id')
+expect_eq "$(jp_x "INSERT INTO order_drawers (order_id, brand, source) VALUES ($JP_GRID, 'edge', 'joinr')")" "ok" "its drawer grid link, as 0.2.42 made it"
+expect_eq "$(jp_x "INSERT INTO job_materials (job_id, position, section, name, qty, unit, source, joinr_key) VALUES ($JP_J8, 1, 'drawers', '$JP_TAG Grid Box', 2, 'each', 'joinr', 'jp:g1')")" "ok" "a Joinr drawers line on the grid job"
+req POST "/api/job-records/$JP_J8/materials/prefill" "$DPM" '{}'
+expect_jq '(.lines[] | select(.name == "'"$JP_TAG"' Grid Box") | .skipOrder == true)' "a job with a drawer grid line keeps its Joinr drawers line left out"
 
 # --- refusals leave nothing behind --------------------------------------------------------------------
 echo "--- a refused send leaves no revision, no stage move, no deposit ---"
@@ -382,10 +404,11 @@ expect_eq "$(jp_orders "$JP_J8")" "3" "three order lines in all"
 # --- the pages --------------------------------------------------------------------------------------
 echo "--- the pages ---"
 req GET /job.html "$DPM"
-case $BODY in *'id="jmSummary"'*'id="jmProgress"'*) ok ;; *) fail "job.html has no summary and progress blocks" ;; esac
+case $BODY in *'id="jmSummary"'*'id="jmBody"'*'id="jmHand"'*'id="jmFoot"'*) ok ;; *) fail "job.html has no summary, lanes, Added by hand and foot blocks (0.2.43)" ;; esac
 case $BODY in *'id="jmToOrders"'*|*'id="jmOrderBar"'*) fail "job.html still has the Create order lines bar" ;; *) ok ;; esac
 req GET /jobmaterials.js "$DPM"
-case $BODY in *'/project/send-now'*'/project/send-preview'*) ok ;; *) fail "jobmaterials.js does not call send-preview and send-now" ;; esac
+case $BODY in *'/project/send-preview'*) ok ;; *) fail "jobmaterials.js does not call send-preview" ;; esac
+case $BODY in *'/project/send-now'*) ok ;; *) fail "jobmaterials.js does not call send-now" ;; esac
 req GET /users.html "$ADMIN"
 case $BODY in *'id="msGrid"'*) ok ;; *) fail "users.html has no section defaults card" ;; esac
 
