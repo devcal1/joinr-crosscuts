@@ -170,6 +170,13 @@ function fingerprint(lines) {
   return crypto.createHash("sha256").update(JSON.stringify(lines.map(frozen))).digest("hex");
 }
 
+// 0.2.43: a sent revision whose live lines include one with no order line behind it (the catalogue
+// filter removed its To order line, then the item was switched back on) counts as changed, so it can be
+// sent again without editing a line. A line whose order line was deleted or cancelled on Orders keeps its
+// order_id, so this never fires for those.
+const unsentAfterSend = (latest, lines) => !!(latest && latest.sent_at && lines.some((l) => l.orderId == null));
+const changedSince = (latest, lines) => latest.fingerprint !== fingerprint(lines) || unsentAfterSend(latest, lines);
+
 // The lines a finalise refuses: no supplier, or no quantity above 0.
 function problemsOf(lines) {
   const out = [];
@@ -216,7 +223,7 @@ function nextRevision(n) {
 function listState(db, jobId) {
   const latest = db.prepare(`${LIST_SELECT} WHERE l.job_id = ? ORDER BY l.id DESC LIMIT 1`).get(jobId);
   if (!latest) return { current: null, changed: null };
-  return { current: presentList(latest), changed: latest.fingerprint !== fingerprint(liveLines(db, jobId)) };
+  return { current: presentList(latest), changed: changedSince(latest, liveLines(db, jobId)) };
 }
 
 function summary(db, jobId) {
@@ -225,7 +232,7 @@ function summary(db, jobId) {
   const lines = liveLines(db, jobId);
   const revs = revisions(db, jobId);
   const latest = revs.length ? revs[revs.length - 1] : null;
-  const changed = latest ? latest.fingerprint !== fingerprint(lines) : null;
+  const changed = latest ? changedSince(latest, lines) : null;
   const owner =
     job.project_owner_id == null
       ? null
@@ -304,7 +311,7 @@ function finalise(db, req, jobId) {
     const revs = revisions(db, jobId);
     const fp = fingerprint(lines);
     const latest = revs.length ? revs[revs.length - 1] : null;
-    if (latest && latest.fingerprint === fp) {
+    if (latest && latest.fingerprint === fp && !unsentAfterSend(latest, lines)) {
       throw conflict(`Nothing has changed since revision ${latest.revision}`);
     }
     const revision = nextRevision(revs.length);
@@ -446,7 +453,7 @@ function sendPreview(db, jobId) {
   const revs = revisions(db, jobId);
   const latest = revs.length ? revs[revs.length - 1] : null;
   const fp = fingerprint(lines);
-  const changed = !latest || latest.fingerprint !== fp;
+  const changed = !latest || changedSince(latest, lines);
   const problems = problemsOf(lines);
   const shown = jobstage.pipelineStage(job);
   const reasons = [];
@@ -487,9 +494,10 @@ function sendNow(db, req, jobId, fp) {
     requireJob(db, jobId);
     const revs = revisions(db, jobId);
     const latest = revs.length ? revs[revs.length - 1] : null;
-    const now = fingerprint(liveLines(db, jobId));
+    const live = liveLines(db, jobId);
+    const now = fingerprint(live);
     if (fp !== now) throw conflict("The list changed. Review it and send again.");
-    if (!latest || latest.fingerprint !== now) finalise(db, req, jobId);
+    if (!latest || changedSince(latest, live)) finalise(db, req, jobId);
     return send(db, req, jobId);
   })();
 }

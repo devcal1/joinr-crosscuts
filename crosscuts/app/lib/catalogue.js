@@ -145,6 +145,9 @@ function applySwitch(db, req, item, orderable) {
           continue;
         }
         orders.softDeleteOf(db, line, req);
+        // The line is unsent again: no order line behind it, so switching the item back on lets the
+        // next Send make a new one (lib/projectjobs.js unsentAfterSend), even with the list unchanged.
+        db.prepare("UPDATE job_materials SET order_id = NULL WHERE id = ?").run(l.id);
         stat.ordersRemoved += 1;
       }
       leaveOut.run(now, uid, l.id);
