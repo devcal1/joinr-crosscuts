@@ -116,6 +116,8 @@ const routers = [
   require("./routes/notes"),
   // The job's Materials list (docs/plans/materials-contracts.md).
   require("./routes/materials"),
+  // 0.2.43: Admin > Catalogue filter, owner only (docs/plans/orders-materials-plan.md).
+  require("./routes/catalogue"),
   // The job's "From Joinr quote" (task J4; money only for jobs.value).
   require("./routes/joinr-quote"),
   // Recurring tasks, Admin > Tasks (0.2.0, docs/plans/m20-recurring-tasks.md).

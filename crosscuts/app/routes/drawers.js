@@ -1,10 +1,12 @@
-// Drawers (docs/plans/m11-contracts.md section 6.1): a job's drawer grids, the Drawer order page,
-// placed drawer orders, the drawer name list and the supplier settings. Every route is declared
-// with its access value; the handlers only parse the request and call lib/drawers.js. Literal
-// paths are registered before /:id ones.
+// Drawers (docs/plans/m11-contracts.md section 6.1): a job's drawer grids, placed drawer orders, the
+// drawer name list and the supplier settings, read only. Every route is declared with its access value;
+// the handlers only parse the request and call lib/drawers.js. Literal paths come before /:id ones.
 //
-// The finer rules live in lib/drawers.js: checking a grid needs jobs.edit; placing and undoing a
-// drawer order also need orders.mark_ordered (they mark job lines ordered).
+// 0.2.43 (Todd 2026-12-09; docs/plans/orders-materials-plan.md): drawers are ordinary material lines on
+// new quotes, and an old grid line is ordered like any plain line, so the write routes are retired:
+// making, filling, editing, checking and refilling a grid, placing and undoing a drawer order, and
+// changing the name list, the settings and the stock row. Their tables and lib/drawers.js stay (no data
+// is dropped). Receiving the stock row of a drawer order placed before 0.2.43 stays (Deliveries uses it).
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const { bad, notFound, sendError } = require("../lib/httperror");
@@ -49,28 +51,6 @@ r.get("/job-records/:id/drawers", "jobs.view", handle((req, res) => {
   res.json(drawers.forJob(db, req.user, idOr404(req.params.id)));
 }));
 
-r.post("/job-records/:id/drawers", "orders.edit", handle((req, res) => {
-  res.status(201).json(drawers.createForJob(db, req, idOr404(req.params.id), body(req)));
-}));
-
-// Fill from Joinr (contracts section 15.18): a line for each brand with mapped counts and no live line.
-r.post("/job-records/:id/drawers/fill", "orders.edit", handle((req, res) => {
-  res.status(201).json(drawers.fillForJob(db, req, idOr404(req.params.id)));
-}));
-
-r.put("/orders/:id/drawers", "orders.edit", handle((req, res) => {
-  res.json(drawers.updateGrid(db, req, idOr404(req.params.id), body(req)));
-}));
-
-r.post("/orders/:id/drawers/check", "jobs.edit", handle((req, res) => {
-  const b = body(req);
-  res.json(drawers.setChecked(db, req, idOr404(req.params.id), b.checked === undefined ? true : b.checked));
-}));
-
-r.post("/orders/:id/drawers/refill", "orders.edit", handle((req, res) => {
-  res.json(drawers.refill(db, req, idOr404(req.params.id)));
-}));
-
 // --- the Drawer order page -------------------------------------------------------------------
 
 r.get("/drawers/placed", "stock.order", handle((req, res) => {
@@ -81,10 +61,6 @@ r.get("/drawers/placed/:id", "stock.order", handle((req, res) => {
   res.json(drawers.placedGet(db, idOr404(req.params.id)));
 }));
 
-r.post("/drawers/placed/:id/undo", "stock.order", handle((req, res) => {
-  res.json(drawers.undoPlaced(db, req, idOr404(req.params.id)));
-}));
-
 r.post("/drawers/placed/:id/stock-received", "orders.receive", handle((req, res) => {
   res.json(drawers.stockReceived(db, req, idOr404(req.params.id), body(req)));
 }));
@@ -93,37 +69,12 @@ r.get("/drawers/names", "stock.order", handle((req, res) => {
   res.json({ names: drawers.names(db) });
 }));
 
-r.post("/drawers/names", "stock.order", handle((req, res) => {
-  res.status(201).json(drawers.addName(db, req, body(req)));
-}));
-
-r.patch("/drawers/names/:id", "stock.order", handle((req, res) => {
-  res.json(drawers.updateName(db, req, idOr404(req.params.id), body(req)));
-}));
-
-r.delete("/drawers/names/:id", "stock.order", handle((req, res) => {
-  res.json(drawers.removeName(db, req, idOr404(req.params.id)));
-}));
-
 r.get("/drawers/unmapped", "stock.order", handle((req, res) => {
   res.json({ unmapped: drawers.unmapped(db) });
 }));
 
 r.get("/drawers/settings", "stock.order", handle((req, res) => {
   res.json(drawers.getSettings(db));
-}));
-
-r.put("/drawers/settings", "stock.order", handle((req, res) => {
-  res.json(drawers.saveSettings(db, req, body(req)));
-}));
-
-r.put("/drawers/stock", "stock.order", handle((req, res) => {
-  const b = body(req);
-  res.json(drawers.saveStock(db, req, b.brand, b.counts));
-}));
-
-r.post("/drawers/place", "stock.order", handle((req, res) => {
-  res.status(201).json(drawers.place(db, req, body(req)));
 }));
 
 r.get("/drawers", "stock.order", handle((req, res) => {

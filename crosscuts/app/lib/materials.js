@@ -16,8 +16,13 @@
 //
 // 0.2.26 (docs/plans/jobpage-contracts.md section C; migration 067): prefill() suggests a supplier and
 // details for lines that have none, from the last ordered line with the same name or the section's
-// default supplier; skip_order lines (Joinr drawers) are left out of the order list.
+// default supplier; skip_order lines are left out of the order list.
+//
+// 0.2.43 (docs/plans/orders-materials-plan.md; migration 080): Joinr drawer lines on new quotes are
+// ordinary lines (old drawer jobs keep theirs left out, oldDrawerJob); a Joinr line records its catalogue
+// item (lib/catalogue.js) and comes in left out when that item is switched off (skip_reason 'catalogue').
 const audit = require("./audit");
+const catalogue = require("./catalogue");
 const joinrQuote = require("./joinr-quote");
 const { bad, notFound, conflict } = require("./httperror");
 
@@ -98,6 +103,10 @@ function present(r) {
     suggested: parseSuggested(r.suggested),
     prefilledAt: r.prefilled_at || null,
     skipOrder: !!r.skip_order,
+    // 0.2.43: why it is left out: "catalogue" (its Joinr item is switched off), "person" (Leave out), or
+    // null (not left out, or left out before 0.2.43); and the Joinr catalogue item it came from.
+    skipReason: r.skip_order ? r.skip_reason || null : null,
+    catalogueItemId: r.catalogue_item_id == null ? null : r.catalogue_item_id,
     source: r.source,
     overridden: !!r.overridden,
     // JOINR (as the quote has it), EDITED (a Joinr line a person changed) or TYPED (added by hand).
@@ -260,12 +269,15 @@ function update(db, req, jobId, id, patch) {
   const changes = {};
   for (const [k, v] of Object.entries(next)) if (v !== line[k]) changes[k] = v;
   for (const [k, v] of Object.entries(det)) if (v !== (line[k] || null)) changes[k] = v;
-  if (skip !== undefined && skip !== (line.skip_order ? 1 : 0)) changes.skip_order = skip;
+  if (skip !== undefined && skip !== (line.skip_order ? 1 : 0)) {
+    changes.skip_order = skip;
+    changes.skip_reason = skip ? "person" : null; // 0.2.43: Include clears a catalogue skip too
+  }
   if (!Object.keys(changes).length) return present(line);
   return db.transaction(() => {
     const sets = Object.keys(changes);
     const isDetail = (c) => DETAILS.some(([k]) => k === c);
-    const makeOverridden = line.source === "joinr" && !line.overridden && sets.some((c) => !isDetail(c) && c !== "skip_order");
+    const makeOverridden = line.source === "joinr" && !line.overridden && sets.some((c) => !isDetail(c) && c !== "skip_order" && c !== "skip_reason");
     const cols = [...sets.map((c) => `${c} = ?`), "updated_at = ?", "updated_by = ?"];
     const args = [...sets.map((c) => changes[c]), nowIso(), userId(req)];
     if (makeOverridden) cols.push("overridden = 1");
@@ -374,7 +386,7 @@ function linesFromPayload(payload, quote) {
     line.big = true;
     if (!line.notes.includes(TOO_BIG)) line.notes = cut(line.notes ? line.notes + "; " + TOO_BIG : TOO_BIG, NOTES_MAX);
   };
-  const add = (key, section, name, qty, unit, notes) => {
+  const add = (key, section, name, qty, unit, notes, cat) => {
     const k = cut(key, KEY_MAX);
     const isNum = typeof qty === "number" && Number.isFinite(qty) && qty >= 0;
     const big = isNum && qty > QTY_MAX;
@@ -390,7 +402,7 @@ function linesFromPayload(payload, quote) {
       }
       return;
     }
-    const line = { key: k, section, name: cut(name, NAME_MAX), qty: q, unit: unit || null, notes: notes || "" };
+    const line = { key: k, section, name: cut(name, NAME_MAX), qty: q, unit: unit || null, notes: notes || "", cat: cat || null };
     byKey.set(k, line);
     out.push(line);
     if (big) flagBig(line);
@@ -420,13 +432,13 @@ function linesFromPayload(payload, quote) {
       const name = typeof d.name === "string" ? d.name.trim() : "";
       const qty = typeof d.qty === "number" && Number.isFinite(d.qty) && d.qty > 0 ? d.qty : null;
       if (!sec || !name || qty === null) continue;
-      add(`drawers:${sec}:${name.toLowerCase()}`, "drawers", name, qty, "each", sec === "innerDrawers" ? "Inner drawers" : "");
+      add(`drawers:${sec}:${name.toLowerCase()}`, "drawers", name, qty, "each", sec === "innerDrawers" ? "Inner drawers" : "", { section: sec, name });
     }
   }
 
   // The whole quote: one line per room, section and item (joinr-quote.materialLines).
   if (quote) {
-    for (const l of joinrQuote.materialLines(quote)) add(l.key, l.section, l.name, l.qty, l.unit, l.notes);
+    for (const l of joinrQuote.materialLines(quote)) add(l.key, l.section, l.name, l.qty, l.unit, l.notes, l.cat);
   }
   return out;
 }
@@ -448,17 +460,27 @@ function fillFromJoinr(db, jobId, payload, req, opts = {}) {
     const uid = userId(req);
     let pos = nextPosition(db, jobId);
     let total = liveCount(db, jobId);
+    // 0.2.43: the catalogue items the quote holds (lib/catalogue.js); a line whose item is switched off
+    // comes in left out (skip_reason 'catalogue') and never becomes an order line.
+    const items = catalogue.see(db, desired.map((d) => d.cat).filter(Boolean), parsePayload(payload).quoteNumber);
+    const itemOf = (d) => (d.cat ? items.get(catalogue.keyOf(d.cat)) || null : null);
     for (const d of desired) {
       seen.add(d.key);
       const ex = byKey.get(d.key);
+      const item = itemOf(d);
+      if (ex && item && ex.catalogue_item_id == null) {
+        db.prepare("UPDATE job_materials SET catalogue_item_id = ? WHERE id = ?").run(item.id, ex.id);
+      }
       if (!ex) {
         if (total >= LINES_MAX) continue;
+        const off = item && !item.orderable;
         const info = db
           .prepare(
-            `INSERT INTO job_materials (job_id, position, section, name, qty, unit, notes, source, joinr_key, created_at, updated_at, created_by, updated_by)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 'joinr', ?, ?, ?, ?, ?)`
+            `INSERT INTO job_materials (job_id, position, section, name, qty, unit, notes, source, joinr_key, created_at, updated_at, created_by, updated_by,
+                                        catalogue_item_id, skip_order, skip_reason)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'joinr', ?, ?, ?, ?, ?, ?, ?, ?)`
           )
-          .run(jobId, pos++, d.section, d.name, d.qty, d.unit, d.notes, d.key, now, now, uid, uid);
+          .run(jobId, pos++, d.section, d.name, d.qty, d.unit, d.notes, d.key, now, now, uid, uid, item ? item.id : null, off ? 1 : 0, off ? "catalogue" : null);
         stat.added += 1;
         total += 1;
         ids.added.push(Number(info.lastInsertRowid));
@@ -530,11 +552,27 @@ function historyFor(db, jobId, line) {
     .get(jobId, line.section, String(line.name).trim().toLowerCase());
 }
 
+// 0.2.43 (Todd 2026-12-09): drawers are ordinary lines for new quotes only. A job is an old drawer job,
+// whose Joinr drawer lines stay left out as before, when it has a drawer grid order line (not deleted)
+// or a Joinr drawers line prefill already left out before 0.2.43 (skip_reason NULL).
+function oldDrawerJob(db, jobId) {
+  const grid = db
+    .prepare("SELECT 1 FROM order_drawers od JOIN orders o ON o.id = od.order_id WHERE o.job_id = ? AND o.deleted_at IS NULL LIMIT 1")
+    .get(jobId);
+  if (grid) return true;
+  return !!db
+    .prepare(
+      `SELECT 1 FROM job_materials WHERE job_id = ? AND source = 'joinr' AND section = 'drawers' AND skip_order = 1
+          AND skip_reason IS NULL AND prefilled_at IS NOT NULL LIMIT 1`
+    )
+    .get(jobId);
+}
+
 // Fills only EMPTY supplier, brand, code, colour and finish on live, unordered lines prefill has not
 // looked at (prefilled_at NULL), then stamps them, so a field a person later clears is never refilled
 // and an edit is never overwritten. History first (see historyFor), else the section's default
 // supplier. A history line is used only when the line has no supplier, or the same one (a typed
-// supplier is never joined to another supplier's brand and code). Joinr drawers lines are left out of
+// supplier is never joined to another supplier's brand and code). On an old drawer job (0.2.43) Joinr drawers lines are left out of
 // the order (skip_order = 1): they are on the drawer order. It does nothing while the latest revision
 // is current and unchanged, because it would change that revision's fingerprint.
 function prefill(db, req, jobId) {
@@ -551,10 +589,11 @@ function prefill(db, req, jobId) {
     const now = nowIso();
     const uid = userId(req);
     const touched = [];
+    const oldDrawers = oldDrawerJob(db, jobId);
     for (const r of todo) {
       const sets = {};
       const suggested = parseSuggested(r.suggested);
-      if (r.source === "joinr" && r.section === "drawers") {
+      if (r.source === "joinr" && r.section === "drawers" && oldDrawers) {
         sets.skip_order = 1;
       } else {
         const hist = historyFor(db, jobId, r);

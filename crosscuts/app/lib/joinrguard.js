@@ -240,7 +240,6 @@ function useRevision(db, req, jobId, body) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
   if (b.quoteId !== undefined && b.quoteId !== null && typeof b.quoteId !== "string") throw bad("quoteId must be text");
   const materials = require("./materials");
-  const drawers = require("./drawers");
   const invoices = require("./invoices");
   const joinrQuote = require("./joinr-quote");
   return db.transaction(() => {
@@ -263,7 +262,8 @@ function useRevision(db, req, jobId, body) {
     }
     const snap = joinrQuote.latest(db, rec.id);
     const mat = materials.fillFromJoinr(db, job.id, rec.payload, req, { action: "material.joinr_update", quote: snap ? snap.quote : null });
-    const dr = drawers.refreshFromJoinr(db, req, job.id);
+    // 0.2.43 (Todd 2026-12-09): drawer grids are retired; the drawers are Materials lines (merged above).
+    const dr = { created: [], refilled: [] };
     db.prepare(
       `UPDATE jobs SET joinr_quote_id = ?, joinr_revision = ?, joinr_won_at = ?, joinr_applied_at = ?,
               joinr_override_quote_id = NULL, joinr_override_status = NULL, joinr_override_by = NULL,
