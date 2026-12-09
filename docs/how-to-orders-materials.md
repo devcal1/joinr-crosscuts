@@ -4,18 +4,45 @@ For Projects, Ordering and Todd. Since 0.2.43 (plan: `docs/plans/orders-material
 
 ## The summary strip
 
-At the top: how many lines there are, how many need a person, how many are to order, ordered, in and overdue, the **requested install** date, **Update from Joinr**, and **Send revision X**. When Send is turned off, the reason is written next to it (for example "Add materials before sending" or "Enter a requested install date").
+At the top: how many lines there are, how many need a person, how many are to order, ordered, in and overdue, the **requested install** date, **Update from Joinr**, and which revision was last sent.
+
+## Send to order card
+
+Since 0.2.44 the big **SEND TO ORDER CARD** button above the lanes is the only way to send from this tab. What is still missing shows on its right, for example "12 lines to check. 3 colours to choose, 1 missing a supplier or quantity". It opens a popup with every line of the job, by section: the last check before ordering.
+
+1. Check the **Requested install** date at the top.
+2. Go down the list. Every box can be typed in: **Item, Qty, Supplier, Code, Colour, Finish**. Teal text is a suggestion from the last order. An **orange** box is a gap that holds up sending.
+3. **Notes**: press the small note drawing at the end of the row. It is teal when there is a note (hover to read it) and grey when there isn't. Put the room here.
+4. Untick **Send** to leave a line out. **Add a line** adds one at the foot, under Other.
+5. Press **Save & send** to put every ticked line on the job's card on Ordering > Orders, or **Save** to keep what you typed and finish later. Save always works, gaps or not.
+
+**What must be filled in to send.** Every ticked line needs a supplier and a quantity. A line in **Boards, Edging, Doors, Benchtop or Handles** also needs a **colour**. The job needs a requested install date. The server checks this as well, so the project page's Finalise and Send refuse the same lines.
+
+**After it is sent**, open the popup again at any time:
+
+- Lines still **To order** can be changed. **Save & send** updates the same lines on the card. **Save** alone keeps the change here but leaves the card as it was; the button then reads "Sent, then changed".
+- **Unticking** a To order line takes it off the card, with Save or Save & send. Tick it again later and it goes back as a new line.
+- Lines that are **ordered, received or covered from stock** are locked and never hold up sending. To change one, undo it on Orders first.
+- A line cancelled on Orders shows **Was cancelled**. If it is still ticked, Save & send puts it back on the card.
+
+The first send moves the job to Ordering, puts it on the board and makes the deposit due, as before. Sending again does none of that twice. The order managers get a bell each time something on the card changes.
+
+**Order text.** A new or changed line reads item, code, colour, finish, quantity, for example "Edging 1mm ABS, Natural Oak, 120". It has no unit and no brand. Lines already on Orders keep their old wording unless someone changes them here.
+
+**If someone else changes the list while you have it open**, nothing is saved and the message names the line, for example one just marked ordered. Press **Load the latest, keep my typing**, check it, then save again. Closing with unsaved typing asks first.
+
+**Who.** Anyone who can edit jobs can open it and Save. Sending, and taking a sent line off the card, also needs the key to edit orders.
 
 ## The four lanes
 
 - **Needs a person** (orange): lines with no supplier or no quantity. Open a card and fill it in.
-- **To order** (teal): one group per supplier, and one supplier makes one PO. Lines that are ready but not sent yet sit at the top under **Ready to send**. Once sent, **Mark N ordered** opens a small form: the ordered date (today), the expected date and the supplier's reference. **Mark ordered** puts the lines on one PO.
+- **To order** (teal): one group per supplier, and one supplier makes one PO. Lines that are ready but not sent yet sit at the top under **Ready to send**, with how many still need a colour. Once sent, **Mark N ordered** opens a small form: the ordered date (today), the expected date and the supplier's reference. **Mark ordered** puts the lines on one PO.
 - **Ordered**: one group per PO, overdue first. **Receive N** receives the whole group.
 - **In**: lines that are received, or covered from stock.
 
 Click a card to open it. Each field (name, quantity, unit, supplier, brand, code, colour, finish, section, notes) saves as you leave it. **Leave out** and **Remove** work on lines that haven't been sent. The order buttons (Mark ordered, Receive, Undo, Cancel, Delete, a delivery note) show for anyone holding the matching order key. They are the same actions as on Ordering > Orders.
 
-**Add a line** always makes a material line (Todd, 2026-12-09). It joins the lanes and goes out with the next revision.
+**Add a line** always makes a material line (Todd, 2026-12-09). It joins the lanes and goes out with the next Save & send.
 
 ## Added by hand
 

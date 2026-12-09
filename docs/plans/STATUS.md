@@ -2,11 +2,12 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-09)
+## Start here (2026-12-10)
 
-- **Released: 0.2.43** Orders & materials lanes and the owner-only catalogue filter (`orders-materials-plan.md`, how-to `how-to-orders-materials.md`), migration **080**: app `1df50be` (push `c575689`), CI run 48302412909 green, image `0.2.43@sha256:bea16369b53b8b420b318c87385012231163da7dbc208d822a4a6254497a5d5b`, store `1aa8287` pushed 2026-12-09. Next migration **081**, next version **0.2.44**.
-- **Next action:** Todd clicks Update to install 0.2.43, then switches off on Admin > Catalogue filter the items that should not become order lines. Still: Use revision 2 on job 20 (115 Osbourne).
-- **Unpushed:** nothing beyond this STATUS/history update.
+- **Built locally, not pushed: 0.2.44** Send to order card (popup on a job's Orders & materials tab; how-to `how-to-orders-materials.md`), no migration. Full local smoke passed (11239 assertions); review `review/order-card-build/`. Next migration **081**, next version **0.2.45**.
+- **Next action:** Todd looks at the review page and says where the note icon exception goes (CLAUDE.md is at its 14,000 byte cap, so it is only in `decisions.md` and the style check so far), then says push.
+- **Released: 0.2.43** (app `c575689`, store `1aa8287`). Todd still to click Update, switch off unwanted items on Admin > Catalogue filter, and Use revision 2 on job 20 (115 Osbourne).
+- **Unpushed:** everything after `c575689`.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint ordering? Remove the remaining drawer read routes and the old drawers how-to? Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view?
@@ -27,7 +28,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23). The yeses are spent: any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs; Joinr's weekly Dependency audit fails; dev's stored Crosscuts secret hash mismatch; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view; deleting an order line keeps its stock reservation. Known gap: the job Overview has no heading to badge.
-- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`, `review/dashboard/`, `review/dashboard-build/`, `review/invoices/`, `review/job-percent/`, `review/invoices-build/`, `review/agents/`, `review/agents-digest/`, `review/joinr-guard/`, `review/orders-materials/`, `review/orders-materials-build/`. Demo data: `.dev/theme-demo` (3260), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude), `.dev/digest-demo` (3274), `.dev/guard-demo` (3276, stand-in Joinr 4993), `.dev/om-build` (3282, stand-in Joinr 4987).
+- **Review sheets (untracked):** `review/theme/`, `review/supplier-notes/`, `review/job-merge/`, `review/employee-merge/`, `review/dashboard/`, `review/dashboard-build/`, `review/invoices/`, `review/job-percent/`, `review/invoices-build/`, `review/agents/`, `review/agents-digest/`, `review/joinr-guard/`, `review/orders-materials/`, `review/orders-materials-build/`, `review/order-card/`, `review/order-card-build/`. Demo data: `.dev/theme-demo` (3260), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude), `.dev/digest-demo` (3274), `.dev/guard-demo` (3276, stand-in Joinr 4993), `.dev/om-build` (3282), `.dev/oc-build` (3284).
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (left as is; Todd to say).
 - **Agent worktrees:** five from 2026-12-03 and one from 2026-12-06 (% complete, merged) under `.claude/worktrees/`; remove with Todd's OK.
 
