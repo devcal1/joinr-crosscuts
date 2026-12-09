@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-09)
 
-- **Built, not pushed: 0.2.42** Joinr revision guard (`joinr-revision-guard-plan.md`), migration **079**. Next migration **080**, next version **0.2.43**. Released: 0.2.41 (app `c17d0c1`, store `4afc0f3`).
-- **Next action:** Todd reviews `review/joinr-guard/` and says whether to push. On Update, any job whose Joinr record is still flagged Changed in Joinr, or whose quote isn't won, shows out of step (plan section 3). Job 20 (115 Osbourne) shows Use revision 2 unless its flag was cleared with Mark reviewed first; then the fill counts it as reviewed.
-- **Unpushed:** crosscuts commits after `0b579a5` (docs, plan, 0.2.42 app and docs).
+- **Released: 0.2.42** Joinr revision guard (`joinr-revision-guard-plan.md`), migration **079**: app `139221e`, CI run 48215254120 green, image `0.2.42@sha256:06a6ac00a69455e3621b6a914b43f19d124bdc902f85dea806f600db38eb4513`, store `038769b` pushed 2026-12-09. Next migration **080**, next version **0.2.43**.
+- **Next action:** Todd clicks Update to 0.2.42 (not pressing Acknowledge on 115 Osbourne first), then Use revision 2 on job 20. Then the Joinr session (S26, `cancelled` status) may put Joinr migration 0054 on production; contract v6 text still needs Todd's OK in both repos.
+- **Unpushed:** none (this docs commit only).
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
