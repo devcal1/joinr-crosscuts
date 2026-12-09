@@ -208,8 +208,8 @@ req POST "/api/job-records/$M22_J/project/send" "$DPM" '{}'
 expect_status 409 "B is already sent"
 req GET "/api/orders?jobId=$M22_J" "$ORDR"
 expect_status 200 "ordering lists the job's order lines"
-expect_jq '(length == 3) and ([.[] | select(.supplier == "M22 Hardware Co" and (.description | . == "Hinge soft close, 71B3550, 24"))] | length) == 1' "the hinge line carries code and quantity; 0.2.44: no brand, no unit"
-expect_jq '([.[] | select(.supplier == "M22 Boards Co" and .description == "Board 16mm, Natural Oak, Matt, 12" and .status == "to_order")] | length) == 1' "the board line carries colour and finish"
+expect_jq '(length == 3) and ([.[] | select(.supplier == "M22 Hardware Co" and .description == "Hinge soft close, 71B3550" and .quantity == 24)] | length) == 1' "the hinge line carries its code, and 24 as its Qty; 0.2.44: no brand or unit"
+expect_jq '([.[] | select(.supplier == "M22 Boards Co" and .description == "Board 16mm, Natural Oak, Matt" and .quantity == 12 and .status == "to_order")] | length) == 1' "the board line carries colour and finish"
 req GET "/api/audit?action=project.send&entityId=$M22_J&limit=5" "$ADMIN"
 expect_jq '(.rows | length) == 1 and .rows[0].after.revision == "B"' "send is audited"
 
