@@ -146,7 +146,7 @@ echo "--- the requested install date and Send to Ordering ---"
 req PUT "/api/job-records/$M23_J/steps/nested" "$DPM" '{"done":true}'
 req POST "/api/job-records/$M23_J/materials" "$DPM" '{"section":"hardware","name":"Hinge","qty":8,"unit":"each","supplier":"M23 Hardware Co"}'
 expect_status 201 "a hardware line"
-req POST "/api/job-records/$M23_J/materials" "$DPM" '{"section":"boards","name":"Board 16mm","qty":4,"unit":"sheets","supplier":"M23 Boards Co"}'
+req POST "/api/job-records/$M23_J/materials" "$DPM" '{"section":"boards","name":"Board 16mm","qty":4,"unit":"sheets","colour":"White","supplier":"M23 Boards Co"}'
 expect_status 201 "a board line"
 req POST "/api/job-records/$M23_J/project/finalise" "$DPM" '{}'
 expect_status 201 "finalised"

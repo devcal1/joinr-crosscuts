@@ -47,7 +47,7 @@ m24_job() {
   local id; id=$(jqr '.id')
   req PUT "/api/job-records/$id/owner" "$DPM" "{\"ownerId\":$M24_DPM_ID}"; expect_status 200 "owner"
   req PATCH "/api/job-records/$id" "$DPM" '{"requestedInstallDate":"2031-05-06"}'; expect_status 200 "requested date"
-  req POST "/api/job-records/$id/materials" "$DPM" '{"section":"boards","name":"Board 16mm","qty":4,"unit":"sheets","supplier":"M24 Boards Co"}'; expect_status 201 "a board line"
+  req POST "/api/job-records/$id/materials" "$DPM" '{"section":"boards","name":"Board 16mm","qty":4,"unit":"sheets","colour":"White","supplier":"M24 Boards Co"}'; expect_status 201 "a board line"
   req POST "/api/job-records/$id/materials" "$DPM" '{"section":"hardware","name":"Hinge","qty":8,"unit":"each","supplier":"M24 Hardware Co"}'; expect_status 201 "a hinge line"
   req POST "/api/job-records/$id/project/finalise" "$DPM" '{}'; expect_status 201 "finalised"
   M24_ID=$id

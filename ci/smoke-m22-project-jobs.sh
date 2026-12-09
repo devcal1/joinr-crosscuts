@@ -155,7 +155,7 @@ expect_status 400 "a colour over 100 characters"
 
 req GET "/api/job-records/$M22_J/project" "$DPM"
 expect_jq "(.materials | map(.id)) == [$M22_L1] and (.hardware | map(.id) | sort) == ([$M22_L2, $M22_L3] | sort)" "materials and hardware split by section"
-expect_jq "(.problems | length) == 1 and .problems[0].id == $M22_L3 and (.problems[0].missing | sort) == [\"quantity\",\"supplier\"]" "the handle needs a supplier and a quantity"
+expect_jq "(.problems | length) == 1 and .problems[0].id == $M22_L3 and (.problems[0].missing | sort) == [\"colour\",\"quantity\",\"supplier\"]" "the handle needs a supplier, a quantity and (0.2.44) a colour"
 
 echo "--- finalise ---"
 req POST "/api/job-records/$M22_J/project/finalise" "$ACCT"
@@ -164,7 +164,12 @@ req POST "/api/job-records/$M22_J/project/finalise" "$DPM" '{}'
 expect_status 400 "finalise refuses lines without supplier or quantity"
 expect_jq "(.problems | length) == 1 and .problems[0].id == $M22_L3" "and names them"
 req PATCH "/api/job-records/$M22_J/materials/$M22_L3" "$DPM" '{"qty":10,"unit":"each","supplier":"M22 Hardware Co","brand":"Kethy"}'
-expect_status 200 "fill in the handle"
+expect_status 200 "fill in the handle, all but its colour"
+req POST "/api/job-records/$M22_J/project/finalise" "$DPM" '{}'
+expect_status 400 "0.2.44: finalise refuses a handle with no colour"
+expect_jq '.error == "1 line needs a colour before finalising" and .problems[0].missing == ["colour"]' "and says so"
+req PATCH "/api/job-records/$M22_J/materials/$M22_L3" "$DPM" '{"colour":"Brass"}'
+expect_status 200 "the handle's colour"
 req POST "/api/job-records/$M22_J/project/finalise" "$DPM" '{}'
 expect_status 201 "finalise revision A"
 expect_jq '.orderList.current.revision == "A" and .orderList.current.lineCount == 3 and .orderList.changed == false and .orderList.nextRevision == "B" and .orderList.current.sentAt == null' "revision A, 3 lines, unchanged"
@@ -203,8 +208,8 @@ req POST "/api/job-records/$M22_J/project/send" "$DPM" '{}'
 expect_status 409 "B is already sent"
 req GET "/api/orders?jobId=$M22_J" "$ORDR"
 expect_status 200 "ordering lists the job's order lines"
-expect_jq '(length == 3) and ([.[] | select(.supplier == "M22 Hardware Co" and (.description | startswith("Hinge soft close, Blum, 71B3550, 24 each")))] | length) == 1' "the hinge line carries brand, code and quantity"
-expect_jq '([.[] | select(.supplier == "M22 Boards Co" and .description == "Board 16mm, Natural Oak, Matt, 12 sheets" and .status == "to_order")] | length) == 1' "the board line carries colour and finish"
+expect_jq '(length == 3) and ([.[] | select(.supplier == "M22 Hardware Co" and (.description | . == "Hinge soft close, 71B3550, 24"))] | length) == 1' "the hinge line carries code and quantity; 0.2.44: no brand, no unit"
+expect_jq '([.[] | select(.supplier == "M22 Boards Co" and .description == "Board 16mm, Natural Oak, Matt, 12" and .status == "to_order")] | length) == 1' "the board line carries colour and finish"
 req GET "/api/audit?action=project.send&entityId=$M22_J&limit=5" "$ADMIN"
 expect_jq '(.rows | length) == 1 and .rows[0].after.revision == "B"' "send is audited"
 

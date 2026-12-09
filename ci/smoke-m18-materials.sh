@@ -377,6 +377,16 @@ req POST "/api/job-records/$M18_JA/materials/to-orders" "$DPM" "{\"ids\":[$M18_H
 expect_status 400 "a supplier of 201 characters"
 req POST "/api/job-records/$M18_JA/materials/to-orders" "$DPM" "{\"ids\":[999999]}"
 expect_status 404 "a line that does not exist"
+# 0.2.44 (Todd 2026-12-10): boards, edging, doors, benchtops and handles need a colour before they are ordered.
+req POST "/api/job-records/$M18_JA/materials/to-orders" "$DPM" "{\"ids\":[$M18_SHEETS,$M18_DRAWER,$M18_HANDLE],\"supplier\":\"CI M18 Supplier\"}"
+expect_status 400 "the board and the handle have no colour"
+expect_jq "(.problems | map(.id) | sort) == ([$M18_SHEETS,$M18_HANDLE] | sort) and (.problems | all(.missing == [\"colour\"]))" "the refusal names the two lines, and not the drawer"
+req GET "/api/job-records/$M18_JA/orders" "$DPM"
+expect_jq '[.[] | select(.supplier == "CI M18 Supplier")] | length == 0' "nothing was created"
+req PATCH "/api/job-records/$M18_JA/materials/$M18_SHEETS" "$DPM" '{"colour":"White"}'
+expect_status 200 "a colour for the sheets"
+req PATCH "/api/job-records/$M18_JA/materials/$M18_HANDLE" "$DPM" '{"colour":"Nickel"}'
+expect_status 200 "a colour for the handle"
 req POST "/api/job-records/$M18_JA/materials/to-orders" "$DPM" "{\"ids\":[$M18_SHEETS,$M18_DRAWER,$M18_HANDLE],\"supplier\":\"CI M18 Supplier\"}"
 expect_status 200 "dpm creates order lines for three materials"
 # 0.2.43 (Todd 2026-12-09): a new quote's Joinr drawers line is an ordinary line (no drawer grid any more),
@@ -389,8 +399,8 @@ expect_jq '.job.materialsOrderedDate == null' "creating to_order lines does not 
 req GET "/api/job-records/$M18_JA/orders" "$DPM"
 expect_status 200 "GET the job's orders"
 expect_jq '[.[] | select(.supplier == "CI M18 Supplier" and .status == "to_order")] | length == 3' "three to_order lines with the chosen supplier"
-expect_jq '.[] | select(.id == '"$M18_ORDER_SHEETS"') | .description == "Board sheets, 26 sheets" and .status == "to_order" and .orderedDate == null' "the description is the name, quantity and unit"
-expect_jq '.[] | select(.id == '"$M18_ORDER_HANDLE"') | .description == "Bar handle 160mm, 14 each" and .notes == "Black"' "a typed line's notes ride along"
+expect_jq '.[] | select(.id == '"$M18_ORDER_SHEETS"') | .description == "Board sheets, White, 26" and .status == "to_order" and .orderedDate == null' "0.2.44: the description is the name, colour and quantity, with no unit"
+expect_jq '.[] | select(.id == '"$M18_ORDER_HANDLE"') | .description == "Bar handle 160mm, Nickel, 14" and .notes == "Black"' "a typed line's notes ride along"
 req GET "/api/job-records/$M18_JA" "$DPM"
 expect_jq '.materialsOrderedDate == null and .materialsInDate == null' "the job's materials dates are untouched"
 req POST "/api/job-records/$M18_JA/materials/to-orders" "$DPM" "{\"ids\":[$M18_SHEETS,$M18_DRAWER,$M18_HANDLE],\"supplier\":\"CI M18 Supplier\"}"
@@ -416,12 +426,14 @@ req POST "/api/job-records/$M18_JC/materials/to-orders" "$M18_ORD" '{"ids":[9999
 expect_status 404 "the ordering user: an unknown line id is 404 (the route is open to them)"
 req GET "/api/job-records/$M18_JC/materials" "$M18_ORD"
 M18_C_SHEETS=$(jqr '.lines[] | select(.name == "Board sheets") | .id')
+req PATCH "/api/job-records/$M18_JC/materials/$M18_C_SHEETS" "$DPM" '{"colour":"White"}'
+expect_status 200 "dpm gives the sheets a colour"
 req POST "/api/job-records/$M18_JC/materials/to-orders" "$M18_ORD" "{\"ids\":[$M18_C_SHEETS]}"
 expect_status 200 "the ordering user creates an order line with no supplier"
 expect_jq '(.created | length) == 1' "created"
 M18_ORDER_BLANK=$(jqr '.created[0].orderId')
 req GET "/api/job-records/$M18_JC/orders" "$DPM"
-expect_jq '.[] | select(.id == '"$M18_ORDER_BLANK"') | .supplier == "" and .status == "to_order" and .description == "Board sheets, 12 sheets"' "a to_order line with the supplier still to choose"
+expect_jq '.[] | select(.id == '"$M18_ORDER_BLANK"') | .supplier == "" and .status == "to_order" and .description == "Board sheets, White, 12"' "a to_order line with the supplier still to choose"
 req PATCH "/api/orders/$M18_ORDER_BLANK" "$ADMIN" '{"status":"ordered"}'
 expect_status 409 "it cannot be marked ordered without a supplier"
 expect_jq '.error == "Choose a supplier first"' "the refusal says so"

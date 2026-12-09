@@ -1355,7 +1355,8 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 [ -f "$(dirname "$0")/smoke-order-delete.sh" ] && source "$(dirname "$0")/smoke-order-delete.sh"
 # Job page suites (0.2.26, docs/plans/jobpage-contracts.md: Intake and Undo, Quote PDF, Orders & materials): same rules.
 # 0.2.43 adds lanes (docs/plans/orders-materials-plan.md: the catalogue filter, drawers as ordinary lines, the lanes' order actions).
-for f in intake quotepdf materials lanes; do
+# 0.2.44 adds ordercard (the Send to order card popup: one save, the colour rule, resends).
+for f in intake quotepdf materials lanes ordercard; do
   [ -f "$(dirname "$0")/smoke-jobpage-$f.sh" ] && source "$(dirname "$0")/smoke-jobpage-$f.sh"
 done
 # Department helpers suite (ci/smoke-agents.sh, 0.2.38, the Ordering helper against a stand-in Claude): same rules.
