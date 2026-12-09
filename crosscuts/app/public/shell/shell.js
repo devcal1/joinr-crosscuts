@@ -137,6 +137,8 @@
         // M13 (docs/plans/m13-contracts.md section 9): owner-only keys.
         { label: "Bonuses", href: "/bonuses.html", key: "bonuses.manage" },
         { label: "Alarms", href: "/alarms.html", key: "alarms.manage" },
+        // 0.2.43 (Todd 2026-12-09): which Joinr catalogue items become order lines, owner only.
+        { label: "Catalogue filter", href: "/catalogue.html", key: "catalogue.admin" },
       ],
     },
   ];

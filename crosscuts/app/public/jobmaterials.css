@@ -1,80 +1,142 @@
-/* The job page's Orders & materials list (jobmaterials.js; docs/plans/jobpage-contracts.md section C).
-   Loaded by job.html after jobs.css. Prefix jm-. Teal text is a suggestion, orange needs a person. */
-.jm-summary { padding: 12px 16px; margin: 0 0 12px; }
-.jm-sumrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 28px; }
-.jm-sumleft { flex: 1 1 260px; min-width: 0; }
-.jm-sumhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.jm-sumtitle { color: var(--white); font-size: 16px; }
-.jm-install { display: flex; flex-direction: column; gap: 4px; width: 170px; }
-.jm-install .hs-input { width: 100%; color-scheme: dark; }
-.jm-sumacts { display: flex; flex-wrap: wrap; gap: 8px; }
-.jm-why { flex: 1 0 100%; margin: 10px 0 0; font-size: 12px; color: var(--label); }
+/* The job page's Orders & materials as status lanes (jobmaterials.js; 0.2.43, docs/plans/orders-materials-plan.md,
+   layout B). Loaded by job.html after jobs.css. Prefix jm-. Teal text is a suggestion, orange needs a person,
+   red is overdue. The lane top rules use the status colours only (orange, label grey, teal, green). */
+.jm-lab { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
 .jm-sub { font-size: 12px; color: var(--label); }
-.jm-orderlabel { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.jm-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.jm-gap { margin-left: 4px; }
 
-.jm-table { min-width: 0; width: 100%; }
-.jm-table td { vertical-align: middle; padding: 5px 8px; }
-.jm-table td .hs-input { font-size: 14px; padding: 5px 8px; min-height: 32px; }
-.jm-more { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.jm-table td.jm-item { min-width: 150px; }
-.jm-table .jm-name { color: var(--white); }
-.jm-table td.jm-c-qty { min-width: 70px; width: 70px; }
-.jm-table td.jm-c-unit { min-width: 76px; width: 76px; }
-.jm-table td.jm-c-sup { min-width: 130px; width: 150px; }
-.jm-table td.jm-c-det { min-width: 150px; width: 180px; max-width: 180px; }
-.jm-table td.jm-state { width: 120px; }
-.jm-table td.jm-state .hs-badge { white-space: normal; }
-.jm-table td.jm-acts { text-align: right; }
-.jm-table td.jm-acts .hs-btn { padding: 6px 10px; margin-left: 4px; }
-.jm-table td.jm-num { text-align: right; white-space: nowrap; }
-.jm-table td.jm-strong { color: var(--white); font-weight: 700; }
-.jm-table tr.jm-gone td.jm-item > span, .jm-table tr.jm-gone td.jm-item .jm-sub { opacity: 0.7; }
-.jm-table .hs-input { width: 100%; min-width: 0; color-scheme: dark; }
-.jm-table tr.jm-sechead th { background: var(--raised); color: var(--white); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; text-align: left; }
-.jm-seccount { margin-left: 8px; color: var(--label); font-weight: 400; }
-.jm-marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+/* The summary strip */
+.jm-summary { margin: 0 0 10px; }
+.jm-top { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.jm-cell { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 14px; border-right: 1px solid var(--hairline); }
+.jm-cell:last-child { border-right: 0; }
+.jm-big { font-size: 20px; font-weight: 700; color: var(--white); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.jm-big.jm-o { color: var(--orange-tint); }
+.jm-big.jm-t { color: var(--teal-tint); }
+.jm-big.jm-g { color: var(--go-tint); }
+.jm-big.jm-r { color: var(--stop-tint); }
+.jm-install .hs-input { width: 160px; padding: 4px 8px; color-scheme: dark; }
+.jm-sumacts { flex: 1 1 260px; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.jm-prog { display: flex; height: 5px; border-radius: 3px; overflow: hidden; background: var(--raised); margin: 8px 0 0; }
+.jm-prog i { display: block; }
+.jm-p-in { background: var(--go); }
+.jm-p-ord { background: var(--teal); }
+.jm-p-to { background: var(--na); }
+.jm-p-need { background: var(--orange); }
+.jm-why { margin: 6px 0 0; font-size: 12px; color: var(--label); }
+#ordersSummary { margin: 0 0 4px; }
 
-/* Suggested (teal text) and needs-a-person (orange border). */
-.jm-table .jm-sug, .jm-table .jm-sug:disabled { color: var(--teal-tint); border-color: var(--teal); }
-.jm-table .jm-att { border-color: var(--orange); }
-.jm-detbtn { display: block; text-align: left; cursor: pointer; font: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jm-detbtn.jm-empty { color: var(--muted); }
+.jm-tools { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+.jm-toolsnote { flex: 1; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
 
-.jm-detrow td, .jm-editing td { background: var(--surface); }
-.jm-detgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
-.jm-editgrid { display: grid; grid-template-columns: 160px minmax(0, 2fr) 90px 100px; gap: 8px 12px; align-items: end; }
-.jm-editgrid .jm-wide { grid-column: span 2; }
-.jm-editacts { display: flex; gap: 8px; grid-column: 1 / -1; }
-.jm-detfield { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.jm-detlabel { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+/* The four lanes */
+.jm-lanes { display: grid; grid-template-columns: 0.85fr 1.1fr 1.1fr 0.95fr; gap: 10px; align-items: start; }
+.jm-lane { min-width: 0; background: var(--surface); border: 1px solid var(--hairline); border-top: 3px solid var(--na); border-radius: var(--r-card); padding-bottom: 4px; }
+.jm-l-need { border-top-color: var(--orange); }
+.jm-l-to { border-top-color: var(--label); }
+.jm-l-ord { border-top-color: var(--teal); }
+.jm-l-in { border-top-color: var(--go); }
+.jm-lh { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px 2px; }
+.jm-lt { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--white); }
+.jm-lc { font-size: 18px; font-weight: 700; color: var(--white); }
+.jm-l-need .jm-lc { color: var(--orange-tint); }
+.jm-l-ord .jm-lc { color: var(--teal-tint); }
+.jm-l-in .jm-lc { color: var(--go-tint); }
+.jm-lsub { margin: 0; padding: 0 10px 6px; font-size: 11px; color: var(--label); }
 
-.jm-progress { margin: 0 0 12px; }
-.jm-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; background: var(--raised); border-left: 3px solid var(--teal); border-radius: 4px; padding: 6px 12px; margin: 0 0 8px; }
-.jm-barh { margin: 0; color: var(--white); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
-.jm-foothead { margin: 18px 0 6px; color: var(--white); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
-.jm-leftout td { vertical-align: middle; }
-.jm-addrow { margin: 12px 0 0; }
+/* A supplier (To order) or PO (Ordered, In) heading inside a lane */
+.jm-sg { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px 3px; border-top: 1px solid var(--hairline); }
+.jm-sgw { min-width: 0; }
+.jm-sg b { color: var(--white); font-size: 12px; }
+.jm-sgs { display: block; font-size: 11px; color: var(--label); }
+.jm-sg .hs-btn { flex: none; }
+.jm-overt { color: var(--stop-tint); font-weight: 700; }
+
+/* A card */
+.jm-card { margin: 3px 6px; background: var(--raised); border-radius: var(--r-callout); border-left: 3px solid transparent; }
+.jm-card-over { border-left-color: var(--stop); }
+.jm-card-need { border-left-color: var(--orange); }
+.jm-card-open { outline: 1px solid var(--teal); }
+.jm-cardhead { display: flex; justify-content: space-between; gap: 8px; width: 100%; padding: 6px 8px 0; border: 0; background: none; color: var(--white); font: 700 13px/1.35 var(--font); text-align: left; cursor: pointer; }
+.jm-cardhead:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.jm-cn { min-width: 0; overflow-wrap: anywhere; }
+.jm-cq { flex: none; font-weight: 400; color: var(--body); font-variant-numeric: tabular-nums; }
+.jm-cd { display: flex; justify-content: space-between; gap: 8px; padding: 1px 8px 6px; font-size: 11px; color: var(--label); }
+.jm-cd span:last-child { flex: none; text-align: right; }
+.jm-tag { font-size: 9px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.jm-sugt { color: var(--teal-tint); }
+.jm-marks { display: flex; gap: 4px; padding: 0 8px 6px; }
+.jm-mark { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--na); border-radius: var(--r-badge); font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label); }
+.jm-marks .jm-mark { margin-left: 0; }
+.jm-mark-o { border-color: var(--orange); color: var(--orange-tint); }
+.jm-quick { display: flex; gap: 6px; padding: 0 8px 8px; }
+.jm-quick .hs-input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12px; }
+.jm-quick .hs-input[type=number] { flex: 0 0 70px; }
+
+/* An open card */
+.jm-more { padding: 4px 8px 8px; border-top: 1px solid var(--hairline); }
+.jm-facts { margin: 4px 0; font-size: 11px; color: var(--label); }
+.jm-facts.jm-over { color: var(--stop-tint); }
+.jm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin-top: 4px; }
+.jm-f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.jm-f.jm-wide { grid-column: 1 / -1; }
+.jm-f .hs-input { width: 100%; box-sizing: border-box; padding: 4px 8px; font-size: 13px; color-scheme: dark; }
+.jm-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.jm-in.jm-sug, .jm-in.jm-sug:disabled { color: var(--teal-tint); border-color: var(--teal); }
+.jm-in.jm-att { border-color: var(--orange); }
+
+/* Mark ordered (one supplier, one PO) */
+.jm-mo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 2px 6px 6px; padding: 8px; border: 1px solid var(--teal); border-radius: var(--r-callout); }
+.jm-mo .hs-input { width: 100%; box-sizing: border-box; padding: 4px 6px; font-size: 12px; color-scheme: dark; }
+.jm-moacts { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
+
+/* Added by hand */
+.jm-hand { margin-top: 12px; background: var(--surface); border: 1px solid var(--hairline); border-left: 3px solid var(--label); border-radius: var(--r-card); }
+.jm-hh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; }
+.jm-htable { width: 100%; min-width: 0; }
+.jm-htable td { vertical-align: middle; padding: 6px 10px; font-size: 13px; }
+.jm-htable td.jm-hs { color: var(--white); font-weight: 700; white-space: nowrap; }
+.jm-htable td.jm-hitem { min-width: 220px; }
+.jm-hacts { text-align: right; white-space: nowrap; }
+.jm-hacts .hs-btn { margin-left: 4px; }
+
+/* Left out, and the catalogue filter line */
+.jm-leftout { margin-top: 12px; font-size: 13px; }
+.jm-leftout summary { cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.jm-leftlist { list-style: none; margin: 6px 0 0; padding: 0; }
+.jm-leftlist li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--hairline); }
+.jm-leftlist li .hs-btn { margin-left: auto; }
+.jm-filtered { margin: 12px 0 0; font-size: 12px; color: var(--muted); }
+.jm-filtered a { color: var(--label); }
 
 .jm-addgrid { display: grid; grid-template-columns: minmax(130px, 1fr) minmax(0, 2fr) 90px 100px; gap: 12px 16px; }
 .jm-addgrid .jm-addnotes { grid-column: 1 / -1; }
 .jm-addgrid .hs-input { width: 100%; color-scheme: dark; }
 
+@media (max-width: 1100px) {
+  .jm-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 720px) {
-  .jm-table { min-width: 720px; }
-  .jm-detgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .jm-editgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .jm-editgrid .jm-wide { grid-column: 1 / -1; }
+  .jm-lanes { grid-template-columns: minmax(0, 1fr); }
   .jm-addgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .jm-addgrid .jm-addname { grid-column: 1 / -1; }
+  .jm-htable { min-width: 640px; }
 }
 
 @media print {
-  #jmSend, #jmUpdate, #jmAddBtn, .jm-acts, #jmFill { display: none !important; }
+  #jmSend, #jmUpdate, #jmAddBtn, #jmFill, .jm-acts, .jm-hacts, .jm-sg .hs-btn, .jm-mo, .jm-quick, .jm-prog { display: none !important; }
+  .jm-lanes { grid-template-columns: minmax(0, 1fr); }
+  /* style-check: print-start */
+  .jm-lane, .jm-card, .jm-top, .jm-hand { background: #fff; color: #000; border-color: #000; }
+  .jm-cardhead, .jm-cq, .jm-lt, .jm-lc, .jm-sg b, .jm-big { color: #000; }
+  /* style-check: print-end */
 }
 
-/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+/* Light mode: native controls follow the light scheme. */
 @media screen {
   :root:is([data-theme="light"], [data-theme="teal"]) .jm-install .hs-input,
-  :root:is([data-theme="light"], [data-theme="teal"]) .jm-table .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .jm-f .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .jm-mo .hs-input,
   :root:is([data-theme="light"], [data-theme="teal"]) .jm-addgrid .hs-input { color-scheme: light; }
 }

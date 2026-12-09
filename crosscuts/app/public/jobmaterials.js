@@ -1,13 +1,20 @@
-// The job page's Orders & materials list (docs/plans/jobpage-contracts.md section C; the earlier
-// Materials section is docs/plans/materials-contracts.md). One list, grouped by section, filled from
-// Joinr when the job arrives. Teal text is a suggestion (prefill: the last supplier and details used for
-// that item, else the section default); orange is what still needs a person. Typing into a line saves as
-// you leave the field. "Send to orders" (jobs.edit and orders.edit) finalises and sends in one step from
-// POST .../project/send-now, after a confirm. Lines left out of the order (Joinr drawers are on the
-// drawer order) sit under "Not in this order" with Include. Once a revision is sent, the progress by
-// supplier shows above the list. Loaded by job.html after job.js; job.js calls JobMaterials.start()
-// (with jobs.view). Every rule lives on the server (lib/materials.js, lib/projectjobs.js); this only
-// hides what the user can't use. All text goes in through textContent. Page classes here are jm-.
+// The job page's Orders & materials tab as status lanes (0.2.43; docs/plans/orders-materials-plan.md,
+// layout B chosen by Todd 2026-12-09; the list itself is docs/plans/jobpage-contracts.md section C).
+//
+// One card per material line, in four lanes by where it is up to:
+//   Needs a person  not sent, no supplier or no quantity (the missing field is right on the card);
+//   To order        "Ready to send" (complete, not sent), then the sent lines by supplier, each supplier
+//                   with Mark N ordered (a small form: ordered date, expected, supplier ref; it makes the PO);
+//   Ordered         by PO, overdue first, with Receive for the PO (and per line in the card);
+//   In              received, or wholly covered from stock.
+// Under the lanes: "Added by hand", the job's order lines with no material line behind them (typed into
+// Ordering > Orders, or older lines such as a drawer grid line), with the same order actions; then the
+// lines left out of the order (Include), and one quiet line naming the quote items the catalogue filter
+// leaves out. A card opens to edit its fields (saved as you leave each one) and to run its order line's
+// actions (orderui.js dialogs for Received, Delivery note, Edit, Undo received).
+// Teal text is a suggestion (prefill); orange is what still needs a person. Every rule lives on the
+// server (lib/materials.js, lib/projectjobs.js, lib/orders.js); this only hides what the user can't
+// use. All text goes in through textContent. Page classes here are jm-.
 (function () {
   "use strict";
 
@@ -16,16 +23,18 @@
   let jobId = null;
   let can = () => false;
   let onOrdersChanged = () => {};
+  let onJobState = () => {};
   let onSent = () => location.reload();
   let started = false;
   let data = null; // GET .../materials: {lines, sections, joinr}
   let prev = null; // GET .../project/send-preview
-  let editing = null; // the line id in the Edit row
-  let openDetails = new Set(); // line ids whose four detail fields are open
+  let orders = []; // GET .../orders: the job's live order lines
   let suppliers = []; // datalist
   let sending = false;
+  let busy = false;
   let seq = 0;
-  let prevSeq = 0;
+  const open = new Set(); // card keys ("m12" a material line, "o34" an order line added by hand) that are open
+  let markFor = null; // the supplier whose Mark ordered form is open
 
   function el(tag, props, ...kids) {
     const node = document.createElement(tag);
@@ -35,7 +44,7 @@
       else if (v === true) node.setAttribute(k, "");
       else if (v !== false && v != null) node.setAttribute(k, v);
     }
-    for (const kid of kids) if (kid != null) node.append(kid);
+    for (const kid of kids) if (kid != null && kid !== false) node.append(kid);
     return node;
   }
 
@@ -46,17 +55,22 @@
   }
 
   const errText = (e) => (e instanceof TypeError ? "Couldn't reach the server. Reload to try again." : e.message);
-
-  function fmtQty(q) {
-    return q == null ? "" : String(Math.round(q * 1000) / 1000);
-  }
+  const fmtQty = (q) => (q == null ? "" : String(Math.round(q * 1000) / 1000));
+  const qtyText = (q, unit) => (fmtQty(q) + (unit ? " " + unit : "")).trim();
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  // 2027-01-18 -> "18 Jan 2027" (or "18 Jan" with short); an ISO time uses its Sydney-agnostic date part.
+  // 2027-01-18 -> "18 Jan 2027" (or "18 Jan" with short).
   function fmtDay(v, short) {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
     if (!m) return "";
     return Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + (short ? "" : " " + m[1]);
+  }
+  function sydneyToday() {
+    try {
+      return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+    } catch (e) {
+      return "";
+    }
   }
 
   function sectionLabel(id) {
@@ -65,12 +79,6 @@
     const t = String(id || "").replace(/_/g, " ");
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
-
-  const ORDER_STATE = {
-    to_order: ["To order", "hs-badge-na"],
-    ordered: ["Ordered", "hs-badge-teal"],
-    received: ["Received", "hs-badge-go"],
-  };
 
   // A modal on the shell's cc-dialog frame; resolves true only when the confirm button is pressed.
   function confirmDialog(title, paras, confirmLabel, opts) {
@@ -107,10 +115,7 @@
     });
   }
 
-  // ---- what a line needs ------------------------------------------------------------------------
-
-  const orderable = () => (data ? data.lines.filter((l) => !l.skipOrder) : []);
-  const skipped = () => (data ? data.lines.filter((l) => l.skipOrder) : []);
+  // ---- the model ------------------------------------------------------------------------------------
 
   // The same test as lib/projectjobs.js problemsOf: no supplier, or no quantity above 0.
   function missingOf(l) {
@@ -118,24 +123,6 @@
     if (!l.supplier) m.push("supplier");
     if (l.qty == null || !(l.qty > 0)) m.push("quantity");
     return m;
-  }
-
-  function stateBadge(l) {
-    if (l.ordered) {
-      const [text, cls] = ORDER_STATE[l.orderStatus] || [l.orderStatus || "Ordered", "hs-badge-teal"];
-      return el("span", { class: "hs-badge " + cls, text });
-    }
-    const m = missingOf(l);
-    if (m.length) return el("span", { class: "hs-badge hs-badge-check", text: "Needs " + m.join(" and ") });
-    return el("span", { class: "hs-badge hs-badge-teal", text: "Ready" });
-  }
-
-  function marks(l) {
-    const box = el("div", { class: "jm-marks" });
-    if (l.origin === "typed") box.append(el("span", { class: "hs-badge hs-badge-na", text: "Typed" }));
-    else if (l.origin === "edited") box.append(el("span", { class: "hs-badge hs-badge-na", text: "Edited" }));
-    if (l.goneFromJoinr) box.append(el("span", { class: "hs-badge hs-badge-check", text: "No longer in Joinr" }));
-    return box;
   }
 
   const detailText = (l) => [l.brand, l.code, l.colour, l.finish].filter(Boolean).join(", ");
@@ -146,400 +133,266 @@
     ["finish", "Finish"],
   ];
 
-  // ---- saving a field as you leave it -------------------------------------------------------------
+  // A line's order line (from GET .../orders), else a stand-in from the materials list's own fields.
+  function orderOf(l) {
+    if (!l.ordered) return null;
+    return orders.find((o) => o.id === l.orderId) || { id: l.orderId, status: l.orderStatus, expectedDate: l.orderExpected, supplier: l.supplier, stub: true };
+  }
+
+  // "needs" | "ready" | "to_order" | "ordered" | "in"
+  function laneOf(l) {
+    const o = orderOf(l);
+    if (!o) return missingOf(l).length ? "needs" : "ready";
+    if (o.status === "received") return "in";
+    if (o.status === "ordered") return "ordered";
+    return o.reservedFromStock ? "in" : "to_order";
+  }
+
+  function model() {
+    const lines = data ? data.lines.filter((l) => !l.skipOrder) : [];
+    const m = { lines, needs: [], ready: [], toOrder: new Map(), ordered: new Map(), inn: [], byHand: [], leftOut: [], filtered: [] };
+    for (const l of lines) {
+      const lane = laneOf(l);
+      const o = orderOf(l);
+      if (lane === "needs") m.needs.push(l);
+      else if (lane === "ready") m.ready.push(l);
+      else if (lane === "in") m.inn.push(l);
+      else if (lane === "to_order") {
+        const k = o.supplier || l.supplier || "";
+        if (!m.toOrder.has(k)) m.toOrder.set(k, []);
+        m.toOrder.get(k).push(l);
+      } else {
+        const k = o.poNumber ? "po:" + o.poNumber : "s:" + (o.supplier || "") + ":" + (o.orderedDate || "");
+        if (!m.ordered.has(k)) m.ordered.set(k, { supplier: o.supplier || l.supplier || "", po: o.poNumber || null, orderedDate: o.orderedDate || null, lines: [] });
+        m.ordered.get(k).lines.push(l);
+      }
+    }
+    const linked = new Set((data ? data.lines : []).filter((l) => l.ordered).map((l) => l.orderId));
+    m.byHand = orders.filter((o) => !linked.has(o.id) && o.status !== "cancelled");
+    for (const l of data ? data.lines : []) {
+      if (!l.skipOrder) continue;
+      if (l.skipReason === "catalogue") m.filtered.push(l);
+      else m.leftOut.push(l);
+    }
+    return m;
+  }
+
+  const groupOver = (g) => g.lines.some((l) => { const o = orderOf(l); return o && o.overdue; });
+
+  // ---- saving -----------------------------------------------------------------------------------------
 
   function replaceLine(fresh) {
     const i = data.lines.findIndex((l) => l.id === fresh.id);
     if (i >= 0) data.lines[i] = fresh;
   }
 
-  // One field: saves, then updates just that row's marks and the summary (the table is not rebuilt, so
-  // tabbing from one field to the next keeps its focus).
+  // One field of a line: saves, then redraws (keeping focus on the same field when the card stays put).
   async function saveField(l, patch, input) {
-    const tr = input.closest("tr[data-id]");
-    input.disabled = false;
+    const before = laneOf(l);
+    const field = input && input.getAttribute("data-field");
     try {
       const fresh = await api("/api/job-records/" + jobId + "/materials/" + l.id, { method: "PATCH", body: JSON.stringify(patch) });
       replaceLine(fresh);
-      Object.assign(l, fresh);
       setLine("", "muted");
+      await loadPreview();
+      const moved = laneOf(fresh) !== before;
+      render();
+      if (moved) setLine("Saved: " + fresh.name + ". It moved to " + laneName(laneOf(fresh)) + ".", "ok");
+      const again = field && $("jmBody").querySelector(`[data-card="m${fresh.id}"] [data-field="${field}"]`);
+      if (again) again.focus();
+      else focusCard("m" + fresh.id);
     } catch (e) {
       setLine(errText(e), "err");
-      return;
     }
-    if (tr) refreshRow(tr, l);
-    renderSummary();
-    loadPreview();
   }
 
-  // Marks, borders and the state badge of one row after a save.
-  function refreshRow(tr, l) {
-    const m = missingOf(l);
-    for (const [cls, field] of [["jm-in-supplier", "supplier"], ["jm-in-qty", "qty"]]) {
-      const inp = tr.querySelector("." + cls);
-      if (!inp) continue;
-      const empty = field === "qty" ? l.qty == null || !(l.qty > 0) : !l.supplier;
-      inp.classList.toggle("jm-att", empty && !l.ordered);
-      if (field === "supplier") inp.classList.toggle("jm-sug", !l.ordered && l.suggested.includes("supplier"));
-    }
-    const det = tr.querySelector(".jm-detbtn");
-    if (det) {
-      det.textContent = detailText(l) || "Brand, code, colour, finish";
-      det.classList.toggle("jm-empty", !detailText(l));
-      det.classList.toggle("jm-sug", DETAIL_FIELDS.some(([k]) => !l.ordered && l.suggested.includes(k)));
-    }
-    const cell = tr.querySelector("td.jm-state");
-    if (cell) cell.replaceChildren(stateBadge(l));
-    void m;
+  function laneName(lane) {
+    return { needs: "Needs a person", ready: "To order (ready to send)", to_order: "To order", ordered: "Ordered", in: "In" }[lane] || lane;
   }
 
-  // ---- rows -----------------------------------------------------------------------------------------
-
-  function supplierInput(l, canEdit) {
-    const att = !l.supplier && !l.ordered;
-    const inp = el("input", {
-      class: "hs-input jm-in jm-in-supplier" + (att ? " jm-att" : "") + (!l.ordered && l.suggested.includes("supplier") ? " jm-sug" : ""),
-      type: "text",
-      maxlength: "200",
-      list: "jmSuppliers",
-      value: l.supplier || "",
-      placeholder: "Choose supplier",
-      "aria-label": "Supplier for " + l.name,
-      autocomplete: "off",
-    });
-    inp.disabled = !canEdit;
-    inp.addEventListener("change", () => saveField(l, { supplier: inp.value }, inp));
-    return inp;
-  }
-
-  function qtyInput(l, canEdit) {
-    const att = (l.qty == null || !(l.qty > 0)) && !l.ordered;
-    const inp = el("input", {
-      class: "hs-input jm-in jm-in-qty" + (att ? " jm-att" : ""),
-      type: "number",
-      min: "0",
-      step: "any",
-      value: fmtQty(l.qty),
-      placeholder: att ? "Qty" : "",
-      "aria-label": "Quantity for " + l.name,
-    });
-    inp.disabled = !canEdit;
-    inp.addEventListener("change", () => saveField(l, { qty: inp.value === "" ? null : Number(inp.value) }, inp));
-    return inp;
-  }
-
-  function unitInput(l, canEdit) {
-    const inp = el("input", {
-      class: "hs-input jm-in jm-in-unit",
-      type: "text",
-      maxlength: "30",
-      value: l.unit || "",
-      "aria-label": "Unit for " + l.name,
-      autocomplete: "off",
-    });
-    inp.disabled = !canEdit;
-    inp.addEventListener("change", () => saveField(l, { unit: inp.value }, inp));
-    return inp;
-  }
-
-  function lineRows(l, canEdit) {
-    const rows = [];
-    if (editing === l.id) {
-      rows.push(editRow(l));
-      return rows;
-    }
-    const sug = DETAIL_FIELDS.some(([k]) => !l.ordered && l.suggested.includes(k));
-    const detBtn = el("button", {
-      type: "button",
-      class: "hs-input jm-detbtn" + (detailText(l) ? "" : " jm-empty") + (sug ? " jm-sug" : ""),
-      "aria-expanded": openDetails.has(l.id) ? "true" : "false",
-      "aria-label": "Details for " + l.name,
-      text: detailText(l) || "Brand, code, colour, finish",
-    });
-    detBtn.addEventListener("click", () => {
-      if (openDetails.has(l.id)) openDetails.delete(l.id);
-      else openDetails.add(l.id);
-      renderTable();
-      const b = $("jmBody").querySelector(`tr[data-id="${l.id}"] .jm-detbtn`);
-      if (b) b.focus();
-    });
-    // Leave out sits on the row; Edit and Remove come with the opened details, so a row stays one line.
-    const acts = el("td", { class: "jm-acts" });
-    const more = el("div", { class: "jm-more" });
-    if (canEdit) {
-      more.append(el("button", { type: "button", class: "hs-btn", "data-act": "edit", "data-id": String(l.id), "aria-label": "Edit " + l.name, text: "Edit item" }));
-      if (!l.ordered) {
-        acts.append(el("button", { type: "button", class: "hs-btn hs-btn-quiet", "data-act": "skip", "data-id": String(l.id), "aria-label": "Leave out " + l.name, text: "Leave out" }));
-        more.append(el("button", { type: "button", class: "hs-btn", "data-act": "remove", "data-id": String(l.id), "aria-label": "Remove " + l.name, text: "Remove" }));
-      }
-    }
-    rows.push(
-      el(
-        "tr",
-        { "data-id": String(l.id), class: l.goneFromJoinr ? "jm-gone" : "" },
-        el("td", { class: "jm-item" }, el("span", { class: "jm-name", text: l.name }), l.notes ? el("div", { class: "jm-sub", text: l.notes }) : null, marks(l)),
-        el("td", { class: "jm-c-qty" }, qtyInput(l, canEdit)),
-        el("td", { class: "jm-c-unit" }, unitInput(l, canEdit)),
-        el("td", { class: "jm-c-sup" }, supplierInput(l, canEdit)),
-        el("td", { class: "jm-c-det" }, detBtn),
-        el("td", { class: "jm-state" }, stateBadge(l)),
-        acts
-      )
-    );
-    if (openDetails.has(l.id)) {
-      const grid = el("div", { class: "jm-detgrid" });
-      for (const [key, label] of DETAIL_FIELDS) {
-        const inp = el("input", {
-          class: "hs-input jm-in" + (!l.ordered && l.suggested.includes(key) ? " jm-sug" : ""),
-          type: "text",
-          maxlength: "100",
-          value: l[key] || "",
-          "aria-label": label + " for " + l.name,
-          autocomplete: "off",
-        });
-        inp.disabled = !canEdit;
-        inp.addEventListener("change", () => saveField(l, { [key]: inp.value }, inp));
-        grid.append(el("label", { class: "jm-detfield" }, el("span", { class: "jm-detlabel", text: label }), inp));
-      }
-      rows.push(el("tr", { class: "jm-detrow", "data-for": String(l.id) }, el("td", { colspan: "7" }, grid, canEdit ? more : null)));
-    }
-    return rows;
-  }
-
-  function sectionSelect(value) {
-    const sel = el("select", { class: "hs-input", "aria-label": "Section" });
-    const ids = data.sections.map((s) => s.id);
-    // A Joinr line may carry a section the typed list does not offer; keep it selectable.
-    if (value && !ids.includes(value)) sel.append(el("option", { value, text: sectionLabel(value) }));
-    for (const s of data.sections) sel.append(el("option", { value: s.id, text: s.label }));
-    sel.value = value || "other";
-    return sel;
-  }
-
-  // The rarely used edit: section, item, quantity, unit and notes (the details save in the row itself).
-  function editRow(l) {
-    const sec = sectionSelect(l.section);
-    const name = el("input", { class: "hs-input", type: "text", maxlength: "300", value: l.name, "aria-label": "Item", autocomplete: "off" });
-    const qty = el("input", { class: "hs-input", type: "number", min: "0", step: "any", value: fmtQty(l.qty), "aria-label": "Quantity" });
-    const unit = el("input", { class: "hs-input", type: "text", maxlength: "30", value: l.unit || "", "aria-label": "Unit", autocomplete: "off" });
-    const notes = el("input", { class: "hs-input", type: "text", maxlength: "1000", value: l.notes || "", "aria-label": "Notes", autocomplete: "off" });
-    const save = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Save" });
-    const cancel = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
-    const field = (label, node, cls) => el("label", { class: "jm-detfield " + (cls || "") }, el("span", { class: "jm-detlabel", text: label }), node);
-    const grid = el(
-      "div",
-      { class: "jm-editgrid" },
-      field("Section", sec),
-      field("Item", name, "jm-wide"),
-      field("Qty", qty),
-      field("Unit", unit),
-      field("Notes", notes, "jm-wide"),
-      el("div", { class: "jm-editacts" }, save, cancel)
-    );
-    save.addEventListener("click", async () => {
-      save.disabled = true;
-      setLine("Saving...", "muted");
-      try {
-        await api("/api/job-records/" + jobId + "/materials/" + l.id, {
-          method: "PATCH",
-          body: JSON.stringify({ section: sec.value, name: name.value, qty: qty.value === "" ? null : Number(qty.value), unit: unit.value, notes: notes.value }),
-        });
-      } catch (e) {
-        setLine(errText(e), "err");
-        save.disabled = false;
-        return;
-      }
-      editing = null;
-      await load(true);
-      setLine("Saved: " + (name.value.trim() || l.name) + ".", "ok");
-      focusAct("edit", l.id);
-    });
-    cancel.addEventListener("click", () => {
-      editing = null;
-      renderTable();
-      focusAct("edit", l.id);
-    });
-    for (const inp of [name, qty, unit, notes]) {
-      inp.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          save.click();
-        } else if (ev.key === "Escape") cancel.click();
-      });
-    }
-    setTimeout(() => name.focus(), 0);
-    return el("tr", { "data-id": String(l.id), class: "jm-editing" }, el("td", { colspan: "7" }, grid));
-  }
-
-  function focusAct(act, id) {
-    const b = $("jmBody").querySelector(`button[data-act="${act}"][data-id="${id}"]`);
+  function focusCard(key) {
+    const b = document.querySelector(`[data-card="${key}"] .jm-cardhead`) || document.querySelector(`button[data-toggle="${key}"]`);
     if (b) b.focus();
   }
 
-  // ---- drawing --------------------------------------------------------------------------------------
+  // ---- order actions (a card's order line, or a line added by hand) -----------------------------------
 
-  // Once a revision is sent and nothing has changed, the list folds away under its progress.
-  let showList = false;
-  function renderTable() {
-    const body = $("jmBody");
-    if (!data) {
-      body.replaceChildren();
-      return;
-    }
-    const canEdit = can("jobs.edit");
-    $("jmAddBtn").hidden = !canEdit;
-    if (!canEdit) $("jmForm").hidden = true;
-    $("jmFill").hidden = !(canEdit && data.joinr.linked && !data.joinr.hasJoinrLines);
-    const lines = orderable();
-    if (!lines.length) {
-      const j = data.joinr;
-      body.replaceChildren(el("p", { class: "muted jo-empty", text: j.linked && !j.hasJoinrLines ? "No materials yet. Fill from Joinr, or add a line." : "No materials in the order yet." }));
-      return;
-    }
-    if (prev && prev.latest && prev.latest.sentAt && !prev.latest.changed && !showList) {
-      const show = el("button", { type: "button", class: "hs-btn", text: "Show the list to change it" });
-      show.addEventListener("click", () => {
-        showList = true;
-        renderTable();
-      });
-      body.replaceChildren(show);
-      return;
-    }
-    const table = el("table", { class: "hs-table jo-table jm-table" });
-    table.append(
-      el(
-        "thead",
-        {},
-        el(
-          "tr",
-          {},
-          ...["Item", "Qty", "Unit", "Supplier", "Details", "State", ""].map((h) => el("th", { text: h, scope: "col" }))
-        )
-      )
-    );
-    const tb = el("tbody");
-    let prevSec = null;
-    for (const l of lines) {
-      if (l.section !== prevSec) {
-        prevSec = l.section;
-        const n = lines.filter((x) => x.section === l.section).length;
-        tb.append(el("tr", { class: "jm-sechead" }, el("th", { colspan: "7", scope: "colgroup" }, el("span", { text: sectionLabel(l.section) }), el("span", { class: "jm-seccount", text: String(n) }))));
-      }
-      for (const tr of lineRows(l, canEdit)) tb.append(tr);
-    }
-    table.append(tb);
-    body.replaceChildren(el("div", { class: "jo-wrap" }, table));
-  }
+  const ORDER_ACTS = [
+    { id: "markOrdered", label: "Mark ordered", primary: true },
+    { id: "receive", label: "Received", primary: true, dialog: true },
+    { id: "note", label: "Delivery note", dialog: true },
+    { id: "edit", label: "Edit order line", dialog: true },
+    { id: "undoOrdered", label: "Undo ordered" },
+    { id: "undoReceived", label: "Undo received", dialog: true },
+    { id: "cancel", label: "Cancel" },
+    { id: "delete", label: "Delete", danger: true },
+  ];
 
-  function renderFoot() {
-    const box = $("jmFoot");
-    const left = skipped();
-    if (!data || !left.length) {
-      box.replaceChildren();
-      return;
-    }
-    const canEdit = can("jobs.edit");
-    const table = el("table", { class: "hs-table jo-table jm-table jm-leftout" });
-    const tb = el("tbody");
-    for (const l of left) {
-      const acts = el("td", { class: "jm-acts" });
-      if (canEdit) acts.append(el("button", { type: "button", class: "hs-btn", "data-act": "include", "data-id": String(l.id), "aria-label": "Include " + l.name, text: "Include" }));
-      tb.append(
-        el(
-          "tr",
-          { "data-id": String(l.id) },
-          el("td", { class: "jm-item" }, el("span", { class: "jm-name", text: l.name }), l.notes ? el("div", { class: "jm-sub", text: l.notes }) : null),
-          el("td", { class: "jm-num", text: (fmtQty(l.qty) + (l.unit ? " " + l.unit : "")).trim() }),
-          el("td", { class: "jm-sub", text: l.section === "drawers" ? "On the drawer order" : "Left out of the order" }),
-          acts
-        )
+  function orderButtons(o, cardKey) {
+    const may = window.OrderUI && !o.stub ? window.OrderUI.actions(o) : {};
+    const out = [];
+    for (const a of ORDER_ACTS) {
+      if (a.id === "delete") {
+        if (o.status !== "to_order" || !can("orders.edit")) continue;
+      } else if (!may[a.id]) continue;
+      out.push(
+        el("button", {
+          type: "button",
+          class: "hs-btn hs-btn-sm" + (a.primary ? " hs-btn-primary" : "") + (a.danger ? " hs-btn-stop" : ""),
+          "data-oact": a.id,
+          "data-oid": String(o.id),
+          "data-card": cardKey,
+          text: a.label,
+        })
       );
     }
-    table.append(tb);
-    box.replaceChildren(el("h3", { class: "jm-foothead", text: "Not in this order" }), el("div", { class: "jo-wrap" }, table));
+    return out;
   }
 
-  function renderProgress() {
-    const box = $("jmProgress");
-    const latest = prev && prev.latest;
-    if (!data || !latest || !latest.sentAt) {
-      box.replaceChildren();
-      return;
+  const orderName = (o) => (o.supplier || "No supplier") + (o.description ? ", " + o.description : "");
+
+  async function runOrderAction(act, id, opener) {
+    if (busy) return;
+    const o = orders.find((x) => x.id === id);
+    const a = ORDER_ACTS.find((x) => x.id === act);
+    if (!o || !a) return;
+    busy = true;
+    try {
+      let r;
+      if (a.dialog) {
+        r = await window.OrderUI[act](o);
+        if (!r) return;
+        if (r.refused) {
+          await load(true);
+          return;
+        }
+      } else {
+        if (act === "cancel" || act === "delete") {
+          const ok = await confirmDialog(
+            act === "cancel" ? "Cancel this order line?" : "Delete this order line?",
+            orderName(o) + (act === "cancel" ? ". The line stays on the job, marked cancelled." : ". It is removed from the job and the Orders page. Only an administrator can restore it."),
+            act === "cancel" ? "Cancel line" : "Delete line",
+            { keepLabel: "Keep line" }
+          );
+          if (!ok) {
+            if (opener && opener.isConnected) opener.focus();
+            return;
+          }
+        }
+        setLine("Saving...", "muted");
+        try {
+          r =
+            act === "cancel" || act === "delete"
+              ? await api("/api/orders/" + encodeURIComponent(o.id) + "/" + act, { method: "POST", body: "{}" })
+              : await api("/api/orders/" + encodeURIComponent(o.id), { method: "PATCH", body: JSON.stringify({ status: act === "markOrdered" ? "ordered" : "to_order" }) });
+        } catch (e) {
+          await load(true);
+          setLine(errText(e), "err");
+          return;
+        }
+      }
+      if (r && r.job) onJobState(r.job);
+      await load(true);
+      setLine(a.label.replace(" order line", "") + ": " + orderName(o) + ".", "ok");
+      onOrdersChanged();
+      const key = opener && opener.getAttribute("data-card");
+      if (key) focusCard(key);
+    } finally {
+      busy = false;
     }
-    const inOrder = data.lines.filter((l) => l.ordered && l.orderStatus !== "cancelled");
-    const count = (s) => inOrder.filter((l) => l.orderStatus === s).length;
-    const bits = [];
-    if (count("ordered")) bits.push(count("ordered") + " ordered");
-    if (count("received")) bits.push(count("received") + " received");
-    if (count("to_order")) bits.push(count("to_order") + " to order");
-    const bar = el(
-      "div",
-      { class: "jm-bar" },
-      el("h3", { class: "jm-barh", text: "Revision " + latest.revision + ", sent " + fmtDay(latest.sentAt, true) }),
-      el("span", { class: "jm-sub", text: bits.join(", ") })
-    );
-    const bySupplier = new Map();
-    for (const l of inOrder) {
-      const k = l.supplier || "No supplier";
-      if (!bySupplier.has(k)) bySupplier.set(k, []);
-      bySupplier.get(k).push(l);
-    }
-    const names = [...bySupplier.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
-    const tb = el("tbody");
-    for (const n of names) {
-      bySupplier.get(n).forEach((l, i) => {
-        const [text, cls] = ORDER_STATE[l.orderStatus] || [l.orderStatus || "", "hs-badge-na"];
-        tb.append(
-          el(
-            "tr",
-            {},
-            el("td", { class: "jm-strong", text: i === 0 ? n : "" }),
-            el("td", { text: l.name }),
-            el("td", { class: "jm-num", text: (fmtQty(l.qty) + (l.unit ? " " + l.unit : "")).trim() }),
-            el("td", { text: l.orderExpected ? fmtDay(l.orderExpected, true) : "" }),
-            el("td", {}, el("span", { class: "hs-badge " + cls, text }))
-          )
-        );
-      });
-    }
-    const table = el(
-      "table",
-      { class: "hs-table jo-table jm-table" },
-      el("thead", {}, el("tr", {}, ...["Supplier", "Item", "Qty", "Expected", "State"].map((h) => el("th", { text: h, scope: "col" })))),
-      tb
-    );
-    box.replaceChildren(bar, inOrder.length ? el("div", { class: "jo-wrap" }, table) : el("p", { class: "muted", text: "Nothing on order from this revision yet." }));
   }
 
-  // The summary card: the counts, the requested install date, Update from Joinr and Send to orders.
-  function renderSummary() {
+  // Mark a supplier's To order lines ordered in one go (one PO), from the lane's small form.
+  async function markGroup(supplier, form) {
+    const ids = (model().toOrder.get(supplier) || []).map(orderOf).filter((o) => o && !o.stub && !o.reservedFromStock).map((o) => o.id);
+    if (!ids.length || busy) return;
+    busy = true;
+    const btn = form.querySelector("button[type=submit]");
+    btn.disabled = true;
+    setLine("Marking ordered...", "muted");
+    try {
+      const body = { orderIds: ids, orderedDate: form.elements.orderedDate.value || null, expectedDate: form.elements.expectedDate.value || null, supplierRef: form.elements.supplierRef.value };
+      const r = await api("/api/orders/mark-ordered", { method: "POST", body: JSON.stringify(body) });
+      markFor = null;
+      refreshJob();
+      await load(true);
+      const po = r.supplierOrder && r.supplierOrder.poNumber;
+      setLine("Marked " + ids.length + " ordered from " + supplier + (po ? " as " + po : "") + ".", "ok");
+      onOrdersChanged();
+    } catch (e) {
+      btn.disabled = false;
+      setLine(errText(e), "err");
+    } finally {
+      busy = false;
+    }
+  }
+
+  // Receive every line of an ordered group (today's date; a line's own Received sets another date).
+  async function receiveGroup(key, opener) {
+    const g = model().ordered.get(key);
+    if (!g || busy) return;
+    busy = true;
+    opener.disabled = true;
+    setLine("Receiving...", "muted");
+    let done = 0;
+    try {
+      for (const l of g.lines) {
+        const o = orderOf(l);
+        if (!o || o.stub || o.status !== "ordered") continue;
+        const r = await api("/api/orders/" + encodeURIComponent(o.id), { method: "PATCH", body: JSON.stringify({ status: "received" }) });
+        if (r && r.job) onJobState(r.job);
+        done += 1;
+      }
+      await load(true);
+      setLine("Received " + done + (done === 1 ? " line" : " lines") + " from " + (g.supplier || "the supplier") + (g.po ? ", " + g.po : "") + ".", "ok");
+      onOrdersChanged();
+    } catch (e) {
+      await load(true);
+      setLine((done ? "Received " + done + ", then: " : "") + errText(e), "err");
+    } finally {
+      busy = false;
+    }
+  }
+
+  function refreshJob() {
+    api("/api/job-records/" + jobId).then((j) => onJobState(j), () => {});
+  }
+
+  // ---- drawing: the summary ---------------------------------------------------------------------------
+
+  function renderSummary(m) {
     const box = $("jmSummary");
     if (!data) {
       box.replaceChildren();
       return;
     }
-    const lines = orderable();
-    const fix = lines.filter((l) => !l.ordered && missingOf(l).length).length;
-    const ready = lines.length - fix;
-    const sup = new Set(lines.map((l) => l.supplier).filter(Boolean));
     const canEdit = can("jobs.edit");
     const canSend = canEdit && can("orders.edit");
-
-    const head = el("div", { class: "jm-sumhead" }, el("b", { class: "jm-sumtitle", text: lines.length + (lines.length === 1 ? " line, " : " lines, ") + ready + " ready" }));
-    if (fix) head.append(el("span", { class: "hs-badge hs-badge-check", text: fix + " to fix" }));
-    const sub = [];
-    if (sup.size) sub.push(sup.size + (sup.size === 1 ? " supplier" : " suppliers") + " so far.");
-    if (skipped().some((l) => l.section === "drawers")) sub.push("Drawers are on the drawer order below, not in this list.");
-    const left = el("div", { class: "jm-sumleft" }, head, sub.length ? el("div", { class: "jm-sub", text: sub.join(" ") }) : null);
+    let toOrder = m.ready.length;
+    for (const ls of m.toOrder.values()) toOrder += ls.length;
+    let ordered = 0;
+    let over = 0;
+    for (const g of m.ordered.values()) {
+      ordered += g.lines.length;
+      over += g.lines.filter((l) => (orderOf(l) || {}).overdue).length;
+    }
+    const cell = (label, value, cls) => el("div", { class: "jm-cell" }, el("span", { class: "jm-lab", text: label }), el("span", { class: "jm-big " + (cls || ""), text: String(value) }));
 
     const date = el("input", { class: "hs-input", id: "jmInstall", type: "date", value: (prev && prev.requestedInstallDate) || "", "aria-label": "Requested install date" });
     date.disabled = !canEdit || !prev;
     date.addEventListener("change", () => saveInstall(date));
-    const dateBox = el("label", { class: "jm-install" }, el("span", { class: "jm-orderlabel", text: "Requested install" }), date);
 
-    const acts = el("div", { class: "jm-sumacts" });
+    const acts = el("div", { class: "jm-cell jm-sumacts" });
+    const latest = prev && prev.latest;
+    acts.append(
+      el(
+        "span",
+        { class: "jm-sub" },
+        latest && latest.sentAt ? "Revision " + latest.revision + " sent " + fmtDay(latest.sentAt, true) + "." + (latest.changed ? " Changed since." : "") : "Not sent yet."
+      )
+    );
     if (canEdit && data.joinr.linked && data.joinr.hasJoinrLines) {
-      const upd = el("button", { type: "button", class: "hs-btn", id: "jmUpdate", text: "Update from Joinr" });
+      const upd = el("button", { type: "button", class: "hs-btn hs-btn-sm", id: "jmUpdate", text: "Update from Joinr" });
       upd.addEventListener("click", async () => {
         upd.disabled = true;
         await updateFromJoinr();
@@ -549,16 +402,351 @@
     }
     let why = null;
     if (canSend) {
-      const send = el("button", { type: "button", class: "hs-btn hs-btn-primary", id: "jmSend", text: "Send to orders" });
+      const send = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", id: "jmSend", text: "Send" + (prev && prev.revision ? " revision " + prev.revision : " to orders") });
       send.disabled = sending || !prev || !prev.ready;
       send.addEventListener("click", onSend);
       acts.append(send);
-      if (prev && !prev.ready && prev.reasons.length) why = el("p", { class: "jm-why", id: "jmWhy", text: "Send to orders is off until: " + prev.reasons.join(" ") });
-      send.setAttribute("aria-describedby", why ? "jmWhy" : "");
-      if (!why) send.removeAttribute("aria-describedby");
+      if (prev && !prev.ready && prev.reasons.length) {
+        why = el("p", { class: "jm-why", id: "jmWhy", text: "Send is off until: " + prev.reasons.join(" ") });
+        send.setAttribute("aria-describedby", "jmWhy");
+      }
     }
-    box.replaceChildren(el("div", { class: "jm-sumrow" }, left, dateBox, acts));
+    const n = m.lines.length || 1;
+    const inn = m.inn.length;
+    const seg = (count, cls) => el("i", { class: cls, style: "width:" + (100 * count) / n + "%" });
+    box.replaceChildren(
+      el(
+        "div",
+        { class: "jm-top" },
+        cell("Lines", m.lines.length),
+        cell("Needs a person", m.needs.length, m.needs.length ? "jm-o" : ""),
+        cell("To order", toOrder),
+        cell("Ordered", ordered, ordered ? "jm-t" : ""),
+        cell("In", inn, inn ? "jm-g" : ""),
+        cell("Overdue", over, over ? "jm-r" : ""),
+        el("label", { class: "jm-cell jm-install" }, el("span", { class: "jm-lab", text: "Requested install" }), date),
+        acts
+      ),
+      el("div", { class: "jm-prog", "aria-hidden": "true" }, seg(inn, "jm-p-in"), seg(ordered, "jm-p-ord"), seg(toOrder, "jm-p-to"), seg(m.needs.length, "jm-p-need"))
+    );
     if (why) box.append(why);
+    const hand = m.byHand.length;
+    $("jmToolsNote").textContent =
+      m.lines.length + (m.lines.length === 1 ? " line" : " lines") + " from the quote and typed" + (hand ? ", " + hand + " added by hand" : "");
+  }
+
+  // ---- drawing: cards ---------------------------------------------------------------------------------
+
+  function input(l, field, props) {
+    const canEdit = can("jobs.edit");
+    const sug = l.suggested.includes(field) && !l.ordered;
+    const inp = el("input", Object.assign({ class: "hs-input jm-in" + (sug ? " jm-sug" : ""), "data-field": field, autocomplete: "off", "aria-label": props.label + " for " + l.name }, props.attrs || {}));
+    inp.value = props.value == null ? "" : String(props.value);
+    inp.disabled = !canEdit;
+    inp.addEventListener("change", () => {
+      const v = inp.value;
+      const patch = {};
+      if (field === "qty") patch.qty = v === "" ? null : Number(v);
+      else patch[field] = v;
+      saveField(l, patch, inp);
+    });
+    return inp;
+  }
+
+  function field(label, node, wide) {
+    return el("label", { class: "jm-f" + (wide ? " jm-wide" : "") }, el("span", { class: "jm-lab", text: label }), node);
+  }
+
+  function sectionSelect(l) {
+    const sel = el("select", { class: "hs-input jm-in", "data-field": "section", "aria-label": "Section for " + l.name });
+    const ids = data.sections.map((s) => s.id);
+    if (l.section && !ids.includes(l.section)) sel.append(el("option", { value: l.section, text: sectionLabel(l.section) }));
+    for (const s of data.sections) sel.append(el("option", { value: s.id, text: s.label }));
+    sel.value = l.section || "other";
+    sel.disabled = !can("jobs.edit");
+    sel.addEventListener("change", () => saveField(l, { section: sel.value }, sel));
+    return sel;
+  }
+
+  function orderFacts(o) {
+    if (!o || o.stub) return null;
+    const bits = [];
+    if (o.poNumber) bits.push(o.poNumber);
+    if (o.orderedDate) bits.push("ordered " + fmtDay(o.orderedDate, true));
+    if (o.expectedDate) bits.push((o.overdue ? "overdue, was due " : "due ") + fmtDay(o.expectedDate, true));
+    if (o.receivedDate) bits.push("received " + fmtDay(o.receivedDate, true) + (o.receivedBy && o.receivedBy.name ? " by " + o.receivedBy.name : ""));
+    if (o.reservedQty) bits.push(o.reservedFromStock ? "covered from stock" : fmtQty(o.reservedQty) + " reserved from stock");
+    if (o.deliveryNote) bits.push("note: " + o.deliveryNote);
+    return bits.length ? el("p", { class: "jm-facts" + (o.overdue ? " jm-over" : ""), text: bits.join(" · ") }) : null;
+  }
+
+  // The open part of a card: its fields, then the line's own buttons and its order line's.
+  function cardMore(l, key) {
+    const canEdit = can("jobs.edit");
+    const o = orderOf(l);
+    const grid = el(
+      "div",
+      { class: "jm-grid" },
+      field("Item", input(l, "name", { label: "Item", value: l.name, attrs: { type: "text", maxlength: "300" } }), true),
+      field("Qty", input(l, "qty", { label: "Quantity", value: fmtQty(l.qty), attrs: { type: "number", min: "0", step: "any" } })),
+      field("Unit", input(l, "unit", { label: "Unit", value: l.unit, attrs: { type: "text", maxlength: "30" } })),
+      field("Supplier", input(l, "supplier", { label: "Supplier", value: l.supplier, attrs: { type: "text", maxlength: "200", list: "jmSuppliers" } }), true),
+      ...DETAIL_FIELDS.map(([k, label]) => field(label, input(l, k, { label, value: l[k], attrs: { type: "text", maxlength: "100" } }))),
+      field("Section", sectionSelect(l)),
+      field("Notes", input(l, "notes", { label: "Notes", value: l.notes, attrs: { type: "text", maxlength: "1000" } }), true)
+    );
+    const acts = el("div", { class: "jm-acts" });
+    if (canEdit && !l.ordered) {
+      acts.append(
+        el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", "data-act": "skip", "data-id": String(l.id), "data-card": key, text: "Leave out" }),
+        el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-stop", "data-act": "remove", "data-id": String(l.id), "data-card": key, text: "Remove" })
+      );
+    }
+    if (o && !o.stub) acts.append(...orderButtons(o, key));
+    const origin = l.origin === "typed" ? "Typed" : l.origin === "edited" ? "From Joinr, edited" : "From Joinr";
+    return el(
+      "div",
+      { class: "jm-more" },
+      el("p", { class: "jm-facts" }, origin + (l.goneFromJoinr ? " · no longer in Joinr" : "")),
+      orderFacts(o),
+      grid,
+      acts.childElementCount ? acts : null
+    );
+  }
+
+  function card(l, opts) {
+    const o = orderOf(l);
+    const key = "m" + l.id;
+    const isOpen = open.has(key);
+    const lane = laneOf(l);
+    const det = detailText(l);
+    const sugDet = !l.ordered && DETAIL_FIELDS.some(([k]) => l.suggested.includes(k));
+    let right = "";
+    let rightCls = "";
+    if (lane === "in") right = o && o.status === "received" ? "In " + fmtDay(o.receivedDate, true) + (o.receivedBy && o.receivedBy.name ? ", " + o.receivedBy.name : "") : "From stock";
+    else if (opts && opts.showSupplier) right = l.supplier || "";
+    else if (lane === "ordered" && o && o.expectedDate) right = (o.overdue ? "Overdue " : "Due ") + fmtDay(o.expectedDate, true);
+    else {
+      right = sectionLabel(l.section);
+      rightCls = "jm-tag";
+    }
+    const over = o && o.overdue;
+    const head = el(
+      "button",
+      { type: "button", class: "jm-cardhead", "aria-expanded": isOpen ? "true" : "false", "data-toggle": key },
+      el("span", { class: "jm-cn", text: l.name }),
+      el("span", { class: "jm-cq", text: qtyText(l.qty, l.unit) || "No qty" })
+    );
+    const node = el(
+      "div",
+      { class: "jm-card" + (over ? " jm-card-over" : "") + (lane === "needs" ? " jm-card-need" : "") + (isOpen ? " jm-card-open" : ""), "data-card": key },
+      head,
+      el(
+        "div",
+        { class: "jm-cd" },
+        el("span", { class: det && sugDet ? "jm-sugt" : "", text: det || l.notes || "" }),
+        el("span", { class: lane === "ordered" && over ? "jm-overt" : rightCls, text: right })
+      )
+    );
+    if (l.origin === "typed" || l.goneFromJoinr) {
+      node.append(el("div", { class: "jm-marks" }, l.origin === "typed" ? el("span", { class: "jm-mark", text: "Typed" }) : null, l.goneFromJoinr ? el("span", { class: "jm-mark jm-mark-o", text: "No longer in Joinr" }) : null));
+    }
+    if (lane === "needs" && !isOpen && can("jobs.edit")) {
+      const miss = missingOf(l);
+      const quick = el("div", { class: "jm-quick" });
+      if (miss.includes("supplier")) quick.append(input(l, "supplier", { label: "Supplier", value: "", attrs: { type: "text", maxlength: "200", list: "jmSuppliers", placeholder: "Choose supplier" } }));
+      if (miss.includes("quantity")) quick.append(input(l, "qty", { label: "Quantity", value: "", attrs: { type: "number", min: "0", step: "any", placeholder: "Qty" } }));
+      for (const i of quick.querySelectorAll("input")) i.classList.add("jm-att");
+      node.append(quick);
+    }
+    if (isOpen) node.append(cardMore(l, key));
+    return node;
+  }
+
+  function laneBox(cls, title, count, sub) {
+    return el(
+      "section",
+      { class: "jm-lane " + cls, "aria-label": title + ", " + count },
+      el("div", { class: "jm-lh" }, el("h3", { class: "jm-lt", text: title }), el("span", { class: "jm-lc", text: String(count) })),
+      el("p", { class: "jm-lsub", text: sub })
+    );
+  }
+
+  function groupHead(name, sub, subCls, button) {
+    return el(
+      "div",
+      { class: "jm-sg" },
+      el("span", { class: "jm-sgw" }, el("b", { text: name }), sub ? el("span", { class: "jm-sgs " + (subCls || ""), text: sub }) : null),
+      button || null
+    );
+  }
+
+  function markForm(supplier, count) {
+    const f = el("form", { class: "jm-mo", "data-mark": supplier });
+    const today = sydneyToday();
+    f.append(
+      field("Ordered", el("input", { class: "hs-input", type: "date", name: "orderedDate", value: today, max: today })),
+      field("Expected", el("input", { class: "hs-input", type: "date", name: "expectedDate" })),
+      field("Supplier ref", el("input", { class: "hs-input", type: "text", name: "supplierRef", maxlength: "100", placeholder: "Optional", autocomplete: "off" }), true),
+      el(
+        "div",
+        { class: "jm-moacts" },
+        el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", "data-markcancel": "1", text: "Cancel" }),
+        el("button", { type: "submit", class: "hs-btn hs-btn-sm hs-btn-primary", text: "Mark " + count + " ordered, make PO" })
+      )
+    );
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      markGroup(supplier, f);
+    });
+    return f;
+  }
+
+  function renderLanes(m) {
+    const body = $("jmBody");
+    if (!data) {
+      body.replaceChildren();
+      return;
+    }
+    if (!m.lines.length && !m.byHand.length) {
+      const j = data.joinr;
+      body.replaceChildren(el("p", { class: "muted jo-empty", text: j.linked && !j.hasJoinrLines ? "No materials yet. Fill from Joinr, or add a line." : "No materials or order lines yet." }));
+      return;
+    }
+    const canMark = can("orders.mark_ordered");
+    const canReceive = can("orders.receive");
+
+    const needs = laneBox("jm-l-need", "Needs a person", m.needs.length, "No supplier or no quantity. Not sent yet.");
+    for (const l of m.needs) needs.append(card(l));
+
+    let toCount = m.ready.length;
+    for (const ls of m.toOrder.values()) toCount += ls.length;
+    const to = laneBox("jm-l-to", "To order", toCount, "One supplier is one PO.");
+    if (m.ready.length) {
+      to.append(groupHead("Ready to send", "Send " + (prev && prev.revision ? "revision " + prev.revision : "to orders") + " to order them"));
+      for (const l of m.ready) to.append(card(l, { showSupplier: true }));
+    }
+    const sups = [...m.toOrder.keys()].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" }));
+    for (const s of sups) {
+      const ls = m.toOrder.get(s);
+      const ids = ls.map(orderOf).filter((o) => o && !o.stub && !o.reservedFromStock);
+      let btn = null;
+      if (canMark && ids.length && markFor !== s) btn = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", "data-markopen": s, text: "Mark " + ids.length + " ordered" });
+      to.append(groupHead(s || "No supplier", null, null, btn));
+      if (canMark && markFor === s && ids.length) to.append(markForm(s, ids.length));
+      for (const l of ls) to.append(card(l));
+    }
+
+    let ordCount = 0;
+    for (const g of m.ordered.values()) ordCount += g.lines.length;
+    const ord = laneBox("jm-l-ord", "Ordered", ordCount, "One group per PO. Overdue first.");
+    const groups = [...m.ordered.entries()].sort((a, b) => (groupOver(b[1]) ? 1 : 0) - (groupOver(a[1]) ? 1 : 0) || String(a[1].supplier).localeCompare(String(b[1].supplier)));
+    for (const [k, g] of groups) {
+      const over = groupOver(g);
+      const first = orderOf(g.lines[0]) || {};
+      const sub = [g.po, g.orderedDate ? "ordered " + fmtDay(g.orderedDate, true) : null, first.expectedDate ? (over ? "overdue, was due " : "due ") + fmtDay(first.expectedDate, true) : null].filter(Boolean).join(" · ");
+      const btn = canReceive ? el("button", { type: "button", class: "hs-btn hs-btn-sm", "data-receive": k, text: "Receive" + (g.lines.length > 1 ? " " + g.lines.length : "") }) : null;
+      ord.append(groupHead(g.supplier || "No supplier", sub, over ? "jm-overt" : "", btn));
+      for (const l of g.lines) ord.append(card(l));
+    }
+
+    const inn = laneBox("jm-l-in", "In", m.inn.length, "Received, or covered from stock.");
+    for (const l of m.inn) {
+      const o = orderOf(l) || {};
+      inn.append(groupHead(l.supplier || o.supplier || "No supplier", o.poNumber || (o.reservedFromStock ? "From stock" : "")));
+      inn.append(card(l));
+    }
+    body.replaceChildren(el("div", { class: "jm-lanes" }, needs, to, ord, inn));
+  }
+
+  // ---- drawing: added by hand, left out, filtered ----------------------------------------------------
+
+  const ORDER_BADGE = {
+    to_order: ["To order", "hs-badge-na"],
+    ordered: ["Ordered", "hs-badge-teal"],
+    received: ["Received", "hs-badge-go"],
+  };
+
+  // A line added by hand shows its main action (Mark ordered or Received); More opens the rest.
+  function handButtons(o) {
+    const key = "o" + o.id;
+    const all = orderButtons(o, key);
+    if (open.has(key)) return all.concat(el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", "data-toggle": key, "aria-expanded": "true", text: "Less" }));
+    const main = all.filter((b) => ["markOrdered", "receive"].includes(b.getAttribute("data-oact")));
+    const more = all.length > main.length ? el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", "data-toggle": key, "aria-expanded": "false", text: "More" }) : null;
+    return more ? main.concat(more) : main;
+  }
+
+  function renderHand(m) {
+    const box = $("jmHand");
+    if (!m.byHand.length) {
+      box.replaceChildren();
+      return;
+    }
+    const tb = el("tbody");
+    for (const o of m.byHand) {
+      const [t, c] = ORDER_BADGE[o.status] || [o.status, "hs-badge-na"];
+      const kind = o.kind === "drawers" ? "Drawer grid" : o.kind === "paint" ? "Paint order" : null;
+      tb.append(
+        el(
+          "tr",
+          { "data-card": "o" + o.id },
+          el("td", { class: "jm-hs", text: o.supplier || "" }),
+          el("td", { class: "jm-hitem" }, document.createTextNode(o.description || ""), kind ? el("span", { class: "jm-mark", text: kind }) : null, o.notes ? el("div", { class: "jm-sub", text: o.notes }) : null),
+          el("td", { class: "jm-num", text: o.quantity == null ? "" : fmtQty(o.quantity) }),
+          el("td", {}, el("span", { class: "hs-badge " + c, text: t }), o.overdue ? el("span", { class: "hs-badge hs-badge-stop jm-gap", text: "Overdue" }) : null),
+          el("td", { text: o.poNumber || "" }),
+          el("td", { class: o.overdue ? "jm-overt" : "", text: o.expectedDate ? fmtDay(o.expectedDate, true) : "" }),
+          el("td", { class: "jm-sub", text: o.createdByName || "" }),
+          el("td", { class: "jm-hacts" }, ...handButtons(o))
+        )
+      );
+    }
+    box.replaceChildren(
+      el(
+        "section",
+        { class: "jm-hand", "aria-labelledby": "jmHandH" },
+        el("div", { class: "jm-hh" }, el("h3", { id: "jmHandH", class: "jm-lt", text: "Added by hand" }), el("span", { class: "jm-sub", text: m.byHand.length + (m.byHand.length === 1 ? " order line" : " order lines") + " typed into Orders, with no material line behind " + (m.byHand.length === 1 ? "it" : "them") })),
+        el(
+          "div",
+          { class: "jo-wrap" },
+          el(
+            "table",
+            { class: "hs-table jm-htable" },
+            el("thead", {}, el("tr", {}, ...["Supplier", "Item", "Qty", "Status", "PO", "Expected", "Added by", ""].map((h) => el("th", { scope: "col", text: h })))),
+            tb
+          )
+        )
+      )
+    );
+  }
+
+  function renderFoot(m) {
+    const box = $("jmFoot");
+    const kids = [];
+    if (m.leftOut.length) {
+      const canEdit = can("jobs.edit");
+      const list = el("ul", { class: "jm-leftlist" });
+      for (const l of m.leftOut) {
+        list.append(
+          el(
+            "li",
+            {},
+            el("span", { class: "jm-cn", text: l.name }),
+            el("span", { class: "jm-sub", text: " " + qtyText(l.qty, l.unit) + (l.section === "drawers" && !l.skipReason ? " · on the drawer order (before 0.2.43)" : "") }),
+            canEdit ? el("button", { type: "button", class: "hs-btn hs-btn-sm", "data-act": "include", "data-id": String(l.id), text: "Include" }) : null
+          )
+        );
+      }
+      kids.push(el("details", { class: "jm-leftout" }, el("summary", { text: "Left out of the order (" + m.leftOut.length + ")" }), list));
+    }
+    if (m.filtered.length) {
+      const names = [...new Set(m.filtered.map((l) => l.name))];
+      const p = el("p", { class: "jm-filtered", text: names.length + (names.length === 1 ? " quote item" : " quote items") + " not ordered (catalogue filter): " + names.join(", ") + ". " });
+      if (can("catalogue.admin")) p.append(el("a", { href: "/catalogue.html", text: "Catalogue filter" }));
+      kids.push(p);
+    }
+    box.replaceChildren(...kids);
   }
 
   function renderSuppliers() {
@@ -566,76 +754,75 @@
   }
 
   function render() {
-    renderSummary();
-    renderProgress();
-    renderTable();
-    renderFoot();
+    const m = model();
+    const canEdit = can("jobs.edit");
+    $("jmAddBtn").hidden = !canEdit;
+    if (!canEdit) $("jmForm").hidden = true;
+    $("jmFill").hidden = !(canEdit && data && data.joinr.linked && !data.joinr.hasJoinrLines);
+    renderSummary(m);
+    renderLanes(m);
+    renderHand(m);
+    renderFoot(m);
   }
 
   // ---- loading ----------------------------------------------------------------------------------------
 
   async function loadPreview() {
-    const mine = ++prevSeq;
     try {
-      const p = await api("/api/job-records/" + jobId + "/project/send-preview");
-      if (mine !== prevSeq) return;
-      prev = p;
+      prev = await api("/api/job-records/" + jobId + "/project/send-preview");
     } catch (e) {
-      return; // the list still works without the preview; Send stays off
+      /* the lanes still work without the preview; Send stays off */
     }
-    renderSummary();
-    renderProgress();
+  }
+
+  async function loadOrders() {
+    try {
+      orders = await api("/api/job-records/" + jobId + "/orders?all=0");
+    } catch (e) {
+      orders = [];
+    }
   }
 
   async function load(keepMsg) {
     const mine = ++seq;
     let r;
     try {
-      [r] = await Promise.all([api("/api/job-records/" + jobId + "/materials"), loadPreviewData()]);
+      [r] = await Promise.all([api("/api/job-records/" + jobId + "/materials"), loadPreview(), loadOrders()]);
     } catch (e) {
       if (mine === seq) setLine(errText(e), "err");
       return false;
     }
     if (mine !== seq) return true;
     data = r;
-    if (editing != null && !r.lines.some((l) => l.id === editing)) editing = null;
     if (!keepMsg) setLine("", "muted");
     render();
     return true;
   }
 
-  async function loadPreviewData() {
-    const mine = ++prevSeq;
-    try {
-      const p = await api("/api/job-records/" + jobId + "/project/send-preview");
-      if (mine === prevSeq) prev = p;
-    } catch (e) {
-      /* see loadPreview */
-    }
-  }
-
-  function take(r) {
+  async function take(r) {
     if (r && r.lines) {
       data = r;
+      await Promise.all([loadPreview(), loadOrders()]);
       render();
-      loadPreview();
     }
   }
 
   // ---- actions --------------------------------------------------------------------------------------
 
-  async function saveInstall(input) {
-    input.disabled = true;
+  async function saveInstall(inp) {
+    inp.disabled = true;
     setLine("Saving...", "muted");
     try {
-      await api("/api/job-records/" + jobId, { method: "PATCH", body: JSON.stringify({ requestedInstallDate: input.value || null }) });
+      await api("/api/job-records/" + jobId, { method: "PATCH", body: JSON.stringify({ requestedInstallDate: inp.value || null }) });
       setLine("Requested install date saved.", "ok");
-      document.dispatchEvent(new CustomEvent("cc:job-changed", { detail: { requestedInstallDate: input.value || null } }));
+      document.dispatchEvent(new CustomEvent("cc:job-changed", { detail: { requestedInstallDate: inp.value || null } }));
     } catch (e) {
       setLine(errText(e), "err");
     }
-    input.disabled = false;
     await loadPreview();
+    render();
+    const d = $("jmInstall");
+    if (d) d.focus();
   }
 
   async function removeLine(l, opener) {
@@ -652,6 +839,7 @@
       setLine(errText(e), "err");
       return;
     }
+    open.delete("m" + l.id);
     await load(true);
     setLine("Removed: " + l.name + ".", "ok");
     $("materials-h").focus();
@@ -665,8 +853,10 @@
       setLine(errText(e), "err");
       return;
     }
+    open.delete("m" + l.id);
     await load(true);
     setLine((skip ? "Left out of the order: " : "Included in the order: ") + l.name + ".", "ok");
+    if (!skip) focusCard("m" + l.id);
   }
 
   async function onAdd(ev) {
@@ -717,7 +907,7 @@
   async function sync(path, working) {
     setLine(working, "muted");
     const r = await api("/api/job-records/" + jobId + "/materials/" + path, { method: "POST", body: "{}" });
-    take(r);
+    await take(r);
     return sentence(r.summary || {});
   }
 
@@ -744,23 +934,21 @@
     }
   }
 
-  // Send to orders: the confirm says what will happen (from the preview), then one POST.
+  // Send: the confirm says what will happen (from the preview), then one POST.
   async function onSend() {
     if (sending || !prev || !prev.ready) return;
     const p = prev;
     const paras = [];
     const n = p.lineCount;
     const sup = p.suppliers.length;
-    paras.push(
-      n + (n === 1 ? " line" : " lines") + " to " + sup + (sup === 1 ? " supplier" : " suppliers") + " as revision " + p.revision + ". Requested install " + fmtDay(p.requestedInstallDate) + "."
-    );
+    paras.push(n + (n === 1 ? " line" : " lines") + " to " + sup + (sup === 1 ? " supplier" : " suppliers") + " as revision " + p.revision + ". Requested install " + fmtDay(p.requestedInstallDate) + ".");
     const will = [];
     if (p.stage === "won" || p.stage === "projects") will.push("the job moves to Ordering");
     if (p.depositWillBeRaised) will.push(p.depositWaitsForValue ? "the deposit waits for a job value" : "the 10% deposit becomes due");
     if (p.boardWeek) will.push("it goes on the board in the week of " + fmtDay(p.boardWeek));
     will.push("the order managers are told");
     paras.push(will.map((t, i) => (i === 0 ? t.charAt(0).toUpperCase() + t.slice(1) : t)).join(", ").replace(/, ([^,]*)$/, " and $1") + ".");
-    const yes = await confirmDialog("Send to orders?", paras, "Send to orders", { primary: true, keepLabel: "Not yet" });
+    const yes = await confirmDialog("Send revision " + p.revision + "?", paras, "Send revision " + p.revision, { primary: true, keepLabel: "Not yet" });
     if (!yes) {
       const b = $("jmSend");
       if (b) b.focus();
@@ -768,7 +956,7 @@
     }
     if (sending) return;
     sending = true;
-    renderSummary();
+    render();
     setLine("Sending to orders...", "muted");
     try {
       const r = await api("/api/job-records/" + jobId + "/project/send-now", { method: "POST", body: JSON.stringify({ fingerprint: p.fingerprint }) });
@@ -784,7 +972,6 @@
       }, 1200);
     } catch (e) {
       sending = false;
-      setLine(errText(e), "err");
       await load(true);
       setLine(errText(e), "err");
     }
@@ -819,13 +1006,48 @@
     if (!data.lines.some((l) => !l.prefilledAt && !l.ordered)) return;
     try {
       const r = await api("/api/job-records/" + jobId + "/materials/prefill", { method: "POST", body: "{}" });
-      if (r && r.lines && r.filled) take(r);
-      else if (r && r.lines) {
+      if (r && r.lines) {
         data = { ...data, lines: r.lines };
+        if (r.filled) await loadPreview();
         render();
       }
     } catch (e) {
-      /* the list is usable without suggestions */
+      /* the lanes are usable without suggestions */
+    }
+  }
+
+  function onClick(ev) {
+    const t = ev.target.closest && ev.target.closest("button, [data-markcancel]");
+    if (!t || t.disabled) return;
+    const find = (id) => data && data.lines.find((x) => x.id === Number(id));
+    if (t.hasAttribute("data-toggle")) {
+      const key = t.getAttribute("data-toggle");
+      if (open.has(key)) open.delete(key);
+      else open.add(key);
+      render();
+      focusCard(key);
+    } else if (t.hasAttribute("data-markopen")) {
+      markFor = t.getAttribute("data-markopen");
+      render();
+      const f = $("jmBody").querySelector("form.jm-mo input");
+      if (f) f.focus();
+    } else if (t.hasAttribute("data-markcancel")) {
+      const s = markFor;
+      markFor = null;
+      render();
+      const b = [...$("jmBody").querySelectorAll("button[data-markopen]")].find((x) => x.getAttribute("data-markopen") === s);
+      if (b) b.focus();
+    } else if (t.hasAttribute("data-receive")) {
+      receiveGroup(t.getAttribute("data-receive"), t);
+    } else if (t.hasAttribute("data-oact")) {
+      runOrderAction(t.getAttribute("data-oact"), Number(t.getAttribute("data-oid")), t);
+    } else if (t.hasAttribute("data-act")) {
+      const l = find(t.getAttribute("data-id"));
+      if (!l) return;
+      const act = t.getAttribute("data-act");
+      if (act === "remove") removeLine(l, t);
+      else if (act === "skip") setSkip(l, true);
+      else if (act === "include") setSkip(l, false);
     }
   }
 
@@ -833,6 +1055,7 @@
     jobId = opts.jobId;
     can = opts.can;
     if (opts.onOrdersChanged) onOrdersChanged = opts.onOrdersChanged;
+    if (opts.onJobState) onJobState = opts.onJobState;
     if (opts.onSent) onSent = opts.onSent;
     $("materials").hidden = false;
     $("jmFill").addEventListener("click", onFill);
@@ -843,21 +1066,7 @@
       $("jmAddBtn").setAttribute("aria-expanded", f.hidden ? "false" : "true");
       if (!f.hidden) $("jmName").focus();
     });
-    const click = (ev) => {
-      const b = ev.target.closest && ev.target.closest("button[data-act]");
-      if (!b || b.disabled) return;
-      const l = data && data.lines.find((x) => x.id === Number(b.getAttribute("data-id")));
-      if (!l) return;
-      const act = b.getAttribute("data-act");
-      if (act === "edit") {
-        editing = l.id;
-        renderTable();
-      } else if (act === "remove") removeLine(l, b);
-      else if (act === "skip") setSkip(l, true);
-      else if (act === "include") setSkip(l, false);
-    };
-    $("jmBody").addEventListener("click", click);
-    $("jmFoot").addEventListener("click", click);
+    for (const id of ["jmBody", "jmHand", "jmFoot"]) $(id).addEventListener("click", onClick);
     const ok = await load();
     if (data) fillSectionSelect();
     loadSuppliers();

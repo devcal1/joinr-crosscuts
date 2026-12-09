@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogue filter - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="catalogue.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <!-- 0.2.43 (docs/plans/orders-materials-plan.md, Todd 2026-12-09): Admin > Catalogue filter, owner only
+       (catalogue.admin). Every Joinr catalogue item seen on a won quote, by Joinr section, switched on or
+       off as an order line (catalogue.js; the rules are in lib/catalogue.js). -->
+  <main class="ct-page">
+    <div class="ct-head">
+      <h1 id="ctTitle" tabindex="-1">Catalogue filter</h1>
+      <span class="hs-badge hs-badge-na">Owner only</span>
+    </div>
+    <p class="ct-intro">Every Joinr catalogue item Crosscuts has seen on a won quote, by Joinr section. Switched on, the item becomes a line on the job's Orders &amp; materials and goes to Ordering. Switched off, it never becomes an order line, and lines of it not yet ordered drop off every job; ordered or received lines stay. The job page names switched-off items in one quiet line at the foot. New items start switched on.</p>
+    <div id="ctConfirm"></div>
+    <p id="ctStatus" class="ct-status" role="status" aria-live="polite"></p>
+    <div class="ct-tools">
+      <input id="ctFind" class="hs-input" type="search" placeholder="Find an item" aria-label="Find an item" autocomplete="off">
+      <select id="ctSection" class="hs-input" aria-label="Section"><option value="">All sections</option></select>
+      <div class="ct-seg" role="group" aria-label="Show">
+        <button type="button" class="ct-segb" data-show="all" aria-pressed="true">All</button>
+        <button type="button" class="ct-segb" data-show="off" aria-pressed="false">Off</button>
+        <button type="button" class="ct-segb" data-show="new" aria-pressed="false">New</button>
+      </div>
+      <span id="ctLast" class="ct-last"></span>
+    </div>
+    <div id="ctBody"></div>
+    <p class="ct-note"><b>How an item is known.</b> Joinr has no item numbers: an item is its Joinr section plus its name, as typed in Joinr's catalogue. Renaming an item in Joinr makes a new row here (switched on); the old row stays with its last-seen date. Labour, travel, overheads and a quote's additional items are never listed.</p>
+  </main>
+
+  <script src="catalogue.js"></script>
+  <script src="shell/shell.js"></script>
+</body>
+</html>

@@ -2413,35 +2413,18 @@
     // The whole Joinr quote (jobquote.js; task J4): money in it only for jobs.value holders, by the server.
     if (can("jobs.view") && window.JobQuote) tasks.push(window.JobQuote.start({ jobId }));
     if (can("jobs.view")) {
-      // The Materials list (jobmaterials.js) sits above Orders; Create order lines refreshes Orders.
-      if (window.JobMaterials) tasks.push(window.JobMaterials.start({ jobId, can, onOrdersChanged: () => { loadOrders(); loadSuppliers(); } }));
-      ordersEl.hidden = false;
-      renderOrdersSummary();
-      $("orderForm").hidden = !can("orders.edit");
-      $("orderForm").addEventListener("submit", onAddLine);
-      $("ordersBody").addEventListener("click", (ev) => {
-        const b = ev.target.closest && ev.target.closest("button[data-act]");
-        if (!b || b.disabled) return;
-        runOrderAction(b.getAttribute("data-act"), Number(b.getAttribute("data-id")), b);
-      });
-      $("showCancelled").addEventListener("click", (ev) => {
-        showCancelled = !showCancelled;
-        ev.currentTarget.setAttribute("aria-pressed", showCancelled ? "true" : "false");
-        ev.currentTarget.classList.toggle("hs-btn-quiet", !showCancelled);
-        ev.currentTarget.classList.toggle("hs-btn-primary", showCancelled);
-        loadOrders();
-      });
-      tasks.push(loadOrders());
-      if (can("orders.edit")) tasks.push(loadSuppliers());
-      if (DR) {
-        $("drawersBody").addEventListener("click", (ev) => {
-          const b = ev.target.closest && ev.target.closest("button[data-dact]");
-          if (!b || b.disabled) return;
-          runDrawerAction(b.getAttribute("data-dact"), Number(b.getAttribute("data-id")), b);
-        });
-        $("addDrawers").addEventListener("click", (ev) => runDrawerAction("add", null, ev.currentTarget));
-        tasks.push(loadDrawers());
+      // 0.2.43 (docs/plans/orders-materials-plan.md): Orders & materials is one set of status lanes
+      // (jobmaterials.js) showing every order line, so the old Orders section and its Drawers block stay
+      // hidden. The Materials ordered / in summary moved into the lanes' section; this file still keeps it.
+      if (window.JobMaterials) {
+        tasks.push(window.JobMaterials.start({
+          jobId,
+          can,
+          onOrdersChanged: () => { if (can("orders.edit")) loadSuppliers(); },
+          onJobState: applyJobState,
+        }));
       }
+      renderOrdersSummary();
       // M12: the Benchtops section (jobstone.js), before the #benchtops jump.
       if (window.JobStone) tasks.push(window.JobStone.start({ jobId, can }));
     }
