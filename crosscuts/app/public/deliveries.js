@@ -74,7 +74,7 @@
   }
 
   function lineName(l) {
-    return `${l.jobName}: ${l.supplier}${l.description ? ", " + l.description : ""}`;
+    return `${l.jobName}: ${l.supplier}${l.description ? ", " + window.OrderUI.itemText(l) : ""}`;
   }
 
   let data = null;

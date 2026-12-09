@@ -806,12 +806,19 @@ function restoreLine(db, orderId, req) {
   if (!line.deleted_at) throw conflict("This item isn't deleted");
   // Sent to Orders again since (a newer live line for the same item on the job): restoring would
   // make two lines for one item, which could be ordered twice.
+  // 0.2.44: a line made before then has its brand, unit and number in the text ("Board, Polytec, White,
+  // 12 sheets", no quantity) and the one sent since does not ("Board, White"), so its parts are compared.
+  const partsOf = (t) => String(t || "").toLowerCase().split(",").map((p) => p.trim()).filter(Boolean);
+  const mine = partsOf(line.description);
+  const oldWording = line.quantity == null && mine.length > 1 && /^\d/.test(mine[mine.length - 1]);
   const again = db
-    .prepare(
-      `SELECT 1 FROM orders WHERE job_id = ? AND id > ? AND deleted_at IS NULL AND status <> 'cancelled'
-         AND lower(trim(description)) = lower(trim(?))`
-    )
-    .get(line.job_id, line.id, line.description || "");
+    .prepare("SELECT description FROM orders WHERE job_id = ? AND id > ? AND deleted_at IS NULL AND status <> 'cancelled'")
+    .all(line.job_id, line.id)
+    .some((o) => {
+      const theirs = partsOf(o.description);
+      if (theirs.join(",") === mine.join(",")) return true;
+      return oldWording && theirs[0] === mine[0] && theirs.every((p) => mine.includes(p));
+    });
   if (again) throw conflict("This item has been sent to Orders again since it was deleted, so it can't be restored");
   return db.transaction(() => {
     db.prepare("UPDATE orders SET deleted_at = NULL, deleted_by = NULL, status = 'to_order', updated_at = ?, updated_by = ? WHERE id = ?").run(

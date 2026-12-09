@@ -262,6 +262,11 @@
     };
   }
 
+  // "Board 16mm, White, 22": an order line's text, then its quantity when it has one.
+  function orderItem(l) {
+    return (l.description || "Order line") + (l.quantity == null ? "" : ", " + Math.round(l.quantity * 100) / 100);
+  }
+
   function deliveryItems(dl) {
     var open = [];
     var received = [];
@@ -269,7 +274,7 @@
     (dl.groups || []).forEach(function (g) {
       if (g.id === "nodate") return;
       (g.lines || []).forEach(function (l) {
-        open.push({ date: l.expectedDate, title: (l.description || "Order line") + ": " + (l.jobName || ""), href: "/deliveries.html" });
+        open.push({ date: l.expectedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html" });
       });
     });
     var st = dl.stock || {};
@@ -277,7 +282,7 @@
       if (s.expectedDate) open.push({ date: s.expectedDate, title: s.label, href: safeLink(s.link) || "/deliveries.html" });
     });
     (dl.recent || []).forEach(function (l) {
-      received.push({ date: l.receivedDate, title: (l.description || "Order line") + ": " + (l.jobName || ""), href: "/deliveries.html" });
+      received.push({ date: l.receivedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html" });
     });
     (st.recent || []).forEach(function (s) {
       received.push({ date: s.receivedDate, title: s.label, href: safeLink(s.link) || "/deliveries.html" });

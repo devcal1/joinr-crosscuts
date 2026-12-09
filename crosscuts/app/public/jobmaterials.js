@@ -249,7 +249,7 @@
     return out;
   }
 
-  const orderName = (o) => (o.supplier || "No supplier") + (o.description ? ", " + o.description : "");
+  const orderName = (o) => (o.supplier || "No supplier") + (o.description ? ", " + window.OrderUI.itemText(o) : "");
 
   async function runOrderAction(act, id, opener) {
     if (busy) return;

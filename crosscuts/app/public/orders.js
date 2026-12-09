@@ -74,7 +74,7 @@
   }
 
   function lineName(o) {
-    return o.jobName + ": " + (o.supplier || "No supplier yet") + (o.description ? ", " + o.description : "");
+    return o.jobName + ": " + (o.supplier || "No supplier yet") + (o.description ? ", " + window.OrderUI.itemText(o) : "");
   }
 
   function showActions() {
