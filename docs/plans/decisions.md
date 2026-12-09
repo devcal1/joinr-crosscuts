@@ -57,3 +57,4 @@ Follow-ups the same day: switching an item back on returns its lines to each job
 ## 2026-12-10: Send to order card (mockup `review/order-card/`)
 
 Todd asked for a big bold "Send to order card" button on a job's Orders & materials tab that opens a popup listing every line, editable, with Save & send: the final check list before ordering (colours etc.). Todd chose: a line in a coloured section with no colour **blocks sending** (fill it in or untick the line); once sent, lines still To order **stay editable in the popup and Save & send updates the card on Orders**, while ordered and received lines show locked.
+Changes the same day: the popup has no Unit or Brand column, and **new order lines leave both out of their text** (just the number, e.g. 120); Notes is a small line-drawn icon that opens the note under the line (Todd asked for the icon: a style exception for this popup only, to be added to CLAUDE.md with the build).
