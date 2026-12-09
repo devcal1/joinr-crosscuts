@@ -5,8 +5,8 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-09)
 
 - **Released: 0.2.42** Joinr revision guard (`joinr-revision-guard-plan.md`), migration **079**: app `139221e`, CI run 48215254120 green, image `0.2.42@sha256:06a6ac00a69455e3621b6a914b43f19d124bdc902f85dea806f600db38eb4513`, store `038769b` pushed 2026-12-09. Next migration **080**, next version **0.2.43**.
-- **Next action:** Todd clicks Update to 0.2.42 (not pressing Acknowledge on 115 Osbourne first), then Use revision 2 on job 20. Then the Joinr session (S26, `cancelled` status) may put Joinr migration 0054 on production; contract v6 text still needs Todd's OK in both repos.
-- **Unpushed:** none (this docs commit only).
+- **Next action:** Todd presses Use revision 2 on job 20 (115 Osbourne), the only job out of step. 0.2.42 is installed (079 applied). Joinr S26 is live (2026-12-09): New revision on a won quote now sends an `unwon` item with status `cancelled`; contract v6 is identical in both repos (`b760a707…`).
+- **Unpushed:** docs commits after `4ad1077` (STATUS, history, contract v6 `528a1e1`).
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button (not fixed). % complete's Ordering share can drop when order lines are added.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint or drawer ordering? Optional 0.2.33 tidy-ups (hidden Projects/Intake in `notes.html`, unused drawer/paint routes). Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view (job history tab for all?).
 - **Todd to know:** no screen creates paint orders or places drawer orders since 0.2.32; Edge stocktake starts empty. The workshop role still has no tasks or messages, so those parts stay hidden for workshop logins.
