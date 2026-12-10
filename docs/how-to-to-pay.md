@@ -6,6 +6,7 @@ For Accounts and the admins. Added in 0.2.7 (`docs/plans/m28-contracts.md` secti
 
 - **Supplier accounts** are listed first in each month, as before (statement, total, reconciled, MYOB).
 - **Individual invoices** are listed below them: one-off bills from someone who isn't a supplier account. Click **Add** under the month, give the payee, what it is for, the amount (leave it empty if it isn't known yet: it shows as Missing), the due date and the month. Click the payee to change it, attach the invoice file, tick Entered in MYOB, or remove it.
+- Tick **REC** (Reconciled) on an individual invoice once it is reconciled, the same as on a supplier statement. It asks first. It prints with the month. A repeating invoice starts unticked each time. Entered in MYOB now shows only in the popup (click the payee).
 - If a payee turns out to be regular, open it and click **Make a supplier account**: they are added to the supplier accounts from that month; the invoice stays where it is.
 - **Left to pay** for each month includes the individual invoices, and so does the count of missing figures. **Print** prints the month with both lists.
 

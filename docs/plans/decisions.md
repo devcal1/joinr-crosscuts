@@ -2,6 +2,7 @@
 
 Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
 
+- 2026-12-11 (Todd): **Reconciled on individual invoices: option B** (`review/invoice-reconciled/`): the statements' REC tick replaces the M (MYOB) column; Entered in MYOB stays in the invoice popup only.
 - 2026-12-07 (Todd): **the helper covers Projects too.** The Ordering helper is widened to Projects work (one helper, not a separate Projects helper): status per job across active jobs, past-job lookups, and Projects admin. It may prepare, for the person to confirm: tick/untick steps and book/mark done/cancel check measures; add material and hardware lines and set colour, finish, supplier, brand, code; set the project owner; and **move a job's stage** (typed CONFIRM). A separate Projects handbook sits beside Todd's Ordering handbook.
 - 2026-12-07 (Todd): **the helper is everywhere, from a tab.** A slim "HELPER" tab on the right edge of every page except Board and Workers (and never in TV mode, login or setup) opens and closes the chat; the chat carries on as the person moves through Crosscuts. The header "ASK ORDERING" buttons go. The chat is widened by dragging its left edge.
 

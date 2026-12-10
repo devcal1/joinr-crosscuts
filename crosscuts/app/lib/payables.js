@@ -58,6 +58,7 @@ function toPayable(r) {
     amountCents: r.amount_cents == null ? null : Number(r.amount_cents),
     dueDate: r.due_date || null,
     myob: !!r.myob,
+    reconciled: !!r.reconciled,
     paid: r.paid_date != null,
     paidDate: r.paid_date || null,
     paidBy: r.paid_by == null ? null : { id: r.paid_by, name: r.paid_by_name || null },
@@ -128,6 +129,10 @@ function parse(b, { create }, today) {
     if (typeof b.myob !== "boolean") throw bad("myob must be true or false");
     out.myob = b.myob ? 1 : 0;
   }
+  if (b.reconciled !== undefined) {
+    if (typeof b.reconciled !== "boolean") throw bad("reconciled must be true or false");
+    out.reconciled = b.reconciled ? 1 : 0;
+  }
   return out;
 }
 
@@ -144,13 +149,15 @@ function month(db, period, today = sydneyToday()) {
   let totalCents = 0;
   let missing = 0;
   let paid = 0;
+  let reconciled = 0;
   for (const l of lines) {
     if (l.amountCents != null) totalCents += l.amountCents;
     if (!l.paid && l.amountCents != null) leftCents += l.amountCents;
     if (l.missing) missing += 1;
     if (l.paid) paid += 1;
+    if (l.reconciled) reconciled += 1;
   }
-  return { period, lines, counts: { listed: lines.length, missing, paid }, totalCents, leftCents };
+  return { period, lines, counts: { listed: lines.length, missing, paid, reconciled }, totalCents, leftCents };
 }
 
 // ---- recurring invoices -------------------------------------------------------------------

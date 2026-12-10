@@ -1563,7 +1563,7 @@
     box.append(el("h2", { class: "su-p-h2", text: "Individual invoices" }));
     const t = el("table", { class: "su-p-ind" });
     const hr = el("tr");
-    for (const [x, cls] of [["Payee", ""], ["For", ""], ["Due", ""], ["Amount", "num"], ["MYOB", "tick"], ["Paid", ""]]) {
+    for (const [x, cls] of [["Payee", ""], ["For", ""], ["Due", ""], ["Amount", "num"], ["Reconciled", "tick"], ["Paid", ""]]) {
       hr.append(el("th", { scope: "col", class: cls ? `su-p-${cls}` : null, text: x }));
     }
     const tb = el("tbody");
@@ -1573,12 +1573,12 @@
         el("td", { text: l.description || "" }),
         el("td", { text: l.dueDate ? longDate(l.dueDate) : "" }),
         el("td", { class: "su-p-num", text: l.amountCents == null ? "Missing" : P.dollars(l.amountCents) }),
-        el("td", { class: "su-p-tick", text: l.myob ? CHECK : "" }),
+        el("td", { class: "su-p-tick", text: l.reconciled ? CHECK : "" }),
         el("td", { text: l.paid ? longDate(l.paidDate) : "" })));
     }
     t.append(el("thead", null, hr), tb);
     box.append(t);
-    box.append(el("p", { class: "su-p-foot", text: `${d.counts.listed} individual invoices. Left to pay: ${P.dollars(d.leftCents)}. Paid ${d.counts.paid} of ${d.counts.listed}.` }));
+    box.append(el("p", { class: "su-p-foot", text: `${d.counts.listed} individual invoices. Left to pay: ${P.dollars(d.leftCents)}. Reconciled ${d.lines.filter((l) => l.reconciled).length}, Paid ${d.counts.paid} of ${d.counts.listed}.` }));
   }
 
   let titleBeforePrint = null;

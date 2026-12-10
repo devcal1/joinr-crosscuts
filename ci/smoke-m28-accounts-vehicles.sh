@@ -146,7 +146,19 @@ req GET /api/recurring "$ADMIN"
 expect_jq '[.rules[] | select(.title == "Check loan balances against statements")] | length == 1' "the monthly loan check is seeded once"
 req PATCH "/api/payables/$M28_P" "$ACCT" "{\"amountCents\":12345,\"dueDate\":\"$M28_TODAY\",\"myob\":true}"
 expect_status 200 "the amount and due date"
-expect_jq '.amountCents == 12345 and .missing == false and .myob == true' "saved"
+expect_jq '.amountCents == 12345 and .missing == false and .myob == true and .reconciled == false' "saved"
+# 0.2.45 (migration 081): the Reconciled tick, with the Accounts edit key.
+req PATCH "/api/payables/$M28_P" "$ACCT" '{"reconciled":"yes"}'
+expect_status 400 "reconciled needs a boolean"
+req PATCH "/api/payables/$M28_P" "$DPM" '{"reconciled":true}'
+expect_status 403 "no Accounts edit access: no Reconciled tick"
+req PATCH "/api/payables/$M28_P" "$ACCT" '{"reconciled":true}'
+expect_status 200 "tick Reconciled"
+expect_jq '.reconciled == true and .myob == true and .paid == false and .amountCents == 12345' "only Reconciled changes"
+req GET "/api/payables/months/$M28_MONTH" "$ACCT"
+expect_jq "(.lines[] | select(.id == $M28_P) | .reconciled) == true and .counts.reconciled >= 1" "the month shows it reconciled"
+req PATCH "/api/payables/$M28_P" "$ACCT" '{"reconciled":false}'
+expect_jq '.reconciled == false' "untick Reconciled"
 req PATCH "/api/payables/$M28_P" "$ACCT" '{"amountCents":1.5}'
 expect_status 400 "whole cents only"
 req GET /api/my-work "$ADMIN"
