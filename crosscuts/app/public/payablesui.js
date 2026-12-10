@@ -235,8 +235,8 @@
       el("thead", null, el("tr", null,
         el("th", { scope: "col", text: "Payee" }),
         el("th", { scope: "col", text: "Due" }),
+        el("th", { scope: "col", class: "su-ind-tick" }, el("abbr", { title: "Reconciled", "aria-label": "Reconciled", text: "REC" })),
         el("th", { scope: "col", class: "num", text: "Amount" }),
-        el("th", { scope: "col", class: "su-ind-tick" }, el("abbr", { title: "Entered in MYOB", "aria-label": "Entered in MYOB", text: "M" })),
         el("th", { scope: "col", text: "Paid" }))),
       tbody);
     table.hidden = true;
@@ -253,6 +253,32 @@
     function after(info) {
       b.load();
       if (o.onChange) o.onChange(info || {});
+    }
+
+    // Reconciled (0.2.45, Todd 2026-12-11): the statements' tick box, where M (entered in MYOB) was;
+    // MYOB stays in the editor. It asks first, as the statements do; Cancel undoes the click.
+    function recCell(l) {
+      if (!o.canEdit) return el("span", { class: "su-tick-ro", text: l.reconciled ? CHECK : "" });
+      const input = el("input", { type: "checkbox", "aria-label": `Reconciled, ${l.payee}, ${P.longLabel(period)}` });
+      input.checked = !!l.reconciled;
+      input.addEventListener("change", async () => {
+        const on = input.checked;
+        if (!confirm(`${on ? "Mark" : "Unmark"} ${l.payee} as reconciled?`)) {
+          input.checked = !on;
+          return;
+        }
+        input.disabled = true;
+        try {
+          l.reconciled = (await call("PATCH", `/api/payables/${l.id}`, { reconciled: on })).reconciled;
+          status.textContent = "";
+        } catch (e) {
+          status.textContent = e.message;
+        }
+        input.checked = !!l.reconciled;
+        input.disabled = false;
+        input.focus();
+      });
+      return el("label", { class: "su-tick", title: "Reconciled" }, input);
     }
 
     function render() {
@@ -276,10 +302,10 @@
           })));
         }
         tr.append(nameTd);
-        tr.append(el("td", { text: l.dueDate ? fmtDate(l.dueDate) : "No date" }));
+        tr.append(el("td", { class: "su-ind-due", text: l.dueDate ? fmtDate(l.dueDate) : "No date" }));
+        tr.append(el("td", { class: "su-ind-tick" }, recCell(l)));
         tr.append(el("td", { class: "num", text: l.amountCents == null ? "Missing" : P.dollars(l.amountCents) }));
-        tr.append(el("td", { class: "su-ind-tick", text: l.myob ? CHECK : "" }));
-        const paidTd = el("td");
+        const paidTd = el("td", { class: "su-ind-paid" });
         if (l.paid) paidTd.append(el("span", { text: `${CHECK} ${fmtDate(l.paidDate)}` }));
         if (o.canPay) {
           const pb = el("button", { type: "button", class: "hs-btn" + (l.paid ? " hs-btn-quiet" : ""), text: l.paid ? "Unmark" : "Paid", "aria-label": (l.paid ? "Unmark paid: " : "Mark paid: ") + l.payee });

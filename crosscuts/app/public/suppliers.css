@@ -566,13 +566,24 @@ a.hs-btn:hover { text-decoration: none; }
 .su-ind-table th, .su-ind-table td { padding: 5px 4px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--hairline); }
 .su-ind-table thead th { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--label); }
 .su-ind-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.su-ind-tick { text-align: center; width: 28px; }
+.su-ind-table .su-ind-tick { text-align: center; width: 34px; }
+@media (min-width: 1700px) {
+  .su-ind-table .su-ind-due { white-space: nowrap; }
+  .su-ind-table .su-ind-paid, .su-ind-table thead th:last-child { padding-left: 12px; }
+}
+/* Three narrow months side by side: the REC column needs the room, so the cells and button tighten. */
+@media screen and (min-width: 1101px) and (max-width: 1699px) {
+  .su-ind-table th, .su-ind-table td { padding-left: 2px; padding-right: 2px; }
+  .su-ind-table thead th { font-size: 10px; letter-spacing: 0.02em; }
+  .su-ind-table .su-ind-tick { width: 26px; }
+  .su-ind-paid .hs-btn { padding: 4px 6px; font-size: 10px; }
+}
 .su-ind-open { background: none; border: 0; padding: 0; color: var(--white); font: inherit; font-weight: 700; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--hairline); }
 .su-ind-open:hover, .su-ind-open:focus-visible { text-decoration-color: var(--teal); }
 .su-pi-sub { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 .su-pi-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .su-pi-row > .cc-field { flex: 1 1 120px; min-width: 0; }
-.su-ind .su-row-missing td:nth-child(3) { color: var(--orange-tint); font-weight: 700; }
+.su-ind .su-row-missing td:nth-child(4) { color: var(--orange-tint); font-weight: 700; }
 /* style-check: print-start */
 .su-p-h2 { margin: 6mm 0 2mm; font-size: 10pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .su-p-ind { width: 100%; border-collapse: collapse; }
