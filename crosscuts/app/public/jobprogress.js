@@ -133,7 +133,7 @@
   // "Cancelled 11 Dec 2026: reason" (or "Cancelled 11 Dec 2026"), or "" when the job is not cancelled.
   function cancelledNote(job) {
     if (!job || !job.cancelledAt) return "";
-    var d = String(job.cancelledAt).slice(0, 10);
+    var d = new Date(job.cancelledAt).toLocaleDateString("en-AU", { day: "numeric", month: "short", year: "numeric", timeZone: "Australia/Sydney" });
     return "Cancelled " + d + (job.cancelledReason ? ": " + job.cancelledReason : "");
   }
 

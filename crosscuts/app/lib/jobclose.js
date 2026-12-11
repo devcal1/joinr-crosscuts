@@ -20,8 +20,7 @@ const { bad, notFound, forbidden, conflict, can } = require("./httperror");
 const { sydneyToday, sydneyMonday, addDays } = require("./time");
 
 const ACTIONS = ["cancel", "complete", "archive"];
-const DAYS = ["mon", "tue", "wed", "thu", "fri"];
-const DAY_NAME = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri" };
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "wknd"]; // wknd: the Weekend cell, Saturday and Sunday
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 // Stages a job is live in (the Projects list shows these). "lead" is retired and reads as quoted.
 const LIVE = ["lead", "quoted", "won", "design_ordering", "ready_to_cut", "on_board"];
@@ -49,15 +48,17 @@ function boardPlan(db, jobId, today) {
       .all(row.id);
     const flags = db.prepare("SELECT * FROM day_flags WHERE week_row_id = ?").all(row.id);
     const dayOf = (d) => addDays(row.week_start, DAYS.indexOf(d));
+    // The Weekend cell is not past until Sunday is.
+    const going = (d) => (d === "wknd" ? addDays(dayOf(d), 1) : dayOf(d)) >= today;
     return {
       row,
       assigns,
       flags,
       dayOf,
-      goingAssigns: assigns.filter((a) => dayOf(a.day) >= today),
-      goingFlags: flags.filter((f) => dayOf(f.day) >= today),
-      keptAssigns: assigns.filter((a) => dayOf(a.day) < today),
-      keptFlags: flags.filter((f) => dayOf(f.day) < today),
+      goingAssigns: assigns.filter((a) => going(a.day)),
+      goingFlags: flags.filter((f) => going(f.day)),
+      keptAssigns: assigns.filter((a) => !going(a.day)),
+      keptFlags: flags.filter((f) => !going(f.day)),
     };
   });
 }
@@ -75,7 +76,7 @@ function boardLines(plan) {
     for (const d of DAYS) {
       if (!byDay.has(d)) continue;
       const crew = byDay.get(d);
-      out.push(`${niceDate(p.dayOf(d))}, ${p.row.panel}${crew.length ? ": " + crew.join(", ") : ": nobody assigned"}`);
+      out.push(`${d === "wknd" ? "Weekend of " : ""}${niceDate(p.dayOf(d))}, ${p.row.panel}${crew.length ? ": " + crew.join(", ") : ": nobody assigned"}`);
     }
     if (!p.goingAssigns.length && !p.goingFlags.length) out.push(`Week of ${niceDate(p.row.week_start)}, ${p.row.panel}: an empty row`);
   }
@@ -186,7 +187,8 @@ function preview(db, req, id, action) {
     job: { id: job.id, name: job.name, stage: jobstage.pipelineStage(job) },
     allowed: a.ok,
     why: a.why,
-    warnings: warningsFor(db, job, action, plan),
+    // Only someone who may press it sees what is left behind (invoices, crew).
+    warnings: a.ok ? warningsFor(db, job, action, plan) : [],
   };
 }
 
@@ -203,6 +205,9 @@ function close(db, req, id, { action, reason } = {}) {
       prevArchived: Number(job.archived),
       prevCompletedDate: job.completed_date || null,
       maxInvoiceId: db.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM invoices WHERE job_id = ?").get(id).m,
+      // Pending extras fall due at Complete (invoices.onCompleted): Undo makes them pending again.
+      pendingExtras: db.prepare("SELECT id, became_due_date, due_reason FROM invoices WHERE job_id = ? AND kind = 'extra' AND status = 'pending'").all(id),
+      prevCancelled: { cancelled_at: job.cancelled_at, cancelled_by: job.cancelled_by, cancelled_reason: job.cancelled_reason },
       backlog: null,
       rows: [],
       fromMonday: sydneyMonday(today),
@@ -296,6 +301,15 @@ function undo(db, req, id, closeoutId) {
       const made = db
         .prepare("SELECT id, status, number, sent_date FROM invoices WHERE job_id = ? AND id > ?")
         .all(id, snap.maxInvoiceId);
+      const extras = (snap.pendingExtras || []).map((e) => ({ ...e, now: db.prepare("SELECT status, number, sent_date FROM invoices WHERE id = ?").get(e.id) }));
+      if (extras.some((e) => e.now && (["issued", "paid"].includes(e.now.status) || e.now.sent_date))) {
+        throw changed("An extra that fell due when it was completed has been issued since.");
+      }
+      for (const e of extras) {
+        db.prepare("UPDATE invoices SET status = 'pending', became_due_date = ?, due_reason = ?, updated_at = ? WHERE id = ? AND status = 'due'").run(
+          e.became_due_date, e.due_reason, nowIso(), e.id
+        );
+      }
       if (made.some((i) => !["pending", "due"].includes(i.status) || i.number || i.sent_date)) {
         throw changed("An invoice made when it was completed has been issued since.");
       }
@@ -329,7 +343,9 @@ function undo(db, req, id, closeoutId) {
       db.prepare("INSERT INTO backlog (job_id, sort_order, created_at) VALUES (?, ?, ?)").run(id, snap.backlog.sort_order, snap.backlog.created_at);
     }
     // The stage (setStage clears the cancelled columns on leaving Lost).
-    jobstage.setStage(db, id, snap.prevStage, req, { archived: snap.prevArchived, completed_date: snap.prevCompletedDate }, { by: "undo_close" });
+    // A cancelled job that was archived comes back as Cancelled, with its reason.
+    const back = snap.prevStage === "lost" ? snap.prevCancelled || {} : {};
+    jobstage.setStage(db, id, snap.prevStage, req, { archived: snap.prevArchived, completed_date: snap.prevCompletedDate, ...back }, { by: "undo_close" });
     db.prepare("UPDATE job_closeouts SET undone_at = ?, undone_by = ? WHERE id = ?").run(nowIso(), userId(req), cid);
     audit.log(req, {
       action: "job.close.undo",
