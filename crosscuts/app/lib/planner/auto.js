@@ -35,7 +35,7 @@ const SQL = {
      GROUP BY o.job_id, o.expected_date`,
   matIn: `SELECT j.id, j.name, j.materials_in_date AS d FROM jobs j
      WHERE j.materials_in_date BETWEEN ? AND ? AND ${JOB_LIVE}`,
-  inspections: `SELECT i.id, i.job_id, j.name, i.date, i.time
+  inspections: `SELECT i.id, i.job_id, j.name, i.date, i.time, i.status
       FROM inspections i JOIN jobs j ON j.id = i.job_id
      WHERE i.status IN ('booked','done') AND i.date BETWEEN ? AND ? AND j.archived = 0`,
   // 0.2.2 (docs/plans/m23-contracts.md section 2): booked and done check measures, Projects layer.
@@ -140,6 +140,7 @@ function item(fields) {
     createdBy: null,
     updatedAt: null,
     overdue: !!fields.overdue,
+    done: !!fields.done, // 0.2.46: an inspection or vehicle booking already done
     readOnly: true,
     canEdit: false,
   };
@@ -240,7 +241,7 @@ function installEvents(db, user, from, to, out) {
     out.push(item({
       id: `a:inspection:${r.id}`, source: "inspection", sourceLabel: "Inspection", layer: "install",
       title: `Inspection: ${cut(r.name)}`, start: r.date, allDay: !time, startTime: time,
-      job: job(r.job_id, r.name), link: jobs ? `/job.html?id=${r.job_id}#inspection` : null,
+      job: job(r.job_id, r.name), link: jobs ? `/job.html?id=${r.job_id}#inspection` : null, done: r.status === "done",
     }));
   }
 }
@@ -329,7 +330,7 @@ function vehicleEvents(db, user, from, to, today, eff, out) {
       out.push(item({
         id: `a:vehicle_booking:${r.id}`, source: "vehicle_booking", sourceLabel: "Vehicles", layer: "workshop",
         title: `${KIND[r.kind] || "Booking"}: ${cut(r.name)}`, start: r.date, allDay: !time, startTime: time,
-        link, overdue: !r.done_at && r.date < today,
+        link, overdue: !r.done_at && r.date < today, done: !!r.done_at,
       }));
     }
   }

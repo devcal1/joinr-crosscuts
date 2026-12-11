@@ -87,14 +87,47 @@ body {
 .dash-meta { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 .dash-meta.dash-unread { color: var(--teal-tint); }
 .dash-pb { flex: 1 1 auto; min-height: 0; overflow: auto; }
-.dash-pf { display: flex; flex-wrap: wrap; gap: 8px; padding: 7px 12px 9px; border-top: 1px solid var(--hairline); }
-.dash-pf .hs-btn { padding: 6px 9px; font-size: 10px; }
 .dash-empty { margin: 0; padding: 10px 12px; color: var(--label); font-size: 13px; }
+
+/* The buttons on the lines (0.2.46, docs/plans/dashboard-actions-plan.md): teal does it here, grey
+   opens the page, and a pressed line keeps a quiet Undo. */
+.dash-home .hs-btn.dash-b { flex: 0 0 auto; align-self: center; min-width: 62px; padding: 3px 7px; font-size: 10px; }
+.dash-home .hs-btn.dash-undo { color: var(--muted); }
+.dash-home .hs-btn.dash-undo:hover, .dash-home .hs-btn.dash-undo:focus-visible { color: var(--teal-tint); }
+a:hover > .dash-b { border-color: var(--teal); color: var(--teal-tint); }
+.dash-said { flex: 0 0 auto; align-self: center; color: var(--teal-tint); font-size: 11px; font-weight: 700; white-space: nowrap; }
+.dash-it.is-pressed .dash-tt, .dash-it.is-pressed .dash-kk, .dash-it.is-pressed .dash-tm { color: var(--muted); }
+.dash-it.is-pressed .dash-tt { font-weight: 400; text-decoration: line-through; text-decoration-color: var(--na); }
+.dash-it.is-pressed .hs-btn.dash-undo { min-width: 0; }
+.dash-it.is-pressed:not(.timed) .dash-tm, .dash-yest .dash-said { display: none; }
+.dash-links { display: flex; gap: 12px; margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+.dash-links a { color: var(--muted); }
+.dash-links a:hover, .dash-links a:focus-visible { color: var(--teal-tint); }
+
+/* Each day's board: the bottom of its column, starting at the same height in all three. */
+.dash-day > .dash-pb { flex: 1 1 0; }
+.dash-half { flex: 0 0 43%; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--na); }
+.dash-half[hidden] { display: none; }
+.dash-bh { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 4px 12px; background: var(--raised); }
+.dash-bh h3 { margin: 0; color: var(--white); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.dash-bh a { color: var(--label); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.dash-bh a:hover, .dash-bh a:focus-visible { color: var(--teal-tint); }
+.dash-mv { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; padding: 5px 0; border-bottom: 1px solid var(--hairline); font-size: 12px; line-height: 1.3; }
+.dash-now .dash-mv { font-size: 13px; }
+.dash-mj { flex: 1 1 auto; min-width: 0; color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
+.dash-mj:hover, .dash-mj:focus-visible { text-decoration: underline; }
+.dash-run { flex: none; color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.dash-run.is-start { color: var(--teal-tint); }
+.dash-run.is-end { color: var(--orange-tint); }
+.dash-crew { display: flex; flex-wrap: wrap; gap: 3px; }
+.dash-chip { padding: 1px 6px; border-radius: var(--r-badge); font-size: 11px; font-weight: 700; white-space: nowrap; }
 
 /* Routines: fixed slots; only the state (and its edge colour) changes. */
 .dash-rlist { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
 .dash-rt {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
   padding: 5px 9px;
   background: var(--surface);
@@ -102,8 +135,12 @@ body {
   border-left: 3px solid var(--na);
   border-radius: var(--r-callout);
 }
-.dash-rt:hover, .dash-rt:focus-visible { background: var(--raised); }
-.dash-rt > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-rt:hover, .dash-rt:focus-within { background: var(--raised); }
+.dash-ra { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px; }
+.dash-ra > span:not(.dash-b) { grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dash-ra > .dash-b { grid-column: 2; grid-row: 1 / span 3; }
+.dash-rb { display: flex; flex-direction: column; gap: 3px; flex: none; }
+.dash-rail .hs-btn.dash-b { min-width: 0; padding: 3px 7px; font-size: 9px; }
 .dash-rn { color: var(--white); font-size: 12px; font-weight: 700; }
 .dash-rc { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
 .dash-rs { color: var(--muted); font-size: 12px; }
@@ -136,16 +173,17 @@ body {
 
 .dash-it {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px;
   min-width: 0;
-  padding: 5px 0;
+  min-height: 27px;
+  padding: 3px 0;
   border-bottom: 1px solid var(--hairline);
   font-size: 12px;
   line-height: 1.3;
 }
 .dash-now .dash-it { font-size: 13px; }
-.dash-it > a { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; }
+.dash-it > .dash-l { display: flex; flex: 1 1 auto; align-items: baseline; gap: 6px; min-width: 0; }
 .dash-it > a:hover .dash-tt, .dash-it > a:focus-visible .dash-tt { text-decoration: underline; }
 .dash-kk {
   flex: 0 0 auto;
@@ -161,9 +199,7 @@ body {
 .dash-pct { flex: 0 0 auto; align-self: center; }
 .dash-pct:empty { display: none; }
 .dash-tm { flex: 0 0 auto; color: var(--label); font-size: 11px; white-space: nowrap; }
-.dash-tm.dash-tm-long { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; }
 .dash-it.timed .dash-tm { order: -1; flex: 0 0 auto; min-width: 40px; max-width: none; color: var(--white); font-weight: 700; }
-.dash-it .hs-btn { flex: 0 0 auto; align-self: center; }
 .dash-it.st-over .dash-tt, .dash-it.st-over .dash-kk, .dash-it.st-over .dash-tm { color: var(--stop-tint); }
 .dash-it.st-over .dash-tt { font-weight: 700; }
 .dash-it.st-due .dash-tt, .dash-it.st-due .dash-kk { color: var(--orange-tint); }
@@ -228,6 +264,7 @@ a.dash-row:hover, button.dash-row:hover, .dash-row:focus-visible { background: v
   .dash-grid.has-days > .dash-side { grid-column: 1 / -1; flex-direction: row; align-items: flex-start; }
   .dash-grid.has-days > .dash-side > .dash-panel { flex: 1 1 0; }
   .dash-day .dash-pb, .dash-rail .dash-pb { max-height: 70vh; }
+  .dash-day > .dash-pb, .dash-half { flex: 0 0 auto; }
 }
 
 /* Phones: everything stacks: Today, routines, Tomorrow, Yesterday, Waiting, Notifications, Messages. */
@@ -245,6 +282,7 @@ a.dash-row:hover, button.dash-row:hover, .dash-row:focus-visible { background: v
   .dash-grid > .dash-side, .dash-grid.has-days > .dash-side { order: 5; grid-column: auto; flex-direction: column; align-items: stretch; }
   .dash-grid.has-days > .dash-side > .dash-panel { flex: 0 0 auto; }
   .dash-day .dash-pb, .dash-rail .dash-pb { max-height: none; }
+  .dash-home .hs-btn.dash-b { min-height: 32px; }
   .dash-rlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
   .dash-row { min-height: 36px; }
 }

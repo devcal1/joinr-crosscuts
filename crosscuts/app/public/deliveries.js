@@ -181,11 +181,7 @@
     return typeof it.link === "string" && /^\/(?!\/)/.test(it.link) ? it.link : null;
   }
 
-  // The name in dialogs, aria labels and messages: "Stock order October 2026: Supplier".
-  function itemName(it) {
-    if (it.type === "stock_line") return it.label + ": " + it.item;
-    return it.label + (it.supplier ? ": " + it.supplier : "");
-  }
+  const itemName = (it) => window.OrderUI.stockName(it);
 
   // "Qty 24" for a stock line (quantities may have decimals).
   function lineQty(it) {
@@ -204,32 +200,6 @@
   function printLabel(it) {
     if (it.type !== "stock_line") return it.label;
     return it.label + ": " + it.item + (it.code ? " (" + it.code + ")" : "") + (lineQty(it) ? ", " + lineQty(it) : "");
-  }
-
-  // Posts to the item's own receive route (section 9); the body is {receivedDate?, deliveryNote?}
-  // or {undo: true}.
-  function sendReceived(it, body) {
-    if (it.type === "stock_line") {
-      const patch = body && body.undo ? { status: "ordered" } : Object.assign({ status: "received" }, body);
-      return api("/api/stock-lines/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify(patch) });
-    }
-    if (it.type === "stock") {
-      // "<period>:<supplier>": the supplier may itself hold a colon, so split at the first.
-      const s = String(it.id);
-      const at = s.indexOf(":");
-      const period = s.slice(0, at);
-      const supplier = s.slice(at + 1);
-      return api("/api/stock/orders/" + encodeURIComponent(period) + "/groups/received", {
-        method: "POST", body: JSON.stringify(Object.assign({ supplier }, body)),
-      });
-    }
-    if (it.type === "paint") {
-      return api("/api/paint/orders/" + encodeURIComponent(it.id) + "/received", { method: "POST", body: JSON.stringify(body) });
-    }
-    if (it.type === "drawer_stock") {
-      return api("/api/drawers/placed/" + encodeURIComponent(it.id) + "/stock-received", { method: "POST", body: JSON.stringify(body) });
-    }
-    return Promise.reject(new Error("Reload the page and try again."));
   }
 
   function itemNode(it) {
@@ -535,7 +505,7 @@
         recentKeys: recentAll().map((r) => (r.kind === "stock" ? { id: sid(r.v), act: "sUndo" } : { id: String(r.v.id), act: "undoReceived" })),
       };
       const item = { name: itemName(it), orderedDate: it.orderedDate, receivedDate: it.receivedDate, deliveryNote: it.deliveryNote };
-      const send = (body) => sendReceived(it, body);
+      const send = (body) => window.OrderUI.sendReceived(it, body);
       const res = act === "sReceive" ? await window.OrderUI.receiveItem(item, send) : await window.OrderUI.undoReceivedItem(item, send);
       if (!res) return; // cancelled: OrderUI puts focus back on the button
       if (res.refused) {

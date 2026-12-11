@@ -2,6 +2,8 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const { sydneyMonday } = require("../lib/time");
+const { sendError } = require("../lib/httperror");
+const done = require("../lib/dashboarddone");
 
 const r = defineRoutes("/api/dashboard");
 
@@ -27,5 +29,27 @@ r.get("/week", "board.view", (req, res) => {
 r.get("/routines", "login", (req, res) => {
   res.json(require("../lib/routines").forUser(db, req.user));
 });
+
+// 0.2.46 (docs/plans/dashboard-actions-plan.md): the lines this person pressed today, each kept with
+// its Undo. Any login, own rows only; the actions themselves go through their own routes.
+function handle(fn) {
+  return (req, res) => {
+    try {
+      fn(req, res);
+    } catch (e) {
+      sendError(res, e, "[dashboard]");
+    }
+  };
+}
+r.get("/done", "login", handle((req, res) => {
+  res.json({ rows: done.list(db, req.user.id) });
+}));
+r.put("/done", "login", handle((req, res) => {
+  res.json(done.put(db, req.user.id, req.body));
+}));
+r.delete("/done", "login", handle((req, res) => {
+  done.remove(db, req.user.id, req.query.key);
+  res.status(204).end();
+}));
 
 module.exports = r.router;

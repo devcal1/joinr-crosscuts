@@ -8,6 +8,7 @@
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="index.css">
 <link rel="stylesheet" href="daynote.css">
+<link rel="stylesheet" href="orderui.css">
   <script src="/shell/busy.js"></script>
 </head>
 <body class="dash-body">
@@ -37,18 +38,20 @@
       <section class="dash-panel dash-day dash-yest" id="day-yest" aria-labelledby="day-yest-h" hidden>
         <div class="dash-ph"><h2 id="day-yest-h">Yesterday</h2></div>
         <div class="dash-pb" id="day-yest-body"></div>
+        <div class="dash-half" id="day-yest-board" hidden></div>
       </section>
 
       <section class="dash-panel dash-day dash-now" id="day-today" aria-labelledby="day-today-h" hidden>
-        <div class="dash-ph"><h2 id="day-today-h">Today</h2><span class="dash-meta" id="day-today-n"></span></div>
+        <div class="dash-ph"><h2 id="day-today-h">Today</h2><span class="dash-links" id="day-today-links"></span><span class="dash-meta" id="day-today-n"></span></div>
         <div class="dash-pb" id="day-today-body"></div>
         <p class="dash-note" id="dash-note" role="status" aria-live="polite" hidden></p>
-        <div class="dash-pf" id="day-today-links" hidden></div>
+        <div class="dash-half" id="day-today-board" hidden></div>
       </section>
 
       <section class="dash-panel dash-day dash-tom" id="day-tom" aria-labelledby="day-tom-h" hidden>
         <div class="dash-ph"><h2 id="day-tom-h">Tomorrow</h2></div>
         <div class="dash-pb" id="day-tom-body"></div>
+        <div class="dash-half" id="day-tom-board" hidden></div>
       </section>
 
       <aside class="dash-side" id="dash-side" aria-label="Waiting, notifications and messages" hidden>
@@ -80,6 +83,7 @@
   <script src="shared.js"></script>
   <script src="daynote.js"></script>
   <script src="taskui.js"></script>
+  <script src="orderui.js"></script>
   <script src="shell/shell.js"></script>
   <script src="jobprogress.js"></script>
   <script src="index.js"></script>
