@@ -177,7 +177,7 @@
           // 0.2.42: out of step with Joinr (docs/plans/joinr-revision-guard-plan.md).
           j.joinrOutOfStep ? el("span", { class: "jg-tag", title: "Out of step with Joinr", text: "Out of step" }) : null),
         el("span", { class: "jd-rowstage" + (ATTEND.has(st) ? " is-attend" : "") },
-          el("span", { text: (STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "") }),
+          el("span", { text: (window.JobProgress.stageName(j, st, STAGE_LABEL[st]) || "No stage") + (j.boardOrdering ? " (ordering)" : "") }),
           // Job % complete (look C): pips and the number; the stage already says Lost.
           j.percentComplete != null ? window.JobProgress.pips(j) : null));
       if (open) a.setAttribute("aria-current", "page");

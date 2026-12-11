@@ -48,6 +48,7 @@ function jobOut(j) {
     clientName: j.client_name || null,
     siteAddress: j.site_address || null,
     stage: j.stage || null,
+    cancelled: !!j.cancelled_at,
     linked: !!j.external_ref,
     source: j.source,
   };

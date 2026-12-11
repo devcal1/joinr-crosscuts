@@ -40,11 +40,15 @@ function nowIso() {
 // (plus any extra columns, e.g. completed_date) and audits job.stage.
 // Returns true when something changed. `extra` keys are trusted column names.
 function setStage(db, jobId, to, req, extra, auditExtra) {
-  const job = db.prepare("SELECT stage FROM jobs WHERE id = ?").get(jobId);
+  const job = db.prepare("SELECT stage, cancelled_at FROM jobs WHERE id = ?").get(jobId);
   if (!job || job.stage === to) return false;
   const now = nowIso();
   const cols = ["stage = ?", "stage_changed_at = ?", "updated_at = ?"];
   const vals = [to, now, now];
+  // 0.2.47: leaving Lost ends a cancellation (Cancelled is Lost plus these columns).
+  if (to !== "lost" && job.cancelled_at) {
+    cols.push("cancelled_at = NULL", "cancelled_by = NULL", "cancelled_reason = NULL");
+  }
   for (const [k, v] of Object.entries(extra || {})) {
     cols.push(`${k} = ?`);
     vals.push(v);
@@ -225,6 +229,12 @@ function moveStoredStage(db, jobId, { stage, from } = {}, req, { override = fals
     if (dateCol && (job[dateCol] == null || job[dateCol] === "")) cols[dateCol] = sydneyToday();
     if (stage === "archived" && Number(job.archived) !== 1) cols.archived = 1;
     else if (current === "archived" && stage !== "archived" && Number(job.archived) !== 0) cols.archived = 0;
+    // 0.2.47: leaving Lost ends a cancellation.
+    if (stage !== "lost" && job.cancelled_at) {
+      cols.cancelled_at = null;
+      cols.cancelled_by = null;
+      cols.cancelled_reason = null;
+    }
     for (const [c, v] of Object.entries(cols)) {
       before[c] = job[c];
       after[c] = v;

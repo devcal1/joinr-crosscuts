@@ -178,7 +178,7 @@ const NONE = (label, stage) => ({ percentComplete: null, percentLabel: label, pe
 function computeOne(row, facts, t) {
   const stage = progressStage(row);
   const id = Number(row.id);
-  if (stage === "lost") return NONE("Lost", "lost");
+  if (stage === "lost") return NONE(row.cancelled_at ? "Cancelled" : "Lost", "lost");
   if (stage === "archived") {
     if (row.completed_date || facts.wasDone.has(id)) {
       return { percentComplete: 100, percentLabel: null, percentStage: "archived", percentWithin: 1 };

@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="notes.css">
 <link rel="stylesheet" href="intake.css">
+<link rel="stylesheet" href="closeout.css">
   <script src="/shell/busy.js"></script>
 </head>
 <body class="nt-body">
@@ -29,7 +30,7 @@
       <p id="pjMineStatus" class="pj-tile-stat" role="status"></p>
       <div class="pj-mine-wrap">
         <table class="hs-table pj-mine" hidden>
-          <thead><tr><th scope="col">Job</th><th scope="col" class="pj-mine-owner" hidden>Owner</th><th scope="col">Steps</th><th scope="col">Requested install</th><th scope="col">Revision</th><th scope="col">Ordering</th><th scope="col">Waiting on</th></tr></thead>
+          <thead><tr><th scope="col">Job</th><th scope="col" class="pj-mine-owner" hidden>Owner</th><th scope="col">Steps</th><th scope="col">Requested install</th><th scope="col">Revision</th><th scope="col">Ordering</th><th scope="col">Waiting on</th><th scope="col" class="co-col" id="pjCloseTh" hidden>Close out</th></tr></thead>
           <tbody id="pjMineRows"></tbody>
         </table>
       </div>

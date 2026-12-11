@@ -201,7 +201,8 @@
     const st = j.pipelineStage || j.stage;
     const badge = $("joStage");
     badge.className = "hs-badge " + (STAGE_BADGE[st] || "hs-badge-na") + " jo-stage";
-    badge.textContent = (STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "");
+    badge.textContent = ((window.JobProgress && window.JobProgress.stageName(j, st, STAGE_LABEL[st])) || STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "");
+    if (j.cancelledAt && window.JobProgress) badge.title = window.JobProgress.cancelledNote(j);
     const f = $("joFacts");
     f.replaceChildren();
     const add = (label, value) => {

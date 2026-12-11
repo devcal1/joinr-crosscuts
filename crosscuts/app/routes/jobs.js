@@ -594,6 +594,31 @@ r.post("/:id/stage", "jobs.edit", handle((req, res) => {
   res.json(loadOne(req, id));
 }));
 
+// 0.2.47 (docs/plans/projects-closeout-plan.md): the Projects list's Cancel job / Complete / Archive buttons.
+// Access is any of these; lib/jobclose.js rechecks the exact permission for the action and the job
+// (jobs.edit, an administrator for jobs with board days, the project owner or an administrator to complete).
+const jobclose = require("../lib/jobclose");
+r.get("/:id/close-preview", ["jobs.edit", "design.view"], handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  res.json(jobclose.preview(db, req, id, String(req.query.action || "")));
+}));
+
+r.post("/:id/close", ["jobs.edit", "design.view"], handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const b = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+  const out = jobclose.close(db, req, id, { action: b.action, reason: b.reason });
+  res.json({ ...out, job: loadOne(req, id) });
+}));
+
+r.post("/:id/close/:closeoutId/undo", ["jobs.edit", "design.view"], handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const out = jobclose.undo(db, req, id, req.params.closeoutId);
+  res.json({ ...out, job: loadOne(req, id) });
+}));
+
 // "Materials ordered": sets materials_ordered_date and makes the progress
 // invoice due (orders.markMaterialsOrdered; the M3 orders path calls it too).
 r.post("/:id/materials-ordered", "orders.mark_ordered", handle((req, res) => {

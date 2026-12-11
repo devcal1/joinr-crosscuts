@@ -479,6 +479,7 @@
     // (The Lost column already says Lost, so no word here.)
     const pct = j.percentComplete != null ? window.JobProgress.pips(j) : null;
     if (pct) meta.append(el("span", { class: "pl-pct" }, pct));
+    if (j.cancelledAt && window.JobProgress) meta.append(el("span", { text: window.JobProgress.cancelledNote(j) }));
     if (meta.childNodes.length) card.append(meta);
     if (OWNER_FILTERED.has(j.stage)) {
       card.append(el("div", { class: "pl-owner", text: j.owner ? "Project manager " + j.owner.name : "No project manager" }));

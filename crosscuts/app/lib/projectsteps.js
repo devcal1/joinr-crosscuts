@@ -309,6 +309,8 @@ function myProjects(db, req, { all = false } = {}) {
       name: j.name,
       clientName: j.client_name || null,
       pipelineStage: shown,
+      // 0.2.47: which of Cancel job / Complete / Archive this user may press, and why not.
+      closeout: require("./jobclose").availability(db, req, j),
       owner: { id: j.project_owner_id, name: j.owner_name, hue: j.owner_hue == null ? null : j.owner_hue },
       marks: facts.marks,
       requestedInstallDate: j.requested_install_date || null,
