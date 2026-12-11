@@ -89,19 +89,25 @@ if [ "$PCO_DOW" -le 5 ]; then
 fi
 req POST "/api/rows/$PCO_R2/assignments" "$SCHED" "{\"day\":\"tue\",\"workerId\":$PCO_LEE}"; expect_status 201 "next week's crew"
 req POST "/api/rows/$PCO_R2/flags" "$SCHED" '{"day":"tue"}'; expect_status 201 "a flag"
+req POST "/api/rows/$PCO_R1/assignments" "$SCHED" "{\"day\":\"wknd\",\"workerId\":$PCO_LEE}"; expect_status 201 "this weekend's crew"
 req GET /api/my-projects "$DPM"
 expect_jq ".jobs[] | select(.id == $PCO_B) | (.closeout.cancel.ok | not) and (.closeout.cancel.why | contains(\"administrator\"))" "owner is told to ask an administrator"
 req POST "/api/job-records/$PCO_B/close" "$DPM" '{"action":"cancel"}'
 expect_status 403 "the server refuses a non-administrator"
 req GET "/api/job-records/$PCO_B/close-preview?action=cancel" "$ADMIN"
 expect_jq '.warnings | map(select(startswith("Comes off the board"))) | length >= 1' "the preview lists the board days"
-expect_jq "[.warnings[] | select(contains(\"$PCO_TAG Lee\"))] | length == 1" "with the crew"
+expect_jq "[.warnings[] | select(contains(\"$PCO_TAG Lee\"))] | length == 2" "with the crew"
+expect_jq '[.warnings[] | select(contains("Weekend of Sat"))] | length == 1' "and the weekend"
+req GET "/api/job-records/$PCO_B/close-preview?action=cancel" "$DPM"
+expect_jq '.allowed == false and .warnings == []' "someone who can't press it isn't shown what is left behind"
 expect_jq '[.warnings[] | select(contains("Deposit invoice"))] | length == 1' "and the unpaid deposit"
 req POST "/api/job-records/$PCO_B/close" "$ADMIN" '{"action":"cancel","reason":"Withdrawn"}'
 expect_status 200 "an administrator cancels"
 PCO_C3=$(jqr '.closeoutId')
 req GET "/api/schedule?week=$PCO_NEXT" "$SCHED"
 expect_jq "[.weeks[0].installing[] | select(.rowId == $PCO_R2)] | length == 0" "next week's row is off the board"
+req GET "/api/schedule?week=$PCO_MON" "$SCHED"
+expect_jq "[.weeks[0].installing[] | select(.rowId == $PCO_R1) | .cells.wknd[]] | length == 0" "nor is this weekend"
 req POST "/api/job-records/$PCO_B/close/$PCO_C3/undo" "$ORDR" '{}'
 expect_status 403 "only someone who may close it may undo it"
 req POST "/api/job-records/$PCO_B/close/$PCO_C3/undo" "$ADMIN" '{}'
@@ -110,6 +116,8 @@ expect_jq '.job.stage == "on_board" and .job.cancelledAt == null' "back on the b
 req GET "/api/schedule?week=$PCO_NEXT" "$SCHED"
 expect_jq "[.weeks[0].installing[] | select(.rowId == $PCO_R2)] | length == 1" "next week's row is back"
 expect_jq ".weeks[0].installing[] | select(.rowId == $PCO_R2) | (.cells.tue | map(.workerId)) == [$PCO_LEE] and .flags.tue == true" "its crew and flag are back"
+req GET "/api/schedule?week=$PCO_MON" "$SCHED"
+expect_jq ".weeks[0].installing[] | select(.rowId == $PCO_R1) | (.cells.wknd | map(.workerId)) == [$PCO_LEE]" "and the weekend's"
 if [ "$PCO_DOW" -le 5 ]; then
   req GET "/api/schedule?week=$PCO_MON" "$SCHED"
   expect_jq ".weeks[0].installing[] | select(.rowId == $PCO_R1) | (.cells.$PCO_TDAY | map(.workerId)) == [$PCO_SAM]" "today's crew is back"
@@ -135,6 +143,8 @@ req POST /api/rows "$SCHED" "{\"weekStart\":\"$PCO_MON\",\"panel\":\"installing\
 expect_status 201 "on the board"
 req POST "/api/job-records/$PCO_E/close" "$DPM" '{"action":"complete"}'
 case $STATUS in 403 | 409) ok ;; *) fail "the owner completed a job that is not installed: $STATUS" ;; esac
+req POST /api/invoices "$ADMIN" "{\"jobId\":$PCO_E,\"kind\":\"extra\",\"description\":\"PCO extra\",\"amountCents\":10000}"
+PCO_X=$(jqr '.id')
 req GET "/api/job-records/$PCO_E/close-preview?action=complete" "$ADMIN"
 expect_jq '[.warnings[] | select(contains("not marked installed"))] | length == 1' "the preview warns it is not installed"
 req POST "/api/job-records/$PCO_E/close" "$ADMIN" '{"action":"complete"}'
@@ -144,6 +154,17 @@ PCO_C5=$(jqr '.closeoutId')
 req POST "/api/job-records/$PCO_E/close/$PCO_C5/undo" "$ADMIN" '{}'
 expect_status 200 "undo"
 expect_jq '.job.stage == "on_board" and .job.completedDate == null' "back on the board, no completed date"
+req GET "/api/invoices/$PCO_X" "$ADMIN"
+expect_jq '.status == "pending"' "an extra waiting for completion waits again"
+
+echo "--- a cancelled job that is archived comes back Cancelled ---"
+req POST "/api/job-records/$PCO_D/close" "$DPM" '{"action":"cancel","reason":"Gone quiet"}'
+expect_status 200 "cancel"
+req POST "/api/job-records/$PCO_D/close" "$DPM" '{"action":"archive"}'
+expect_status 200 "then archive"
+PCO_C7=$(jqr '.closeoutId')
+req POST "/api/job-records/$PCO_D/close/$PCO_C7/undo" "$DPM" '{}'
+expect_jq '.job.stage == "lost" and .job.cancelledReason == "Gone quiet"' "still Cancelled, with its reason"
 
 pco_job "$PCO_TAG installed" won; PCO_F=$PCO_J
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$PCO_MON\",\"panel\":\"installing\",\"jobId\":$PCO_F}"
