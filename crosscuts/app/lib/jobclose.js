@@ -201,6 +201,7 @@ function close(db, req, id, { action, reason } = {}) {
     assertAllowed(db, req, job, action);
     const today = sydneyToday();
     const snapshot = {
+      jobId: id,
       prevStage: job.stage,
       prevArchived: Number(job.archived),
       prevCompletedDate: job.completed_date || null,
@@ -284,6 +285,7 @@ function undo(db, req, id, closeoutId) {
     if (co.action === "complete" && !can(req, "users.admin") && !isOwner(req, job)) throw forbidden();
     // Has anything changed since? Then it is not ours to put back.
     const changed = (m) => conflict(`${m} Move it from Pipeline instead.`);
+    if (snap.jobId !== id) throw changed("That was another job, merged into this one since.");
     if (job.stage !== snap.afterStage) throw changed(`This job is now ${jobstage.pipelineStage(job)}, not ${snap.afterStage}, so Undo can't put it back.`);
     if (co.action === "archive" && Number(job.archived) !== 1) throw changed("The job has been restored since.");
     if (co.action === "cancel" && !job.cancelled_at) throw changed("The cancellation has been changed since.");
