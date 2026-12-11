@@ -1,0 +1,23 @@
+/* Close-out buttons on the Projects list (projects.html; 0.2.47, docs/plans/projects-closeout-plan.md).
+   Tokens come from tokens.css, hs- components from components.css, the dialog frame from the shell's
+   cc-dialog. Page classes here are prefixed co-. */
+.co-col { width: 1%; white-space: nowrap; }
+.co-acts { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.co-acts .hs-btn { padding: 3px 8px; font-size: 10px; }
+/* A closed job stays on the list for this page visit: muted, struck through, with a grey Undo. */
+.pj-mine tr.co-closed td { color: var(--muted); }
+.pj-mine tr.co-closed a, .pj-mine tr.co-closed .pj-sub, .pj-mine tr.co-closed .pj-wait { color: var(--muted); }
+.pj-mine tr.co-closed td:not(.co-col) { text-decoration: line-through; }
+.co-state { color: var(--label); font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.co-undo { color: var(--label); border-color: var(--na); }
+.co-undo:hover { color: var(--white); border-color: var(--label); background: var(--raised); }
+.co-msg { display: block; margin-top: 4px; color: var(--orange-tint); font-size: 12px; white-space: normal; text-align: right; max-width: 260px; }
+.co-dlg { width: min(92vw, 470px); }
+.co-lead { margin: 0; color: var(--body); font-size: 13px; }
+.co-warn { margin: 0; padding: 8px 12px; border-left: var(--accent-border, 3px) solid var(--orange); background: var(--raised); }
+.co-warn h3 { margin: 0 0 4px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--orange-tint); }
+.co-warn ul { margin: 0; padding-left: 16px; font-size: 13px; color: var(--body); }
+.co-warn li { margin: 2px 0; }
+.co-clean { margin: 0; font-size: 13px; color: var(--label); }
+.co-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.co-text { width: 100%; box-sizing: border-box; }

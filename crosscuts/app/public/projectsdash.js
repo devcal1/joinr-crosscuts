@@ -28,6 +28,123 @@
     return n;
   }
   var showAll = false;
+  var closed = {}; // job id -> {job, index, action, closeoutId}: closed on this page, Undo still offered
+
+  // ---- Close out (0.2.47, docs/plans/projects-closeout-plan.md) ----
+  var COPY = {
+    cancel: {
+      title: function (n) { return "Cancel " + n + "?"; },
+      lead: "The customer has pulled out. The job is marked Cancelled and leaves My projects. The record, orders, invoices and files stay.",
+      keep: "Keep job", go: "Cancel job", cls: "hs-btn hs-btn-stop", state: "Cancelled",
+    },
+    complete: {
+      title: function (n) { return "Mark " + n + " complete?"; },
+      lead: "The work is finished. The job moves to Complete and leaves My projects.",
+      keep: "Not yet", go: "Mark complete", cls: "hs-btn hs-btn-primary", state: "Complete",
+    },
+    archive: {
+      title: function (n) { return "Archive " + n + "?"; },
+      lead: "Put it away. The job is hidden from lists, the board job picker and Orders. Nothing is cancelled or deleted.",
+      keep: "Keep job", go: "Archive job", cls: "hs-btn hs-btn-primary", state: "Archived",
+    },
+  };
+  var BUTTONS = [["cancel", "Cancel job", "hs-btn hs-btn-stop"], ["complete", "Complete", "hs-btn"], ["archive", "Archive", "hs-btn"]];
+
+  function closeCell(j, done, d, tr) {
+    var c = j.closeout;
+    if (!done && (!c || !(c.cancel.ok || c.complete.ok || c.archive.ok))) return null;
+    var td = el("td", "co-col");
+    var box = el("div", "co-acts");
+    if (done) {
+      box.append(el("span", "co-state", COPY[done.action].state));
+      var u = el("button", "hs-btn co-undo", "Undo");
+      u.type = "button";
+      u.addEventListener("click", function () { undoClose(j, done, td, u); });
+      box.append(u);
+    } else {
+      BUTTONS.forEach(function (b) {
+        var a = c[b[0]];
+        var btn = el("button", b[2], b[1]);
+        btn.type = "button";
+        if (a.ok) btn.addEventListener("click", function () { askClose(j, b[0], td, tr); });
+        else { btn.disabled = true; btn.title = a.why || ""; }
+        box.append(btn);
+      });
+    }
+    td.append(box);
+    return td;
+  }
+
+  function note(td, text) {
+    var m = td.querySelector(".co-msg");
+    if (!m) { m = el("span", "co-msg"); m.setAttribute("role", "status"); td.append(m); }
+    m.textContent = text;
+  }
+
+  function undoClose(j, done, td, btn) {
+    btn.disabled = true;
+    api("/api/job-records/" + j.id + "/close/" + done.closeoutId + "/undo", { method: "POST", body: "{}" })
+      .then(function () { delete closed[j.id]; loadMine(); })
+      .catch(function (e) { btn.disabled = false; note(td, e.message); });
+  }
+
+  function askClose(j, action, td) {
+    var c = COPY[action];
+    var dlg = document.createElement("dialog");
+    dlg.className = "cc-dialog co-dlg";
+    dlg.setAttribute("aria-label", c.title(j.name));
+    var form = el("div", "cc-dialog-form");
+    form.append(el("h2", "cc-dialog-title", c.title(j.name)), el("p", "co-lead", c.lead));
+    var warn = el("div");
+    form.append(warn);
+    var reason = null;
+    if (action === "cancel") {
+      var fld = el("label", "cc-field");
+      fld.append(el("span", "cc-field-label", "Reason (optional, shown with Cancelled)"));
+      reason = el("input", "hs-input co-text");
+      reason.type = "text"; reason.maxLength = 300;
+      fld.append(reason);
+      form.append(fld);
+    }
+    var err = el("p", "cc-dialog-error"); err.setAttribute("role", "alert");
+    var keep = el("button", "hs-btn", c.keep); keep.type = "button";
+    var go = el("button", c.cls, c.go); go.type = "button"; go.disabled = true;
+    var acts = el("div", "cc-dialog-actions"); acts.append(keep, go);
+    form.append(el("p", "co-hint", "You can undo this from the list straight afterwards."), err, acts);
+    dlg.append(form);
+    document.body.append(dlg);
+    dlg.addEventListener("close", function () { dlg.remove(); });
+    dlg.addEventListener("mousedown", function (e) { if (e.target === dlg) dlg.close(); });
+    keep.addEventListener("click", function () { dlg.close(); });
+    dlg.showModal();
+    get("/api/job-records/" + j.id + "/close-preview?action=" + action).then(function (p) {
+      if (!p) { err.textContent = "Could not check this job. Try again."; return; }
+      if (!p.allowed) { err.textContent = p.why || "This can't be done now."; return; }
+      if (p.warnings.length) {
+        var box = el("div", "co-warn");
+        box.append(el("h3", null, "Before you confirm"));
+        var ul = el("ul");
+        p.warnings.forEach(function (w) { ul.append(el("li", null, w)); });
+        box.append(ul);
+        warn.append(box);
+      } else {
+        warn.append(el("p", "co-clean", "Nothing is waiting on this job: no unpaid invoices, no board days, no open orders."));
+      }
+      go.disabled = false;
+      go.focus();
+    });
+    go.addEventListener("click", function () {
+      go.disabled = true; keep.disabled = true;
+      var idx = Array.prototype.indexOf.call(document.getElementById("pjMineRows").children, td.parentNode);
+      api("/api/job-records/" + j.id + "/close", { method: "POST", body: JSON.stringify({ action: action, reason: reason ? reason.value : undefined }) })
+        .then(function (r) {
+          closed[j.id] = { job: j, index: idx < 0 ? 0 : idx, action: action, closeoutId: r.closeoutId };
+          dlg.close();
+          loadMine();
+        })
+        .catch(function (e) { err.textContent = e.message; keep.disabled = false; go.disabled = false; });
+    });
+  }
   function loadMine() {
     var status = document.getElementById("pjMineStatus");
     var table = document.querySelector("#pjMine .pj-mine");
@@ -43,7 +160,14 @@
       document.querySelector("#pjMine .pj-mine-owner").hidden = !d.all;
       var rows = document.getElementById("pjMineRows");
       rows.replaceChildren();
-      d.jobs.forEach(function (j) {
+      var jobs = d.jobs.slice();
+      // 0.2.47: a job closed on this page stays in its place, muted, with an Undo, for the rest of the visit.
+      Object.keys(closed).forEach(function (id) {
+        if (jobs.some(function (x) { return String(x.id) === id; })) { delete closed[id]; return; }
+        jobs.splice(Math.min(closed[id].index, jobs.length), 0, closed[id].job);
+      });
+      var anyClose = false;
+      jobs.forEach(function (j) {
         var tr = document.createElement("tr");
         var name = el("td");
         var a = el("a", null, j.name);
@@ -77,10 +201,17 @@
         tr.append(ord);
         var mine = j.pipelineStage === "won" || j.pipelineStage === "projects";
         tr.append(el("td", mine ? "pj-wait" : null, j.waitingOn));
+        var done = closed[j.id];
+        if (done) tr.className = "co-closed";
+        var cell = closeCell(j, done, d, tr);
+        if (cell) { tr.append(cell); anyClose = true; }
         rows.append(tr);
       });
-      table.hidden = !d.jobs.length;
-      status.textContent = d.jobs.length ? "" : d.all ? "No owned jobs in progress." : "You own no jobs in progress.";
+      var th = document.getElementById("pjCloseTh");
+      th.hidden = !anyClose;
+      if (!anyClose) rows.querySelectorAll("td.co-col").forEach(function (c) { c.remove(); });
+      table.hidden = !jobs.length;
+      status.textContent = jobs.length ? "" : d.all ? "No owned jobs in progress." : "You own no jobs in progress.";
     });
   }
 

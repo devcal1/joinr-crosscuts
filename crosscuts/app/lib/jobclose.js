@@ -1,0 +1,345 @@
+// Close-out buttons on the Projects list (0.2.47, docs/plans/projects-closeout-plan.md; Todd 2026-12-11):
+// Cancel job, Complete and Archive, each after a confirmation, each undoable.
+//
+//   availability(db, req, jobRow) -> {cancel, complete, archive}, each {ok, why}: what this user may press
+//   preview(db, req, id, action)  -> {action, job, warnings[], boardDays}: the confirmation's list
+//   close(db, req, id, {action, reason}) -> {closeoutId, action}
+//   undo(db, req, id, closeoutId)  -> puts the job back exactly (stage, flags, today's and later board
+//                                     days with crew, the To start entry); refuses if it has changed since
+//
+// Cancel is stage 'lost' plus jobs.cancelled_* (migration 083). Complete reuses completion.confirmComplete
+// (an installed job) or jobstage.onFinishedComplete (an administrator). Archive is stage 'archived' plus the
+// archived flag. What a close changed is kept server-side in job_closeouts, so Undo never trusts the client.
+//
+// Board days: a job with today's or later days on the board cannot be moved by hand (jobstage ON_BOARD_MSG).
+// Cancel and Archive remove those days (past days stay) in the same transaction; only an administrator may.
+const audit = require("./audit");
+const jobstage = require("./jobstage");
+const completion = require("./completion");
+const { bad, notFound, forbidden, conflict, can } = require("./httperror");
+const { sydneyToday, sydneyMonday, addDays } = require("./time");
+
+const ACTIONS = ["cancel", "complete", "archive"];
+const DAYS = ["mon", "tue", "wed", "thu", "fri"];
+const DAY_NAME = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri" };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// Stages a job is live in (the Projects list shows these). "lead" is retired and reads as quoted.
+const LIVE = ["lead", "quoted", "won", "design_ordering", "ready_to_cut", "on_board"];
+const KIND = { deposit: "Deposit", progress: "Progress payment", final: "Final payment", extra: "Extra" };
+
+const nowIso = () => new Date().toISOString();
+const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function niceDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  return `${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][wd]} ${d} ${MONTHS[m - 1]}`;
+}
+
+// Today's and later board days for the job: [{row, dayList:[{day, date, crew:[{id,name}], flag}]}]. Days
+// before today in the current week are not part of it.
+function boardPlan(db, jobId, today) {
+  const rows = db
+    .prepare("SELECT * FROM week_rows WHERE job_id = ? AND week_start >= ? ORDER BY week_start, panel, id")
+    .all(jobId, sydneyMonday(today));
+  return rows.map((row) => {
+    const assigns = db
+      .prepare("SELECT a.*, w.name AS worker_name FROM assignments a JOIN workers w ON w.id = a.worker_id WHERE a.week_row_id = ?")
+      .all(row.id);
+    const flags = db.prepare("SELECT * FROM day_flags WHERE week_row_id = ?").all(row.id);
+    const dayOf = (d) => addDays(row.week_start, DAYS.indexOf(d));
+    return {
+      row,
+      assigns,
+      flags,
+      dayOf,
+      goingAssigns: assigns.filter((a) => dayOf(a.day) >= today),
+      goingFlags: flags.filter((f) => dayOf(f.day) >= today),
+      keptAssigns: assigns.filter((a) => dayOf(a.day) < today),
+      keptFlags: flags.filter((f) => dayOf(f.day) < today),
+    };
+  });
+}
+
+// The lines for the confirmation: "Tue 15 Dec, installing: Sam, Lee".
+function boardLines(plan) {
+  const out = [];
+  for (const p of plan) {
+    const byDay = new Map();
+    for (const a of p.goingAssigns) {
+      if (!byDay.has(a.day)) byDay.set(a.day, []);
+      byDay.get(a.day).push(a.worker_name);
+    }
+    for (const f of p.goingFlags) if (!byDay.has(f.day)) byDay.set(f.day, []);
+    for (const d of DAYS) {
+      if (!byDay.has(d)) continue;
+      const crew = byDay.get(d);
+      out.push(`${niceDate(p.dayOf(d))}, ${p.row.panel}${crew.length ? ": " + crew.join(", ") : ": nobody assigned"}`);
+    }
+    if (!p.goingAssigns.length && !p.goingFlags.length) out.push(`Week of ${niceDate(p.row.week_start)}, ${p.row.panel}: an empty row`);
+  }
+  return out;
+}
+
+function hasBoardDays(db, jobId) {
+  return jobstage.hasCurrentOrFutureRows(db, jobId);
+}
+
+function jobRow(db, id) {
+  const job = db.prepare("SELECT * FROM jobs WHERE id = ?").get(id);
+  if (!job) throw notFound();
+  return job;
+}
+
+const isOwner = (req, job) => job.project_owner_id != null && Number(job.project_owner_id) === Number(userId(req));
+
+// What this user may press on this job. Pure reads; the route rechecks everything.
+function availability(db, req, job) {
+  const edit = can(req, "jobs.edit");
+  const admin = can(req, "users.admin");
+  const live = LIVE.includes(job.stage) && !job.archived;
+  const board = hasBoardDays(db, job.id);
+  const no = (why) => ({ ok: false, why });
+  const yes = { ok: true, why: null };
+  const cancelArchive = (stageOk, stageWhy) => {
+    if (!edit) return no("You need access to edit jobs");
+    if (!stageOk) return no(stageWhy);
+    if (board && !admin) return no("This job has days on the board: ask an administrator");
+    return yes;
+  };
+  const awaiting = completion.awaitingConfirm(job);
+  let complete;
+  if (!live) complete = no("The job is not live");
+  else if (awaiting) complete = admin || isOwner(req, job) ? yes : no("Only the project owner or an administrator can confirm complete");
+  else if (job.stage === "on_board") complete = admin ? yes : no("Not installed yet: the project owner confirms complete once it is installed");
+  else complete = no("Only once the job is on the board");
+  return {
+    cancel: cancelArchive(live, "The job is not live"),
+    complete,
+    archive: cancelArchive(!job.archived && (live || ["complete", "invoiced", "lost"].includes(job.stage)), "The job is already archived"),
+  };
+}
+
+function warningsFor(db, job, action, plan) {
+  const out = [];
+  const id = job.id;
+  const one = (sql, ...a) => db.prepare(sql).get(...a).n;
+  if (action !== "complete") {
+    const lines = boardLines(plan);
+    for (const l of lines) out.push(`Comes off the board: ${l}`);
+    if (db.prepare("SELECT 1 FROM backlog WHERE job_id = ?").get(id)) out.push("It is taken off the To start list");
+  } else {
+    const later = plan.reduce((n, p) => n + new Set([...p.goingAssigns.map((a) => a.day), ...p.goingFlags.map((f) => f.day)]).size, 0);
+    if (later) out.push(`${plural(later, "day is", "days are")} still on the board from today; they stay there`);
+    if (!completion.awaitingConfirm(job)) out.push("It is not marked installed yet");
+    out.push("The final payment (and any part ready at Complete) falls due in Accounts > Invoices");
+  }
+  if (action !== "complete") {
+    for (const inv of db
+      .prepare("SELECT kind, status, number, sent_date FROM invoices WHERE job_id = ? AND status IN ('due','issued') ORDER BY id")
+      .all(id)) {
+      const what =
+        inv.status === "due" ? "is due and not yet issued" : inv.sent_date ? "was sent and is not paid" : "is issued and not sent";
+      out.push(`${KIND[inv.kind] || inv.kind} invoice ${what}. It stays in Accounts; nothing is voided or credited`);
+    }
+    const ordered = one("SELECT COUNT(*) AS n FROM orders WHERE job_id = ? AND status = 'ordered' AND deleted_at IS NULL", id);
+    if (ordered) {
+      out.push(
+        `${plural(ordered, "order line is", "order lines are")} ordered and not yet received. ` +
+          (action === "archive"
+            ? "They drop off the Orders page until the job is restored"
+            : "Nothing is cancelled with the supplier")
+      );
+    }
+    const toOrder = one("SELECT COUNT(*) AS n FROM orders WHERE job_id = ? AND status = 'to_order' AND deleted_at IS NULL", id);
+    if (toOrder) out.push(`${plural(toOrder, "line is", "lines are")} still to order`);
+    const res = one("SELECT COUNT(*) AS n FROM stock_reservations WHERE job_id = ? AND status IN ('reserved','confirmed')", id);
+    if (res) out.push(`${plural(res, "stock reservation stays", "stock reservations stay")} held for this job`);
+  }
+  const tasks = one("SELECT COUNT(*) AS n FROM tasks WHERE job_id = ? AND status = 'open'", id);
+  if (tasks) out.push(`${plural(tasks, "open task still points", "open tasks still point")} at this job`);
+  const issues = one("SELECT COUNT(*) AS n FROM job_issues WHERE job_id = ? AND status = 'open'", id);
+  if (issues) out.push(`${plural(issues, "open issue stays", "open issues stay")} open`);
+  return out;
+}
+
+function checkAction(action) {
+  if (!ACTIONS.includes(action)) throw bad(`action must be one of ${ACTIONS.join(", ")}`);
+}
+
+function assertAllowed(db, req, job, action) {
+  const a = availability(db, req, job)[action];
+  if (a.ok) return;
+  // 403 when the user lacks the access, 409 when the job is not in a state for it.
+  if (/access|administrator|project owner/i.test(a.why || "")) throw Object.assign(forbidden(), { message: a.why });
+  throw conflict(a.why);
+}
+
+function preview(db, req, id, action) {
+  checkAction(action);
+  const job = jobRow(db, id);
+  const a = availability(db, req, job)[action];
+  const plan = boardPlan(db, id, sydneyToday());
+  return {
+    action,
+    job: { id: job.id, name: job.name, stage: jobstage.pipelineStage(job) },
+    allowed: a.ok,
+    why: a.why,
+    warnings: warningsFor(db, job, action, plan),
+  };
+}
+
+function close(db, req, id, { action, reason } = {}) {
+  checkAction(action);
+  const why = typeof reason === "string" ? reason.trim() : "";
+  if (why.length > 300) throw bad("The reason is too long (300 characters at most)");
+  return db.transaction(() => {
+    const job = jobRow(db, id);
+    assertAllowed(db, req, job, action);
+    const today = sydneyToday();
+    const snapshot = {
+      prevStage: job.stage,
+      prevArchived: Number(job.archived),
+      prevCompletedDate: job.completed_date || null,
+      maxInvoiceId: db.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM invoices WHERE job_id = ?").get(id).m,
+      backlog: null,
+      rows: [],
+      fromMonday: sydneyMonday(today),
+    };
+    const removed = { days: 0, rows: 0 };
+
+    if (action !== "complete") {
+      // 1. Today's and later board days (past days stay).
+      for (const p of boardPlan(db, id, today)) {
+        const entry = {
+          row: { id: p.row.id, week_start: p.row.week_start, panel: p.row.panel, sort_order: p.row.sort_order, created_at: p.row.created_at },
+          assigns: p.goingAssigns.map((a) => ({ day: a.day, worker_id: a.worker_id, created_at: a.created_at })),
+          flags: p.goingFlags.map((f) => ({ day: f.day, created_at: f.created_at })),
+          rowDeleted: false,
+        };
+        for (const a of p.goingAssigns) db.prepare("DELETE FROM assignments WHERE id = ?").run(a.id);
+        for (const f of p.goingFlags) db.prepare("DELETE FROM day_flags WHERE id = ?").run(f.id);
+        if (!p.keptAssigns.length && !p.keptFlags.length) {
+          db.prepare("DELETE FROM week_rows WHERE id = ?").run(p.row.id);
+          entry.rowDeleted = true;
+          removed.rows += 1;
+        }
+        removed.days += new Set([...entry.assigns.map((a) => a.day), ...entry.flags.map((f) => f.day)]).size;
+        snapshot.rows.push(entry);
+      }
+      // 2. The To start entry (a backlog row is a pointer; the job stays wherever it goes).
+      const bl = db.prepare("SELECT sort_order, created_at FROM backlog WHERE job_id = ?").get(id);
+      if (bl) {
+        snapshot.backlog = bl;
+        db.prepare("DELETE FROM backlog WHERE job_id = ?").run(id);
+      }
+    }
+
+    let after;
+    if (action === "cancel") {
+      jobstage.setStage(db, id, "lost", req, { cancelled_at: nowIso(), cancelled_by: userId(req), cancelled_reason: why || null }, { cancelled: true });
+      after = "lost";
+    } else if (action === "archive") {
+      jobstage.setStage(db, id, "archived", req, { archived: 1 });
+      after = "archived";
+    } else {
+      if (completion.awaitingConfirm(job)) completion.confirmComplete(db, req, id);
+      else jobstage.onFinishedComplete(db, id, req, undefined, { via: "close_out" });
+      after = "complete";
+    }
+    snapshot.afterStage = after;
+    const now = nowIso();
+    const info = db
+      .prepare("INSERT INTO job_closeouts (job_id, action, reason, closed_by, closed_at, snapshot) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, action, why || null, userId(req), now, JSON.stringify(snapshot));
+    audit.log(req, {
+      action: "job.close",
+      entityType: "job",
+      entityId: id,
+      before: { stage: job.stage },
+      after: { stage: after, closeAction: action, reason: why || null, boardDaysRemoved: removed.days, closeoutId: Number(info.lastInsertRowid) },
+    });
+    return { closeoutId: Number(info.lastInsertRowid), action };
+  })();
+}
+
+function undo(db, req, id, closeoutId) {
+  const cid = Number(closeoutId);
+  if (!Number.isInteger(cid) || cid <= 0) throw bad("closeoutId is required");
+  return db.transaction(() => {
+    const co = db.prepare("SELECT * FROM job_closeouts WHERE id = ? AND job_id = ?").get(cid, id);
+    if (!co) throw notFound();
+    if (co.undone_at) throw conflict("That close has already been undone");
+    const job = jobRow(db, id);
+    const snap = JSON.parse(co.snapshot);
+    // Same access as the close itself.
+    if (!can(req, "jobs.edit") && !(co.action === "complete" && isOwner(req, job))) throw forbidden();
+    if (snap.rows.length && !can(req, "users.admin")) throw forbidden();
+    if (co.action === "complete" && !can(req, "users.admin") && !isOwner(req, job)) throw forbidden();
+    // Has anything changed since? Then it is not ours to put back.
+    const changed = (m) => conflict(`${m} Move it from Pipeline instead.`);
+    if (job.stage !== snap.afterStage) throw changed(`This job is now ${jobstage.pipelineStage(job)}, not ${snap.afterStage}, so Undo can't put it back.`);
+    if (co.action === "archive" && Number(job.archived) !== 1) throw changed("The job has been restored since.");
+    if (co.action === "cancel" && !job.cancelled_at) throw changed("The cancellation has been changed since.");
+    const later = db.prepare("SELECT 1 FROM job_closeouts WHERE job_id = ? AND id > ?").get(id, cid);
+    if (later) throw changed("The job was closed again since.");
+    const keep = new Set(snap.rows.filter((r) => !r.rowDeleted).map((r) => r.row.id));
+    const stray = db
+      .prepare("SELECT id FROM week_rows WHERE job_id = ? AND week_start >= ?")
+      .all(id, snap.fromMonday)
+      .filter((r) => !keep.has(r.id));
+    if (co.action !== "complete" && stray.length) throw changed("The job has been put back on the board since.");
+
+    if (co.action === "complete") {
+      // The final payment this close made due has not been issued or sent: it goes again with the stage.
+      const made = db
+        .prepare("SELECT id, status, number, sent_date FROM invoices WHERE job_id = ? AND id > ?")
+        .all(id, snap.maxInvoiceId);
+      if (made.some((i) => !["pending", "due"].includes(i.status) || i.number || i.sent_date)) {
+        throw changed("An invoice made when it was completed has been issued since.");
+      }
+      for (const i of made) {
+        db.prepare("UPDATE invoices SET status = 'void', void_reason = ?, updated_at = ? WHERE id = ?").run(
+          "Complete was undone",
+          nowIso(),
+          i.id
+        );
+      }
+    }
+
+    // Board days, crew and flags.
+    for (const e of snap.rows) {
+      if (e.rowDeleted) {
+        if (db.prepare("SELECT 1 FROM week_rows WHERE id = ?").get(e.row.id)) throw changed("The board has changed since.");
+        db.prepare("INSERT INTO week_rows (id, job_id, week_start, panel, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(
+          e.row.id, id, e.row.week_start, e.row.panel, e.row.sort_order, e.row.created_at
+        );
+      }
+      for (const a of e.assigns) {
+        const w = db.prepare("SELECT archived FROM workers WHERE id = ?").get(a.worker_id);
+        if (!w) throw changed("A worker on those days is no longer on the board.");
+        db.prepare("INSERT INTO assignments (week_row_id, day, worker_id, created_at) VALUES (?, ?, ?, ?)").run(e.row.id, a.day, a.worker_id, a.created_at);
+      }
+      for (const f of e.flags) {
+        db.prepare("INSERT OR IGNORE INTO day_flags (week_row_id, day, created_at) VALUES (?, ?, ?)").run(e.row.id, f.day, f.created_at);
+      }
+    }
+    if (snap.backlog && !db.prepare("SELECT 1 FROM backlog WHERE job_id = ?").get(id) && !snap.rows.length) {
+      db.prepare("INSERT INTO backlog (job_id, sort_order, created_at) VALUES (?, ?, ?)").run(id, snap.backlog.sort_order, snap.backlog.created_at);
+    }
+    // The stage (setStage clears the cancelled columns on leaving Lost).
+    jobstage.setStage(db, id, snap.prevStage, req, { archived: snap.prevArchived, completed_date: snap.prevCompletedDate }, { by: "undo_close" });
+    db.prepare("UPDATE job_closeouts SET undone_at = ?, undone_by = ? WHERE id = ?").run(nowIso(), userId(req), cid);
+    audit.log(req, {
+      action: "job.close.undo",
+      entityType: "job",
+      entityId: id,
+      before: { stage: snap.afterStage, closeAction: co.action },
+      after: { stage: snap.prevStage, closeoutId: cid },
+    });
+    return { undone: true, action: co.action };
+  })();
+}
+
+module.exports = { ACTIONS, availability, preview, close, undo };

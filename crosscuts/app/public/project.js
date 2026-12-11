@@ -132,7 +132,8 @@
     box.replaceChildren();
     if (j.clientName) box.append(item("Client", el("span", { class: "jo-sumval", text: j.clientName })));
     if (j.quoteNumber) box.append(item("Quote", el("span", { class: "jo-sumval", text: j.quoteNumber })));
-    box.append(item("Stage", el("span", { class: "hs-badge hs-badge-teal", text: STAGE_LABEL[j.pipelineStage] || j.pipelineStage || "No stage" })));
+    box.append(item("Stage", el("span", { class: "hs-badge hs-badge-teal", text: (window.JobProgress && window.JobProgress.stageName(j, j.pipelineStage, STAGE_LABEL[j.pipelineStage])) || j.pipelineStage || "No stage" })));
+    if (j.cancelledAt && window.JobProgress) box.append(item("Cancelled", el("span", { class: "jo-sumval", text: window.JobProgress.cancelledNote(j).replace(/^Cancelled /, "") })));
     // Job % complete (look C, jobprogress.js).
     const pct = window.JobProgress ? window.JobProgress.pips(j) : null;
     if (pct) box.append(item("Complete", pct));

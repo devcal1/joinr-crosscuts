@@ -1325,6 +1325,8 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 [ -f "$(dirname "$0")/smoke-jobs-tradify.sh" ] && source "$(dirname "$0")/smoke-jobs-tradify.sh"
 # Job merge suite (ci/smoke-jobmerge.sh, 0.2.33, search, board picker, merge, link to quote, possible duplicates): same rules.
 [ -f "$(dirname "$0")/smoke-jobmerge.sh" ] && source "$(dirname "$0")/smoke-jobmerge.sh"
+# Projects close-out suite (ci/smoke-projects-closeout.sh, 0.2.47, Cancel job / Complete / Archive and Undo): same rules.
+[ -f "$(dirname "$0")/smoke-projects-closeout.sh" ] && source "$(dirname "$0")/smoke-projects-closeout.sh"
 # AMEX suite (ci/smoke-amex.sh, 0.2.12, the company card ledger): same rules.
 [ -f "$(dirname "$0")/smoke-amex.sh" ] && source "$(dirname "$0")/smoke-amex.sh"
 # Invoice email suite (ci/smoke-invoice-send.sh, 0.2.13, sending invoices through Resend): same rules.

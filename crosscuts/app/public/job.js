@@ -343,7 +343,8 @@
         let st = shownStage(job);
         if (st === "lead") st = "quoted";
         const hit = STAGES.find((s) => s[0] === st);
-        return document.createTextNode(hit ? hit[1] : st || "");
+        const nm = window.JobProgress.stageName(job, st, hit ? hit[1] : st || "");
+        return document.createTextNode(nm + (job && job.cancelledAt ? " (" + window.JobProgress.cancelledNote(job) + ")" : ""));
       }
       case "date":
         return v ? document.createTextNode(fmtDate(v)) : null;

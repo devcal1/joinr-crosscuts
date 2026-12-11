@@ -96,7 +96,7 @@
     });
     var readout = node("div", "hs-pct-readout");
     var curLabel = (STAGES.filter(function (s) { return s[0] === cur; })[0] || [cur, cur || ""])[1];
-    readout.append(node("span", null, "Stage: " + curLabel));
+    readout.append(node("span", null, "Stage: " + stageName(job, cur, curLabel)));
     if (p != null) {
       var right = node("span");
       right.append(node("b", null, p + "%"), document.createTextNode(" complete"));
@@ -108,7 +108,8 @@
     STAGES.slice(8).forEach(function (s) {
       var b;
       if (s[0] === cur) {
-        b = node("span", "jo-stage-step is-current", s[1]);
+        b = node("span", "jo-stage-step is-current", stageName(job, s[0], s[1]));
+        if (s[0] === "lost" && job && job.cancelledAt) b.title = cancelledNote(job);
         b.setAttribute("aria-current", "step");
       } else if (targets.has(s[0])) {
         b = node("button", "jo-stage-step", s[1]);
@@ -123,5 +124,18 @@
     return { rail: r, readout: readout, others: others };
   }
 
-  window.JobProgress = { STAGES: STAGES, pips: pips, rail: rail };
+  // 0.2.47: a cancelled job is stage Lost plus cancelledAt; it reads Cancelled wherever Lost would show.
+  function stageName(job, stage, fallback) {
+    if (stage === "lost" && job && job.cancelledAt) return "Cancelled";
+    var hit = STAGES.filter(function (s) { return s[0] === stage; })[0];
+    return hit ? hit[1] : fallback;
+  }
+  // "Cancelled 11 Dec 2026: reason" (or "Cancelled 11 Dec 2026"), or "" when the job is not cancelled.
+  function cancelledNote(job) {
+    if (!job || !job.cancelledAt) return "";
+    var d = String(job.cancelledAt).slice(0, 10);
+    return "Cancelled " + d + (job.cancelledReason ? ": " + job.cancelledReason : "");
+  }
+
+  window.JobProgress = { STAGES: STAGES, pips: pips, rail: rail, stageName: stageName, cancelledNote: cancelledNote };
 })();
