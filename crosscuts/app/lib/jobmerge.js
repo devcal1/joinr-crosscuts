@@ -17,6 +17,7 @@ const HANDLED = {
     "photos", "orders", "inspections", "tasks", "joinr_intake", "planner_events", "paint_order_lines",
     "stone_orders", "team_tasks", "dept_tasks", "check_measures", "job_issues", "stock_reservations",
     "job_notes", "invoices", "project_order_lists",
+    "job_closeouts", // history only: lib/jobclose.js refuses to undo one that came from another job
   ],
   // The board: same week and panel combine into the kept job's row.
   weekRows: ["week_rows"],

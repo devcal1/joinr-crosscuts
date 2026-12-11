@@ -98,9 +98,9 @@ req GET "/api/job-records/$PCO_B/close-preview?action=cancel" "$ADMIN"
 expect_jq '.warnings | map(select(startswith("Comes off the board"))) | length >= 1' "the preview lists the board days"
 expect_jq "[.warnings[] | select(contains(\"$PCO_TAG Lee\"))] | length == 2" "with the crew"
 expect_jq '[.warnings[] | select(contains("Weekend of Sat"))] | length == 1' "and the weekend"
+expect_jq '[.warnings[] | select(contains("Deposit invoice"))] | length == 1' "and the unpaid deposit"
 req GET "/api/job-records/$PCO_B/close-preview?action=cancel" "$DPM"
 expect_jq '.allowed == false and .warnings == []' "someone who can't press it isn't shown what is left behind"
-expect_jq '[.warnings[] | select(contains("Deposit invoice"))] | length == 1' "and the unpaid deposit"
 req POST "/api/job-records/$PCO_B/close" "$ADMIN" '{"action":"cancel","reason":"Withdrawn"}'
 expect_status 200 "an administrator cancels"
 PCO_C3=$(jqr '.closeoutId')
@@ -155,7 +155,7 @@ req POST "/api/job-records/$PCO_E/close/$PCO_C5/undo" "$ADMIN" '{}'
 expect_status 200 "undo"
 expect_jq '.job.stage == "on_board" and .job.completedDate == null' "back on the board, no completed date"
 req GET "/api/invoices/$PCO_X" "$ADMIN"
-expect_jq '.status == "pending"' "an extra waiting for completion waits again"
+expect_jq '.invoice.status == "pending"' "an extra waiting for completion waits again"
 
 echo "--- a cancelled job that is archived comes back Cancelled ---"
 req POST "/api/job-records/$PCO_D/close" "$DPM" '{"action":"cancel","reason":"Gone quiet"}'
