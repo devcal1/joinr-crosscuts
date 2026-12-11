@@ -257,7 +257,10 @@ function ruleSlot(prefix, r, today, href) {
   else if (r.state === "due") text = r.dueDate === today ? "Due today" : `Due ${dayLabel(r.dueDate)}`;
   else if (r.state === "done") text = r.doneOn ? `Done ${dayLabel(r.doneOn)}` : "Done";
   else text = r.nextDate ? `Next ${dayLabel(r.nextDate)}` : "No next date";
-  return slot(`${prefix}:${r.id}`, r.title, r.repeatText, r.state, text, r.state === "done" || r.state === "later" ? r.nextDate : r.dueDate, href);
+  const s = slot(`${prefix}:${r.id}`, r.title, r.repeatText, r.state, text, r.state === "done" || r.state === "later" ? r.nextDate : r.dueDate, href);
+  // 0.2.46: the occurrence the dashboard's Done button ticks (null when it isn't made yet).
+  if (r.state === "due" || r.state === "overdue") s.taskId = r.taskId;
+  return s;
 }
 
 // {date, workerId, routines, more}: user is req.user ({id, perms}).

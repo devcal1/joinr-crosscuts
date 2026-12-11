@@ -71,6 +71,47 @@ expect_jq "([.routines[].key] == [\"shift\"]) and .workerId == $DB_WID and .more
 req GET /index.js "$DB_WS"
 expect_status 200 "GET /index.js"
 case $BODY in *"/api/dashboard/routines"*) ok ;; *) fail "index.js does not load the routine rail" ;; esac
+case $BODY in *"/api/dashboard/done"*) ok ;; *) fail "index.js does not load the lines pressed today" ;; esac
+req GET /index.html "$DB_WS"
+case $BODY in *'id="day-today-board"'*'orderui.js'*) ok ;; *) fail "the dashboard has no board half" ;; esac
+
+# --- 0.2.46 (docs/plans/dashboard-actions-plan.md): the lines a person pressed today keep their Undo.
+req GET /api/dashboard/done ""
+expect_status 401 "GET /api/dashboard/done logged out"
+req GET /api/auth/me "$ADMIN"
+DB_ME=$(jqr '.user.id')
+req POST /api/tasks "$ADMIN" "{\"title\":\"CI dash press $DB_TAG\",\"assigneeId\":$DB_ME}"
+expect_status 201 "a task to press"
+DB_T=$(jqr '.id')
+DB_PRESS="{\"key\":\"task:$DB_T\",\"item\":{\"kind\":\"Task\",\"title\":\"CI dash press\",\"section\":\"day\",\"order\":2,\"href\":\"/tasks.html?task=$DB_T\",\"said\":\"Done\"}}"
+req PUT /api/dashboard/done "$ADMIN" "$DB_PRESS"
+expect_status 400 "a task that isn't done can't be kept as done"
+req POST "/api/tasks/$DB_T/done" "$ADMIN"
+expect_status 200 "the task is done"
+req PUT /api/dashboard/done "$ADMIN" "$DB_PRESS"
+expect_status 200 "the pressed line is kept"
+req GET /api/dashboard/done "$ADMIN"
+expect_jq "[.rows[] | select(.key == \"task:$DB_T\" and .item.section == \"day\" and .item.title == \"CI dash press\")] | length == 1" "it is listed for the person who pressed it"
+req GET /api/dashboard/done "$DB_ACCT"
+expect_jq "[.rows[] | select(.key == \"task:$DB_T\")] | length == 0" "and for nobody else"
+req POST "/api/tasks/$DB_T/reopen" "$ADMIN"
+req GET /api/dashboard/done "$ADMIN"
+expect_jq "[.rows[] | select(.key == \"task:$DB_T\")] | length == 0" "a task reopened elsewhere is no longer shown as done"
+req DELETE "/api/dashboard/done?key=task:$DB_T" "$ADMIN"
+expect_status 204 "Undo forgets the line"
+DB_TICK='{"key":"plan:e:999999:2035-01-01","item":{"kind":"Planner","title":"CI tick","section":"timed","time":"07:00"}}'
+req PUT /api/dashboard/done "$DB_ACCT" "$DB_TICK"
+expect_status 200 "a planner line is ticked for that person"
+req GET /api/dashboard/done "$DB_ACCT"
+expect_jq '[.rows[].key] == ["plan:e:999999:2035-01-01"]' "the tick is kept"
+req DELETE "/api/dashboard/done?key=plan:e:999999:2035-01-01" "$DB_ACCT"
+req GET /api/dashboard/done "$DB_ACCT"
+expect_jq '.rows == []' "and unticked"
+req PUT /api/dashboard/done "$ADMIN" '{"key":"users:1","item":{"title":"x","section":"day"}}'
+expect_status 400 "an unknown kind of line"
+req PUT /api/dashboard/done "$ADMIN" '{"key":"plan:e:1:2035-01-01","item":{"title":"x","section":"day","href":"https://example.com"}}'
+expect_status 400 "a link off this site"
+req POST "/api/tasks/$DB_T/cancel" "$ADMIN"
 
 # --- the states, at fixed instants over a copy of the database. Prints one line per check:
 # "name=value". 2035 dates; sydneyInstant gives the Sydney wall clock whatever the season.

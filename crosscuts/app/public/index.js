@@ -1,6 +1,8 @@
 // Personal dashboard (0.2.35, docs/plans/dashboard-plan.md): the routine rail, then Yesterday, Today
 // and Tomorrow, then Waiting on you, Notifications and Messages. Routines keep a fixed slot (only
-// their state changes); dated work goes by the day it happens. Each source is fetched once and split
+// their state changes); dated work goes by the day it happens. 0.2.46 (dashboard-actions-plan.md): a line
+// carries a button for what can be done on the spot, or one that opens its page; a pressed line stays,
+// struck through, with Undo until the day ends; the foot of each day is that day's board. Each source is fetched once and split
 // by day here. "Today" is the server's Sydney date (from /api/dashboard/routines), never the
 // browser's clock. Every part is gated on window.cc (shell/shell.js) and stays hidden until loaded.
 (function () {
@@ -11,6 +13,7 @@
   var BOARD_DAYS = ["mon", "tue", "wed", "thu", "fri"];
   var UNDATED_SHOWN = 3;
   var THEN_DAYS = 7;
+  var RUN_GAP = 4; // calendar days: a Friday and the Tuesday after are one run
   // /api/my-work lines that are routines now (section 3).
   var ROUTINE_LINES = { morning: 1, shiftReport: 1, stockCount: 1, loanMonths: 1 };
 
@@ -123,17 +126,29 @@
     list.replaceChildren();
     var rows = (data && data.routines) || [];
     rows.forEach(function (r) {
-      var a = el("a", "dash-rt st-" + r.state);
+      var box = el("div", "dash-rt st-" + r.state);
+      var a = el("a", "dash-ra");
       a.href = safeLink(r.href) || "/";
       a.title = r.label + " · " + r.cadence + " · " + r.text;
-      a.setAttribute("data-key", r.key);
-      a.setAttribute("data-state", r.state);
+      box.setAttribute("data-key", r.key);
+      box.setAttribute("data-state", r.state);
       a.appendChild(el("span", "dash-rn", r.label));
       a.appendChild(el("span", "dash-rc", r.cadence));
       var s = el("span", "dash-rs", r.text);
       s.insertBefore(el("span", "dash-sr", STATE_WORD[r.state] + ": "), s.firstChild);
       a.appendChild(s);
-      list.appendChild(a);
+      box.appendChild(a);
+      var due = r.state === "due" || r.state === "overdue";
+      var act = due && r.taskId ? routineAct(r) : null;
+      if (due && !act) a.appendChild(openMark(ROUTINE_OPEN[r.key] || "Open"));
+      var pressed = doneRows().filter(function (d) { return d.item.section === "rail" && d.item.slot === r.key; }).pop();
+      if (act || pressed) {
+        var acts = el("span", "dash-rb");
+        if (act) acts.appendChild(actButton(act));
+        if (pressed) acts.appendChild(undoButton(pressed.key, pressed.item.title));
+        box.appendChild(acts);
+      }
+      list.appendChild(box);
     });
     if (data && data.more > 0) {
       var m = el("a", "dash-rmore", data.more + " more recurring " + (data.more === 1 ? "task" : "tasks"));
@@ -146,33 +161,192 @@
     }
   }
 
+  // ------------------------------------------------------------- the buttons ---
+  // An act: {key, b (the button), said, run() -> a truthy result, or null when the person cancelled, item}.
+  // The key says what it is ("order:12"), so Undo works from the key alone, after a reload too.
+  var ROUTINE_OPEN = { stockCount: "Count", boardCount: "Count", payRun: "Review" };
+  var WAITING_OPEN = { toConfirm: "Confirm", toOrder: "Order" };
+  var ctx = { cc: null, R: null, D: null, src: null, done: {} }; // done: key -> the line as pressed
+  function doneRows() { return Object.keys(ctx.done).map(function (k) { return { key: k, item: ctx.done[k] }; }); }
+
+  function send(method, path, body) {
+    return api(path, body === undefined ? { method: method } : { method: method, body: JSON.stringify(body) });
+  }
+  function idOf(key) { return encodeURIComponent(key.slice(key.indexOf(":") + 1)); }
+  // "stock:<type>:<id>": the id may hold colons.
+  function stockOf(key) {
+    var rest = key.slice(6);
+    var at = rest.indexOf(":");
+    return { type: rest.slice(0, at), id: rest.slice(at + 1) };
+  }
+  var UNDO = {
+    task: function (k) { return send("POST", "/api/tasks/" + idOf(k) + "/reopen"); },
+    maint: function (k) { return send("POST", "/api/maintenance/occurrences/" + idOf(k) + "/reopen"); },
+    order: function (k) { return send("PATCH", "/api/orders/" + idOf(k), { status: "ordered" }); },
+    stock: function (k) { return window.OrderUI.sendReceived(stockOf(k), { undo: true }); },
+    invoice: function (k) { return send("POST", "/api/invoices/" + idOf(k) + "/unpaid"); },
+    inspection: function (k) { return send("PATCH", "/api/inspections/" + idOf(k), { status: "booked" }); },
+    booking: function (k) { return send("POST", "/api/vehicle-bookings/" + idOf(k) + "/done", { done: false }); },
+    plan: function () { return Promise.resolve(); }, // its saved row is the tick
+  };
+
+  // A small confirmation in the shared dialog frame.
+  function ask(title, what, hint, submit, run) {
+    var ui = window.OrderUI.ui;
+    return ui.dialog({ title: title, note: what + ".", hint: hint, submit: submit, run: function () { return ui.sendVia(run); } });
+  }
+  function taskAct(t) {
+    if (!window.ccTasks || !window.ccTasks.canMarkDone(t)) return null;
+    return { key: "task:" + t.id, b: "Done", said: "Done", run: function () { return send("POST", "/api/tasks/" + t.id + "/done"); } };
+  }
+  function routineAct(r) {
+    var maint = r.key.indexOf("maintenance:") === 0;
+    return {
+      key: (maint ? "maint:" : "task:") + r.taskId, b: "Done", said: "Done",
+      item: { kind: "Routine", title: r.label, href: r.href, section: "rail", slot: r.key },
+      run: function () { return send("POST", maint ? "/api/maintenance/occurrences/" + r.taskId + "/done" : "/api/tasks/" + r.taskId + "/done", {}); },
+    };
+  }
+  function orderAct(l) {
+    if (!window.OrderUI.actions(l).receive) return null;
+    return { key: "order:" + l.id, b: "Received", said: "Received", run: function () { return window.OrderUI.receive(l); } };
+  }
+  function stockAct(it) {
+    return {
+      key: "stock:" + it.type + ":" + it.id, b: "Received", said: "Received",
+      run: function () {
+        return window.OrderUI.receiveItem(
+          { name: window.OrderUI.stockName(it), orderedDate: it.orderedDate, deliveryNote: it.deliveryNote },
+          function (body) { return window.OrderUI.sendReceived(it, body); }
+        );
+      },
+    };
+  }
+  // A planner line's button: what it is decides it, and whether this login may do it.
+  function plannerAct(e) {
+    var can = ctx.cc.can;
+    var id = String(e.id || "").split(":").pop();
+    if (e.done) return null;
+    if (e.source === "event") return { key: "plan:" + e.id, b: "Done", said: "Done", run: function () { return Promise.resolve(true); } };
+    if (e.source === "invoice_due" && can("invoices.edit")) {
+      return { key: "invoice:" + id, b: "Paid", said: "Paid", run: function () {
+        return ask("Mark paid?", e.title, "It is marked paid with today's date.", "Mark paid", function () { return send("POST", "/api/invoices/" + id + "/paid", {}); });
+      } };
+    }
+    if (e.source === "inspection" && can("inspections.edit")) {
+      return { key: "inspection:" + id, b: "Done", said: "Done", run: function () {
+        return ask("Inspection done?", e.title, "It is marked done on the job.", "Mark done", function () { return send("PATCH", "/api/inspections/" + id, { status: "done" }); });
+      } };
+    }
+    if (e.source === "vehicle_booking" && can("maintenance.manage")) {
+      return { key: "booking:" + id, b: "Done", said: "Done", run: function () {
+        return ask("Vehicle booking done?", e.title, "It is marked done on the Vehicles page.", "Mark done", function () { return send("POST", "/api/vehicle-bookings/" + id + "/done", { done: true }); });
+      } };
+    }
+    return null;
+  }
+
+  // "Open" and the like sit inside the line's own link, so there is one stop for the keyboard.
+  function openMark(word) { return el("span", "hs-btn dash-b", word); }
+  function actButton(act) {
+    var b = el("button", "hs-btn hs-btn-primary dash-b", act.b);
+    b.type = "button";
+    b.setAttribute("data-act", act.key);
+    b.setAttribute("aria-label", act.b + ": " + act.item.title);
+    b.addEventListener("click", function () { press(act); });
+    return b;
+  }
+  function undoButton(key, title) {
+    var b = el("button", "hs-btn hs-btn-quiet dash-b dash-undo", "Undo");
+    b.type = "button";
+    b.setAttribute("data-undo", key);
+    b.setAttribute("aria-label", "Undo: " + title);
+    b.addEventListener("click", function () { undo(key, title); });
+    return b;
+  }
+  function focusOn(attr, key) {
+    var list = Array.prototype.filter.call(document.querySelectorAll("[" + attr + "]"), function (n) { return n.getAttribute(attr) === key; });
+    var n = list.filter(function (x) { return x.closest("#day-today, #dash-rail"); })[0] || list[0];
+    if (n) n.focus();
+  }
+  // The same line can show twice (Yesterday's Left undone and Today's Overdue): both lock together.
+  function lock(key, on) {
+    document.querySelectorAll("[data-act], [data-undo]").forEach(function (n) {
+      if (n.getAttribute("data-act") === key || n.getAttribute("data-undo") === key) n.disabled = on;
+    });
+  }
+  // Everything again from the server, then the counts in the menu bar and Waiting on you.
+  function reload() {
+    return api("/api/dashboard/routines").then(function (R) {
+      return loadDays(ctx.cc, R).then(function () { renderRoutines(R); after(); });
+    });
+  }
+  function after() {
+    if (window.cc.refreshCounts) window.cc.refreshCounts();
+    renderWaiting(ctx.cc);
+  }
+
+  function press(act) {
+    var row = { key: act.key, item: Object.assign({ said: act.said }, act.item) };
+    lock(act.key, true);
+    say(null);
+    act.run()
+      .then(function (res) {
+        if (!res) { lock(act.key, false); return null; } // cancelled
+        if (res.refused) return reload(); // the dialog said why; show the line as it is now
+        // The action is done by now; only a planner tick is lost if its row can't be saved.
+        var saved = send("PUT", "/api/dashboard/done", row);
+        if (act.key.indexOf("plan:") !== 0) saved = saved.catch(function () { return null; });
+        return saved
+          .then(function () {
+            ctx.done[act.key] = row.item;
+            if (row.item.section === "rail") return reload();
+            renderDays();
+            return after();
+          })
+          .then(function () { focusOn("data-undo", act.key); });
+      })
+      .catch(function (e) {
+        // Someone may have done it already: show the lines as they are, and say why.
+        return reload().catch(function () { lock(act.key, false); }).then(function () { say(e.message, "err"); });
+      });
+  }
+  function undo(key, title) {
+    lock(key, true);
+    say(null);
+    UNDO[key.slice(0, key.indexOf(":"))](key)
+      .then(function () { return send("DELETE", "/api/dashboard/done?key=" + encodeURIComponent(key)); })
+      .then(reload)
+      .then(function () { focusOn("data-act", key); })
+      .catch(function (e) {
+        return reload().catch(function () { lock(key, false); }).then(function () { say("Couldn't undo " + title + ": " + e.message, "err"); });
+      });
+  }
+
   // ------------------------------------------------------------------- items ---
-  // An item: {kind, title, tm, st ('over'|'due'|'done'|'later'|''), href, date, time, timed, task, order}
-  function itemNode(it, opts) {
+  // An item: {kind, title, tm, st ('over'|'due'|'done'|'later'|''), href, date, time, timed, order,
+  // act (a button, above), open (a word: a button-look inside the link), doneKey (pressed today)}
+  function itemNode(it) {
     var row = el("div", "dash-it" + (it.st ? " st-" + it.st : "") + (it.timed ? " timed" : ""));
-    var a = el(it.href ? "a" : "span");
+    var a = el(it.href ? "a" : "span", "dash-l");
     if (it.href) a.href = it.href;
     a.title = it.title;
     a.appendChild(el("span", "dash-kk", it.kind));
     a.appendChild(el("span", "dash-tt", it.title));
-    // Job % complete (look C): a slot filled by fillProgress() once the numbers are in.
-    if (it.jobId && window.JobProgress) {
-      var slot = el("span", "dash-pct");
-      slot.setAttribute("data-job", String(it.jobId));
-      a.appendChild(slot);
-    }
-    if (it.tm) a.appendChild(el("span", "dash-tm" + (it.tmLong ? " dash-tm-long" : ""), it.tm));
+    if (it.tm) a.appendChild(el("span", "dash-tm", it.tm));
+    if (it.open && it.href) a.appendChild(openMark(it.open));
     row.appendChild(a);
-    if (it.task && opts && opts.done && window.ccTasks) {
-      var b = window.ccTasks.doneButton(it.task, { onChange: opts.reload, say: say });
-      if (b) row.appendChild(b);
-    }
+    if (it.doneKey) {
+      row.classList.add("is-pressed");
+      row.appendChild(el("span", "dash-said", it.said));
+      row.appendChild(undoButton(it.doneKey, it.title));
+    } else if (it.act) row.appendChild(actButton(it.act));
     return row;
   }
-  function section(body, label, cls, items, opts) {
+  function section(body, label, cls, items) {
     if (!items.length) return 0;
     if (label) body.appendChild(el("div", "dash-sec" + (cls ? " " + cls : ""), label));
-    items.forEach(function (it) { body.appendChild(itemNode(it, opts)); });
+    items.forEach(function (it) { body.appendChild(itemNode(it)); });
     return items.length;
   }
   function byTime(a, b) {
@@ -182,12 +356,12 @@
     return (a.date || "").localeCompare(b.date || "") || (a.order || 0) - (b.order || 0) || (a.time || "").localeCompare(b.time || "") || a.title.localeCompare(b.title);
   }
 
-  // Today's Done / Undo line (taskui.js): text, or a node holding the Undo button; null clears it.
+  // Today's message line (a refusal, mostly); null clears it.
   function say(what, kind) {
     var msg = $("dash-note");
     msg.className = "dash-note" + (kind === "err" ? " err" : "");
     if (what == null) { msg.textContent = ""; msg.hidden = true; return; }
-    msg.replaceChildren(what);
+    msg.textContent = what;
     msg.hidden = false;
   }
 
@@ -197,59 +371,117 @@
     leave: "Leave", invoice_due: "Invoice", invoices_overdue: "Invoice", vehicle_expiry: "Vehicle",
     vehicle_booking: "Vehicle", materials_ordered: "Delivery", materials_due: "Delivery", materials_in: "Delivery",
   };
+  var OPENS = { vehicle_expiry: 1, check_measure: 1, invoice_due: 1, materials_due: 1 }; // planner lines with a page to act on
   var KIND_ORDER = { Delivery: 1, Task: 2, Invoice: 3, Planner: 4, Inspection: 4, Leave: 4, Vehicle: 4, Install: 6, Mfg: 7 };
 
   function get(url, ok) {
     return ok ? api(url).catch(function () { return null; }) : Promise.resolve(null);
   }
 
-  // Board rows (/api/schedule?week=yesterday): each row with the dates it runs. A workshop login
-  // (a linked worker, no board.edit) sees only their own rows and days.
-  function boardItems(cc, sched, workerId) {
-    var out = [];
-    if (!sched || !sched.weeks) return out;
+  // Board rows: one per job and panel over the weeks fetched (the board keeps a row per week), with the
+  // days it runs and who is on it. A workshop login (a linked worker, no board.edit) sees only their
+  // own rows and days.
+  function boardRows(cc, weeks, workerId) {
     var own = workerId != null && !cc.can("board.edit");
     var jobLink = cc.can("jobs.view");
-    sched.weeks.forEach(function (w) {
+    var byKey = {};
+    var out = [];
+    weeks.forEach(function (w) {
       ["installing", "manufacturing"].forEach(function (panel) {
         (w[panel] || []).forEach(function (r) {
-          var dates = [];
-          var names = {};
           BOARD_DAYS.concat(["wknd"]).forEach(function (key, i) {
             var cell = (r.cells && r.cells[key]) || [];
-            var mine = !own || cell.some(function (c) { return Number(c.workerId) === Number(workerId); });
-            var on = own ? mine : cell.length > 0 || !!(r.flags && r.flags[key]);
+            var on = own ? cell.some(function (c) { return Number(c.workerId) === Number(workerId); }) : cell.length > 0 || !!(r.flags && r.flags[key]);
             if (!on) return;
-            var ds = key === "wknd" ? [addDays(w.start, 5), addDays(w.start, 6)] : [addDays(w.start, i)];
-            ds.forEach(function (d) {
-              dates.push(d);
-              names[d] = cell.map(function (c) { return c.name; });
-            });
-          });
-          if (!dates.length) return;
-          out.push({
-            panel: panel,
-            kind: panel === "installing" ? "Install" : "Mfg",
-            title: r.jobName || "Job",
-            jobId: r.jobId,
-            href: jobLink && r.jobId ? "/job.html?id=" + encodeURIComponent(r.jobId) : "/schedule.html",
-            dates: dates.sort(),
-            names: names,
+            var k = panel + "|" + (r.jobId || "row" + r.rowId);
+            var row = byKey[k];
+            if (!row) {
+              row = byKey[k] = {
+                panel: panel, kind: panel === "installing" ? "Install" : "Mfg", title: r.jobName || "Job", jobId: r.jobId,
+                href: jobLink && r.jobId ? "/job.html?id=" + encodeURIComponent(r.jobId) : "/schedule.html", crew: {},
+              };
+              out.push(row);
+            }
+            var d = addDays(w.start, i); // the Weekend cell counts as its Saturday
+            row.crew[d] = (row.crew[d] || []).concat(cell);
           });
         });
       });
     });
+    out.forEach(function (row) { row.days = Object.keys(row.crew).sort(); });
     return out;
   }
-  function rowOn(row, a, b) {
-    return row.dates.filter(function (d) { return inRange(d, a, b); });
+  function slotOf(d) { return weekday(d) === 0 ? addDays(d, -1) : d; } // a Sunday is in Saturday's cell
+  // The row's first board day in [a, b], or undefined.
+  function rowDay(row, a, b) {
+    return row.days.filter(function (d) { return d >= slotOf(a) && d <= b; })[0];
   }
-  function rowItem(row, d, st, withNames) {
-    var n = row.dates.indexOf(d) + 1;
-    var tm = n + "/" + row.dates.length;
-    var long = withNames && row.panel === "installing" && row.names[d] && row.names[d].length;
-    if (long) tm += " · " + row.names[d].join(", ");
-    return { kind: row.kind, title: row.title, tm: tm, tmLong: !!long, st: st, href: row.href, date: d, order: KIND_ORDER[row.kind], jobId: row.jobId };
+  // Where a day sits in the job's run, as [word, "start"|"end"|""]. Days no more than RUN_GAP apart are
+  // one run, so a weekend doesn't split it. A run that reaches the edge of the weeks fetched has no
+  // known start (or end), so it never claims one.
+  function runWord(row, d, span) {
+    var days = row.days;
+    var i = days.indexOf(d);
+    var a = i;
+    var z = i;
+    while (a > 0 && addDays(days[a - 1], RUN_GAP) >= days[a]) a--;
+    while (z < days.length - 1 && addDays(days[z], RUN_GAP) >= days[z + 1]) z++;
+    var startKnown = addDays(span.from, RUN_GAP) <= days[a];
+    var endKnown = addDays(days[z], RUN_GAP) <= span.to;
+    if (startKnown && endKnown && a === z) return ["One day", "end"];
+    if (endKnown && i === z) return ["Last day", "end"];
+    if (startKnown && i === a) return ["Starts", "start"];
+    if (!startKnown) return ["Carries on", ""];
+    return ["Day " + (i - a + 1) + (endKnown ? " of " + (z - a + 1) : ""), ""];
+  }
+  function boardHalf(host, rows, a, b, span, summary) {
+    host.replaceChildren();
+    host.hidden = false;
+    var head = el("div", "dash-bh");
+    head.appendChild(el("h3", null, "On the board"));
+    var link = el("a", null, "Open board");
+    link.href = "/schedule.html";
+    if (summary) link.title = summary;
+    head.appendChild(link);
+    host.appendChild(head);
+    var body = el("div", "dash-pb");
+    host.appendChild(body);
+    var n = 0;
+    [["installing", "Installing"], ["manufacturing", "Manufacturing"]].forEach(function (p) {
+      var list = rows.filter(function (r) { return r.panel === p[0] && rowDay(r, a, b); });
+      if (!list.length) return;
+      n += list.length;
+      body.appendChild(el("div", "dash-sec", p[1] + " · " + list.length));
+      list.forEach(function (r) {
+        var d = rowDay(r, a, b);
+        var row = el("div", "dash-mv");
+        var name = el("a", "dash-mj", r.title);
+        name.href = r.href;
+        row.appendChild(name);
+        // Job % complete (look C): a slot filled by fillProgress() once the numbers are in.
+        if (r.jobId && window.JobProgress) {
+          var slot = el("span", "dash-pct");
+          slot.setAttribute("data-job", String(r.jobId));
+          row.appendChild(slot);
+        }
+        var w = runWord(r, d, span);
+        row.appendChild(el("span", "dash-run" + (w[1] ? " is-" + w[1] : ""), w[0]));
+        var crew = el("span", "dash-crew");
+        var seen = {};
+        r.crew[d].forEach(function (c) {
+          if (seen[c.workerId]) return;
+          seen[c.workerId] = true;
+          var chip = el("span", "dash-chip", c.name);
+          var col = hueChip(c);
+          chip.style.background = col.bg;
+          chip.style.color = col.fg;
+          crew.appendChild(chip);
+        });
+        if (crew.children.length) row.appendChild(crew);
+        body.appendChild(row);
+      });
+    });
+    if (!n) body.appendChild(el("p", "dash-nothing", "Nothing on the board"));
   }
 
   function plannerItem(e, d, st) {
@@ -274,18 +506,18 @@
     (dl.groups || []).forEach(function (g) {
       if (g.id === "nodate") return;
       (g.lines || []).forEach(function (l) {
-        open.push({ date: l.expectedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html" });
+        open.push({ date: l.expectedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html", act: orderAct(l) });
       });
     });
     var st = dl.stock || {};
     (st.items || []).forEach(function (s) {
-      if (s.expectedDate) open.push({ date: s.expectedDate, title: s.label, href: safeLink(s.link) || "/deliveries.html" });
+      if (s.expectedDate) open.push({ date: s.expectedDate, title: window.OrderUI.stockName(s), href: safeLink(s.link) || "/deliveries.html", act: stockAct(s) });
     });
     (dl.recent || []).forEach(function (l) {
       received.push({ date: l.receivedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html" });
     });
     (st.recent || []).forEach(function (s) {
-      received.push({ date: s.receivedDate, title: s.label, href: safeLink(s.link) || "/deliveries.html" });
+      received.push({ date: s.receivedDate, title: window.OrderUI.stockName(s), href: safeLink(s.link) || "/deliveries.html" });
     });
     return { open: open, received: received };
   }
@@ -302,21 +534,31 @@
     if (!planner && !board && !deliveries && !tasks) return Promise.resolve();
     return Promise.all([
       get("/api/planner/events?from=" + D.yFrom + "&to=" + D.thenTo, planner),
-      get("/api/schedule?week=" + D.yFrom, board),
+      // The week before yesterday's to two weeks after it, so a job's run is seen whole.
+      get("/api/schedule?week=" + addDays(D.yFrom, -7), board),
+      get("/api/schedule?week=" + addDays(D.yFrom, 7), board),
       get("/api/orders/deliveries", deliveries),
       get("/api/tasks?view=mine&limit=200", tasks),
       get("/api/tasks?view=done&limit=100", tasks),
       get("/api/dashboard/week", board),
+      get("/api/dashboard/done", true),
     ]).then(function (res) {
-      renderDays(cc, R, D, { planner: res[0], sched: res[1], deliveries: res[2], mine: res[3], done: res[4], week: res[5] });
-      fillProgress();
+      ctx.R = R;
+      ctx.D = D;
+      ctx.src = {
+        planner: res[0], weeks: [res[1], res[2]].reduce(function (a, s) { return a.concat((s && s.weeks) || []); }, []),
+        deliveries: res[3], mine: res[4], done: res[5], week: res[6],
+      };
+      ctx.done = {};
+      ((res[7] && res[7].rows) || []).forEach(function (r) { ctx.done[r.key] = r.item; });
+      renderDays();
       showGrid("has-days");
       ["day-yest", "day-today", "day-tom"].forEach(function (id) { $(id).hidden = false; });
     });
   }
 
   // Job % complete on the board rows: one request for every job shown (GET /api/job-records/progress),
-  // then pips and the number in each row's slot. A slot with nothing to show is removed.
+  // then the number in each row's slot (no pips: the crew needs the room). A slot with nothing to show is removed.
   function fillProgress() {
     var slots = Array.prototype.slice.call(document.querySelectorAll(".dash-pct[data-job]"));
     var ids = [];
@@ -327,7 +569,7 @@
         var jobs = (d && d.jobs) || {};
         slots.forEach(function (s) {
           var j = jobs[s.getAttribute("data-job")];
-          var n = j && j.percentComplete != null ? window.JobProgress.pips(j) : null;
+          var n = j && j.percentComplete != null ? window.JobProgress.pips(j, { compact: true }) : null;
           if (n) s.replaceChildren(n);
           else s.remove();
         });
@@ -335,29 +577,46 @@
       .catch(function () { slots.forEach(function (s) { s.remove(); }); });
   }
 
-  function renderDays(cc, R, D, src) {
-    var reload = function () { return loadDays(cc, R); };
-    var Y = { undone: [], carries: [], done: [] };
+  function renderDays() {
+    var cc = ctx.cc;
+    var R = ctx.R;
+    var D = ctx.D;
+    var src = ctx.src;
+    var Y = { undone: [], done: [] };
     var T = { overdue: [], timed: [], day: [], undated: [] };
     var M = { timed: [], day: [], then: [] };
 
-    // Board rows.
-    var rows = boardItems(cc, src.sched, R.workerId);
+    // One of today's lines. A line pressed today shows from its saved row instead (just below).
+    function today(sec, it) {
+      if (it.act) {
+        if (ctx.done[it.act.key]) return;
+        it.act.item = { kind: it.kind, title: it.title, tm: it.timed ? "" : it.tm, href: it.href, date: it.date, time: it.timed ? it.time : "", section: sec, order: it.order };
+      }
+      ({ over: T.overdue, timed: T.timed, day: T.day, undated: T.undated })[sec].push(it);
+      if (sec === "over" && inRange(it.date, D.yFrom, D.yTo)) Y.undone.push(Object.assign({}, it, { tm: "" }));
+    }
+    doneRows().forEach(function (d) {
+      var x = d.item;
+      if (x.section === "rail") return;
+      today(x.section, {
+        kind: x.kind || "", title: x.title, tm: x.time ? fmtTime(x.time) : x.tm, href: safeLink(x.href), date: x.date || "",
+        time: x.time || "", timed: !!x.time, order: x.order, said: x.said || "Done", doneKey: d.key,
+      });
+    });
+
+    // Board rows: each day's own are its board half; only what starts later goes in Then.
+    var rows = boardRows(cc, src.weeks, R.workerId);
     var installingOn = {}; // "jobId|date" -> true, to drop a promised install already on the board
     rows.forEach(function (row) {
-      if (row.panel === "installing") row.dates.forEach(function (d) { installingOn[row.jobId + "|" + d] = true; });
-      var y = rowOn(row, D.yFrom, D.yTo);
-      var t = rowOn(row, D.todayFrom, D.todayTo);
-      if (y.length) {
-        var last = y[y.length - 1];
-        if (t.length) Y.carries.push(rowItem(row, last, "due"));
-        else Y.done.push(rowItem(row, last, "done"));
+      if (row.panel === "installing") {
+        row.days.forEach(function (d) {
+          installingOn[row.jobId + "|" + d] = true;
+          if (weekday(d) === 6) installingOn[row.jobId + "|" + addDays(d, 1)] = true;
+        });
       }
-      if (t.length) T.day.push(rowItem(row, t[0], "", true));
-      if (row.dates.indexOf(D.tom) >= 0) M.day.push(rowItem(row, D.tom, ""));
-      else {
-        var first = rowOn(row, D.thenFrom, D.thenTo).filter(function (d) { return d !== D.tom; })[0];
-        if (first && !t.length) M.then.push(thenItem(rowItem(row, first, "later"), row.kind === "Install" ? "Install" : "Mfg"));
+      var first = rowDay(row, D.thenFrom, D.thenTo);
+      if (first && !rowDay(row, D.todayFrom, D.todayTo) && !rowDay(row, D.tom, D.tom)) {
+        M.then.push(thenItem({ title: row.title, href: row.href, date: first, order: KIND_ORDER[row.kind] }, row.kind));
       }
     });
 
@@ -365,10 +624,9 @@
     var dl = deliveryItems(src.deliveries);
     dl.open.forEach(function (x) {
       var it = { kind: "Delivery", title: x.title, href: x.href, date: x.date, order: 1 };
-      if (x.date < D.todayFrom) {
-        T.overdue.push(Object.assign({}, it, { st: "over", tm: dMon(x.date) }));
-        if (inRange(x.date, D.yFrom, D.yTo)) Y.undone.push(Object.assign({}, it, { st: "over" }));
-      } else if (inRange(x.date, D.todayFrom, D.todayTo)) T.day.push(Object.assign({}, it, { st: "due" }));
+      var on = { act: x.act, open: x.act ? "" : "Open" };
+      if (x.date < D.todayFrom) today("over", Object.assign({}, it, on, { st: "over", tm: dMon(x.date) }));
+      else if (inRange(x.date, D.todayFrom, D.todayTo)) today("day", Object.assign({}, it, on, { st: "due" }));
       else if (x.date === D.tom) M.day.push(it);
       else if (inRange(x.date, D.thenFrom, D.thenTo)) M.then.push(thenItem(Object.assign({}, it, { st: "later" }), "Delivery"));
     });
@@ -377,15 +635,13 @@
     });
 
     // Tasks (recurring ones are routines; they stay out of the days).
-    var undated = [];
     ((src.mine && src.mine.rows) || []).forEach(function (t) {
       if (t.recurring) return;
-      var it = { kind: "Task", title: t.title, href: taskHref(t), date: t.dueDate, task: t, order: 2 };
-      if (!t.dueDate) { undated.push(it); return; }
-      if (t.dueDate < D.todayFrom) {
-        T.overdue.push(Object.assign({}, it, { st: "over", tm: dMon(t.dueDate) }));
-        if (inRange(t.dueDate, D.yFrom, D.yTo)) Y.undone.push(Object.assign({}, it, { st: "over" }));
-      } else if (inRange(t.dueDate, D.todayFrom, D.todayTo)) T.day.push(Object.assign({}, it, { st: "due", tm: "Due today" }));
+      var it = { kind: "Task", title: t.title, href: taskHref(t), date: t.dueDate, order: 2 };
+      var act = { act: taskAct(t) };
+      if (!t.dueDate) today("undated", Object.assign({}, it, act));
+      else if (t.dueDate < D.todayFrom) today("over", Object.assign({}, it, act, { st: "over", tm: dMon(t.dueDate) }));
+      else if (inRange(t.dueDate, D.todayFrom, D.todayTo)) today("day", Object.assign({}, it, act, { st: "due" }));
       else if (t.dueDate === D.tom) M.day.push(it);
       else if (inRange(t.dueDate, D.thenFrom, D.thenTo)) M.then.push(thenItem(Object.assign({}, it, { st: "later" }), "Task"));
     });
@@ -411,7 +667,7 @@
       if (on(D.yFrom, D.yTo) && !dropPromise(e.start)) {
         var yi = plannerItem(e, e.start < D.yFrom ? D.yFrom : e.start, e.overdue ? "over" : "done");
         yi.timed = false; // the time sits on the right in Yesterday
-        (e.overdue ? Y.undone : Y.done).push(yi);
+        if (!e.overdue) Y.done.push(yi); // an open one comes with Today's Overdue, below
       }
       // Overdue: open items dated before today (and Accounts' "N invoices overdue" on today).
       if (e.overdue && (e.start < D.todayFrom || e.source === "invoices_overdue")) {
@@ -419,14 +675,19 @@
         if (!o.timed || e.source === "invoices_overdue") o.tm = e.source === "invoices_overdue" ? "" : dMon(e.start);
         else o.tm = dMon(e.start);
         o.timed = false;
-        T.overdue.push(o);
+        o.act = plannerAct(e);
+        if (!o.act) o.open = "Open";
+        today("over", o);
         return;
       }
       if (on(D.todayFrom, D.todayTo) && !dropPromise(D.todayFrom)) {
         var td = e.start < D.todayFrom ? D.todayFrom : e.start;
         var it = plannerItem(e, td, e.source === "invoice_due" ? "due" : "");
         if (it.timed && D.todayTo !== D.todayFrom) it.tm = wdDay(td).split(" ")[0] + " " + it.tm;
-        (it.timed ? T.timed : T.day).push(it);
+        if (e.done) it.st = "done";
+        it.act = plannerAct(e);
+        if (!it.act && OPENS[e.source]) it.open = "Open";
+        today(it.timed ? "timed" : "day", it);
       }
       if (on(D.tom, D.tom) && !dropPromise(D.tom)) {
         var mt = plannerItem(e, D.tom, "");
@@ -443,7 +704,6 @@
     $("day-yest-h").textContent = (D.yTo === addDays(R.date, -1) && D.yFrom === D.yTo ? "Yesterday" : "Last working day") + " · " + wdDay(D.yFrom);
     var yn = 0;
     yn += section(yb, "Left undone", "st-over", Y.undone.sort(byDate));
-    yn += section(yb, "Carries on today", "st-due", Y.carries.sort(byDate));
     yn += section(yb, "Done", "", Y.done.sort(byDate));
     if (!yn) yb.appendChild(el("p", "dash-nothing", "Nothing on"));
 
@@ -451,23 +711,25 @@
     var tb = $("day-today-body");
     tb.replaceChildren();
     $("day-today-h").textContent = "Today · " + wdDay(D.todayFrom) + (D.todayTo !== D.todayFrom ? "–" + parse(D.todayTo).getUTCDate() : "");
-    var opts = { done: true, reload: reload };
     var tn = 0;
+    function left(list) { return list.filter(function (it) { return !it.doneKey && it.st !== "done"; }).length; }
+    var late = left(T.overdue);
     T.overdue.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); });
-    tn += section(tb, "Overdue · " + T.overdue.length, "st-over", T.overdue, opts);
-    tn += section(tb, "At a time", "", T.timed.sort(byTime), opts);
-    tn += section(tb, "Today", "", T.day.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); }), opts);
-    if (undated.length) {
+    tn += section(tb, "Overdue" + (late ? " · " + late : ""), late ? "st-over" : "", T.overdue);
+    tn += section(tb, "At a time", "", T.timed.sort(byTime));
+    tn += section(tb, "Today", "", T.day.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); }));
+    if (T.undated.length) {
+      var undated = T.undated.filter(function (it) { return !it.doneKey; });
       var shown = undated.slice(0, UNDATED_SHOWN);
-      tn += section(tb, "No date", "", shown, opts);
+      tn += section(tb, "No date", "", T.undated.filter(function (it) { return it.doneKey || shown.indexOf(it) >= 0; }));
       if (undated.length > shown.length) {
-        var more = { kind: "Task", title: (undated.length - shown.length) + " more without a date", href: "/tasks.html", st: "later" };
-        tb.appendChild(itemNode(more));
+        tb.appendChild(itemNode({ kind: "Task", title: (undated.length - shown.length) + " more without a date", href: "/tasks.html", st: "later" }));
       }
     }
     if (!tn) tb.appendChild(el("p", "dash-nothing", "Nothing on"));
-    $("day-today-n").textContent = tn ? tn + (tn === 1 ? " item" : " items") : "";
-    renderQuickLinks(cc, src.week);
+    var todo = late + left(T.timed) + left(T.day) + left(T.undated);
+    $("day-today-n").textContent = todo ? todo + (todo === 1 ? " item" : " items") : "";
+    renderQuickLinks(cc);
 
     // ---- Tomorrow
     var mb = $("day-tom-body");
@@ -478,6 +740,16 @@
     mn += section(mb, M.timed.length ? "All day" : "", "", M.day.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); }));
     mn += section(mb, "Then", "", M.then.sort(byDate));
     if (!mn) mb.appendChild(el("p", "dash-nothing", "Nothing on"));
+    // ---- The board half of each day
+    if (src.weeks.length) {
+      var span = { from: src.weeks[0].start, to: addDays(src.weeks[src.weeks.length - 1].start, 6) };
+      var wk = src.week;
+      boardHalf($("day-yest-board"), rows, D.yFrom, D.yTo, span);
+      boardHalf($("day-today-board"), rows, D.todayFrom, D.todayTo, span,
+        wk ? "This week: " + wk.manufacturing + " mfg, " + wk.installing + " install, " + wk.backlog + " waiting" : "");
+      boardHalf($("day-tom-board"), rows, D.tom, D.tom, span);
+      fillProgress();
+    }
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
   }
 
@@ -493,23 +765,16 @@
     });
   }
 
-  // Today's foot: Planner, My tasks and the Board with this week's summary.
-  function renderQuickLinks(cc, week) {
+  // Today's heading: Planner and My tasks (the board's link is on the board half).
+  function renderQuickLinks(cc) {
     var host = $("day-today-links");
     host.replaceChildren();
-    function link(href, text) {
-      var a = el("a", "hs-btn", text);
-      a.href = href;
+    [["planner.view", "/planner.html", "Planner"], ["tasks.use", "/tasks.html", "My tasks"]].forEach(function (l) {
+      if (!cc.can(l[0])) return;
+      var a = el("a", null, l[2]);
+      a.href = l[1];
       host.appendChild(a);
-    }
-    if (cc.can("planner.view")) link("/planner.html", "Planner");
-    if (cc.can("tasks.use")) link("/tasks.html", "My tasks");
-    if (cc.can("board.view")) {
-      var t = "Board";
-      if (week) t += " · " + week.manufacturing + " mfg, " + week.installing + " install, " + week.backlog + " waiting";
-      link("/schedule.html", t);
-    }
-    host.hidden = !host.children.length;
+    });
   }
 
   // ------------------------------------------------------------ right column ---
@@ -518,11 +783,12 @@
     $("dash-side").hidden = false;
     showGrid("has-side");
   }
-  function rowLink(href, text, cls) {
+  function rowLink(href, text, cls, word) {
     var a = el("a", "dash-row" + (cls ? " " + cls : ""));
     a.href = href;
     a.title = text;
     a.appendChild(el("span", "dash-m", text));
+    a.appendChild(openMark(word || "Open"));
     var li = el("li");
     li.appendChild(a);
     return li;
@@ -542,7 +808,7 @@
       var n = 0;
       ((res[0] && res[0].items) || []).forEach(function (it) {
         if (ROUTINE_LINES[it.key]) return;
-        list.appendChild(rowLink(safeLink(it.href) || "/", it.text));
+        list.appendChild(rowLink(safeLink(it.href) || "/", it.text, "", WAITING_OPEN[it.key]));
         n++;
       });
       var s = res[1];
@@ -550,7 +816,7 @@
         (s.stockToOrder || []).forEach(function (m) {
           var k = Number(m.toOrder) || 0;
           if (!k) return;
-          list.appendChild(rowLink("/orders.html?stock=" + encodeURIComponent(m.month), "Stock order " + m.label + ": " + k + " to order"));
+          list.appendChild(rowLink("/orders.html?stock=" + encodeURIComponent(m.month), "Stock order " + m.label + ": " + k + " to order", "", "Order"));
           n++;
         });
         (s.stockToSend || []).forEach(function (m) {
@@ -563,6 +829,7 @@
         list.appendChild(rowLink("/alarms.html", leavers.length + (leavers.length === 1 ? " alarm slot held by a leaver" : " alarm slots held by leavers"), "dash-attend"));
         n++;
       }
+      $("waiting").hidden = !n;
       if (!n) return;
       $("waiting-n").textContent = String(n);
       showSide("waiting");
@@ -646,6 +913,7 @@
 
   function init(cc) {
     grid = $("dash-grid");
+    ctx.cc = cc;
     renderGreeting(cc);
     renderDayNoteButton(cc);
     if (renderHint(cc)) return;
@@ -653,7 +921,10 @@
       .then(function (R) {
         if (!R) return;
         renderRoutines(R);
-        return loadDays(cc, R);
+        return loadDays(cc, R).then(function () {
+          // A routine ticked earlier today gets its Undo once the saved rows are in.
+          if (doneRows().some(function (d) { return d.item.section === "rail"; })) renderRoutines(R);
+        });
       })
       .catch(function () { /* the rest of the page still loads */ });
     renderWaiting(cc);

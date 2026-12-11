@@ -18,6 +18,7 @@
 //   OrderUI.paintLink(line)    -> HTMLAnchorElement | null  ("Open paint order <id>", when the user may open it)
 //   OrderUI.receiveItem(item, send)      -> as receive, for a stock, paint or drawer-stock delivery (M11)
 //   OrderUI.undoReceivedItem(item, send) -> as undoReceived, for the same
+//   OrderUI.stockName(it), OrderUI.sendReceived(it, body) -> a stock delivery's name, and its own receive route
 //   OrderUI.ui                 -> the dialog frame and its fields, for the M11 pages (paint.js)
 //
 // M11 (docs/plans/m11-contracts.md section 11.8): a line that belongs to a paint order (`kind:
@@ -616,8 +617,41 @@
     });
   }
 
+  // Shared by Deliveries and the dashboard (0.2.46): `it` is an item of /api/orders/deliveries `stock`.
+  // The name in dialogs, aria labels and messages: "Stock order October 2026: Supplier".
+  function stockName(it) {
+    if (it.type === "stock_line") return it.label + ": " + it.item;
+    return it.label + (it.supplier ? ": " + it.supplier : "");
+  }
+
+  // Posts to the item's own receive route (section 9); the body is {receivedDate?, deliveryNote?}
+  // or {undo: true}.
+  function sendReceived(it, body) {
+    if (it.type === "stock_line") {
+      const patch = body && body.undo ? { status: "ordered" } : Object.assign({ status: "received" }, body);
+      return api("/api/stock-lines/" + encodeURIComponent(it.id), { method: "PATCH", body: JSON.stringify(patch) });
+    }
+    if (it.type === "stock") {
+      // "<period>:<supplier>": the supplier may itself hold a colon, so split at the first.
+      const s = String(it.id);
+      const at = s.indexOf(":");
+      const period = s.slice(0, at);
+      const supplier = s.slice(at + 1);
+      return api("/api/stock/orders/" + encodeURIComponent(period) + "/groups/received", {
+        method: "POST", body: JSON.stringify(Object.assign({ supplier }, body)),
+      });
+    }
+    if (it.type === "paint") {
+      return api("/api/paint/orders/" + encodeURIComponent(it.id) + "/received", { method: "POST", body: JSON.stringify(body) });
+    }
+    if (it.type === "drawer_stock") {
+      return api("/api/drawers/placed/" + encodeURIComponent(it.id) + "/stock-received", { method: "POST", body: JSON.stringify(body) });
+    }
+    return Promise.reject(new Error("Reload the page and try again."));
+  }
+
   window.OrderUI = {
-    fmtQty, itemText, receive, note, undoReceived, edit, noteBlock, actions, kindLabel, paintLink, receiveItem, undoReceivedItem,
+    fmtQty, itemText, receive, note, undoReceived, edit, noteBlock, actions, kindLabel, paintLink, receiveItem, undoReceivedItem, stockName, sendReceived,
     // The frame the dialogs above are built on, for the M11 pages: dialog(spec) as described at
     // dialog(); field(label, input, {wide, hint}); the inputs; and the date helpers. fail(message,
     // field, refused) is the M13 pages' sentence that names its input.

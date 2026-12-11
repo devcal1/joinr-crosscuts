@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-11)
 
-- **Released: 0.2.44** Send to order card (popup on a job's Orders & materials tab; how-to `how-to-orders-materials.md`), no migration: app push `6d7f8c6`, CI run 48435041647 green, image `0.2.44@sha256:8fe716947c97a4b18bb982c9fa654d5caa5fcf624cafba35d9c6803e2afd1328`, store `8eb3512` pushed 2026-12-10. Next migration **082**, next version **0.2.46**.
+- **Released: 0.2.44** Send to order card (popup on a job's Orders & materials tab; how-to `how-to-orders-materials.md`), no migration: app push `6d7f8c6`, CI run 48435041647 green, image `0.2.44@sha256:8fe716947c97a4b18bb982c9fa654d5caa5fcf624cafba35d9c6803e2afd1328`, store `8eb3512` pushed 2026-12-10. Next migration **084**, next version **0.2.48** (083 and 0.2.47 are the projects close-out).
 - **Next action:** Todd clicks Update (installs 0.2.44, and 0.2.43 with migration 080 if not yet in), switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
-- **Built, not pushed: 0.2.45** REC (Reconciled) tick on individual invoices, migration 081. On hold (Todd 2026-12-11): push with the next change, on his yes. CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
+- **Built, not pushed:** 0.2.45 REC tick on individual invoices (081, held by Todd to go with the next change); 0.2.46 dashboard buttons and board half (082). **In progress:** 0.2.47 projects close-out (083, branch `closeout`). CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
 - **Open, Todd to say:** keep future months quiet on Supplier accounts? Bring back paint ordering? Remove the remaining drawer read routes and the old drawers how-to? Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view?
