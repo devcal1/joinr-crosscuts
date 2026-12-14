@@ -75,6 +75,8 @@ const PAGE_ACCESS = {
   "/vehicles.html": ["accounts.view", "maintenance.manage"],
   // 0.2.28 (docs/plans/employees-contracts.md section 4): read access; the page hides writes without users.admin.
   "/employees.html": "accounts.view",
+  // 0.2.48 (docs/plans/documents-plan.md): Admin > Documents.
+  "/documents.html": "accounts.view",
   "/employeeprint.html": "accounts.view",
   // 0.2.38 (docs/plans/agents-contracts.md section 8): a department helper's handbook (read with the
   // helper's key; only the owner edits, checked by the API).

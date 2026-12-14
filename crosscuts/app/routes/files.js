@@ -6,6 +6,7 @@ const { defineRoutes } = require("../lib/routes");
 const files = require("../lib/files");
 const { can } = require("../lib/httperror");
 const jobnotes = require("../lib/jobnotes");
+const documents = require("../lib/documents");
 
 const r = defineRoutes("/api/files");
 
@@ -24,8 +25,10 @@ r.get("/:id", "login", (req, res) => {
   const statement = db.prepare("SELECT supplier_id FROM supplier_statements WHERE file_id = ?").get(id);
   // 0.2.7: an individual invoice's file (m28-contracts.md section 2).
   const payable = db.prepare("SELECT id FROM payables WHERE file_id = ?").get(id);
+  // 0.2.48: an Admin > Documents file (documents-plan.md).
+  const adminDoc = documents.fileOnLiveDocument(db, id);
   const allowed =
-    (report && can(req, "accounts.view")) || (task && can(req, "tasks.use")) || (statement && can(req, "accounts.view")) ||
+    (adminDoc && can(req, "accounts.view")) || (report && can(req, "accounts.view")) || (task && can(req, "tasks.use")) || (statement && can(req, "accounts.view")) ||
     (payable && can(req, "accounts.view")) ||
     // jobs-tradify-contracts 4.1: a file on a live job note.
     (can(req, "jobs.view") && jobnotes.fileOnLiveNote(db, id));

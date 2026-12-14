@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documents - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="documents.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <!-- Admin > Documents (0.2.48, docs/plans/documents-plan.md). Folders and their documents; documents.js
+       talks to /api/documents. Everything here needs accounts.view. -->
+  <main class="dc-page">
+    <div class="dc-head">
+      <h1>Documents</h1>
+      <button id="newFolder" class="hs-btn" type="button">New folder</button>
+      <button id="upload" class="hs-btn hs-btn-primary" type="button">Upload document</button>
+    </div>
+
+    <div class="dc-tools">
+      <div class="dc-filter">
+        <label for="q">Search</label>
+        <input id="q" class="hs-input" type="search" placeholder="Title or notes" autocomplete="off">
+      </div>
+    </div>
+
+    <p id="count" class="dc-count" role="status" aria-live="polite">Loading...</p>
+    <p id="message" class="dc-message" role="status"></p>
+
+    <div id="folders"></div>
+    <div id="empty" class="dc-empty" hidden></div>
+  </main>
+
+  <dialog id="dlg" class="cc-dialog dc-dialog" aria-labelledby="dlgTitle"></dialog>
+
+  <script src="shared.js"></script>
+  <script src="documents.js"></script>
+  <script src="/shell/shell.js"></script>
+</body>
+</html>

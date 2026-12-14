@@ -1347,6 +1347,9 @@ for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
 [ -f "$(dirname "$0")/smoke-stock-orders.sh" ] && source "$(dirname "$0")/smoke-stock-orders.sh"
 # Employees page suite (ci/smoke-employees.sh, 0.2.28, details, qualifications, admin log, documents, bells): same rules.
 [ -f "$(dirname "$0")/smoke-employees.sh" ] && source "$(dirname "$0")/smoke-employees.sh"
+
+# Admin > Documents suite (ci/smoke-documents.sh, 0.2.48, folders, documents, files, expiry bell): same rules.
+[ -f "$(dirname "$0")/smoke-documents.sh" ] && source "$(dirname "$0")/smoke-documents.sh"
 # Employee merge suite (ci/smoke-employee-merge.sh, 0.2.34, one way in, merge, archive, possible duplicates): same rules.
 [ -f "$(dirname "$0")/smoke-employee-merge.sh" ] && source "$(dirname "$0")/smoke-employee-merge.sh"
 # Dashboard suite (ci/smoke-dashboard.sh, 0.2.35, the routine rail: access, slots by keys, states): same rules.

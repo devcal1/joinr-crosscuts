@@ -2,10 +2,11 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-11)
+## Start here (2026-12-14)
 
-- **Released: 0.2.47** (carries 0.2.45 REC tick on individual invoices, 0.2.46 dashboard buttons and board half, 0.2.47 projects close-out; migrations 081 to 083): app push `91be77f`, CI run 48700730900 green, image `0.2.47@sha256:919d83ac868c29d2b38c4092ccf8187338581b488fed19dd2f43d04dd83750ef`, store `ccc8f2a` pushed 2026-12-11. Next migration **084**, next version **0.2.48**.
-- **Next action:** Todd clicks Update (installs 0.2.47, plus 0.2.43 and 0.2.44 if not yet in), switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
+- **Released: 0.2.47** (migrations 081 to 083): app push `91be77f`, CI run 48700730900 green, store `ccc8f2a` pushed 2026-12-11.
+- **Built locally, not pushed: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`). Next migration **085**, next version **0.2.49**. Needs Todd's yes to push app, then store.
+- **Next action:** Todd reviews Documents (demo `.dev/docs-demo`, port 3290), then says push. He also clicks Update (0.2.47), switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.

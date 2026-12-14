@@ -128,6 +128,8 @@
         { label: "Users", href: "/users.html", key: "users.admin" },
         // 0.2.28 (docs/plans/employees-contracts.md section 4): employee details, qualifications and the admin log.
         { label: "Employees", href: "/employees.html", key: "accounts.view" },
+        // 0.2.48 (docs/plans/documents-plan.md): admin files in folders, with expiry dates and a bell.
+        { label: "Documents", href: "/documents.html", key: "accounts.view" },
         { label: "Audit", href: "/audit.html", key: "audit.view" },
         { label: "Availability", href: "/availability.html", key: "users.admin" },
         // 0.2.0 (docs/plans/m20-recurring-tasks.md): recurring tasks, admins only.

@@ -145,6 +145,8 @@ const routers = [
   require("./routes/followup"),
   // 0.2.28 (docs/plans/employees-contracts.md): the Employees page.
   require("./routes/employees"),
+  // 0.2.48 (docs/plans/documents-plan.md): Admin > Documents.
+  require("./routes/documents"),
 ];
 for (const router of routers) app.use(router.ccPrefix, router);
 
