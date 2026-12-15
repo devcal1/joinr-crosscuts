@@ -2,11 +2,10 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-14)
+## Start here (2026-12-15)
 
-- **Released: 0.2.47** (migrations 081 to 083): app push `91be77f`, CI run 48700730900 green, store `ccc8f2a` pushed 2026-12-11.
-- **Built locally, not pushed: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`), which also carries job numbers that follow the Joinr quote number (migration 085, `job-number-plan.md`, with a backfill: check the backup in `data/db/backups/` after Update). Next migration **086**, next version **0.2.49**. Needs Todd's yes to push app, then store.
-- **Next action:** Todd reviews Documents (demo `.dev/docs-demo`, port 3290), then says push. He also clicks Update (0.2.47), switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
+- **Released: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`) and job numbers that follow the Joinr quote number (migration 085 with a backfill, `job-number-plan.md`): app push `df65c25`, CI run 49425989609 green, image `0.2.48@sha256:48a02a5d9d4e137bd97d2919ac81da352263bb6d321e228b242a30d6a178f196`, store `68f0fa9` pushed 2026-12-15. Next migration **086**, next version **0.2.49**.
+- **Next action:** Todd clicks Update (0.2.48; after it, check the `job.renumber` lines in Audit and that the backup is in `data/db/backups/`), switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne). Demo of Documents: `.dev/docs-demo`, port 3290.
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
