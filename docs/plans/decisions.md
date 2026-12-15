@@ -69,3 +69,8 @@ After the build, the same day, Todd decided:
 
 - **The quantity goes in the Qty column, not the text** (`orders.quantity`): "White HMR 16mm carcass, White, Matt", Qty 22. This holds for every way a material line becomes an order line. Lines already on Orders are not rewritten; an old one whose text or quantity is changed in the popup gets the new text and its Qty together.
 - **The note icon goes in CLAUDE.md** by shortening the Loading cursor and Notes reacts entries (detail above), with the 14,000 byte cap unchanged.
+
+## 2026-12-14 and 15: Admin > Documents and job numbers (0.2.48)
+
+- **Documents:** anyone with `accounts.view` sees and changes everything there; folders are made by the users; the expiry bell goes to the uploader and admins, 30 days before (`documents-plan.md`).
+- **Job numbers:** a job takes its Joinr quote number (JRQ2701) as its job number wherever it has one; without a quote it keeps a generic J- number (`job-number-plan.md`).
