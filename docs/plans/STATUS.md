@@ -5,7 +5,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-14)
 
 - **Released: 0.2.47** (migrations 081 to 083): app push `91be77f`, CI run 48700730900 green, store `ccc8f2a` pushed 2026-12-11.
-- **Built locally, not pushed: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`). Next migration **085**, next version **0.2.49**. Needs Todd's yes to push app, then store.
+- **Built locally, not pushed: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`), which also carries job numbers that follow the Joinr quote number (migration 085, `job-number-plan.md`, with a backfill: check the backup in `data/db/backups/` after Update). Next migration **086**, next version **0.2.49**. Needs Todd's yes to push app, then store.
 - **Next action:** Todd reviews Documents (demo `.dev/docs-demo`, port 3290), then says push. He also clicks Update (0.2.47), switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.

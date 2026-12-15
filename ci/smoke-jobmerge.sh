@@ -278,6 +278,7 @@ expect_status 404 "a quote that is not listed"
 req POST "/api/job-records/$JM_L/link-quote" "$DPM" "{\"quoteId\":\"$jm_q4\"}"
 expect_status 200 "link the job to a sent quote"
 expect_jq ".quoteNumber == \"JM$JM-Q4\" and .clientName == \"Linked Client $JM_WL\" and .siteAddress == \"4 $JM_WL Way\" and (.joinrQuoteUrl | endswith(\"/$jm_q4\"))" "the job takes the number, link, client and site"
+expect_jq ".jobNumber == \"JM$JM-Q4\"" "a generic J- job number becomes the linked quote number (0.2.48)"
 req GET /api/pipeline/joinr-quotes "$DPM"
 expect_jq "([.quotes[].id] | index(\"$jm_q4\")) == null" "the linked quote is not listed again in the Quoted column"
 req POST /api/job-records "$DPM" "{\"name\":\"Second Link $JM_WL\",\"stage\":\"quoted\"}"
@@ -294,6 +295,33 @@ JM_IS=$(jm_val "SELECT state AS v FROM joinr_intake WHERE quote_id = ?" "$jm_q5"
 expect_eq "$JM_IS" "linked" "the inbox record is linked"
 req POST "/api/job-records/$JM_L2/link-quote" "$DPM" "{\"quoteId\":\"$jm_q4\"}"
 expect_status 409 "a job already tied to a Joinr quote"
+
+echo "--- job number follows the quote number (0.2.48, migration 085) ---"
+jm_q12="d3300000-0000-4000-8000-000000000012"
+req POST /api/job-records "$DPM" "{\"name\":\"Held Number $JM_WL\",\"quoteNumber\":\"JM$JM-HELD\"}"
+JM_H=$(jqr '.id')
+expect_jq ".jobNumber == \"JM$JM-HELD\"" "a job made with a quote number carries it"
+req PATCH "/api/job-records/$JM_H" "$DPM" "{\"quoteNumber\":\"JM$JM-OTHER\"}"
+expect_status 200 "its quote number changes"
+expect_jq ".jobNumber == \"JM$JM-HELD\"" "a non-generic job number never changes"
+req POST /api/job-records "$DPM" "{\"name\":\"Wants Held $JM_WL\",\"stage\":\"quoted\"}"
+JM_W=$(jqr '.id')
+JM_WNUM=$(jqr '.jobNumber')
+jm_quote "$jm_q12" sent "JM$JM-HELD" "Held Client $JM_WL" "8 $JM_WL Way" "$JM_WL Held job"
+req POST "/api/job-records/$JM_W/link-quote" "$DPM" "{\"quoteId\":\"$jm_q12\"}"
+expect_status 200 "link a job to a quote whose number is another job's job number"
+expect_jq ".quoteNumber == \"JM$JM-HELD\" and .jobNumber == \"$JM_WNUM\"" "its number stays generic: the quote number is taken"
+req POST /api/job-records "$DPM" "{\"name\":\"Merge Dup $JM_WL\",\"quoteNumber\":\"JM$JM-MQ\"}"
+JM_MD=$(jqr '.id')
+req POST /api/job-records "$DPM" "{\"name\":\"Merge Keep $JM_WL\"}"
+JM_MK=$(jqr '.id')
+expect_jq ".jobNumber | test(\"^J-[0-9]+$\")" "the kept job starts with a J- number"
+req POST "/api/job-records/$JM_MD/merge" "$DPM" "{\"into\":$JM_MK}"
+expect_status 200 "merge a quote-numbered job into a generic one"
+req GET "/api/job-records/$JM_MK" "$DPM"
+expect_jq ".quoteNumber == \"JM$JM-MQ\" and .jobNumber == \"JM$JM-MQ\"" "the kept job ends with the quote number as its job number"
+JM_RN=$(jm_val "SELECT COUNT(*) AS v FROM audit_log WHERE action = 'job.renumber' AND entity_id IN ('$JM_MK', '$JM_L')")
+expect_eq "$JM_RN" "2" "each renumbering is audited"
 
 echo "--- possible duplicates ---"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"$JM_WD st\"}"

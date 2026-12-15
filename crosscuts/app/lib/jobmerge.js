@@ -6,6 +6,7 @@
 // (ci/smoke-jobmerge.sh) reads the real schema and fails if a table with a job_id column is not
 // listed here, so a new table cannot be forgotten.
 const audit = require("./audit");
+const jobnumber = require("./jobnumber");
 const jobstage = require("./jobstage");
 const invoices = require("./invoices");
 const { HttpError } = require("./httperror");
@@ -334,6 +335,8 @@ function merge(db, req, dupId, keepId) {
 
     // 8. The duplicate goes. (Foreign keys are on, so a table that was missed stops the merge here.)
     db.prepare("DELETE FROM jobs WHERE id = ?").run(dup.id);
+    // The kept job took the quote number while the duplicate still held it as its job number: now it is free.
+    jobnumber.renumberFromQuote(db, req, keep.id);
 
     audit.log(req, {
       action: "job.merge",

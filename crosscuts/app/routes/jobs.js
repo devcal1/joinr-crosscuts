@@ -4,6 +4,7 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const audit = require("../lib/audit");
+const jobnumber = require("../lib/jobnumber");
 const jobstage = require("../lib/jobstage");
 const orders = require("../lib/orders");
 const invoices = require("../lib/invoices");
@@ -527,6 +528,8 @@ r.patch("/:id", "jobs.edit", handle((req, res) => {
         after[c] = values[c];
       }
       audit.log(req, { action: "job.update", entityType: "job", entityId: id, before, after });
+      // A generic J- number follows a quote number set here (trigger in migration 085).
+      if (changed.includes("quote_number")) jobnumber.auditAfterWrite(db, req, id, existing.job_number);
       // An invoice waiting for a value falls due once the job has one.
       if (changed.includes("value_cents") && values.value_cents != null) invoices.onValueSet(db, id, req);
     }

@@ -64,9 +64,18 @@ req POST /api/job-records "$DPM" "{\"name\":\"$JT_TAG typed J\",\"quoteNumber\":
 expect_status 201 "a job whose quote number starts J-"
 JT_TJ=$(jqr '.id')
 expect_eq "$(jqr '.jobNumber')" "$(printf 'J-%04d' "$JT_TJ")" "a typed J- quote number takes the J- branch"
-req PATCH "/api/job-records/$JT_HAND" "$DPM" "{\"quoteNumber\":\"$JT_TAG-LATER\"}"
+req POST /api/job-records "$DPM" "{\"name\":\"$JT_TAG late quote\"}"
+JT_LATE=$(jqr '.id')
+req PATCH "/api/job-records/$JT_LATE" "$DPM" "{\"quoteNumber\":\" $JT_TAG-LATER \"}"
 expect_status 200 "a quote number typed later"
-expect_eq "$(jqr '.jobNumber')" "$(printf 'J-%04d' "$JT_HAND")" "the job number is fixed at insert"
+expect_eq "$(jqr '.jobNumber')" "$JT_TAG-LATER" "a generic J- number becomes the trimmed quote number (0.2.48)"
+req PATCH "/api/job-records/$JT_LATE" "$DPM" "{\"quoteNumber\":\"$JT_TAG-LATER2\"}"
+expect_eq "$(jqr '.jobNumber')" "$JT_TAG-LATER" "a job number that is no longer generic never changes"
+req PATCH "/api/job-records/$JT_HAND" "$DPM" "{\"quoteNumber\":\"$(echo "$JT_TAG-later" | tr a-z A-Z)\"}"
+expect_status 200 "a quote number already used as another job's number (other case)"
+expect_eq "$(jqr '.jobNumber')" "$(printf 'J-%04d' "$JT_HAND")" "the job stays generic"
+req PATCH "/api/job-records/$JT_HAND" "$DPM" '{"quoteNumber":"J-7777"}'
+expect_eq "$(jqr '.jobNumber')" "$(printf 'J-%04d' "$JT_HAND")" "a J- quote number never becomes the job number"
 
 echo "--- 2. a won quote with no project manager ---"
 JT_FAKE_PORT=4999

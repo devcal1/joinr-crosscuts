@@ -6,6 +6,7 @@
 // not yet fetched) only sets the number: when it is won, the existing auto-link (same quote number)
 // attaches it, so a second job is never made.
 const audit = require("./audit");
+const jobnumber = require("./jobnumber");
 const intake = require("./intake");
 const invoices = require("./invoices");
 const boardpick = require("./boardpick");
@@ -51,6 +52,7 @@ function linkToQuote(db, req, jobId, quoteId) {
         job.id
       );
       audit.log(req, { action: "job.update", entityType: "job", entityId: job.id, before, after });
+      if ("quote_number" in after) jobnumber.auditAfterWrite(db, req, job.id, job.job_number);
     }
     let viaIntake = false;
     if (row && number) {
