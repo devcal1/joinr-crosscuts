@@ -75,3 +75,7 @@ After the build, the same day, Todd decided:
 
 - **Documents:** anyone with `accounts.view` sees and changes everything there; folders are made by the users; the expiry bell goes to the uploader and admins, 30 days before (`documents-plan.md`).
 - **Job numbers:** a job takes its Joinr quote number (JRQ2701) as its job number wherever it has one; without a quote it keeps a generic J- number (`job-number-plan.md`).
+
+## 2026-12-16: the client invoice's font (`invoice-lanes-plan.md`, 0.2.49)
+
+Todd chose **Inter, on the client invoice only**, so it matches the Joinr quotes. It is the twelfth named style exception: `ci/style-check.js` allows Inter in `invoice.css` and nowhere else. The files are in `public/fonts/` with their licence.

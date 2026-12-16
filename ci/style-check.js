@@ -12,6 +12,7 @@
 //
 // Exceptions, all named in CLAUDE.md and approved by Todd on 2026-10-10 to 2026-10-18:
 //   - tokens.css defines the colours
+//   - invoice font: Inter, as on the Joinr quotes, only in invoice.css (approved by Todd on 2026-12-16)
 //   - worker colours: oklch() in shared.js (each worker's own hue)
 //   - board icons: Phosphor in schedule.html and schedule.js
 //   - planner layer markers: the --layer-* tokens, only in planner.html, planner.css and
@@ -58,6 +59,7 @@ const SHAPE_ICON_OK = new Set(["benchtop.html", "benchtop.css"]);
 // The Send to order card popup's note icon: this one drawing, once, in this one file.
 const NOTE_ICON_FILE = "ordercard.js";
 const NOTE_ICON_RE = /<svg class="oc-noteicon"/g;
+const INVOICE_FONT_FILE = "invoice.css";
 const DEPT_LAYERS = new Set(["--layer-scheduling", "--layer-design", "--layer-install", "--layer-accounts"]);
 
 const HEX = "(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})";
@@ -73,7 +75,7 @@ const RULES = [
   ["brightness filter", /\bfilter\s*:[^;]*brightness\(/, () => true],
   ["font weight other than 400/700", /font-weight\s*:(?!\s*(?:400|700|normal|bold|inherit)\b)/, () => true],
   ["font weight other than 400/700 (canvas or shorthand)", /["'`](?:italic\s+)?(?:100|200|300|500|600|800|900)\s+\d+(?:\.\d+)?px/, f => /\.js$/.test(f)],
-  ["Inter font", /\bInter\b|vendor\/inter/, () => true],
+  ["Inter font outside the client invoice", /\bInter\b|vendor\/inter|fonts\/inter-/, f => f !== INVOICE_FONT_FILE],
   ["cursor image outside the loading cursor rule", /\bcursor\s*:[^;{}]*\burl\(/, f => f !== CURSOR_FILE],
   ["loading cursor image outside the shell", /cursor-dot/, f => !CURSOR_DOT_OK.has(f)],
   ["inline SVG icon outside the Benchtop designer's Add piece buttons and the Notes react marks", /<svg/, f => !SHAPE_ICON_OK.has(f) && !NOTES_SVG_OK.has(f)],

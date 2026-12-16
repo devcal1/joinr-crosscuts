@@ -23,6 +23,25 @@ The invoice puts payment first. Across the top is the business, the words **Tax 
 - The picture at the top left is the file `public/assets/invoice-logo.png`. To change it, replace that file (a square picture works best) in a new release.
 - The **Client PO** is typed on the job page, under **Client**. It is copied onto an invoice when the invoice is issued, so a later change does not alter invoices already issued.
 
+## The Invoices page: four lanes (from 0.2.49)
+
+**Accounts > Invoices** shows one card per job, in the lane of its most urgent invoice:
+
+| Lane | What is in it | What to do |
+|---|---|---|
+| **Not raised** | the job reached the stage for a payment, but no invoice was made, or the job has no value yet | **Raise**, or **Already sent** if MYOB did it; **Set value** or **No invoice needed** |
+| **To send** | ready to go to the client | **Preview**, then **Send** |
+| **Sent, waiting** | sent and not due yet | **Match payment** when the money arrives |
+| **Overdue** | sent and past its due date | **Remind**, or **Match payment** |
+
+The bar on each card is the job's payment split: solid teal is paid, pale teal is sent, orange is ready, an orange outline is not raised and red is overdue. Click it to see or change the split. Jobs with nothing due, and jobs fully paid, are in the folded lists at the bottom.
+
+**Send** works in two steps. The first gives the invoice its number and locks it. The second shows the email, and nothing goes to the client until you press **Send invoice** there. Sending moves the job to its next stage.
+
+## Invoices MYOB already dealt with (once)
+
+Press **MYOB catch-up** on the Invoices page. For each payment listed, say whether MYOB has it as **Already paid**, **Sent and unpaid**, or **Not sent yet**, fill in the boxes shown and press **Save**. This only records what happened: nobody is emailed and no job moves. **Undo** takes a wrong entry back. Do this before sending anything from Crosscuts, so no client is invoiced twice.
+
 ## When an invoice becomes due
 
 Crosscuts makes an invoice **due** by itself, and everyone in accounts gets an alert in **Alerts** in the menu bar:
@@ -61,7 +80,7 @@ Each email shows **Sent, checking**, then **Delivered**. Crosscuts asks the emai
 
 ## When the money arrives
 
-Click the issued cell and press **Mark paid**. The date defaults to today and can be changed. If you mark the wrong one, **Mark unpaid** undoes it.
+Type the payment into **Accounts > Bank feeds** and match it to the invoice (`how-to-bank-feeds.md`). This is also how to record a part payment. To mark one paid without a bank payment, click the issued cell and press **Mark paid**. The date defaults to today and can be changed. If you mark the wrong one, **Mark unpaid** undoes it.
 
 ## Mistakes
 

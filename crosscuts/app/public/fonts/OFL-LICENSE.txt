@@ -1,5 +1,5 @@
-The invoice font files in this folder (invoice-sans-regular.woff and
-invoice-sans-bold.woff) are Inter, version 3.019, by The Inter Project Authors
+The invoice font files in this folder (inter-regular.woff and
+inter-bold.woff) are Inter, version 3.019, by The Inter Project Authors
 (https://github.com/rsms/inter). They are used unchanged, under the SIL Open
 Font License, Version 1.1, which follows. They are kept in this app so an invoice
 prints the same on a server with no internet access.
