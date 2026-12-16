@@ -1,6 +1,9 @@
-// Accounts > Invoices (0.2.37, docs/plans/invoices-tab-plan.md; Todd chose mockup A, priority groups).
-// Talks to GET /api/invoices/queue, the split routes and the existing invoice routes (issue, sent,
-// paid, email). Everything is text content, never innerHTML.
+// Accounts > Invoices (0.2.49, docs/plans/invoice-lanes-plan.md; Todd chose mockup B, lanes, on 2026-12-16).
+// One card per job in the lane of its most urgent invoice: Not raised, To send, Sent (waiting), Overdue.
+// Talks to GET /api/invoices/lanes (the cards), GET /api/invoices/queue (stage names only), the split routes,
+// POST /api/invoices/raise, the No invoice needed routes and the existing invoice routes (issue, sent, paid,
+// email, reminders). Nothing is issued, emailed or marked without a click that says what it does.
+// Everything is text content, never innerHTML.
 (function () {
   "use strict";
 
@@ -30,197 +33,446 @@
     return d + " " + MON[m - 1];
   }
   const pct = (p) => Number(Number(p).toFixed(2)) + "%";
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  function daysBetween(a, b) {
+    if (!a || !b) return 0;
+    return Math.round((Date.parse(b + "T00:00:00Z") - Date.parse(a + "T00:00:00Z")) / 86400000);
+  }
 
-  let data = null;
-  let openJob = null; // the job whose split bar is open
+  let lanes = null; // GET /api/invoices/lanes
+  let meta = null; // GET /api/invoices/queue: only the stage lists are used
   let stageLabel = {};
-  const lbl = (s) => (s ? stageLabel[s] || s : "Stays put");
+  let search = "";
+  let catchCount = null;
+  const lbl = (s) => (s ? stageLabel[s] || String(s).replace(/_/g, " ") : "");
+
+  const LANES = [
+    { key: "not_raised", title: "Not raised", tone: "orange", empty: "Nothing is waiting to be raised." },
+    { key: "to_send", title: "To send", tone: "orange", empty: "Nothing is waiting to be sent." },
+    { key: "sent", title: "Sent, waiting", tone: "teal", empty: "Nothing is waiting for payment." },
+    { key: "overdue", title: "Overdue", tone: "red", empty: "Nothing is overdue." },
+  ];
+  // Which part states put a job in each lane, and how urgent each state is on a card (smaller is first).
+  const URGENCY = { overdue: 0, ready: 1, not_raised: 2, needs_value: 2, sent: 3 };
+
+  // ---- loading -----------------------------------------------------------------------------------
 
   async function load() {
     try {
-      data = await api("/api/invoices/queue");
+      lanes = await api("/api/invoices/lanes");
     } catch (e) {
-      $("summary").textContent = "Could not load: " + e.message;
+      $("msg").textContent = "Could not load: " + e.message;
       return;
     }
-    stageLabel = Object.fromEntries(data.stages.map((s) => [s.value, s.label]));
+    $("msg").textContent = "";
+    if (can("invoices.edit")) {
+      api("/api/invoices/catch-up")
+        .then((c) => { catchCount = c.parts.length; drawCatch(); })
+        .catch(() => {});
+    }
     render();
+  }
+  function drawCatch() {
+    const b = $("catchBtn");
+    if (!can("invoices.edit")) return;
+    b.hidden = false;
+    b.textContent = "MYOB catch-up" + (catchCount == null ? "" : " · " + catchCount);
+    b.title = catchCount == null ? "" : plural(catchCount, "part", "parts") + " MYOB may already have dealt with";
+  }
+
+  function hit(j) {
+    if (!search) return true;
+    const hay = [j.job.name, j.job.clientName, j.job.jobNumber, j.job.quoteNumber]
+      .concat(j.parts.map((p) => p.number), j.extras.map((p) => p.number))
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    return search.split(/\s+/).every((w) => hay.includes(w));
   }
 
   function render() {
-    const t = data.totals;
-    $("summary").replaceChildren(
-      el("div", { class: "iv-sum-held" }, el("span", { class: "hs-label", text: "Held up" }), el("b", { text: `${t.held.count} · ${money(t.held.cents)}` })),
-      el("div", {}, el("span", { class: "hs-label", text: "Coming up" }), el("b", { text: `${t.coming.count} · ${money(t.coming.cents)}` })),
-      el("div", {}, el("span", { class: "hs-label", text: "Awaiting payment" }), el("b", { text: `${t.awaiting.count} · ${money(t.awaiting.cents)}` }))
-    );
-    fill("held", data.held, heldRow);
-    fill("coming", data.coming, comingRow);
-    fill("await", data.awaiting, awaitRow);
+    const jobs = lanes.jobs.filter(hit);
+    const box = $("lanes");
+    box.replaceChildren();
+    for (const L of LANES) {
+      const list = jobs.filter((j) => j.lane === L.key);
+      const t = search ? { count: list.length, cents: list.reduce((a, j) => a + (j.laneCents || 0), 0) } : lanes.totals[L.key];
+      const bar = el(
+        "div",
+        { class: "hs-sectionbar iv-lh iv-lh-" + L.tone },
+        el("h2", { text: L.title }),
+        el("span", { text: t.count + " · " + money(t.cents) })
+      );
+      const sec = el("section", { class: "iv-lane", "aria-label": L.title }, bar);
+      for (const j of list) sec.append(card(j, L.key));
+      if (!list.length) sec.append(el("p", { class: "iv-empty", text: search ? "No match." : L.empty }));
+      box.append(sec);
+    }
+    fold("none", "Nothing due yet", jobs.filter((j) => j.lane === "none"), noneRow);
+    fold("paid", "Paid in full", jobs.filter((j) => j.lane === "paid"), paidRow);
   }
 
-  function fill(key, list, rowFn) {
-    const body = $(key + "Rows");
-    body.replaceChildren();
-    $(key + "N").textContent = String(list.length);
-    $(key + "Empty").hidden = list.length > 0;
-    body.closest(".iv-wrap").hidden = list.length === 0;
-    for (const it of list) {
-      const tr = rowFn(it);
-      body.append(tr);
-      if (openJob && openJob.key === key && openJob.id === it.job.id && openJob.row === rowKey(it)) body.append(splitRow(it, tr));
+  function fold(key, title, list, rowFn) {
+    $(key + "Head").textContent = `${title} (${list.length})`;
+    const rows = $(key + "Rows");
+    rows.replaceChildren();
+    for (const j of list) rows.append(rowFn(j));
+    if (!list.length) rows.append(el("p", { class: "iv-empty", text: search ? "No match." : "None." }));
+    if (search && list.length) $(key + "Fold").open = true;
+  }
+
+  // ---- a card ------------------------------------------------------------------------------------
+
+  const subLine = (j) => [j.jobNumber || j.quoteNumber, j.clientName, lbl(j.stage)].filter(Boolean).join(" · ");
+
+  function barClass(p) {
+    if (p.state === "sent" && p.paidCents > 0) return "part";
+    return { paid: "paid", sent: "sent", ready: "ready", not_raised: "open", needs_value: "open", overdue: "overdue" }[p.state] || "later";
+  }
+  function stateWords(p) {
+    switch (p.state) {
+      case "paid": return "Paid";
+      case "waived": return "No invoice needed";
+      case "later": return "Not due yet";
+      case "not_raised": return `${lbl(p.readyStage) || "Ready"} stage reached, not raised`;
+      case "needs_value": return "Needs a job value before it can be invoiced";
+      case "ready": return p.number ? `Issued ${p.number}, not sent yet` : "Ready to send, not issued yet";
+      case "sent": return `Sent ${day(p.sentDate)}, due ${day(p.dueDate)}`;
+      case "overdue": {
+        const n = daysBetween(p.dueDate, lanes.today);
+        return `${plural(n, "day", "days")} overdue, due ${day(p.dueDate)}`;
+      }
+      default: return p.state;
     }
   }
-  const rowKey = (it) => (it.invoiceId ? "i" + it.invoiceId : "p" + it.job.id + "-" + it.partNo);
 
-  function jobCell(it) {
-    return el(
-      "td",
-      {},
-      el("a", { class: "iv-job", href: "/job.html?id=" + it.job.id, text: it.job.name }),
-      el("div", { class: "iv-small", text: [it.job.clientName, lbl(it.job.stage)].filter(Boolean).join(" · ") })
-    );
-  }
-  function partCell(it) {
-    const name = it.kind === "extra" ? "Extra: " + (it.description || "") : `${it.label}${it.pct != null ? " " + pct(it.pct) : ""}`;
-    return el("td", { text: name });
-  }
-  function amountCell(it) {
-    return el("td", { class: "num iv-money", text: it.needsValue ? "Needs value" : money(it.amountCents) });
-  }
-  // The job's split as a small bar; this item's part marked (orange when held, teal outline otherwise).
-  function miniCell(it, key) {
-    const td = el("td");
-    if (it.kind === "extra") return td;
-    const btn = el("button", {
+  function splitBar(j) {
+    const b = el("button", {
       type: "button",
-      class: "iv-mini",
+      class: "iv-bar",
       title: "Show the split",
-      "aria-label": `Show ${it.job.name}'s invoice split`,
-      "aria-expanded": openJob && openJob.id === it.job.id && openJob.key === key && openJob.row === rowKey(it) ? "true" : "false",
+      "aria-label": `${j.job.name}: invoice split. ` + j.parts.map((p) => `${p.label} ${pct(p.pct)}: ${stateWords(p)}`).join(". ") + ". Open the split.",
     });
-    it.job.split.forEach((p, i) => {
-      const cls = i + 1 === it.partNo ? (key === "held" ? "iv-mini-held" : "iv-mini-this") : "";
-      const s = el("span", { class: cls, text: Number(p.pct) >= 12 ? String(Number(p.pct.toFixed(0))) : "" });
-      s.style.flex = "0 0 " + p.pct + "%";
-      btn.append(s);
-    });
-    btn.addEventListener("click", (ev) => {
-      ev.stopPropagation();
-      toggle(it, key);
-    });
-    td.append(btn);
-    return td;
-  }
-  function toggle(it, key) {
-    const same = openJob && openJob.id === it.job.id && openJob.key === key && openJob.row === rowKey(it);
-    openJob = same ? null : { id: it.job.id, key, row: rowKey(it) };
-    render();
-  }
-
-  function actionsCell(it) {
-    const td = el("td", { class: "iv-act" });
-    const box = el("div", { class: "iv-btns" });
-    td.append(box);
-    const edit = can("invoices.edit");
-    if (it.invoiceId) box.append(el("a", { class: "hs-btn hs-btn-sm hs-btn-quiet", href: "/accounts.html?invoice=" + it.invoiceId, text: "Open" }));
-    if (!edit || !it.invoiceId) return td;
-    if (it.status === "pending") {
-      box.append(el("a", { class: "hs-btn hs-btn-sm", href: "/job.html?id=" + it.job.id, text: "Set job value" }));
-    } else if (it.status === "due") {
-      const b = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", text: "Issue" });
-      b.addEventListener("click", () =>
-        act(b, () => api(`/api/invoices/${it.invoiceId}/issue`, { method: "POST", body: JSON.stringify({ expectedTotalCents: it.amountCents }) }), "Issued. Now email it or mark it sent.")
-      );
-      box.append(b);
-    } else if (it.status === "issued" && !it.sentDate) {
-      const email = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", hidden: true, text: "Email" });
-      const panel = el("div", { class: "iv-sendpanel", hidden: true });
-      box.append(email);
-      api(`/api/invoices/${it.invoiceId}`)
-        .then((r) => window.ccInvoiceSend && window.ccInvoiceSend.mount(r.invoice, { button: email, panel, onChange: load }))
-        .then(() => { if (!email.hidden) email.textContent = "Email"; })
-        .catch(() => {});
-      const ms = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Mark sent" });
-      ms.addEventListener("click", () =>
-        act(ms, () => api(`/api/invoices/${it.invoiceId}/sent`, { method: "POST", body: "{}" }), it.next ? `Marked sent. ${it.job.name} moves to ${lbl(it.next)}.` : "Marked sent.")
-      );
-      box.append(ms);
-      td.append(panel);
-    } else if (it.status === "issued" && it.sentDate) {
-      const b = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Mark paid" });
-      b.addEventListener("click", () => act(b, () => api(`/api/invoices/${it.invoiceId}/paid`, { method: "POST", body: "{}" }), "Marked paid."));
-      box.append(b);
+    for (const p of j.parts) {
+      const seg = el("i", { class: "iv-seg iv-seg-" + barClass(p), title: `${p.label} ${pct(p.pct)}${p.cents != null ? " " + money(p.cents) : ""}: ${stateWords(p)}` });
+      seg.style.flex = Number(p.pct) + " 1 0";
+      if (p.state === "sent" && p.paidCents > 0 && p.cents) seg.style.setProperty("--p", (p.paidCents / p.cents) * 100 + "%");
+      b.append(seg);
     }
-    return td;
+    b.addEventListener("click", () => openSplit(j.job));
+    return b;
   }
 
-  async function act(btn, fn, okMsg) {
+  // The parts a card is about, most urgent first: the part(s) that put it in the lane, then any other part that
+  // still needs something. Extras count too.
+  function activeParts(j) {
+    const list = j.parts.map((p) => ({ ...p, extra: false })).concat(j.extras.map((x) => ({ ...x, extra: true })));
+    return list
+      .filter((p) => p.state in URGENCY)
+      .sort((a, b) => URGENCY[a.state] - URGENCY[b.state] || (a.dueDate || "").localeCompare(b.dueDate || "") || (a.partNo || 99) - (b.partNo || 99));
+  }
+
+  function card(j, laneKey) {
+    const art = el("article", { class: "iv-card iv-c-" + laneKey });
+    art.append(
+      el("a", { class: "iv-jn", href: "/job.html?id=" + j.job.id, text: j.job.name }),
+      el("div", { class: "iv-sm", text: subLine(j.job) })
+    );
+    if (j.parts.length) art.append(splitBar(j));
+    for (const p of activeParts(j)) art.append(partBlock(j, p));
+    return art;
+  }
+
+  function partBlock(j, p) {
+    const owing = p.state === "sent" || p.state === "overdue" ? p.balanceCents : p.cents;
+    const name = p.extra ? "Extra: " + (p.description || "") : `${p.label} ${pct(p.pct)}`;
+    const block = el("div", { class: "iv-part" });
+    block.append(
+      el(
+        "div",
+        { class: "iv-now" },
+        el("span", { class: "iv-pn", text: name + (p.number && p.state !== "ready" ? " · " + p.number : "") }),
+        el("b", { text: p.state === "needs_value" ? "Needs value" : money(owing) })
+      ),
+      el("div", { class: "iv-st iv-st-" + p.state, text: stateWords(p) })
+    );
+    if (p.paidCents > 0 && p.balanceCents > 0) {
+      block.append(el("div", { class: "iv-sm", text: `${money(p.paidCents)} paid, ${money(p.balanceCents)} still owing of ${money(p.cents)}` }));
+    }
+    if (p.origin === "myob") block.append(el("div", { class: "iv-sm", text: "Raised in MYOB" }));
+    const err = el("p", { class: "iv-err", role: "alert" });
+    const row = el("div", { class: "iv-cf" });
+    if (can("invoices.edit")) buttons(j, p, row, block, err);
+    if (row.childElementCount) block.append(row);
+    if (can("invoices.edit") && p.state === "ready" && p.next) {
+      block.append(el("div", { class: "iv-sm", text: `Once sent, ${j.job.name} moves to ${lbl(p.next)}.` }));
+    }
+    block.append(err);
+    return block;
+  }
+
+  // Run an action from a button: disable it, show the server's sentence under the part if it refuses.
+  async function run(btn, err, fn, okMsg) {
     btn.disabled = true;
+    err.textContent = "";
     try {
       await fn();
-      toast(okMsg);
+      if (okMsg) toast(okMsg);
       await load();
     } catch (e) {
-      toast("Error: " + e.message);
+      err.textContent = e.message;
       btn.disabled = false;
     }
   }
+  const btn = (text, cls, onClick, attrs) => {
+    const b = el("button", { type: "button", class: "hs-btn hs-btn-sm" + (cls ? " " + cls : ""), text, ...(attrs || {}) });
+    b.addEventListener("click", onClick);
+    return b;
+  };
+  const link = (text, href, cls, attrs) => el("a", { class: "hs-btn hs-btn-sm" + (cls ? " " + cls : ""), href, text, ...(attrs || {}) });
 
-  function heldRow(it) {
-    const tr = el(
-      "tr",
-      { class: "iv-row-held" },
-      jobCell(it),
-      partCell(it),
-      amountCell(it),
-      miniCell(it, "held"),
-      el("td", { class: "iv-wait", text: it.waitingDays === 0 ? "Today" : it.waitingDays === 1 ? "1 day" : it.waitingDays + " days" }),
-      el("td", { text: it.kind === "extra" ? "With the final" : lbl(it.next) }),
-      actionsCell(it)
-    );
-    return tr;
+  function buttons(j, p, row, block, err) {
+    const what = p.extra ? "extra" : String(p.label || "part").toLowerCase();
+    if (p.state === "ready" && p.invoiceId) {
+      if (!p.number) {
+        row.append(link("Preview", "/invoice.html?id=" + p.invoiceId, "", { target: "_blank", rel: "noopener" }));
+        row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, true)));
+      } else {
+        row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, false)));
+        const ms = btn("Mark sent", "", () =>
+          run(ms, err, () => api(`/api/invoices/${p.invoiceId}/sent`, { method: "POST", body: "{}" }), p.next ? `Marked sent. ${j.job.name} moves to ${lbl(p.next)}.` : "Marked sent.")
+        );
+        row.append(ms);
+      }
+    } else if (p.state === "not_raised") {
+      row.append(btn("Already sent", "", () => { location.href = "/invoicecatchup.html?job=" + j.job.id; }));
+      const rb = btn("Raise " + what, "hs-btn-check", () =>
+        run(rb, err, () => api("/api/invoices/raise", { method: "POST", body: JSON.stringify({ jobId: j.job.id, partNo: p.partNo }) }), `Raised the ${what} for ${j.job.name}. It is ready to send.`)
+      );
+      row.append(rb);
+    } else if (p.state === "sent" || p.state === "overdue") {
+      if (p.invoiceId) row.append(link("Match payment", "/bankfeeds.html?invoice=" + p.invoiceId));
+      if (p.invoiceId && !(p.paidCents > 0)) row.append(btn("Mark paid", "", () => openPaid(j, p)));
+      if (p.state === "overdue" && p.origin !== "myob" && p.invoiceId) {
+        const rem = btn("Remind", "", () => {});
+        rem.hidden = true;
+        row.append(rem);
+        setupRemind(j, p, rem);
+      }
+    } else if (p.state === "needs_value") {
+      if (can("jobs.edit") && can("jobs.value")) row.append(btn("Set value", "hs-btn-check", () => valueForm(j, p, row, err)));
+      else row.append(link("Set value on the job", "/job.html?id=" + j.job.id, "hs-btn-check"));
+      const ni = btn("No invoice needed", "hs-btn-quiet", () =>
+        run(ni, err, () => api(`/api/invoices/job/${j.job.id}/no-invoice`, { method: "POST" }), `${j.job.name} marked No invoice needed. Undo it from Nothing due yet.`)
+      );
+      row.append(ni);
+    }
   }
-  function comingRow(it) {
-    let when;
-    if (it.status === "not_ready") when = el("span", { class: "hs-pill hs-pill-na", text: "Ready at " + lbl(it.readyStage) });
-    else if (it.status === "pending") when = el("span", { class: "iv-small", text: "Waiting for a job value" });
-    else when = el("span", { class: "iv-small", text: it.becameDue ? "Due since " + day(it.becameDue) + " (before this page)" : "Due" });
-    return el("tr", {}, jobCell(it), partCell(it), amountCell(it), miniCell(it, "coming"), el("td", {}, when), el("td", { text: it.kind === "extra" ? "With the final" : lbl(it.next) }), actionsCell(it));
+
+  // Set the job's value in dollars (inc GST), in place of the buttons.
+  function valueForm(j, p, row, err) {
+    const input = el("input", { class: "hs-input iv-val", type: "text", inputmode: "decimal", placeholder: "Job value $ inc GST", "aria-label": `Job value for ${j.job.name}, dollars including GST`, autocomplete: "off" });
+    const save = btn("Save value", "hs-btn-primary", () => {
+      const m = /^\$?\s*(\d[\d,]*)(?:\.(\d{1,2}))?$/.exec(input.value.trim());
+      if (!m) {
+        err.textContent = "Type the job value in dollars, for example 12500 or 12500.50.";
+        return;
+      }
+      const cents = Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] || "").padEnd(2, "0") || 0);
+      if (!(cents > 0)) {
+        err.textContent = "The job value must be more than zero.";
+        return;
+      }
+      run(save, err, () => api("/api/job-records/" + j.job.id, { method: "PATCH", body: JSON.stringify({ valueCents: cents }) }), `Job value set to ${money(cents)} for ${j.job.name}.`);
+    });
+    const cancel = btn("Cancel", "hs-btn-quiet", () => { row.replaceChildren(...saved); err.textContent = ""; });
+    const saved = [...row.childNodes];
+    input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save.click(); if (ev.key === "Escape") cancel.click(); });
+    row.replaceChildren(input, save, cancel);
+    input.focus();
   }
-  function awaitRow(it) {
+
+  // ---- the lists under the lanes -----------------------------------------------------------------
+
+  function noneRow(j) {
+    const later = j.parts.find((p) => p.state === "later");
+    let words = "";
+    if (j.job.noInvoice) words = "No invoice needed";
+    else if (later) words = `Next: ${later.label} at ${lbl(later.readyStage)}`;
+    else if (j.job.valueCents == null) words = "No job value yet";
+    const row = el("div", { class: "iv-row" }, el("a", { class: "iv-jn", href: "/job.html?id=" + j.job.id, text: j.job.name }), el("span", { class: "iv-sm", text: subLine(j.job) }), el("span", { class: "iv-sm iv-grow", text: words }));
+    if (j.job.noInvoice && can("invoices.edit")) {
+      const err = el("span", { class: "iv-err", role: "alert" });
+      const u = btn("Undo No invoice needed", "", () =>
+        run(u, err, () => api(`/api/invoices/job/${j.job.id}/no-invoice/undo`, { method: "POST" }), `${j.job.name} is back on the invoice lanes.`)
+      );
+      row.append(u, err);
+    }
+    return row;
+  }
+  function paidRow(j) {
+    const total = j.parts.reduce((a, p) => a + (p.paidCents || 0), 0);
+    const last = j.parts.map((p) => p.paidDate).filter(Boolean).sort().pop();
     return el(
-      "tr",
-      {},
-      jobCell(it),
-      partCell(it),
-      amountCell(it),
-      el("td", { text: it.number || "" }),
-      el("td", { text: day(it.sentDate) }),
-      el("td", { class: it.overdue ? "iv-overdue" : "", text: day(it.dueDate) + (it.overdue ? " · overdue" : "") }),
-      actionsCell(it)
+      "div",
+      { class: "iv-row" },
+      el("a", { class: "iv-jn", href: "/job.html?id=" + j.job.id, text: j.job.name }),
+      el("span", { class: "iv-sm", text: subLine(j.job) }),
+      el("span", { class: "iv-sm iv-grow", text: `${money(total)} paid${last ? ", last " + day(last) : ""}` })
     );
   }
 
-  // The open job's split bar, in a full-width row under its line.
-  function splitRow(it) {
-    const cell = el("td", { colspan: "7" });
-    const box = el("div", { class: "iv-drawer" });
-    box.append(el("div", { class: "iv-drawer-head" }, el("b", { text: it.job.name + " · split" }), el("span", { class: "iv-small", text: it.job.valueCents != null ? "Job value " + money(it.job.valueCents) + " inc GST" : "No job value yet" })));
+  // ---- send: one flow in a dialog ----------------------------------------------------------------
+
+  function dlgRows(pairs) {
+    const dl = el("dl", { class: "iv-facts" });
+    for (const [k, v] of pairs) dl.append(el("dt", { text: k }), el("dd", { text: v }));
+    return dl;
+  }
+
+  async function openSend(j, p, issueFirst) {
+    const dlg = $("dlg");
+    let d;
+    try {
+      d = await api("/api/invoices/" + p.invoiceId);
+    } catch (e) {
+      toast("Error: " + e.message);
+      return;
+    }
+    const inv = d.invoice;
+    const email = inv.job && inv.job.clientEmail;
+    const client = inv.billToName || (inv.job && inv.job.clientName) || j.job.clientName || "";
+    const err = el("p", { class: "cc-dialog-error", role: "alert" });
+    const cancel = el("button", { type: "button", class: "hs-btn", text: "Cancel" });
+    cancel.addEventListener("click", () => dlg.close());
+    const go = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: issueFirst ? "Issue, then open the email" : "Open the email" });
+    const acts = el("div", { class: "cc-dialog-actions" }, cancel);
+    if (issueFirst) acts.append(el("a", { class: "hs-btn", href: "/invoice.html?id=" + inv.id, target: "_blank", rel: "noopener", text: "Preview" }));
+    acts.append(go);
+    const moves = p.next ? `When it is sent, ${j.job.name} moves to ${lbl(p.next)}.` : "Sending does not move the job to another stage.";
+    dlg.replaceChildren(
+      el(
+        "div",
+        { class: "cc-dialog-form" },
+        el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: `Send the ${p.extra ? "extra" : String(p.label || "").toLowerCase()} invoice: ${j.job.name}` }),
+        dlgRows([
+          ["Client", client || "None on the job"],
+          ["Email address", email || "None on file. You can type one in the next window."],
+          ["Amount", money(inv.totalCents) + " inc GST"],
+          ["Due", inv.dueDate ? day(inv.dueDate) : "Set when it is issued, from the payment terms"],
+          ["Job stage", moves],
+        ]),
+        el("p", {
+          class: "cc-dialog-note",
+          text: issueFirst
+            ? "Issuing gives the invoice its number and locks its figures. Nothing is emailed yet: the next window is the email, and it only goes when you press Send invoice there."
+            : `Invoice ${inv.number} is already issued. The next window is the email, and it only goes when you press Send invoice there. Mark sent on the card records a send that happened elsewhere.`,
+        }),
+        err,
+        acts
+      )
+    );
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        let live = inv;
+        if (issueFirst) {
+          live = await api(`/api/invoices/${inv.id}/issue`, { method: "POST", body: JSON.stringify({ expectedTotalCents: inv.totalCents }) });
+          toast(`Issued ${live.number}. Now email it.`);
+          load();
+        }
+        dlg.close();
+        await openEmail(live, client);
+      } catch (e) {
+        err.textContent = e.message;
+        go.disabled = false;
+      }
+    });
+    dlg.showModal();
+  }
+
+  // The existing email dialog (invoicesend.js): mount it on a hidden button and press that.
+  async function openEmail(inv, clientName) {
+    const b = el("button", { type: "button", hidden: true });
+    await window.ccInvoiceSend.mount(inv, { button: b, panel: el("div"), onChange: load, clientName });
+    if (b.hidden) toast("The email can't be opened for this invoice. Open it from Accounts.");
+    else b.click();
+  }
+
+  // Remind: shown only when the reminder module allows a manual reminder for this invoice right now.
+  function setupRemind(j, p, rem) {
+    api("/api/invoices/" + p.invoiceId)
+      .then((d) => window.ccInvoiceSend.mount(d.invoice, { reminderButton: rem, clientName: j.job.clientName, onChange: load }))
+      .then(() => { if (!rem.hidden) rem.textContent = "Remind"; })
+      .catch(() => {});
+  }
+
+  // Mark paid by hand: says what it does, with the date the money came in.
+  function openPaid(j, p) {
+    const dlg = $("dlg");
+    const date = el("input", { class: "hs-input", type: "date", id: "paidDate", value: lanes.today, max: lanes.today });
+    const err = el("p", { class: "cc-dialog-error", role: "alert" });
+    const cancel = el("button", { type: "button", class: "hs-btn", text: "Cancel" });
+    cancel.addEventListener("click", () => dlg.close());
+    const go = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Mark paid" });
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      err.textContent = "";
+      try {
+        await api(`/api/invoices/${p.invoiceId}/paid`, { method: "POST", body: JSON.stringify({ paidDate: date.value || null }) });
+        dlg.close();
+        toast("Marked paid.");
+        load();
+      } catch (e) {
+        err.textContent = e.message;
+        go.disabled = false;
+      }
+    });
+    const label = el("label", { class: "cc-field-label", for: "paidDate", text: "Date the money arrived" });
+    dlg.replaceChildren(
+      el(
+        "div",
+        { class: "cc-dialog-form" },
+        el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: `Mark ${p.number || "this invoice"} paid` }),
+        dlgRows([["Job", j.job.name], ["Amount", money(p.balanceCents != null ? p.balanceCents : p.cents)]]),
+        el("p", { class: "cc-dialog-note", text: "This records the whole invoice as paid by hand. To match a bank payment instead, use Match payment." }),
+        el("div", { class: "cc-field" }, label, date),
+        err,
+        el("div", { class: "cc-dialog-actions" }, cancel, go)
+      )
+    );
+    dlg.showModal();
+  }
+
+  // ---- split editor and settings (kept from the priority page) -----------------------------------
+
+  function openSplit(job) {
+    const dlg = $("dlg");
     const host = el("div", { text: "Loading..." });
-    box.append(host);
-    cell.append(box);
-    api("/api/invoices/split/" + it.job.id)
+    const close = el("button", { type: "button", class: "hs-btn", text: "Close" });
+    close.addEventListener("click", () => dlg.close());
+    dlg.replaceChildren(
+      el(
+        "div",
+        { class: "cc-dialog-form" },
+        el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: job.name + " · invoice split" }),
+        el("p", { class: "cc-dialog-note", text: job.valueCents != null ? "Job value " + money(job.valueCents) + " inc GST" : "No job value yet" }),
+        host,
+        el("div", { class: "cc-dialog-actions" }, close)
+      )
+    );
+    dlg.showModal();
+    api("/api/invoices/split/" + job.id)
       .then((d) => {
         window.ccSplitBar.mount(host, {
           data: d,
           editable: can("invoices.edit"),
-          onSave: (parts) => api("/api/invoices/split/" + it.job.id, { method: "PUT", body: JSON.stringify({ parts }) }).then((r) => { toast("Split saved."); load(); return r; }),
-          onReset: () => api("/api/invoices/split/" + it.job.id, { method: "PUT", body: JSON.stringify({ reset: true }) }).then((r) => { toast("Split reset to the company default."); load(); return r; }),
+          onSave: (parts) => api("/api/invoices/split/" + job.id, { method: "PUT", body: JSON.stringify({ parts }) }).then((r) => { toast("Split saved."); load(); return r; }),
+          onReset: () => api("/api/invoices/split/" + job.id, { method: "PUT", body: JSON.stringify({ reset: true }) }).then((r) => { toast("Split reset to the company default."); load(); return r; }),
         });
       })
       .catch((e) => { host.textContent = "Could not load the split: " + e.message; });
-    return el("tr", { class: "iv-drawer-row" }, cell);
   }
 
   // Settings: the company default split for new jobs.
@@ -241,17 +493,18 @@
         "div",
         { class: "cc-dialog-form" },
         el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: "Default invoice split" }),
-        el("p", { class: "cc-dialog-note", text: "New jobs start with this split. Existing jobs keep theirs; change one on its job page or here by opening its split." }),
+        el("p", { class: "cc-dialog-note", text: "New jobs start with this split. Existing jobs keep theirs; change one by clicking the bar on its card." }),
         host,
         el("div", { class: "cc-dialog-actions" }, close)
       )
     );
+    const shape = (parts) => ({ parts, valueCents: null, stages: meta.stages, readyStages: meta.readyStages, nextStages: meta.nextStages });
     window.ccSplitBar.mount(host, {
-      data: { parts: def.parts, valueCents: null, stages: data.stages, readyStages: data.readyStages, nextStages: data.nextStages },
+      data: shape(def.parts),
       editable: can("invoices.edit"),
       onSave: (parts) => api("/api/invoices/split-default", { method: "PUT", body: JSON.stringify({ parts }) }).then((r) => {
         toast("Default split saved. New jobs will use it.");
-        return { parts: r.parts, valueCents: null, stages: data.stages, readyStages: data.readyStages, nextStages: data.nextStages };
+        return shape(r.parts);
       }),
     });
     dlg.showModal();
@@ -262,7 +515,24 @@
     if (window.cc && window.cc.ready) await window.cc.ready;
     const sb = $("settingsBtn");
     sb.hidden = !can("invoices.edit");
-    sb.addEventListener("click", openSettings);
+    sb.addEventListener("click", () => (meta ? openSettings() : toast("Still loading, try again in a moment.")));
+    drawCatch();
+    let timer = null;
+    $("search").addEventListener("input", (ev) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        search = ev.target.value.trim().toLowerCase();
+        if (lanes) render();
+      }, 120);
+    });
+    // Stage names only come from the queue route; the lanes still show without them.
+    api("/api/invoices/queue")
+      .then((q) => {
+        meta = q;
+        stageLabel = Object.fromEntries(q.stages.map((s) => [s.value, s.label]));
+        if (lanes) render();
+      })
+      .catch(() => {});
     load();
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

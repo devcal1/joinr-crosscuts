@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MYOB catch-up - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="invoicecatchup.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+  <!-- 0.2.49 (docs/plans/invoice-lanes-plan.md, step 3): one screen for invoices MYOB already dealt with. -->
+  <main class="cu-page">
+    <div class="cu-head">
+      <h1>MYOB catch-up</h1>
+      <input id="search" class="hs-input cu-search" type="search" placeholder="Job or client" aria-label="Search jobs and clients" autocomplete="off">
+      <a class="hs-btn" href="/invoices.html">Back to Invoices</a>
+    </div>
+    <div class="hs-callout cu-note">
+      <p><b>Recording here emails no one and moves no job.</b> It only tells Crosscuts what MYOB already dealt with, so these parts leave the Not raised and To send lanes. For each part pick one answer, fill in what it asks for, and press Save.</p>
+      <p>If a part is already raised here but not issued, <b>Not sent yet</b> leaves it as it is. Keyboard: in the answer group press P for Already paid, S for Sent and unpaid, N for Not sent yet; Enter in any box saves and jumps to the next part.</p>
+    </div>
+    <div id="count" class="cu-count" role="status" aria-live="polite">Loading...</div>
+    <div id="jobs"></div>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="invoicecatchup.js"></script>
+  <script src="/shell/shell.js"></script>
+</body>
+</html>
