@@ -2,11 +2,11 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-15)
+## Start here (2026-12-16)
 
-- **Released: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`) and job numbers that follow the Joinr quote number (migration 085 with a backfill, `job-number-plan.md`): app push `df65c25`, CI run 49425989609 green, image `0.2.48@sha256:48a02a5d9d4e137bd97d2919ac81da352263bb6d321e228b242a30d6a178f196`, store `68f0fa9` pushed 2026-12-15. Next migration **086**, next version **0.2.49**.
-- **Next action:** 0.2.48 is installed (2026-12-15). Todd switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
-- **Check:** the NAS copy due Sat 2026-12-19 01:30 (first automatic one since the address fix). Documents not yet looked at in Light/Teal.
+- **Released: 0.2.48** Admin > Documents (migration 084, `documents-plan.md`) and job numbers that follow the Joinr quote number (migration 085 with a backfill, `job-number-plan.md`): app `df65c25`, image `0.2.48@sha256:48a02a5d9d4e137bd97d2919ac81da352263bb6d321e228b242a30d6a178f196`, store `68f0fa9` installed. Next migration **086**, next version **0.2.49**.
+- **Next action:** Todd's OK to build `invoice-lanes-plan.md` (choices made 2026-12-16). Also: Todd switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
+- **Check:** the NAS copy due Sat 2026-12-19 01:30 (first automatic one since the address fix).
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.

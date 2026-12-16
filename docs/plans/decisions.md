@@ -2,6 +2,7 @@
 
 Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
 
+- 2026-12-16 (Todd): **invoice lanes, bank feeds, new invoice PDF** (`invoice-lanes-plan.md`): Invoices page becomes lanes (B); jobs with no value stay in the lanes; invoice PDF design C, payment first; accounts@ as the contact; Crosscuts sends, MYOB gets a copy; one catch-up screen for invoices MYOB already dealt with; bank feeds for anyone with `invoices.edit`; part payments kept on their own dates; the old sample invoice picture is to be cleared from the repo and its history.
 - 2026-12-11 (Todd): **dashboard one-click buttons and the board half: option A** (`review/dashboard-actions/`, `dashboard-actions-plan.md`): each day column is split, things to do on top and that day's board underneath; Received, Done, Paid and link buttons on the lines; every pressed button leaves a greyed-out Undo.
 - 2026-12-11 (Todd): **projects close-out buttons** (`projects-closeout-plan.md`): Cancel job, Complete and Archive on every Projects row, with confirmations; they take today's and later board days off (admins only for such jobs); a cancelled won job shows as Cancelled, not Lost.
 - 2026-12-11 (Todd): **Reconciled on individual invoices: option B** (`review/invoice-reconciled/`): the statements' REC tick replaces the M (MYOB) column; Entered in MYOB stays in the invoice popup only.
