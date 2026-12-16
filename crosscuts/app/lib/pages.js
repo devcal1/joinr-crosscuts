@@ -22,6 +22,9 @@ const PAGE_ACCESS = {
   "/accounts.html": "accounts.view",
   "/invoice.html": "accounts.view",
   "/invoices.html": "accounts.view",
+  // 0.2.49 (docs/plans/invoice-lanes-plan.md): typed bank payments, and invoices MYOB already dealt with.
+  "/bankfeeds.html": "invoices.edit",
+  "/invoicecatchup.html": "invoices.edit",
   // 0.2.0 (Todd, 2026-10-24): the Projects dashboard moved under the Projects notes wall; the old
   // address redirects there (server.js), still gated by design.view.
   "/design.html": "design.view",

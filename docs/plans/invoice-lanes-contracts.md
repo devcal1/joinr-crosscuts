@@ -87,7 +87,7 @@ Body `{"jobId": 23, "partNo": 2}`. Creates the part's invoice as a normal due in
 
 ## 5. Catch-up (invoices MYOB already dealt with)
 
-`GET /api/invoices/catch-up` lists the stuck parts: ready (`not_raised`) or waiting for a value (`needs_value`) with no invoice raised. No-invoice, lost and archived jobs are left out.
+`GET /api/invoices/catch-up` lists every part MYOB may already have dealt with: never raised (`not_raised`), waiting for a value (`needs_value`), or raised here and due but not issued (`ready`, with its `invoiceId`). Once issued in Crosscuts a part is not listed. No-invoice, lost and archived jobs are left out.
 
 ```json
 { "parts": [ { "job": { "id": 31, "name": "Jones vanity", "clientName": "B. Jones", "jobNumber": "J-0031", "stage": "complete", "valueCents": 1000003 },

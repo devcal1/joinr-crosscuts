@@ -311,9 +311,9 @@ req GET /api/settings "$ADMIN"
 IVL_NEXT_BEFORE=$(jqr '.invoice.nextNumber')
 req GET /api/invoices/catch-up "$ACCT"
 expect_status 200 "GET /api/invoices/catch-up"
-expect_jq "[.parts[] | select(.job.id == $IVL_JC)] | length == 2 and (map(.partNo) == [2,3]) and .[0].state == \"not_raised\" and .[0].suggestedCents == 500002 and .[0].invoiceId == null" "Charlie's two never-raised parts are listed (part 1 was raised, so it is not stuck)"
+expect_jq "[.parts[] | select(.job.id == $IVL_JC)] | length == 3 and (map(.partNo) == [1,2,3]) and .[0].state == \"ready\" and .[0].invoiceId == $IVL_C1 and .[1].state == \"not_raised\" and .[1].suggestedCents == 500002 and .[1].invoiceId == null" "Charlie's raised but unissued deposit and two never-raised parts are listed"
 expect_jq "[.parts[] | select(.job.id == $IVL_JD)] | length == 3 and all(.state == \"needs_value\") and .[0].suggestedCents == null" "Delta's parts wait for a value and are listed"
-expect_jq "[.parts[] | select(.job.id == $IVL_JK or .job.id == $IVL_JE or .job.id == $IVL_JA or .job.id == $IVL_JF)] | length == 0" "jobs not ready (or not live) are not listed"
+expect_jq "[.parts[] | select(.job.id == $IVL_JK or .job.id == $IVL_JE or .job.id == $IVL_JF)] | length == 0" "jobs not ready (or not live) are not listed"
 req POST /api/invoices/catch-up "$ACCT" '{"jobId":1,"partNo":1,"as":"maybe"}'
 expect_status 400 "as must be paid, sent or not_sent"
 req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":1,\"as\":\"paid\",\"issueDate\":\"$IVL_P40\",\"paidDate\":\"$IVL_F1\",\"amountCents\":100000}"

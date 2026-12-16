@@ -225,14 +225,15 @@ function undoNoInvoice(db, req, jobId) {
 
 // --- MYOB catch-up ---------------------------------------------------------------------------------------
 
-// GET /api/invoices/catch-up: every part that is ready but stuck: never raised, or waiting for a value.
-// (A part that is raised and due is ordinary To send work, not catch-up.) {parts: [{job, partNo, label, pct, readyStage, state, suggestedCents, invoiceId}]}.
+// GET /api/invoices/catch-up: every part MYOB may already have dealt with: never raised, waiting for a value, or
+// raised here and due but not issued (state ready). An issued one is Crosscuts' own, so it is not listed. {parts: [{job, partNo, label, pct, readyStage, state, suggestedCents, invoiceId}]}.
 function catchUpList(db) {
   const out = [];
   for (const e of lanes(db).jobs) {
     if (e.job.noInvoice) continue;
     for (const p of e.parts) {
-      if (p.state !== "not_raised" && p.state !== "needs_value") continue;
+      const draft = p.state === "ready" && !p.issueDate;
+      if (!draft && p.state !== "not_raised" && p.state !== "needs_value") continue;
       out.push({
         job: { id: e.job.id, name: e.job.name, clientName: e.job.clientName, jobNumber: e.job.jobNumber, stage: e.job.stage, valueCents: e.job.valueCents },
         partNo: p.partNo,

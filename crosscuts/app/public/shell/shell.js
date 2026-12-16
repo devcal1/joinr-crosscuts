@@ -81,6 +81,8 @@
       items: [
         // 0.2.37 (docs/plans/invoices-tab-plan.md): the invoicing work list, first in Accounts.
         { label: "Invoices", href: "/invoices.html", key: "accounts.view" },
+        // 0.2.49 (docs/plans/invoice-lanes-plan.md): type bank payments in and match them to invoices.
+        { label: "Bank feeds", href: "/bankfeeds.html", key: "invoices.edit" },
         { label: "Overdue client invoices", href: "/accounts.html", key: "accounts.view" },
         { label: "Pay runs", href: "/payruns.html", key: "accounts.view" },
         { label: "BAS sales", href: "/bas.html", key: "accounts.view" },
