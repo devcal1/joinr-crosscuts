@@ -54,13 +54,14 @@ function linkToQuote(db, req, jobId, quoteId) {
       audit.log(req, { action: "job.update", entityType: "job", entityId: job.id, before, after });
       if ("quote_number" in after) jobnumber.auditAfterWrite(db, req, job.id, job.job_number);
     }
+    // The value was saved above, so the intake link below no longer sees it as new: a waiting invoice
+    // falls due here, on both paths (it only touches invoices still waiting, so it never fires twice).
+    if ("value_cents" in after) invoices.onValueSet(db, job.id, req);
     let viaIntake = false;
     if (row && number) {
       // Won and waiting in the inbox: the same link as Link in the inbox (fills the rest, makes the Won job).
       intake.linkTx(db, req, row.id, job.id);
       viaIntake = true;
-    } else if ("value_cents" in after) {
-      invoices.onValueSet(db, job.id, req);
     }
     audit.log(req, {
       action: "job.link_quote",
