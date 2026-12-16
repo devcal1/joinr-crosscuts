@@ -1370,6 +1370,8 @@ done
 [ -f "$(dirname "$0")/smoke-agents-digest.sh" ] && source "$(dirname "$0")/smoke-agents-digest.sh"
 # Joinr revision guard suite (ci/smoke-joinr-guard.sh, 0.2.42, out of step with Joinr: blocks, Use revision, override): same rules.
 [ -f "$(dirname "$0")/smoke-joinr-guard.sh" ] && source "$(dirname "$0")/smoke-joinr-guard.sh"
+# Invoice lanes, bank feeds and MYOB catch-up suite (ci/smoke-invoice-lanes.sh, 0.2.49, migration 086): same rules.
+[ -f "$(dirname "$0")/smoke-invoice-lanes.sh" ] && source "$(dirname "$0")/smoke-invoice-lanes.sh"
 # Backup suite (ci/smoke-backup.sh, docs/plans/backup-contracts.md section 16.3): same rules.
 [ -f "$(dirname "$0")/smoke-backup.sh" ] && source "$(dirname "$0")/smoke-backup.sh"
 

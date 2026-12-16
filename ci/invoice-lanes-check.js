@@ -116,4 +116,20 @@ const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australi
   }
 }
 
+// ---- 3. the Friday round-up counts what is still owing on a part-paid overdue invoice ----
+{
+  const db = require(path.join(APP, "db"));
+  const roundup = require(path.join(APP, "lib", "roundup"));
+  const jobId = Number(db.prepare("INSERT INTO jobs (name, source, stage, value_cents) VALUES ('round-up check', 'board_quick_add', 'won', 1000000)").run().lastInsertRowid);
+  const inv = Number(
+    db
+      .prepare("INSERT INTO invoices (job_id, kind, status, number, total_cents, issue_date, due_date, sent_date, part_no) VALUES (?, 'deposit', 'issued', 'RU-1', 100000, '2020-01-01', '2020-01-11', '2020-01-01', 1)")
+      .run(jobId).lastInsertRowid
+  );
+  const pay = Number(db.prepare("INSERT INTO bank_payments (paid_date, amount_cents, state) VALUES ('2020-02-01', 40000, 'matched')").run().lastInsertRowid);
+  db.prepare("INSERT INTO bank_allocations (payment_id, invoice_id, cents) VALUES (?, ?, 40000)").run(pay, inv);
+  const { summary } = roundup.run(db, { force: true });
+  ok(summary.overdueCount >= 1 && summary.overdueCents === 60000, `the round-up's overdue amount is the balance 60000 (it was ${summary.overdueCents})`);
+}
+
 console.log(`invoice-lanes-check: ok (${asserted} assertions)`);
