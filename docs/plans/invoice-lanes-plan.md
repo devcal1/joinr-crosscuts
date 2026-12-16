@@ -1,6 +1,6 @@
 # Invoice lanes, bank feeds and the new invoice PDF: plan
 
-Status: **built locally 2026-12-16 as 0.2.49 (migration 086), not pushed.** API: `invoice-lanes-contracts.md`.
+Status: **released 2026-12-16 as 0.2.49 (migration 086).** API: `invoice-lanes-contracts.md`.
 Mockups (local, untracked: they carry real client names, so never commit them): `review/invoice-cards/`, `review/invoice-pdf/`.
 
 ## 1. Decisions (Todd, 2026-12-16)
