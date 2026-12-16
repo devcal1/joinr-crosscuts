@@ -254,7 +254,7 @@
     var ready = window.cc && window.cc.ready ? window.cc.ready : Promise.resolve();
     // The reminders overview is a bonus: no access, or an error, just means no reminder line.
     function getRem() {
-      if (inv.status !== "issued") return Promise.resolve(null);
+      if (inv.status !== "issued" || inv.origin === "myob") return Promise.resolve(null);
       return api(base + "/reminders").catch(function () { return null; });
     }
     function both() {

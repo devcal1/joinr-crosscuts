@@ -253,7 +253,7 @@
     let sum = 0;
     for (const item of list) {
       const { invoice: inv, daysOverdue } = item;
-      sum += inv.totalCents;
+      sum += inv.balanceCents; // what is still owing, after part payments (0.2.49)
       const tr = el("tr");
       const numBtn = el("button", { type: "button", class: "ac-linkbtn", "data-cc-badge-link": "/accounts.html?invoice=" + inv.id, text: inv.number || "Open" });
       numBtn.addEventListener("click", () => openInvoice(inv.id));
@@ -263,7 +263,7 @@
       const phoneTd = el("td");
       if (inv.job.clientPhone) phoneTd.append(el("a", { href: "tel:" + inv.job.clientPhone.replace(/[^\d+]/g, ""), text: inv.job.clientPhone }));
       tr.append(phoneTd);
-      tr.append(el("td", { class: "num", text: fmtMoney(inv.totalCents) }));
+      tr.append(el("td", { class: "num", text: fmtMoney(inv.balanceCents) + (inv.paidCents ? " of " + fmtMoney(inv.totalCents) : "") }));
       tr.append(el("td", { text: fmtDate(inv.dueDate) }));
       tr.append(el("td", { class: "num ac-days", text: String(daysOverdue) }));
       const lastTd = el("td", {}, inv.lastContactedDate ? document.createTextNode(fmtDate(inv.lastContactedDate)) : el("span", { class: "ac-none", text: "Never" }));
@@ -794,6 +794,8 @@
     const rows = [];
     if (inv.number) rows.push(["Number", inv.number]);
     rows.push(["Total", `${fmtMoney(inv.totalCents)} (includes GST ${fmtMoney(inv.gstCents)})`]);
+    if (inv.status === "issued" && inv.paidCents) rows.push(["Still owing", `${fmtMoney(inv.balanceCents)} (${fmtMoney(inv.paidCents)} paid)`]);
+    if (inv.origin === "myob") rows.push(["Recorded from", "MYOB"]);
     if (inv.issueDate) rows.push(["Issued", fmtDate(inv.issueDate)]);
     if (inv.dueDate) {
       rows.push(["Payment due", fmtDate(inv.dueDate) + (inv.overdue ? " (overdue)" : "")]);
@@ -977,7 +979,9 @@
       );
       actions.append(unwaive);
     }
-    if (live || inv.status === "void") {
+    if (inv.origin === "myob") {
+      // MYOB made this one, so there is no PDF or email for it here (0.2.49).
+    } else if (live || inv.status === "void") {
       actions.append(el("a", { class: "hs-btn hs-btn-primary", href: "/invoice.html?id=" + inv.id, target: "_blank", rel: "noopener", text: "View / Save as PDF" }));
     } else if (inv.status === "due" || inv.status === "pending") {
       actions.append(el("a", { class: "hs-btn", href: "/invoice.html?id=" + inv.id, target: "_blank", rel: "noopener", text: "Preview" }));
