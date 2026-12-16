@@ -351,6 +351,8 @@ req GET "/api/invoices/$IVL_C2/pdf" "$ACCT"
 expect_status 409 "a MYOB invoice has no PDF here"
 req POST "/api/invoices/$IVL_C2/email" "$ACCT" '{"to":"client@example.test"}'
 expect_status 409 "a MYOB invoice can't be emailed"
+req GET "/api/invoices/$IVL_C2/email" "$ACCT"
+expect_jq '.sendable == false' "and the Send button is not offered"
 req POST "/api/invoices/$IVL_C2/reminders" "$ACCT" '{"to":"client@example.test","subject":"s","body":"b"}'
 expect_status 409 "no reminder for a MYOB invoice"
 expect_eq "$(ivl_v "SELECT COUNT(*) AS v FROM invoice_reminders WHERE invoice_id = ?" "$IVL_C2")" "0" "no reminder was queued"

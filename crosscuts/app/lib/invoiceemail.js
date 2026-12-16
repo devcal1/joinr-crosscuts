@@ -162,7 +162,7 @@ function alertOf(rows) {
 // What GET /api/invoices/:id/email returns.
 function overview(db, inv) {
   const rows = history(db, inv.id);
-  const sendable = inv.status === "issued" || inv.status === "paid";
+  const sendable = (inv.status === "issued" || inv.status === "paid") && inv.origin !== "myob"; // MYOB sent its own
   const from = fromSetting(db);
   return {
     configured: resend.keyStatus().configured,
