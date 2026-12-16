@@ -86,6 +86,7 @@ r.get("/table", "accounts.view", handle((req, res) => {
     if (!byJob.has(inv.job_id)) byJob.set(inv.job_id, []);
     byJob.get(inv.job_id).push(inv);
   }
+  const alloc = invoices.allocatedMap(db);
 
   // Does this invoice match the filter? A job is listed when any of its
   // invoices does, and is then shown whole.
@@ -121,16 +122,17 @@ r.get("/table", "accounts.view", handle((req, res) => {
       extras: [],
     };
     for (const inv of invs) {
-      const cell = invoices.cellOf(db, inv, job, storedBy.get(inv.id), today);
+      const cell = invoices.cellOf(db, inv, job, storedBy.get(inv.id), today, alloc.get(inv.id));
       if (inv.kind === "extra") row.extras.push(cell);
       // 0.2.37: a split with more than one progress part lists the others after the first.
       else if (inv.kind === "progress" && row.progress) (row.progressMore = row.progressMore || []).push(cell);
       else row[inv.kind] = cell;
       if (inv.status === "due") totals.dueCount += 1;
-      if (inv.status === "issued") totals.outstandingCents += cell.totalCents;
+      // 0.2.49: what is still owing (a part paid invoice owes its balance).
+      if (inv.status === "issued") totals.outstandingCents += cell.balanceCents;
       if (cell.overdue) {
         totals.overdueCount += 1;
-        totals.overdueCents += cell.totalCents;
+        totals.overdueCents += cell.balanceCents;
       }
       if (live(inv) && !inv.myob_entered_date) totals.notInMyobCount += 1;
     }
@@ -171,6 +173,42 @@ const invoiceQueue = require("../lib/invoicequeue");
 
 r.get("/queue", "accounts.view", handle((req, res) => {
   res.json(invoiceQueue.queue(db));
+}));
+
+// 0.2.49 (docs/plans/invoice-lanes-contracts.md): the lanes, raising a part, No invoice needed, MYOB catch-up.
+const lanes = require("../lib/invoicelanes");
+
+r.get("/lanes", "accounts.view", handle((req, res) => {
+  res.json(lanes.lanes(db));
+}));
+
+r.post("/raise", "invoices.edit", handle((req, res) => {
+  const b = body(req);
+  const out = lanes.raisePart(db, req, b.jobId, b.partNo);
+  res.status(out.raised ? 201 : 200).json({ raised: out.raised, invoice: invoices.present(db, out.invoice) });
+}));
+
+r.post("/job/:jobId/no-invoice", "invoices.edit", handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  lanes.setNoInvoice(db, req, jobId);
+  res.json({ jobId, noInvoice: true });
+}));
+
+r.post("/job/:jobId/no-invoice/undo", "invoices.edit", handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  lanes.undoNoInvoice(db, req, jobId);
+  res.json({ jobId, noInvoice: false });
+}));
+
+r.get("/catch-up", "accounts.view", handle((req, res) => {
+  res.json(lanes.catchUpList(db));
+}));
+
+r.post("/catch-up", "invoices.edit", handle((req, res) => {
+  const out = lanes.record(db, req, body(req));
+  res.status(201).json({ raised: out.raised, invoice: invoices.present(db, out.invoice) });
 }));
 
 r.get("/split-default", "accounts.view", handle((req, res) => {
@@ -217,6 +255,15 @@ r.get("/:id", "accounts.view", handle((req, res) => {
     invoice: invoices.present(db, inv),
     business: settings.business(db),
     contract: invoices.contractOf(db, inv),
+    // 0.2.49: every part of the job's payment schedule, and the bank payments against this invoice.
+    schedule: invoices.scheduleOf(db, inv),
+    payments: db
+      .prepare(
+        `SELECT p.id, p.paid_date, p.reference, a.cents FROM bank_allocations a JOIN bank_payments p ON p.id = a.payment_id
+          WHERE a.invoice_id = ? ORDER BY p.paid_date, p.id`
+      )
+      .all(inv.id)
+      .map((p) => ({ paymentId: p.id, paidDate: p.paid_date, reference: p.reference, cents: p.cents })),
   });
 }));
 
@@ -253,6 +300,7 @@ r.post("/", "invoices.edit", handle((req, res) => {
   const id = db.transaction(() => {
     const job = invoices.getJob(db, jobId);
     if (!job) throw new HttpError(404, "Job not found");
+    if (job.no_invoice_at) throw conflict("This job is marked No invoice needed. Undo that first");
     const today = sydneyToday();
     let newId;
     if (b.kind === "extra") {
@@ -421,6 +469,13 @@ r.post("/:id/unpaid", "invoices.edit", handle((req, res) => {
   const inv = load(req);
   const out = db.transaction(() => invoices.unmarkPaid(db, inv.id, req))();
   res.json(invoices.present(db, out));
+}));
+
+// Takes a wrong MYOB catch-up entry away again (refused once bank payments are against it).
+r.post("/:id/undo-catch-up", "invoices.edit", handle((req, res) => {
+  const inv = load(req);
+  lanes.undoCatchUp(db, req, inv.id);
+  res.json({ undone: true });
 }));
 
 r.post("/:id/myob", "invoices.edit", handle((req, res) => {

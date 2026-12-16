@@ -14,6 +14,15 @@ const DEFAULTS = {
   "bank.bsb": null,
   "bank.account_number": null,
   "invoice.terms_text": null,
+  // 0.2.49 (docs/plans/invoice-lanes-plan.md): the accounts contact printed on invoices (blank: the business
+  // email and phone), PayID, website, the terms reference and the late payment wording. PUT /api/settings {business}.
+  "accounts.contact_name": null,
+  "accounts.contact_email": null,
+  "accounts.contact_phone": null,
+  "invoice.payid": null,
+  "invoice.website": null,
+  "invoice.terms_ref": null,
+  "invoice.late_wording": null,
   "invoice.prefix": "CC-",
   "invoice.next_number": "1",
   "invoice.pad": "4",
@@ -150,6 +159,18 @@ function business(db) {
     bsb: s["bank.bsb"],
     accountNumber: s["bank.account_number"],
     termsText: s["invoice.terms_text"],
+    // 0.2.49: as typed (the settings form edits these) ...
+    contactName: s["accounts.contact_name"],
+    contactEmail: s["accounts.contact_email"],
+    contactPhone: s["accounts.contact_phone"],
+    payId: s["invoice.payid"],
+    website: s["invoice.website"],
+    termsRef: s["invoice.terms_ref"],
+    lateWording: s["invoice.late_wording"],
+    // ... and the accounts contact an invoice prints: the business email and phone when none is set.
+    accountsName: s["accounts.contact_name"],
+    accountsEmail: s["accounts.contact_email"] || s["business.email"],
+    accountsPhone: s["accounts.contact_phone"] || s["business.phone"],
   };
 }
 

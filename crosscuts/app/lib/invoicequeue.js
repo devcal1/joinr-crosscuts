@@ -46,6 +46,7 @@ function queue(db) {
     if (!storedBy.has(l.invoice_id)) storedBy.set(l.invoice_id, []);
     storedBy.get(l.invoice_id).push(l);
   }
+  const alloc = invoices.allocatedMap(db);
   const byJob = new Map();
   for (const inv of db.prepare("SELECT * FROM invoices WHERE status <> 'void' ORDER BY id").all()) {
     if (!byJob.has(inv.job_id)) byJob.set(inv.job_id, []);
@@ -69,7 +70,10 @@ function queue(db) {
       const lines = invoices.linesOf(db, inv, job, storedBy.get(inv.id));
       const partNo = inv.kind === "extra" ? null : Math.min(split.partNoOf(inv, n), n);
       const part = partNo ? parts[partNo - 1] : null;
+      const total = inv.total_cents != null ? inv.total_cents : invoices.sumLines(lines);
       return {
+        ...invoices.paidFields(inv, total, alloc.get(inv.id)), // 0.2.49: part payments
+        origin: inv.origin,
         invoiceId: inv.id,
         kind: inv.kind,
         status: inv.status,
@@ -78,7 +82,7 @@ function queue(db) {
         label: part ? part.label : "Extra",
         pct: part ? part.pct : null,
         description: lines.length ? lines[0].description : "",
-        amountCents: inv.total_cents != null ? inv.total_cents : invoices.sumLines(lines),
+        amountCents: total,
         needsValue: inv.status === "pending",
         readyStage: inv.ready_stage || (part ? part.ready : null),
         next: part ? part.next : null,
@@ -119,8 +123,8 @@ function queue(db) {
       else if (live) coming.push({ ...it, leftOver: true });
     }
 
-    // The next part not raised yet.
-    if (live) {
+    // The next part not raised yet (none for a job marked No invoice needed).
+    if (live && !job.no_invoice_at) {
       const have = invoices.livePartNos(db, job, parts);
       const idxNext = parts.findIndex((p, i) => !have.has(i + 1) && split.idx(p.ready) > at);
       if (idxNext >= 0) {
@@ -152,12 +156,13 @@ function queue(db) {
   awaiting.sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || "") || a.job.name.localeCompare(b.job.name));
 
   const sum = (list) => list.reduce((s, x) => s + (x.amountCents || 0), 0);
+  const owing = (list) => list.reduce((s, x) => s + (x.balanceCents != null ? x.balanceCents : x.amountCents || 0), 0);
   return {
     since,
     totals: {
       held: { count: held.length, cents: sum(held) },
       coming: { count: coming.length, cents: sum(coming) },
-      awaiting: { count: awaiting.length, cents: sum(awaiting) },
+      awaiting: { count: awaiting.length, cents: owing(awaiting) },
     },
     held,
     coming,

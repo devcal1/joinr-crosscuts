@@ -16,8 +16,9 @@ const pageFor = (db, invoiceId) => pdfrender.pageFor(db, "invoice", invoiceId);
 
 // The PDF of an invoice as a Buffer. Only an issued or paid invoice has one.
 async function renderInvoicePdf(db, invoiceId) {
-  const inv = db.prepare("SELECT id, status FROM invoices WHERE id = ?").get(invoiceId);
+  const inv = db.prepare("SELECT id, status, origin FROM invoices WHERE id = ?").get(invoiceId);
   if (!inv) throw new HttpError(404, "Not found");
+  if (inv.origin === "myob") throw new HttpError(409, "This invoice was made in MYOB, so Crosscuts has no PDF of it");
   if (inv.status !== "issued" && inv.status !== "paid") {
     throw new HttpError(409, `Only an issued invoice has a PDF (this one is ${inv.status})`);
   }

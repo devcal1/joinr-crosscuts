@@ -206,6 +206,7 @@ async function send(db, req, id, body) {
   if (inv.status !== "issued" && inv.status !== "paid") {
     throw conflict(`Only an issued invoice can be sent (this one is ${inv.status})`);
   }
+  if (inv.origin === "myob") throw conflict("This invoice was made in MYOB, so Crosscuts doesn't email it");
   const m = parseBody(body);
   // 0.2.42: sending marks the invoice sent, so it waits too while the job is out of step with Joinr.
   require("./joinrguard").assertJob(db, inv.job_id);

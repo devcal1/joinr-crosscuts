@@ -159,6 +159,50 @@ function isOverdue(inv, today) {
   return inv.status === "issued" && !!inv.due_date && inv.due_date < today;
 }
 
+// --- 0.2.49: part payments (docs/plans/invoice-lanes-plan.md) --------------------------------------
+// bank_allocations (lib/bankpayments.js) spread a typed bank payment over invoices. An invoice stays
+// 'issued' while it is part paid and becomes 'paid' when the allocations reach its total.
+
+const UNDO_FIRST = "Undo the payment in Bank feeds first";
+
+function allocatedCents(db, invoiceId) {
+  return db.prepare("SELECT COALESCE(SUM(cents), 0) AS s FROM bank_allocations WHERE invoice_id = ?").get(invoiceId).s;
+}
+
+// Every invoice's allocated cents at once, for lists.
+function allocatedMap(db) {
+  return new Map(db.prepare("SELECT invoice_id, SUM(cents) AS s FROM bank_allocations GROUP BY invoice_id").all().map((r) => [r.invoice_id, r.s]));
+}
+
+// {paidCents, balanceCents} of an invoice. Paid is all of it; issued is what the allocations cover;
+// a draft still owes its whole amount and a void or waived one owes nothing.
+function paidFields(inv, total, allocated) {
+  if (inv.status === "paid") return { paidCents: total, balanceCents: 0 };
+  if (inv.status === "issued") {
+    const paid = Math.min(allocated || 0, total);
+    return { paidCents: paid, balanceCents: total - paid };
+  }
+  if (inv.status === "void" || inv.status === "waived") return { paidCents: 0, balanceCents: 0 };
+  return { paidCents: 0, balanceCents: total };
+}
+
+function noAllocations(db, id, why) {
+  if (allocatedCents(db, id) > 0) throw conflict(`${why}. ${UNDO_FIRST}`);
+}
+
+// The quote's description from the Joinr snapshot (the label, else the reference), or null.
+function quoteDescriptionOf(db, jobId) {
+  const row = db.prepare("SELECT payload FROM joinr_intake WHERE job_id = ? ORDER BY id DESC LIMIT 1").get(jobId);
+  if (!row) return null;
+  try {
+    const p = JSON.parse(row.payload);
+    const t = [p && p.label, p && p.reference].find((v) => typeof v === "string" && v.trim());
+    return t ? t.trim().slice(0, 500) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
 // --- presentation ----------------------------------------------------------
 
 function presentJob(job) {
@@ -196,6 +240,12 @@ function present(db, inv, today) {
   out.partLabel = p && p.part ? p.part.label : null;
   out.partPct = p && p.part ? p.part.pct : null;
   out.overdue = isOverdue(inv, t);
+  Object.assign(out, paidFields(inv, total, allocatedCents(db, inv.id)));
+  // Printed on the invoice: frozen at issue; a draft shows what it would take now.
+  if (inv.status === "pending" || inv.status === "due") {
+    out.clientPo = job ? job.client_po || null : null;
+    out.quoteDescription = quoteDescriptionOf(db, inv.job_id);
+  }
   out.job = presentJob(job);
   out.replacedById = replacedBy ? replacedBy.id : null;
   // 0.2.7 (docs/plans/m28-contracts.md section 3): the follow-up interval in force and needs follow-up.
@@ -205,16 +255,19 @@ function present(db, inv, today) {
 }
 
 // The table cell (contracts section 4).
-function cellOf(db, inv, job, stored, today) {
+function cellOf(db, inv, job, stored, today, allocated) {
   const lines = linesOf(db, inv, job, stored);
+  const total = inv.total_cents != null ? inv.total_cents : sumLines(lines);
   return {
+    ...paidFields(inv, total, allocated),
+    origin: inv.origin,
     id: inv.id,
     kind: inv.kind,
     partNo: inv.kind === "extra" ? null : partOf(inv, job) ? partOf(inv, job).partNo : null,
     status: inv.status,
     number: inv.number,
     sentDate: inv.sent_date || null,
-    totalCents: inv.total_cents != null ? inv.total_cents : sumLines(lines),
+    totalCents: total,
     issueDate: inv.issue_date,
     dueDate: inv.due_date,
     paidDate: inv.paid_date,
@@ -325,7 +378,7 @@ function livePartNos(db, job, parts) {
 function syncReady(db, jobId, req) {
   return hook(db, "syncReady", () => {
     const job = getJob(db, jobId);
-    if (!job) return 0;
+    if (!job || job.no_invoice_at) return 0; // "No invoice needed" raises nothing more
     const shown = require("./jobstage").pipelineStage(job);
     const at = split.idx(shown);
     if (at < 0) return 0;
@@ -537,17 +590,19 @@ function issue(db, id, req, opts) {
     const billAbn = inv.bill_to_abn || (job && job.client_abn) || null;
     const siteAddress = inv.site_address || (job && job.site_address) || null;
     const reference = inv.reference || (job && job.name) || null;
+    const clientPo = inv.client_po || (job && job.client_po) || null;
+    const quoteDescription = inv.quote_description || quoteDescriptionOf(db, inv.job_id);
     // Frozen now, before this one is marked issued, so a reprint never changes.
     const contractValue = job ? job.value_cents : null;
     const invoicedBefore = invoicedBeforeCents(db, inv.job_id, id);
     db.prepare(
       `UPDATE invoices SET status = 'issued', number = ?, total_cents = ?, gst_cents = ?,
          bill_to_name = ?, bill_to_address = ?, bill_to_abn = ?, site_address = ?, reference = ?,
-         contract_value_cents = ?, invoiced_before_cents = ?,
+         contract_value_cents = ?, invoiced_before_cents = ?, client_po = ?, quote_description = ?,
          issue_date = ?, due_date = ?, updated_at = ? WHERE id = ?`
     ).run(
       number, total, gst, billName, billAddress, billAbn, siteAddress, reference,
-      contractValue, invoicedBefore,
+      contractValue, invoicedBefore, clientPo, quoteDescription,
       today, dueDate, nowIso(), id
     );
 
@@ -578,6 +633,7 @@ function voidInvoice(db, id, reason, req) {
     const inv = getInvoice(db, id);
     if (inv.status === "paid") throw conflict("A paid invoice can't be voided");
     if (inv.status !== "issued") throw conflict(`Only an issued invoice can be voided (this one is ${inv.status})`);
+    noAllocations(db, id, "This invoice has bank payments against it");
     const lines = linesOf(db, inv);
     db.prepare("UPDATE invoices SET status = 'void', void_reason = ?, updated_at = ? WHERE id = ?").run(why, nowIso(), id);
     // The old row is void first, so the one-live-per-kind index lets the copy in.
@@ -664,11 +720,50 @@ function contractOf(db, inv) {
   return { valueCents: job ? job.value_cents : null, invoicedToDateCents: invoicedBeforeCents(db, inv.job_id, inv.id) };
 }
 
+// 0.2.49: the whole payment schedule of an invoice's job, for the invoice PDF: each part of the job's
+// split with its amount, state and (once raised) number, dates and what is paid. Amounts come from the
+// part's own invoice once it has one, else from the job value frozen on this invoice at issue (so a
+// printed invoice's schedule doesn't move when the job value changes). `current` marks this invoice's part.
+function scheduleOf(db, inv) {
+  if (inv.kind === "extra") return null;
+  const job = getJob(db, inv.job_id);
+  const parts = split.forJob(job);
+  const n = parts.length;
+  const frozen = ["issued", "paid", "void"].includes(inv.status) && inv.contract_value_cents != null ? inv.contract_value_cents : job ? job.value_cents : null;
+  const mine = partOf(inv, job);
+  const alloc = allocatedMap(db);
+  const byPart = new Map();
+  for (const r of db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(inv.job_id)) {
+    byPart.set(Math.min(split.partNoOf(r, n), n), r);
+  }
+  return parts.map((p, i) => {
+    const partNo = i + 1;
+    const row = byPart.get(partNo);
+    const cents = row && row.total_cents != null ? row.total_cents : split.centsFor(frozen, parts, partNo);
+    const paid = row ? paidFields(row, cents || 0, alloc.get(row.id)).paidCents : 0;
+    return {
+      partNo,
+      label: p.label,
+      pct: p.pct,
+      cents,
+      state: row ? row.status : "later",
+      number: row ? row.number : null,
+      issueDate: row ? row.issue_date : null,
+      dueDate: row ? row.due_date : null,
+      paidDate: row ? row.paid_date : null,
+      paidCents: paid,
+      invoiceId: row ? row.id : null,
+      current: !!mine && mine.partNo === partNo,
+    };
+  });
+}
+
 function markPaid(db, id, paidDate, req) {
   if (paidDate != null && !validDate(paidDate)) throw bad("paidDate must be a valid YYYY-MM-DD date");
   return db.transaction(() => {
     const inv = getInvoice(db, id);
     if (inv.status !== "issued") throw conflict(`Only an issued invoice can be marked paid (this one is ${inv.status})`);
+    if (allocatedCents(db, id) > 0) throw conflict("This invoice has bank payments against it. Match the rest of it in Bank feeds");
     const date = paidDate || sydneyToday();
     // BAS sales go by paid date (m9-contracts.md section 3), so it must be a real day of payment.
     if (inv.issue_date && date < inv.issue_date) {
@@ -691,6 +786,7 @@ function unmarkPaid(db, id, req) {
   return db.transaction(() => {
     const inv = getInvoice(db, id);
     if (inv.status !== "paid") throw conflict(`Only a paid invoice can be marked unpaid (this one is ${inv.status})`);
+    noAllocations(db, id, "This invoice was paid from bank payments");
     db.prepare("UPDATE invoices SET status = 'issued', paid_date = NULL, updated_at = ? WHERE id = ?").run(nowIso(), id);
     audit.log(req, {
       action: "invoice.paid",
@@ -751,6 +847,12 @@ module.exports = {
   unmarkPaid,
   setMyob,
   isOverdue,
+  scheduleOf,
+  allocatedCents,
+  allocatedMap,
+  paidFields,
+  quoteDescriptionOf,
+  UNDO_FIRST,
   // shared with routes/invoices.js
   HttpError,
   KINDS,
@@ -765,4 +867,5 @@ module.exports = {
   presentJob,
   cellOf,
   insertDue,
+  raise,
 };

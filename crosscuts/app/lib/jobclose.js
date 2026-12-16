@@ -15,6 +15,7 @@
 // Cancel and Archive remove those days (past days stay) in the same transaction; only an administrator may.
 const audit = require("./audit");
 const jobstage = require("./jobstage");
+const invoices = require("./invoices");
 const completion = require("./completion");
 const { bad, notFound, forbidden, conflict, can } = require("./httperror");
 const { sydneyToday, sydneyMonday, addDays } = require("./time");
@@ -138,10 +139,12 @@ function warningsFor(db, job, action, plan) {
   }
   if (action !== "complete") {
     for (const inv of db
-      .prepare("SELECT kind, status, number, sent_date FROM invoices WHERE job_id = ? AND status IN ('due','issued') ORDER BY id")
+      .prepare("SELECT id, kind, status, number, sent_date FROM invoices WHERE job_id = ? AND status IN ('due','issued') ORDER BY id")
       .all(id)) {
+      // 0.2.49: a part paid invoice still owes its balance.
+      const part = inv.status === "issued" && invoices.allocatedCents(db, inv.id) > 0;
       const what =
-        inv.status === "due" ? "is due and not yet issued" : inv.sent_date ? "was sent and is not paid" : "is issued and not sent";
+        inv.status === "due" ? "is due and not yet issued" : inv.sent_date ? (part ? "was sent and is part paid" : "was sent and is not paid") : part ? "is issued, part paid and not sent" : "is issued and not sent";
       out.push(`${KIND[inv.kind] || inv.kind} invoice ${what}. It stays in Accounts; nothing is voided or credited`);
     }
     const ordered = one("SELECT COUNT(*) AS n FROM orders WHERE job_id = ? AND status = 'ordered' AND deleted_at IS NULL", id);

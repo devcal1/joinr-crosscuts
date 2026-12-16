@@ -112,6 +112,8 @@ const routers = [
   require("./routes/loans"),
   // 0.2.12: the AMEX company card ledger (Loans access).
   require("./routes/amex"),
+  // 0.2.49: Bank feeds, typed bank payments matched to invoices (docs/plans/invoice-lanes-contracts.md).
+  require("./routes/bankpayments"),
   // Department notes (docs/plans/notes-contracts.md).
   require("./routes/notes"),
   // The job's Materials list (docs/plans/materials-contracts.md).

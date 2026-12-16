@@ -56,14 +56,15 @@ function buildSummary(db, today) {
 
   const overdueRows = db
     .prepare(
-      `SELECT i.id, i.kind, i.due_date, i.total_cents, j.name AS job_name
+      `SELECT i.id, i.kind, i.due_date, i.total_cents, j.name AS job_name,
+              (SELECT COALESCE(SUM(a.cents), 0) FROM bank_allocations a WHERE a.invoice_id = i.id) AS paid_cents
          FROM invoices i JOIN jobs j ON j.id = i.job_id
         WHERE i.status = 'issued' AND i.due_date IS NOT NULL AND i.due_date < ?`
     )
     .all(today);
   let overdueCents = 0;
   for (const r of overdueRows) {
-    overdueCents += r.total_cents || 0;
+    overdueCents += (r.total_cents || 0) - r.paid_cents; // 0.2.49: what is still owing after part payments
     waiting.push({
       invoiceId: r.id,
       jobName: r.job_name,

@@ -75,7 +75,7 @@ function scriptJson(v) {
 function invoicePage(db, invoiceId) {
   const inv = db.prepare("SELECT * FROM invoices WHERE id = ?").get(invoiceId);
   if (!inv) return null;
-  const data = { invoice: invoices.present(db, inv), business: settings.business(db), contract: invoices.contractOf(db, inv) };
+  const data = { invoice: invoices.present(db, inv), business: settings.business(db), contract: invoices.contractOf(db, inv), schedule: invoices.scheduleOf(db, inv) };
   let html = fs.readFileSync(path.join(PUBLIC_DIR, "invoice.html"), "utf8");
   html = html
     .replace(/\s*<script src="\/shell\/busy\.js"><\/script>/, "")

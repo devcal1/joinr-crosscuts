@@ -43,6 +43,7 @@ const n = (db, sql, ...a) => (one(db, sql, ...a) || { n: 0 }).n;
 // Losing one of these loses nothing, so it never blocks a merge.
 function touched(db, inv) {
   if (!["pending", "due"].includes(inv.status) || inv.number || inv.lines_custom || inv.notes || inv.follow_up_notes) return true;
+  if (n(db, "SELECT COUNT(*) AS n FROM bank_allocations WHERE invoice_id = ?", inv.id)) return true; // bank payments are never dropped
   return ["invoice_lines", "invoice_contacts", "invoice_emails", "invoice_reminders"].some((t) =>
     n(db, `SELECT COUNT(*) AS n FROM ${t} WHERE invoice_id = ?`, inv.id)
   );
@@ -74,6 +75,10 @@ function clashes(db, dup, keep) {
   both("benchtop_plans", "Both jobs have a benchtop plan. Remove the one you do not need first.");
   both("job_cuts", "Both jobs are recorded as cut. Only one can be.");
   both("bonuses", "Both jobs have a bonus record. Remove the one you do not need first.");
+  // 0.2.49: a job marked No invoice needed can't take in invoices that are still to be sent or paid.
+  if (keep.no_invoice_at && n(db, "SELECT COUNT(*) AS n FROM invoices WHERE job_id = ? AND status NOT IN ('void','waived')", dup.id)) {
+    out.push("The job being kept is marked No invoice needed, but the other job has invoices. Undo that first.");
+  }
   for (const pair of invoicePairs(db, dup.id, keep.id)) {
     if (touched(db, pair.dup) && touched(db, pair.keep)) out.push(`Both jobs have a live ${pair.kind} invoice that has been worked on. Void one first.`);
   }
@@ -142,6 +147,8 @@ const FILL = [
   "installed_date", "design_folder_url", "joinr_quote_url", "quote_number", "external_ref", "project_owner_id", "sent_to_ordering_at",
   // 0.2.42: the Joinr revision the job was built from travels with its Joinr record.
   "joinr_quote_id", "joinr_revision", "joinr_won_at", "joinr_applied_at",
+  // 0.2.49: the client's purchase order number.
+  "client_po",
 ];
 
 function appended(keepText, dupText, dupName, max) {

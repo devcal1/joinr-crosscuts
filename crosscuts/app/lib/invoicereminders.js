@@ -397,6 +397,7 @@ function evaluate(db, inv, ctx, job) {
   const { today, cfg } = ctx;
   job = job || invoices.getJob(db, inv.job_id) || {};
   const issued = inv.status === "issued";
+  const fromMyob = inv.origin === "myob"; // made in MYOB: Crosscuts has no PDF and sends it nothing
   const overdue = invoices.isOverdue(inv, today);
   const daysOverdue = overdue ? daysBetween(inv.due_date, today) : 0;
   const stepCount = cfg.days.length;
@@ -424,7 +425,7 @@ function evaluate(db, inv, ctx, job) {
   const beforeSwitchOn = !!(cfg.onSince && inv.due_date && inv.due_date < cfg.onSince);
   const notSent = issued && !inv.sent_date;
   let reason = null;
-  if (!issued) reason = "notIssued";
+  if (!issued || fromMyob) reason = "notIssued";
   else if (!overdue) reason = "notOverdue";
   else if (notSent) reason = "notSent";
   else if (invPaused) reason = "paused";
@@ -434,7 +435,7 @@ function evaluate(db, inv, ctx, job) {
   else if (beforeSwitchOn) reason = "beforeSwitchOn";
   else if (allDone) reason = "allSent";
   let manualWhy = null;
-  if (!issued) manualWhy = "notIssued";
+  if (!issued || fromMyob) manualWhy = "notIssued";
   else if (!overdue) manualWhy = "notOverdue";
   else if (notSent) manualWhy = "notSent";
   else if (alert) manualWhy = "bounced";
@@ -463,13 +464,14 @@ function evaluate(db, inv, ctx, job) {
 function messageFor(db, inv, ev, step, cfg) {
   const job = ev.job || {};
   const total = inv.total_cents != null ? inv.total_cents : invoices.sumLines(invoices.linesOf(db, inv, job));
+  const owing = invoices.paidFields(inv, total, invoices.allocatedCents(db, inv.id)).balanceCents; // 0.2.49: part payments
   const from = invoiceemail.fromSetting(db);
   const phone = ((settings.business(db).phone) || "").trim();
   const vars = {
     client: (inv.bill_to_name || job.client_name || "").trim(),
     number: inv.number || "",
     job: (job.name || "").trim(),
-    amount: invoices.money(total),
+    amount: invoices.money(owing),
     due: invoiceemail.longDate(inv.due_date),
     days: ev.daysOverdue,
     phone,
@@ -522,7 +524,7 @@ function prepare(db, { today, now = new Date(), req = SYSTEM, how = "auto run" }
   }
   const ctx = makeCtx(db, day, cfg);
   const candidates = db
-    .prepare("SELECT * FROM invoices WHERE status = 'issued' AND sent_date IS NOT NULL AND due_date IS NOT NULL AND due_date < ? ORDER BY id")
+    .prepare("SELECT * FROM invoices WHERE status = 'issued' AND origin <> 'myob' AND sent_date IS NOT NULL AND due_date IS NOT NULL AND due_date < ? ORDER BY id")
     .all(day);
   for (const inv of candidates) {
     db.transaction(() => {
@@ -755,7 +757,7 @@ async function sendManual(db, req, invoiceId, body, { today = sydneyToday() } = 
   const cfg = getSettings(db);
   const ev = evaluate(db, inv, makeCtx(db, today, cfg));
   const why = {
-    notIssued: `Only an issued invoice can be reminded (this one is ${inv.status})`,
+    notIssued: inv.origin === "myob" ? "This invoice was made in MYOB, so Crosscuts doesn't send its reminders" : `Only an issued invoice can be reminded (this one is ${inv.status})`,
     notOverdue: "This invoice isn't overdue",
     notSent: "This invoice hasn't been sent yet. Send it first.",
     bounced: "The last email to this client bounced. Fix the address and send the invoice again first.",
@@ -1043,6 +1045,7 @@ function shapeRow(db, r, ctx) {
     jobName: job.name || "",
     clientName: (inv && inv.bill_to_name) || job.client_name || "",
     totalCents: inv ? (inv.total_cents != null ? inv.total_cents : null) : null,
+    balanceCents: inv && inv.total_cents != null ? invoices.paidFields(inv, inv.total_cents, invoices.allocatedCents(db, inv.id)).balanceCents : null,
     step: r.step,
     daysOverdue: r.days_overdue,
     state: r.state,

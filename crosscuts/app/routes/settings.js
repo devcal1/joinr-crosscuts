@@ -31,6 +31,14 @@ const BUSINESS_FIELDS = {
   bsb: "bank.bsb",
   accountNumber: "bank.account_number",
   termsText: "invoice.terms_text",
+  // 0.2.49: the accounts contact and the extra lines printed on invoices.
+  contactName: "accounts.contact_name",
+  contactEmail: "accounts.contact_email",
+  contactPhone: "accounts.contact_phone",
+  payId: "invoice.payid",
+  website: "invoice.website",
+  termsRef: "invoice.terms_ref",
+  lateWording: "invoice.late_wording",
 };
 // M24: the board group.
 const BOARD_FIELDS = { leadWeeks: "board.lead_weeks" };
@@ -117,6 +125,23 @@ function parseField(field, v) {
       return text("Phone", v, MAX_SHORT);
     case "email":
       return text("Email", v, MAX_SHORT);
+    case "contactEmail": {
+      const t = text("Accounts email", v, MAX_SHORT);
+      if (t !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) throw bad("Accounts email must be an email address");
+      return t;
+    }
+    case "contactName":
+      return text("Accounts contact name", v, MAX_SHORT);
+    case "contactPhone":
+      return text("Accounts phone", v, MAX_SHORT);
+    case "payId":
+      return text("PayID", v, MAX_SHORT);
+    case "website":
+      return text("Website", v, MAX_SHORT);
+    case "termsRef":
+      return text("Terms reference", v, MAX_SHORT);
+    case "lateWording":
+      return text("Late payment wording", v, MAX_TERMS);
     case "bankAccountName":
       return text("Account name", v, MAX_SHORT);
     case "accountNumber":
