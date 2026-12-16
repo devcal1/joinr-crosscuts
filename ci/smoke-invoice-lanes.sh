@@ -116,6 +116,14 @@ for path in /api/invoices/lanes /api/invoices/catch-up /api/bank-payments; do
   req GET "$path" "$ACCT"
   expect_status 200 "accounts reads $path"
 done
+for path in /bankfeeds.html /invoicecatchup.html; do
+  req GET "$path" "$ACCT"
+  expect_status 200 "accounts opens $path"
+  req GET "$path" "$IVLV"
+  expect_status 403 "accounts.view alone can't open $path"
+done
+req GET /invoices.html "$IVLV"
+expect_status 200 "accounts.view alone opens /invoices.html"
 req POST /api/bank-payments "$IVLV" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":100,\"reference\":\"x\"}"
 expect_status 403 "accounts.view alone can't type a payment"
 req POST /api/bank-payments "$DPM" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":100,\"reference\":\"x\"}"
