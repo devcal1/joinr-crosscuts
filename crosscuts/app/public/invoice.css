@@ -1,7 +1,9 @@
-/* The tax invoice document (/invoice.html). On screen: the house-style frame with the
-   invoice as a white A4 sheet on the ink ground (a document, so black on white). When
-   printed: only the sheet, black on white, A4. Sizes are in mm and pt so the screen sheet
-   and the printed page match. Colours come from tokens.css, except in the print block. */
+/* The client invoice (/invoice.html): design C, "Payment first" (Todd, 2026-12-16). On screen: the house-style
+   frame (toolbar, ground) with the invoice as a white A4 sheet on it. In the PDF and when printed: only the
+   sheet, A4, with the teal bars and "Page 1 of 2" drawn in the page margins so every page carries them.
+
+   The sheet is a printed document, so it keeps its own paper colours in any theme (Dark, Light or Teal). They
+   are in the marked block below, like the other print styles. Everything outside that block uses the tokens. */
 
 body {
   margin: 0;
@@ -28,28 +30,88 @@ body {
 
 .inv-scroll { overflow-x: auto; }
 
-/* ---------- the sheet ---------- */
-
-.inv-sheet {
-  position: relative;
-  width: 210mm;
-  min-height: 297mm;
-  overflow: hidden;
-  background: var(--fixed-white);
-  color: var(--fixed-ink);
-  font-family: var(--font);
-  font-size: 9.5pt;
-  line-height: 1.4;
+/* What the office still needs to fill in (screen only, never in the PDF). Orange: attend to this. */
+.inv-notice {
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--hairline);
+  border-left: 4px solid var(--orange);
+  background: var(--surface);
+  color: var(--body);
+  font-size: 13px;
 }
-.inv-sheet :where(p, dl, dd, h1) { margin: 0; }
-.inv-body { position: relative; z-index: 1; padding: 14mm; }
-.inv-pre { white-space: pre-line; }
+.inv-notice p { margin: 0 0 6px; }
+.inv-notice ul { margin: 0 0 6px 18px; padding: 0; }
+.inv-notice a { color: var(--teal-tint); }
 
+/* The invoice font. Inter (SIL Open Font Licence, see fonts/OFL-LICENSE.txt), served from this app so a
+   headless print with no internet still has it. */
+@font-face {
+  font-family: "Invoice Sans";
+  font-weight: 400;
+  font-style: normal;
+  src: url("fonts/invoice-sans-regular.woff") format("woff");
+}
+@font-face {
+  font-family: "Invoice Sans";
+  font-weight: 700;
+  font-style: normal;
+  src: url("fonts/invoice-sans-bold.woff") format("woff");
+}
+
+@media (max-width: 600px) {
+  .inv-page { padding: 12px 8px 32px; }
+}
+
+/* style-check: print-start (the invoice paper: fixed paper colours, the same in every theme, on screen and in print) */
+.inv-sheet {
+  --p-ink: #1a1a1e;
+  --p-body: #2e2f3c;
+  --p-muted: #6b6b76;
+  --p-rule: #dedee4;
+  --p-panel: #f3f3f6;
+  --p-teal: #17c8a0;
+  --p-teal-text: #0f866b;
+  --p-white: #ffffff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 210mm;
+  min-height: 296.9mm;
+  overflow: hidden;
+  background: var(--p-white);
+  color: var(--p-ink);
+  font-family: "Invoice Sans", Arial, Helvetica, sans-serif;
+  font-size: 9pt;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.inv-sheet :where(p, dl, dd, h1, h2, table) { margin: 0; }
+.inv-sheet :where(table) { border-collapse: collapse; width: 100%; }
+.inv-sheet :where(td, th) { padding: 0; text-align: left; vertical-align: top; font-weight: 400; }
+.inv-pre { white-space: pre-line; }
 .inv-loading, .inv-error { padding: 14mm; }
 .inv-sheet-error { min-height: 0; }
 .inv-error { font-size: 12pt; font-weight: 700; }
 
-/* the DRAFT / VOID / WAIVED watermark, behind the text */
+.inv-bar { height: 6pt; background: var(--p-teal); flex: none; }
+.inv-bar-end { height: 4pt; }
+.inv-body { position: relative; z-index: 1; flex: 1; padding: 28pt 40pt 0; }
+
+.inv-lbl {
+  font-size: 6.8pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.9pt;
+  color: var(--p-muted);
+  line-height: 1.5;
+}
+.inv-small { font-size: 8pt; color: var(--p-muted); line-height: 1.35; }
+.inv-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* the DRAFT / VOID / WAIVED word behind the text */
 .inv-mark {
   position: absolute;
   z-index: 0;
@@ -60,8 +122,8 @@ body {
   font-weight: 700;
   letter-spacing: 0.06em;
   white-space: nowrap;
-  color: var(--muted);
-  opacity: 0.22;
+  color: var(--p-muted);
+  opacity: 0.2;
   pointer-events: none;
   user-select: none;
 }
@@ -69,213 +131,169 @@ body {
 .inv-status-waived .inv-mark { font-size: 90pt; }
 
 .inv-banner {
-  border: 0.6mm solid var(--fixed-ink);
-  padding: 2.5mm 4mm;
-  margin-bottom: 7mm;
+  border: 1.4pt solid var(--p-ink);
+  padding: 7pt 12pt;
+  margin-bottom: 14pt;
   text-align: center;
+  break-inside: avoid;
 }
-.inv-banner-head {
-  font-size: 13pt;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.inv-banner-text { margin-top: 1mm; }
-.inv-link { color: var(--fixed-ink); text-decoration: underline; }
+.inv-banner-head { font-size: 12pt; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.inv-banner-text { margin-top: 2pt; }
+.inv-link { color: var(--p-ink); text-decoration: underline; }
 
-/* header: logo and business left, the words and the numbers right */
-.inv-head {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 8mm;
-  align-items: start;
-}
-.inv-brand { display: flex; gap: 5mm; align-items: flex-start; }
+/* header: logo and the words left, the business right */
+.inv-head { display: flex; gap: 14pt; align-items: center; }
+.inv-logo { width: 40pt; height: 40pt; display: block; border-radius: 1pt; flex: none; object-fit: cover; }
+.inv-ttl { flex: 1; min-width: 0; }
+.inv-eyebrow { font-size: 8.5pt; font-weight: 700; letter-spacing: 1.1pt; text-transform: uppercase; color: var(--p-teal-text); }
+.inv-h1 { font-size: 20pt; font-weight: 700; line-height: 1.15; margin-top: 1pt; }
+.inv-co { text-align: right; font-size: 7.5pt; color: var(--p-muted); line-height: 1.4; max-width: 230pt; }
+.inv-co-b { font-weight: 700; color: var(--p-ink); }
 
-/* the letterhead banner, full bleed across the top of the sheet */
-.inv-letterhead { display: block; width: calc(100% + 28mm); height: auto; margin: -14mm -14mm 8mm; }
-.inv-biz-name { font-size: 12pt; font-weight: 700; letter-spacing: 0.02em; }
-.inv-biz-line { font-size: 9pt; }
+/* the money band: how much, by when, how to pay */
+.inv-band {
+  display: flex;
+  margin-top: 16pt;
+  background: var(--p-panel);
+  border-top: 3pt solid var(--p-teal);
+  border-radius: 4pt;
+  break-inside: avoid;
+}
+.inv-band > div { padding: 13pt 14pt; min-width: 0; }
+.inv-band > div + div { border-left: 0.6pt solid var(--p-rule); }
+.inv-band .inv-lbl { color: var(--p-teal-text); }
+.inv-b1 { flex: 1.15; }
+.inv-b2 { flex: 0.85; }
+.inv-b3 { flex: 1.3; }
+.inv-amt { font-size: 27pt; font-weight: 700; line-height: 1.15; margin-top: 2pt; white-space: nowrap; }
+.inv-amt-m { font-size: 21pt; }
+.inv-amt-s { font-size: 16pt; }
+.inv-when { font-size: 16pt; font-weight: 700; line-height: 1.3; margin-top: 5pt; }
+.inv-thanks { font-size: 9pt; margin-top: 5pt; }
+.inv-bank { margin-top: 4pt; }
+.inv-bank td { font-size: 8.5pt; padding: 1.3pt 0; }
+.inv-bank td:first-child { color: var(--p-muted); width: 74pt; }
+.inv-bank td:last-child { font-weight: 700; }
 
-.inv-title { text-align: right; }
-.inv-h1 {
-  font-size: 22pt;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.1;
-}
-.inv-meta {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: end;
-  column-gap: 4mm;
-  row-gap: 1mm;
-  margin-top: 4mm;
-}
-.inv-meta .inv-k { text-align: right; }
-.inv-meta .inv-v { font-weight: 700; text-align: right; }
-.inv-k, .inv-label {
-  font-size: 7pt;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-  line-height: 1.9;
-  margin: 0;
-}
-.inv-paid {
+/* where this invoice sits in the job */
+.inv-sec { margin-top: 16pt; display: flex; justify-content: space-between; align-items: baseline; gap: 12pt; break-inside: avoid; break-after: avoid; }
+.inv-sec h2 { font-size: 9.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6pt; }
+.inv-steps { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 8pt; margin-top: 7pt; break-inside: avoid; }
+.inv-step { min-width: 0; border: 0.6pt solid var(--p-rule); border-radius: 4pt; padding: 9pt 10pt; }
+.inv-step-n {
   display: inline-block;
-  margin-top: 3.5mm;
-  border: 0.4mm solid var(--fixed-ink);
-  padding: 1mm 3mm;
-  font-size: 9pt;
+  width: 14pt;
+  height: 14pt;
+  border-radius: 7pt;
+  border: 0.8pt solid var(--p-muted);
+  text-align: center;
+  font-size: 7.5pt;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  line-height: 12.6pt;
+  color: var(--p-muted);
+  margin-right: 5pt;
+  vertical-align: 1pt;
 }
+.inv-step-l { font-size: 9pt; font-weight: 700; line-height: 1.3; }
+.inv-step-p { font-weight: 400; }
+.inv-step-a { font-size: 12.5pt; font-weight: 700; margin-top: 5pt; white-space: nowrap; }
+.inv-step-s { font-size: 8pt; color: var(--p-muted); margin-top: 2pt; line-height: 1.35; }
+.inv-step.is-later { color: var(--p-muted); }
+.inv-step.is-later .inv-step-a { font-weight: 400; }
+.inv-step.is-paid .inv-step-n { background: var(--p-ink); border-color: var(--p-ink); color: var(--p-white); }
+.inv-step.is-paid .inv-step-s { color: var(--p-body); }
+.inv-step.is-this { border: 1.4pt solid var(--p-teal); background: var(--p-white); padding: 8.2pt 9.2pt; }
+.inv-step.is-this .inv-step-n { background: var(--p-teal-text); border-color: var(--p-teal-text); color: var(--p-white); }
+.inv-step.is-this .inv-step-s { color: var(--p-teal-text); font-weight: 700; }
 
-.inv-rule {
-  border: 0;
-  border-top: 0.5mm solid var(--fixed-ink);
-  margin: 7mm 0 6mm;
-}
+.inv-sum { display: flex; margin-top: 8pt; border-top: 0.6pt solid var(--p-rule); border-bottom: 0.6pt solid var(--p-rule); break-inside: avoid; }
+.inv-sum > div { flex: 1; padding: 6pt 10pt 6pt 0; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.inv-sum > div + div { padding-left: 10pt; border-left: 0.6pt solid var(--p-rule); }
+.inv-sum-v { font-size: 10pt; margin-top: 1pt; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.inv-sum .is-strong .inv-sum-v { font-weight: 700; }
 
-/* bill to, and the job and site */
-.inv-parties {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8mm;
-  margin-bottom: 8mm;
-}
-.inv-party-name { font-weight: 700; }
+/* bill to, job and site, references */
+.inv-parties { display: flex; gap: 16pt; margin-top: 12pt; break-inside: avoid; }
+.inv-parties > div { flex: 1; min-width: 0; }
+.inv-party-name { font-size: 10.5pt; font-weight: 700; line-height: 1.3; margin-top: 2pt; }
+.inv-refs td { font-size: 8.5pt; padding: 1.2pt 0; }
+.inv-refs td:first-child { color: var(--p-muted); white-space: nowrap; padding-right: 9pt; }
 
-/* lines */
-.inv-lines { width: 100%; border-collapse: collapse; }
-.inv-lines th {
-  font-size: 7pt;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-  text-align: left;
-  padding: 0 0 1.5mm;
-  border-bottom: 0.4mm solid var(--fixed-ink);
-}
-.inv-lines td {
-  padding: 2.4mm 0;
-  vertical-align: top;
-  border-bottom: 0.15mm solid var(--muted);
-}
-.inv-lines tr { break-inside: avoid; page-break-inside: avoid; }
-.inv-col-amt { width: 32mm; text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.inv-col-desc { padding-right: 6mm; }
+/* the lines: one table, so the heading repeats on page 2 and the last line stays with the totals */
+.inv-lines { margin-top: 12pt; }
+.inv-lines thead { display: table-header-group; }
+.inv-lines th { padding: 0 0 3pt; border-bottom: 0.6pt solid var(--p-ink); font-size: 6.8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.9pt; color: var(--p-muted); line-height: 1.5; }
+.inv-lines td { padding: 5pt 0; border-bottom: 0.6pt solid var(--p-rule); font-size: 9pt; }
+.inv-lines tbody tr { break-inside: avoid; }
+.inv-lines td.inv-num { padding-left: 16pt; }
+.inv-lines td.inv-tot-cell { border-bottom: 0; padding: 0; }
+.inv-lines tr.inv-last { break-after: avoid; }
+.inv-totals { width: 215pt; margin: 5pt 0 0 auto; break-inside: avoid; }
+.inv-totals td { padding: 2pt 0; font-size: 8.5pt; color: var(--p-body); border: 0; }
+.inv-totals tr.is-grand td { font-weight: 700; font-size: 10.5pt; color: var(--p-ink); border-top: 0.6pt solid var(--p-ink); padding-top: 5pt; }
+.inv-totals tr.is-due td { font-weight: 700; font-size: 12pt; color: var(--p-ink); border-top: 0.6pt solid var(--p-ink); padding-top: 5pt; }
+.inv-totals tr.is-paidrow td { color: var(--p-teal-text); }
 
-.inv-totals { width: 82mm; margin: 3mm 0 0 auto; break-inside: avoid; }
-.inv-total-row {
+.inv-terms { margin-top: 10pt; font-size: 8pt; color: var(--p-body); line-height: 1.45; break-inside: avoid; }
+.inv-terms p + p { margin-top: 3pt; }
+
+/* the foot on screen (the PDF draws its own in the page margins) */
+.inv-foot {
+  margin: 8pt 40pt 0;
+  border-top: 0.6pt solid var(--p-rule);
+  padding-top: 6pt;
   display: flex;
   justify-content: space-between;
-  gap: 6mm;
-  padding: 2.2mm 0;
-  border-top: 0.5mm solid var(--fixed-ink);
-  border-bottom: 0.5mm solid var(--fixed-ink);
-  font-size: 11.5pt;
-  font-weight: 700;
+  gap: 12pt;
+  font-size: 7pt;
+  color: var(--p-muted);
 }
-.inv-total-k { font-size: 8pt; letter-spacing: 0.1em; text-transform: uppercase; align-self: center; }
-.inv-subs {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  row-gap: 0.8mm;
-  margin-bottom: 2mm;
-}
-.inv-subs .inv-v { text-align: right; font-variant-numeric: tabular-nums; }
+.inv-foot-end { margin-bottom: 8pt; }
 
-/* contract summary and payment details, side by side when both are present */
-.inv-foot {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(76mm, 1fr));
-  gap: 8mm;
-  margin-top: 10mm;
-  break-inside: avoid;
-}
-.inv-contract, .inv-pay { border-top: 0.3mm solid var(--fixed-ink); padding-top: 1.5mm; }
-.inv-sum {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 6mm;
-  row-gap: 0.8mm;
-}
-.inv-sum .inv-k {
-  font-size: 9pt;
-  font-weight: 400;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--fixed-ink);
-  line-height: 1.4;
-}
-.inv-sum .inv-v { font-weight: 700; }
-.inv-contract .inv-sum { grid-template-columns: 1fr auto; column-gap: 0; }
-.inv-contract .inv-v { text-align: right; font-variant-numeric: tabular-nums; }
-.inv-contract .inv-sum > :nth-last-child(-n + 2) { padding-top: 1mm; margin-top: 0.8mm; border-top: 0.2mm solid var(--fixed-ink); }
-.inv-terms { margin-top: 2.5mm; }
-
-/* the tear-off payment advice slip */
-.inv-advice {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2mm 8mm;
-  margin-top: 12mm;
-  padding-top: 4mm;
-  border-top: 0.4mm dashed var(--fixed-ink);
-  break-inside: avoid;
-}
-.inv-advice-title { grid-column: 1 / -1; }
-.inv-advice-bank { margin-top: 2.5mm; }
-.inv-advice-due { align-content: start; }
-
-/* Light mode: --muted turns a paler grey, too faint on the white sheet; use the darker label grey. */
-@media screen {
-  :root:is([data-theme="light"], [data-theme="teal"]) .inv-k,
-  :root:is([data-theme="light"], [data-theme="teal"]) .inv-label,
-  :root:is([data-theme="light"], [data-theme="teal"]) .inv-lines th { color: var(--label); }
-}
-
-@media (max-width: 600px) {
-  .inv-page { padding: 12px 8px 32px; }
-}
-
-/* style-check: print-start (paper colours: pure black on white; no background needed for meaning) */
+/* the page itself: A4, the teal bars and the footer in the margins so every page has them */
 @page {
-  size: A4 portrait;
-  margin: 14mm 14mm 16mm;
+  size: A4;
+  margin: 12mm 0 17mm;
+  @top-left-corner { content: " "; background: linear-gradient(#17c8a0, #17c8a0) top / 100% 6pt no-repeat; }
+  @top-left { content: " "; background: linear-gradient(#17c8a0, #17c8a0) top / 100% 6pt no-repeat; }
+  @top-center { content: " "; background: linear-gradient(#17c8a0, #17c8a0) top / 100% 6pt no-repeat; }
+  @top-right { content: " "; background: linear-gradient(#17c8a0, #17c8a0) top / 100% 6pt no-repeat; }
+  @top-right-corner { content: " "; background: linear-gradient(#17c8a0, #17c8a0) top / 100% 6pt no-repeat; }
+  @bottom-left-corner { content: " "; background: linear-gradient(#17c8a0, #17c8a0) bottom / 100% 4pt no-repeat; }
+  @bottom-left {
+    width: 76%;
+    font-family: "Invoice Sans", Arial, Helvetica, sans-serif;
+    font-size: 7pt;
+    color: #6b6b76;
+    text-align: left;
+    vertical-align: top;
+    padding: 2.5mm 0 0 14mm;
+    background: linear-gradient(#dedee4, #dedee4) 14mm 0 / calc(100% - 14mm) 0.6pt no-repeat, linear-gradient(#17c8a0, #17c8a0) bottom / 100% 4pt no-repeat;
+  }
+  @bottom-center { content: " "; width: 0; background: linear-gradient(#17c8a0, #17c8a0) bottom / 100% 4pt no-repeat; }
+  @bottom-right {
+    font-family: "Invoice Sans", Arial, Helvetica, sans-serif;
+    font-size: 7pt;
+    color: #6b6b76;
+    text-align: right;
+    vertical-align: top;
+    padding: 2.5mm 14mm 0 0;
+    background: linear-gradient(#dedee4, #dedee4) 0 0 / calc(100% - 14mm) 0.6pt no-repeat, linear-gradient(#17c8a0, #17c8a0) bottom / 100% 4pt no-repeat;
+  }
+  @bottom-right-corner { content: " "; background: linear-gradient(#17c8a0, #17c8a0) bottom / 100% 4pt no-repeat; }
 }
 @media print {
+  :root, :root[data-theme] { color-scheme: light; }
   html, body { background: #fff; color: #000; }
   body > :not(main) { display: none !important; }
-  .inv-toolbar { display: none !important; }
+  .inv-toolbar, .inv-notice { display: none !important; }
   .inv-page { max-width: none; margin: 0; padding: 0; }
   .inv-scroll { overflow: visible; }
-  .inv-sheet {
-    width: auto;
-    min-height: 0;
-    overflow: visible;
-    background: #fff;
-    color: #000;
-    font-size: 9.5pt;
-  }
-  .inv-body { padding: 0; }
-  .inv-letterhead { width: 100%; margin: 0 0 6mm; }
-  .inv-sheet *, .inv-link { color: #000; }
-  .inv-k, .inv-label, .inv-lines th { color: #000; }
-  .inv-banner, .inv-paid { border-color: #000; }
-  .inv-rule, .inv-total-row { border-color: #000; }
-  .inv-lines th { border-bottom-color: #000; }
-  .inv-lines td { border-bottom-color: #000; }
-  .inv-contract, .inv-pay, .inv-advice { border-top-color: #000; }
-  .inv-contract .inv-sum > :nth-last-child(-n + 2) { border-top-color: #000; }
-  /* repeat the mark on every printed page, light so the text stays readable */
-  .inv-mark { position: fixed; top: 50%; color: #000; opacity: 0.1; }
+  .inv-sheet { display: block; width: auto; min-height: 0; overflow: visible; }
+  .inv-bar, .inv-foot { display: none; }
+  .inv-body { padding: 0 14mm; }
+  /* the word is repeated on every printed page, light so the text stays readable */
+  .inv-mark { position: fixed; top: 45%; opacity: 0.1; }
   .inv-status-void .inv-mark { font-size: 120pt; }
 }
 /* style-check: print-end */

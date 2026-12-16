@@ -75,7 +75,15 @@ function scriptJson(v) {
 function invoicePage(db, invoiceId) {
   const inv = db.prepare("SELECT * FROM invoices WHERE id = ?").get(invoiceId);
   if (!inv) return null;
-  const data = { invoice: invoices.present(db, inv), business: settings.business(db), contract: invoices.contractOf(db, inv), schedule: invoices.scheduleOf(db, inv) };
+  // payments: the bank payments against this invoice, as GET /api/invoices/:id returns them (a part paid invoice lists them).
+  const payments = db
+    .prepare(
+      `SELECT p.id, p.paid_date, p.reference, a.cents FROM bank_allocations a JOIN bank_payments p ON p.id = a.payment_id
+        WHERE a.invoice_id = ? ORDER BY p.paid_date, p.id`
+    )
+    .all(invoiceId)
+    .map((p) => ({ paymentId: p.id, paidDate: p.paid_date, reference: p.reference, cents: p.cents }));
+  const data = { invoice: invoices.present(db, inv), business: settings.business(db), contract: invoices.contractOf(db, inv), schedule: invoices.scheduleOf(db, inv), payments };
   let html = fs.readFileSync(path.join(PUBLIC_DIR, "invoice.html"), "utf8");
   html = html
     .replace(/\s*<script src="\/shell\/busy\.js"><\/script>/, "")

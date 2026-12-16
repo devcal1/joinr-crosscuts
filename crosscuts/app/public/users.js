@@ -511,6 +511,13 @@
     bankAccountName: "setBankAccountName",
     bsb: "setBsb",
     accountNumber: "setAccountNumber",
+    contactName: "setContactName",
+    contactEmail: "setContactEmail",
+    contactPhone: "setContactPhone",
+    payId: "setPayId",
+    website: "setWebsite",
+    termsRef: "setTermsRef",
+    lateWording: "setLateWording",
   };
   const NUMBERING = ["setPrefix", "setNextNumber", "setPad"];
   let numberLocked = false;

@@ -7,9 +7,21 @@ For Todd and the accounts team (Chloe, Tracy, Jill). Crosscuts issues the tax in
 1. Open **Users**. Under **Business details and invoicing**, fill in:
    - trading name, legal name, ABN and address (Crosscuts won't issue without these);
    - phone, email, bank account name, BSB and account number, and the payment terms wording;
+   - under **Contact and payment on invoices** (all optional): the accounts contact name, email and phone (they print on every invoice; a blank email or phone uses the business one above), a PayID, the website, a terms reference and the late payment wording. Anything left blank is simply left off the invoice;
    - the **invoice prefix** and **next number**. They are `CC-` and `1` unless you change them.
 2. Check the numbering carefully. **The prefix and number lock as soon as the first invoice is issued.**
 3. Have Tracy check a printed draft against what the ATO and MYOB need before the first real one is sent.
+
+## What the invoice looks like (from 0.2.49)
+
+The invoice puts payment first. Across the top is the business, the words **Tax invoice** and the invoice number. Under that, a grey band shows the **amount due**, the **due date** and **how to pay** (bank details, and the PayID if there is one). Below it, **Where this invoice sits in your job** shows every payment step of the job: what has been paid, this invoice highlighted, and what is still to come. Then come the contract summary, who it is billed to, the job and site, references (invoice number, issue date and the client's PO if the job has one), the lines with the GST, and the terms.
+
+- A **draft** is marked "DRAFT – not a tax invoice" and has no number yet. On screen only, an orange note above it lists any business or bank details still missing; the note is never printed.
+- A **part paid** invoice lists each payment received with its date and shows the **balance** as the amount due. A **paid** invoice shows the date it was paid and nothing due. A **void** invoice is stamped VOID.
+- An **extra** (a variation) has no payment steps, so it shows the job summary instead.
+- A long invoice runs onto more pages. The lines heading repeats, no line or total is cut in half, and every page is marked "Invoice CC-0007, page 1 of 2".
+- The picture at the top left is the file `public/assets/invoice-logo.png`. To change it, replace that file (a square picture works best) in a new release.
+- The **Client PO** is typed on the job page, under **Client**. It is copied onto an invoice when the invoice is issued, so a later change does not alter invoices already issued.
 
 ## When an invoice becomes due
 

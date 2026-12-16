@@ -66,6 +66,7 @@
         { key: "clientPhone", label: "Phone", type: "tel" },
         { key: "clientEmail", label: "Email", type: "email" },
         { key: "clientAbn", label: "Client ABN", type: "text", hint: "Optional. Printed on invoices." },
+        { key: "clientPo", label: "Client PO", type: "text", hint: "Optional. The client's own order number; printed on invoices as Your PO." },
         { key: "siteAddress", label: "Site address", type: "text", wide: true },
       ],
     },
@@ -320,7 +321,7 @@
   const CARDS = [
     { key: "dates", title: "Dates", fields: ["enquiryDate", "quotedDate", "wonDate", "designSignedOffDate", "materialsOrderedDate", "readyToCutDate", "promisedInstallDate", "completedDate"] },
     { key: "job", title: "Job", fields: ["name", "stage", "jobType", "quoteNumber", "requestedInstallDate"] },
-    { key: "client", title: "Client", fields: ["clientName", "clientPhone", "clientEmail", "clientAbn", "siteAddress"] },
+    { key: "client", title: "Client", fields: ["clientName", "clientPhone", "clientEmail", "clientAbn", "clientPo", "siteAddress"] },
     { key: "spec", title: "Spec and value", fields: ["sheetCount", "isTwoPac", "benchtop", "valueCents"] },
     { key: "links", title: "Links and notes", fields: ["designFolderUrl", "joinrQuoteUrl", "externalRef", "notes", "archived"] },
   ];

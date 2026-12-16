@@ -189,6 +189,46 @@
         </div>
       </div>
 
+      <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Contact and payment on invoices</h3></div>
+      <p class="text-muted small">Each of these is optional. Anything left blank is left off the invoice.</p>
+      <div class="form-grid">
+        <div class="field">
+          <label for="setContactName">Accounts contact name</label>
+          <input class="hs-input" id="setContactName" type="text" maxlength="200">
+          <div class="hint">The person or team clients contact about an invoice. Printed on invoices.</div>
+        </div>
+        <div class="field">
+          <label for="setContactEmail">Accounts contact email</label>
+          <input class="hs-input" id="setContactEmail" type="text" inputmode="email" maxlength="200">
+          <div class="hint">Printed on invoices. Blank uses the business email above.</div>
+        </div>
+        <div class="field">
+          <label for="setContactPhone">Accounts contact phone</label>
+          <input class="hs-input" id="setContactPhone" type="text" maxlength="200">
+          <div class="hint">Printed on invoices. Blank uses the business phone above.</div>
+        </div>
+        <div class="field">
+          <label for="setPayId">PayID</label>
+          <input class="hs-input" id="setPayId" type="text" maxlength="200">
+          <div class="hint">Shown with the bank details as another way to pay.</div>
+        </div>
+        <div class="field">
+          <label for="setWebsite">Website</label>
+          <input class="hs-input" id="setWebsite" type="text" maxlength="200">
+          <div class="hint">Printed at the foot of invoices.</div>
+        </div>
+        <div class="field">
+          <label for="setTermsRef">Terms reference</label>
+          <input class="hs-input" id="setTermsRef" type="text" maxlength="200">
+          <div class="hint">For example, where the full terms and conditions can be read.</div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="setLateWording">Late payment wording</label>
+        <textarea class="hs-input" id="setLateWording" rows="2" maxlength="1000"></textarea>
+        <div class="hint">Printed under the terms, for example what happens to an overdue invoice.</div>
+      </div>
+
       <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Invoices</h3></div>
       <div class="field">
         <label for="setTermsText">Payment terms</label>
