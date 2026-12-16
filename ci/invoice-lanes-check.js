@@ -17,7 +17,8 @@ process.env.DB_DIR = path.join(tmp, "db");
 process.env.UPLOADS_DIR = path.join(tmp, "uploads");
 process.env.CONFIG_DIR = path.join(tmp, "config");
 const APP = process.cwd();
-const Database = require("better-sqlite3");
+// The script runs from /tmp in the image, so the module is looked up from the app, not from here.
+const Database = require("module").createRequire(path.join(APP, "package.json"))("better-sqlite3");
 const { migrate } = require(path.join(APP, "db", "migrate"));
 
 let asserted = 0;
