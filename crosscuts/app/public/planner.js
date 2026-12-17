@@ -240,6 +240,7 @@
     agendaFrom: null, // the first day of the phone agenda (today unless a date was picked)
     agendaData: null,
     monthSeq: 0,
+    weekSeq: 0,
     fortSeq: 0,
     agendaSeq: 0,
   };
@@ -905,8 +906,16 @@
 
   // This week and next (printed as "two weeks", and the fortnight view when it shows them).
   async function loadWeeks() {
+    var seq = ++state.weekSeq;
     var from = mondayOf(state.today);
-    state.weekData = await call("GET", eventsUrl(from, addDays(from, 13)));
+    var data = await call("GET", eventsUrl(from, addDays(from, 13)));
+    if (seq !== state.weekSeq) return; // a later load won
+    // The page was left open past midnight: take the new day, and the new week if it began one.
+    if (data.today && data.today !== state.today) {
+      state.today = data.today;
+      if (mondayOf(state.today) !== from) return loadWeeks();
+    }
+    state.weekData = data;
   }
 
   // The fortnight view: this week and next share loadWeeks's data; another fortnight loads its own.

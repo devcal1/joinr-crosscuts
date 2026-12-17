@@ -261,8 +261,9 @@ function store(db, intakeId, quoteId, state) {
   return true;
 }
 
-function hasSnapshot(db, intakeId) {
-  return !!db.prepare("SELECT 1 FROM joinr_quote_snapshots WHERE intake_id = ?").get(intakeId);
+// Is a snapshot of this revision stored?
+function hasSnapshot(db, intakeId, quoteId) {
+  return !!db.prepare("SELECT 1 FROM joinr_quote_snapshots WHERE intake_id = ? AND quote_id = ?").get(intakeId, quoteId);
 }
 
 function parseSnapshot(row) {
@@ -279,9 +280,13 @@ function parseSnapshot(row) {
 }
 
 // The latest snapshot for an intake record: {quote (object or null), rateCard, receivedAt} or null
-// when Joinr has never sent one.
+// when Joinr has never sent one. A snapshot of another revision than the record holds (the new one came
+// with no readable quote) reads as no quote: an old revision's lines must never pass for the new one's.
 function latest(db, intakeId) {
-  return parseSnapshot(snapshotRow(db, intakeId));
+  const snap = parseSnapshot(snapshotRow(db, intakeId));
+  if (!snap) return null;
+  const rec = db.prepare("SELECT quote_id FROM joinr_intake WHERE id = ?").get(intakeId);
+  return rec && rec.quote_id !== snap.quoteId ? { ...snap, quote: null } : snap;
 }
 
 // The job's latest decided Joinr record with its snapshot: {intake: {id, quoteNumber, url...}, snapshot}.

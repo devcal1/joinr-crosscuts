@@ -216,6 +216,10 @@
     if (f.size === 0) throw new Error("That file is empty");
     if (f.size > MAX_BYTES) throw new Error("That file is too big (25 MB at most)");
   }
+  // A half-typed date reads as "": without this the document would save with no expiry, and no bell.
+  function checkExpiry(input) {
+    if (input.validity.badInput) throw new Error("Expiry must be a whole date");
+  }
   const FILE_ACCEPT = ALLOWED_EXT.map((x) => "." + x).join(",");
   const FILE_HINT = "PDF, Excel (xlsx, xls), CSV, Word (docx), PNG or JPEG, up to 25 MB.";
 
@@ -314,6 +318,7 @@
         const f = file.files && file.files[0];
         checkFile(f);
         if (!title.value.trim()) throw new Error("Title is required");
+        checkExpiry(expiry);
         const form = new FormData();
         form.append("title", title.value.trim());
         form.append("folderId", folder.value);
@@ -354,6 +359,7 @@
     root.addEventListener("submit", (ev) => {
       ev.preventDefault();
       busy(root, err, async () => {
+        checkExpiry(expiry);
         const patch = {};
         if (title.value.trim() !== d.title) {
           if (!title.value.trim()) throw new Error("Title is required");

@@ -13,6 +13,9 @@ const app = express();
 // appends) X-Forwarded-For to the real client socket address, so trusting one
 // hop gives req.ip = the real device (used for login rate limits and audit).
 app.set("trust proxy", 1);
+// NODE_ENV isn't set in the image, so without this Express's own error page (a malformed %-path,
+// an unexpected throw) would send a stack trace with server paths, even to someone logged out.
+app.set("env", "production");
 
 // Middleware order is part of the contract (docs/plans/m1-contracts.md).
 app.use(express.json());

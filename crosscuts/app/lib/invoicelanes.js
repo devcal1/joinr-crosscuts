@@ -67,7 +67,7 @@ function lanes(db) {
     const live = at >= 0 && !job.archived;
     const invs = byJob.get(job.id) || [];
     const byPart = new Map();
-    for (const inv of invs) if (inv.kind !== "extra") byPart.set(Math.min(split.partNoOf(inv, n), n), inv);
+    for (const inv of invs) if (inv.kind !== "extra" && !split.isRemoved(inv, n)) byPart.set(Math.min(split.partNoOf(inv, n), n), inv);
 
     const item = (inv) => {
       const total = inv.total_cents != null ? inv.total_cents : invoices.sumLines(invoices.linesOf(db, inv, job, storedBy.get(inv.id)));
@@ -157,7 +157,7 @@ function liveRow(db, job, partNo, n) {
   return db
     .prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id")
     .all(job.id)
-    .find((r) => Math.min(split.partNoOf(r, n), n) === partNo);
+    .find((r) => !split.isRemoved(r, n) && Math.min(split.partNoOf(r, n), n) === partNo);
 }
 
 // POST /api/invoices/raise {jobId, partNo}. Idempotent: a part that already has a live invoice is returned as it is.
@@ -314,6 +314,7 @@ function record(db, req, b) {
       due_date: dueDate,
       paid_date: paidDate,
       sent_date: issueDate,
+      myob_entered_date: issueDate, // it was made in MYOB, so it never counts as "Not in MYOB"
       followup_days: days != null ? days : followup.defaultDays(db),
       bill_to_name: job.client_name || null,
       reference: job.name || null,

@@ -280,6 +280,15 @@ function bankLine(r) {
   return bits.join(", ") || "empty";
 }
 
+function workerArchived(db, wid) {
+  return !!(one(db, "SELECT archived FROM workers WHERE id = ?", wid) || {}).archived;
+}
+
+// Bring an archived board worker back as part of a merge. Returns whether it was archived.
+function restoreWorker(db, wid) {
+  return db.prepare("UPDATE workers SET archived = 0 WHERE id = ? AND archived = 1").run(wid).changes > 0;
+}
+
 // Merge the duplicate into the kept file. Throws HttpError (404 / 400 / 409 with the clash sentence).
 // Returns {kept, mergedFrom, counts}.
 function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
@@ -386,6 +395,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
 
     // 6. The board.
     let board = "none";
+    let workerRestored = false;
     if (dup.wid != null && keep.wid != null) {
       // Both on the board: board weeks, leave and a login move to the kept worker; the duplicate
       // worker is archived. The kept worker keeps its name and colour.
@@ -397,6 +407,9 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
       db.prepare("UPDATE assignments SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
       db.prepare("UPDATE leave SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
       db.prepare("UPDATE users SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
+      // Merging an active worker into an archived one: the kept worker comes back, or a current
+      // employee would leave the board and the pay run (both need an active worker).
+      if (!keep.row.archived && !workerArchived(db, dup.wid)) workerRestored = restoreWorker(db, keep.wid);
       db.prepare("UPDATE workers SET archived = 1 WHERE id = ?").run(dup.wid);
     } else if (dup.wid != null) {
       // Only the duplicate is on the board: its worker link moves to the kept file. The duplicate
@@ -416,6 +429,20 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
         } else first = words[0];
       }
       db.prepare("UPDATE pay_people SET worker_id = ?, name = NULL, first_name = ?, surname = ?, updated_at = ? WHERE id = ?").run(dup.wid, first || null, sur || null, now, K);
+      // A current employee linked to an archived worker would drop off the pay run.
+      if (!k.archived) workerRestored = restoreWorker(db, dup.wid);
+    }
+
+    // The pay names are details too: a kept file with no surname takes the duplicate's.
+    const names = one(db, "SELECT name, first_name, surname FROM pay_people WHERE id = ?", K);
+    if (blank(names.surname) && blank(names.name) && !blank(dup.row.surname)) {
+      db.prepare("UPDATE pay_people SET first_name = ?, surname = ?, updated_at = ? WHERE id = ?").run(
+        blank(names.first_name) ? dup.row.first_name || null : names.first_name,
+        dup.row.surname,
+        now,
+        K
+      );
+      filled.push("surname");
     }
 
     // 7. The duplicate is archived and marked merged, and taken off the pay run.
@@ -424,6 +451,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
 
     // 8. One admin log entry on the kept file, so nothing of the duplicate's is lost silently.
     let body = `Merged from ${dupLabel}` + (lines.length ? `. Values that differed or were not moved: ${lines.join("; ")}.` : ". Nothing differed.");
+    if (workerRestored) body += " The archived board worker was restored.";
     if (body.length > LOG_MAX) body = body.slice(0, LOG_MAX - 3) + "...";
     db.prepare("INSERT INTO employee_log (person_id, date, kind, body, created_by) VALUES (?, ?, 'note', ?, ?)").run(K, today, body, userId(req));
 
@@ -438,6 +466,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
         mergedFromId: D,
         counts,
         board,
+        workerRestored,
         filled,
         dropped,
         qualsMoved: qm.changes,

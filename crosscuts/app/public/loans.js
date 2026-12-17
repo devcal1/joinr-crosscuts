@@ -204,7 +204,7 @@
       setStatus(noAccessText(e), "err");
       return;
     }
-    if (!r) return;
+    if (!r || archived !== showArchived()) return; // toggled again meanwhile: that load draws the list
     const loans = r.loans || [];
     loansById = new Map(loans.map((l) => [l.id, l]));
     $("lnEmpty").hidden = loans.length > 0;

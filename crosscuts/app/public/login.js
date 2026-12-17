@@ -13,7 +13,8 @@
     if (u.origin !== location.origin) return "/";
     n = u.pathname + u.search + u.hash;
     if (/^\/login\.html(\?|#|$)/i.test(n)) return "/";
-    return n;
+    // With the origin: "/.//other.site" resolves to the path "//other.site", another site on its own.
+    return u.origin + n;
   }
   function go() { location.replace(safeNext()); }
 

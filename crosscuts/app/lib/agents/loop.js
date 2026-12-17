@@ -32,6 +32,7 @@ const MESSAGES = {
   busy: "The helper is busy. Try again in a minute.",
   bad_key: "The helper's API key isn't working. An administrator needs to check it on the Users page.",
   refusal: "The helper can't help with that one.",
+  empty: "The helper gave no answer. Try asking again.",
 };
 
 function has(req, keys) {
@@ -219,7 +220,15 @@ async function ask(db, req, { dept = "ordering", conversationId, text }, emit) {
           }
           break;
         }
-        if (!uses.length) break;
+        if (!uses.length) {
+          // An answer with no words can't be sent back (the API refuses an empty message), which would
+          // break every later question in this conversation: store words, and show them if nothing else was.
+          if (!textOf(msg.content).trim()) {
+            fresh[fresh.length - 1] = { role: "assistant", content: [{ type: "text", text: MESSAGES.empty }], display: shown ? null : MESSAGES.empty };
+            if (!shown) emit("text", { text: MESSAGES.empty });
+          }
+          break;
+        }
         const results = [];
         for (const u of uses) {
           toolCalls++;

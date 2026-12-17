@@ -20,6 +20,7 @@ const materials = require("../materials");
 const invoices = require("../invoices");
 const split = require("../invoicesplit");
 const { can } = require("../httperror");
+const { sydneyToday } = require("../time");
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VIEW = ["jobs.view"];
@@ -96,20 +97,14 @@ module.exports = function projectKinds(h) {
   // The invoice parts a move to `to` (a shown stage) would make due, mirroring invoices.syncReady.
   function invoicesFallingDue(db, job, to) {
     const at = split.idx(to);
-    if (at < 0) return [];
+    if (at < 0 || job.no_invoice_at) return [];
     const any = db.prepare("SELECT 1 AS x FROM invoices WHERE job_id = ? LIMIT 1").get(job.id);
     if (!any) {
       if (at >= split.idx("complete")) return [];
       if (db.prepare("SELECT COUNT(*) AS n FROM week_rows WHERE job_id = ?").get(job.id).n > 1) return [];
     }
     const parts = split.forJob(job);
-    const n = parts.length;
-    const have = new Set(
-      db
-        .prepare("SELECT kind, part_no FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void'")
-        .all(job.id)
-        .map((inv) => Math.min(split.partNoOf(inv, n), n))
-    );
+    const have = invoices.livePartNos(db, job, parts);
     const out = [];
     parts.forEach((p, i) => {
       if (have.has(i + 1) || split.idx(p.ready) > at) return;
@@ -185,7 +180,7 @@ module.exports = function projectKinds(h) {
         if (typeof i.done !== "boolean") throw bad("done must be true or false");
         const row = stepRow(db, j.id, i.step);
         if (!!row === i.done) throw conflict(`${STEP_LABEL[i.step]} is already ${i.done ? "ticked" : "not ticked"}`);
-        const before = row ? `ticked by ${userName(db, row.done_by) || "someone"} ${String(row.done_at).slice(0, 10)}` : "not ticked";
+        const before = row ? `ticked by ${userName(db, row.done_by) || "someone"} ${sydneyToday(new Date(row.done_at))}` : "not ticked";
         return {
           payload: { jobId: j.id, step: i.step, done: i.done },
           fingerprint: stepFp(j.id, i.step, row),
@@ -228,6 +223,7 @@ module.exports = function projectKinds(h) {
           notes: text(i.notes, "notes", { max: 2000 }) || undefined,
         };
         const host = p.host || (req.user && (req.user.displayName || req.user.username)) || "";
+        if (host) p.host = host; // kept on the card: an approved suggestion runs as Todd, not the asker
         return {
           payload: p,
           fingerprint: null,

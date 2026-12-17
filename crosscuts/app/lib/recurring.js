@@ -280,6 +280,12 @@ function update(db, req, id, body, opts) {
   const row = loadRow(db, id, opts);
   staleCheck(db, row, body);
   const c = readRule(db, body, row);
+  // A changed schedule starts again from today, as a resume does: its past dates were never due, so
+  // none of them may be made now.
+  const moved = c.repeat !== row.repeat || (c.repeatEvery || null) !== (row.repeat_every || null) || (c.repeatUnit || null) !== (row.repeat_unit || null) ||
+    c.startDate !== row.start_date || (c.endDate || null) !== (row.end_date || null);
+  const today = sydneyToday();
+  const createdFrom = moved && today > row.created_from ? today : row.created_from;
   const before = auditShape({
     title: row.title, assigneeId: row.assignee_id, dept: row.dept, repeat: row.repeat, repeatEvery: row.repeat_every,
     repeatUnit: row.repeat_unit, startDate: row.start_date, endDate: row.end_date, leadDays: row.lead_days,
@@ -287,9 +293,9 @@ function update(db, req, id, body, opts) {
   db.transaction(() => {
     db.prepare(
       `UPDATE recurring_tasks SET title = ?, notes = ?, assignee_id = ?, dept = ?, repeat = ?, repeat_every = ?,
-         repeat_unit = ?, start_date = ?, end_date = ?, lead_days = ?, updated_by = ?, updated_at = ? WHERE id = ?`
+         repeat_unit = ?, start_date = ?, end_date = ?, lead_days = ?, created_from = ?, updated_by = ?, updated_at = ? WHERE id = ?`
     ).run(c.title, c.notes, c.assigneeId, c.dept, c.repeat, c.repeatEvery, c.repeatUnit, c.startDate, c.endDate,
-      c.leadDays, req.user.id, nextStamp(row.updated_at), id);
+      c.leadDays, createdFrom, req.user.id, nextStamp(row.updated_at), id);
     audit.log(req, { action: "recurring_task.update", entityType: "recurring_task", entityId: id, before, after: auditShape(c) });
   })();
   run(db, { ruleId: id });
@@ -444,8 +450,9 @@ function plannerItems(db, user, { from, to, today, layers, item }) {
   const personOcc = db.prepare(
     `SELECT o.task_id, t.status, COALESCE(t.due_date, o.due_date) AS d FROM recurring_occurrences o
        JOIN tasks t ON t.id = o.task_id
+       JOIN recurring_tasks r ON r.id = o.recurring_id AND t.assignee_id = r.assignee_id
       WHERE o.recurring_id = ? AND COALESCE(t.due_date, o.due_date) BETWEEN ? AND ?`
-  );
+  ); // a task handed to someone else shows on their planner instead (lib/planner/auto.js tasksDue)
   const deptOcc = db.prepare(
     `SELECT o.task_id, t.status, COALESCE(t.due_date, o.due_date) AS d FROM recurring_occurrences o
        JOIN dept_tasks t ON t.id = o.task_id

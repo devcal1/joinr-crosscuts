@@ -1286,21 +1286,27 @@
       finish({ id: 0, username: "dev", displayName: "dev", roles: [], perms: [], mustChangePassword: false }, null);
     };
 
-    fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    // No answer, or a 5xx while the server restarts: ask again. (The dev fallback would show every
+    // menu, as "dev", to whoever loaded the page just then.)
+    var askMe = function () {
+      fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (res) {
+        if (res.status >= 500) { setTimeout(askMe, 3000); return; }
         if (res.status === 401) {
           return res.json().catch(function () { return {}; }).then(function (body) {
             if (onAuthPage) return finish(null, null);
             goLogin(!!body.locked); // navigating away; leave the page as it is
           });
         }
-        if (!res.ok) return fallback(); // 404 (auth not merged yet), 5xx, ...
+        if (!res.ok) return fallback(); // 404 (auth not merged yet), ...
         return res.json().then(function (data) {
           if (!data || !data.user) return fallback();
           finish(data.user, data.session);
         });
-      })
+      }, function () { setTimeout(askMe, 3000); })
       .catch(fallback);
+    };
+    askMe();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

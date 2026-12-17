@@ -28,6 +28,7 @@
     return n;
   }
   var showAll = false;
+  var loadSeq = 0; // the newest list request wins
   var closed = {}; // job id -> {job, index, action, closeoutId}: closed on this page, Undo still offered
 
   // ---- Close out (0.2.47, docs/plans/projects-closeout-plan.md) ----
@@ -148,7 +149,9 @@
   function loadMine() {
     var status = document.getElementById("pjMineStatus");
     var table = document.querySelector("#pjMine .pj-mine");
+    var mine = ++loadSeq;
     get("/api/my-projects" + (showAll ? "?all=1" : "")).then(function (d) {
+      if (mine !== loadSeq) return;
       if (!d || !Array.isArray(d.jobs)) {
         status.textContent = "My projects could not be loaded.";
         table.hidden = true;

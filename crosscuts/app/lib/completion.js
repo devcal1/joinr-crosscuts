@@ -26,7 +26,10 @@ function markInstalled(db, req, jobId, date = sydneyToday()) {
   if (!job || DONE.includes(job.stage) || job.installed_date) return false;
   db.prepare("UPDATE jobs SET installed_date = ?, updated_at = ? WHERE id = ?").run(date, new Date().toISOString(), jobId);
   audit.log(req, { action: "job.installed", entityType: "job", entityId: jobId, before: { installed_date: null }, after: { installed_date: date } });
-  const ids = job.project_owner_id != null ? [job.project_owner_id] : notify.usersWithKey(db, "design.view");
+  // A disabled owner (someone who has left) can't confirm it, so design.view holders hear instead (as lib/issues.js).
+  const ownerLive =
+    job.project_owner_id != null && db.prepare("SELECT 1 FROM users WHERE id = ? AND disabled = 0").get(job.project_owner_id);
+  const ids = ownerLive ? [job.project_owner_id] : notify.usersWithKey(db, "design.view");
   notify.toUsers(
     db,
     ids,

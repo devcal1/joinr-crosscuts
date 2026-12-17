@@ -21,13 +21,13 @@ function channelsFor(db, user) {
     );
 }
 
-// Unread messages by others over the user's channels (id > last_read_id, not removed).
+// Unread messages by others (a helper's post counts for everyone, the login it is stored under too) over the user's channels (id > last_read_id, not removed).
 function unreadTotal(db, user) {
   const channels = channelsFor(db, user);
   if (channels.length === 0) return 0;
   const count = db.prepare(
     `SELECT COUNT(*) AS n FROM messages m
-      WHERE m.channel_id = ? AND m.author_id <> ? AND m.removed_at IS NULL
+      WHERE m.channel_id = ? AND (m.author_id <> ? OR m.via IS NOT NULL) AND m.removed_at IS NULL
         AND m.id > COALESCE((SELECT last_read_id FROM channel_reads
                               WHERE user_id = ? AND channel_id = ?), 0)`
   );
@@ -82,7 +82,7 @@ function lastReadOf(db, userId, channelId) {
 function listChannels(db, user) {
   const unread = db.prepare(
     `SELECT COUNT(*) AS n FROM messages m
-      WHERE m.channel_id = ? AND m.author_id <> ? AND m.removed_at IS NULL
+      WHERE m.channel_id = ? AND (m.author_id <> ? OR m.via IS NOT NULL) AND m.removed_at IS NULL
         AND m.id > COALESCE((SELECT last_read_id FROM channel_reads
                               WHERE user_id = ? AND channel_id = ?), 0)`
   );

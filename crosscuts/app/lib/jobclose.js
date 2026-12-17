@@ -304,7 +304,7 @@ function undo(db, req, id, closeoutId) {
     if (co.action === "complete") {
       // The final payment this close made due has not been issued or sent: it goes again with the stage.
       const made = db
-        .prepare("SELECT id, status, number, sent_date FROM invoices WHERE job_id = ? AND id > ?")
+        .prepare("SELECT id, status, number, sent_date FROM invoices WHERE job_id = ? AND id > ? AND kind <> 'extra'") // an extra is only ever added by hand
         .all(id, snap.maxInvoiceId);
       const extras = (snap.pendingExtras || []).map((e) => ({ ...e, now: db.prepare("SELECT status, number, sent_date FROM invoices WHERE id = ?").get(e.id) }));
       if (extras.some((e) => e.now && (["issued", "paid"].includes(e.now.status) || e.now.sent_date))) {

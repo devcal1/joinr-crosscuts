@@ -247,8 +247,35 @@ function updateItem(db, req, id, body) {
       `UPDATE stock_items SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ?, updated_by = ? WHERE id = ?`
     ).run(...cols.map((c) => after[c]), nowIso(), userId(req), id);
     audit.log(req, { action: "stock_item.update", entityType: "stock_item", entityId: id, before, after });
+    if ("target" in after) retarget(db, req, id, before.target, after.target);
   })();
   return toItem(itemRow(db, id));
+}
+
+// A target changed while a count is open: an Order the old target filled in follows the new one, as it
+// does when Have changes (otherwise it would read as typed, and Finish would send the old quantity).
+function retarget(db, req, itemId, was, now) {
+  const lines = db
+    .prepare(
+      `SELECT l.stock_order_id, l.supplier, l.have, l.order_qty, o.period
+         FROM stock_order_lines l JOIN stock_orders o ON o.id = l.stock_order_id
+        WHERE l.stock_item_id = ? AND l.have IS NOT NULL AND l.order_qty IS NOT NULL
+          AND o.counted_at IS NULL AND o.nothing_at IS NULL`
+    )
+    .all(itemId);
+  for (const l of lines) {
+    const want = suggestOf(now, l.have);
+    if (l.order_qty !== suggestOf(was, l.have) || l.order_qty === want) continue;
+    if (groupRow(db, l.stock_order_id, l.supplier)) continue;
+    db.prepare("UPDATE stock_order_lines SET order_qty = ? WHERE stock_order_id = ? AND stock_item_id = ?").run(want, l.stock_order_id, itemId);
+    audit.log(req, {
+      action: "stock_order.order_fill",
+      entityType: "stock_order",
+      entityId: l.period,
+      before: { [itemId]: l.order_qty },
+      after: { [itemId]: want },
+    });
+  }
 }
 
 // ids: some or all of the items, in their new order. They take the places in the list they held
@@ -492,14 +519,15 @@ function saveHave(db, req, period, lines, today = sydneyToday()) {
 
 // Order fills in as max(target - have, 0) (m27-contracts.md section 3), on lines with a target and
 // a Have whose Order is empty or still what the old Have suggested (so an Order someone typed is
-// kept) and whose supplier group isn't ordered. haveBefore: {itemId: old have} for the lines just
+// kept) and whose supplier group isn't ordered. A Have cleared again takes its filled-in Order with
+// it, and the line when that leaves it empty. haveBefore: {itemId: old have} for the lines just
 // changed; null: every line (at Finish count). Audited stock_order.order_fill.
 function fillOrders(db, req, row, haveBefore) {
   const lines = db
     .prepare(
       `SELECT l.stock_item_id AS item_id, l.supplier, l.have, l.order_qty, i.target
          FROM stock_order_lines l JOIN stock_items i ON i.id = l.stock_item_id
-        WHERE l.stock_order_id = ? AND i.target IS NOT NULL AND l.have IS NOT NULL`
+        WHERE l.stock_order_id = ? AND i.target IS NOT NULL`
     )
     .all(row.id);
   const before = {};
@@ -512,7 +540,11 @@ function fillOrders(db, req, row, haveBefore) {
     const want = suggestOf(l.target, l.have);
     if (want === l.order_qty) continue;
     if (row.nothing_at && want > 0) continue;
-    db.prepare("UPDATE stock_order_lines SET order_qty = ? WHERE stock_order_id = ? AND stock_item_id = ?").run(want, row.id, l.item_id);
+    if (want === null) {
+      db.prepare("DELETE FROM stock_order_lines WHERE stock_order_id = ? AND stock_item_id = ?").run(row.id, l.item_id);
+    } else {
+      db.prepare("UPDATE stock_order_lines SET order_qty = ? WHERE stock_order_id = ? AND stock_item_id = ?").run(want, row.id, l.item_id);
+    }
     before[l.item_id] = l.order_qty;
     after[l.item_id] = want;
   }

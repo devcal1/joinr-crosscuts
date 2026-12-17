@@ -277,7 +277,7 @@
       dateEl.focus();
       return;
     }
-    if (expEl.value && !validDate(expEl.value)) {
+    if (expEl.validity.badInput || (expEl.value && !validDate(expEl.value))) { // a half-typed date reads as ""
       setMessage("The expected date isn't a whole date.", "err");
       expEl.focus();
       return;

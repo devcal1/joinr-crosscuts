@@ -194,16 +194,19 @@
     $("axPrint").href = "/amexprint.html?range=" + encodeURIComponent(range);
   }
 
+  let seq = 0; // the newest request wins
   async function load(opts) {
+    const mine = ++seq;
     let d;
     try {
       d = await api("/api/amex?range=" + encodeURIComponent(range));
     } catch (e) {
+      if (mine !== seq) return;
       const m = (e && e.message) || "";
       setStatus(/forbidden|access|permission/i.test(m) ? "You don't have access to AMEX." : failText(e), "err");
       return;
     }
-    if (!d) return;
+    if (!d || mine !== seq) return;
     render(d);
     if (!opts || !opts.keepStatus) setStatus("");
   }
@@ -247,6 +250,7 @@
     return U.dialog({
       title: editing ? "Change the transaction" : "Add a transaction",
       wide: true,
+      keepDisabled: true, // a paid-back charge's amount and Delete stay off after a refusal
       fields,
       submit: editing ? "Save" : "Add transaction",
       focus: editing ? supplier : date,

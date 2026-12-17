@@ -42,6 +42,7 @@
   var hasOlder = false;
   var openSeq = 0; // the newest channel switch wins
   var pollBusy = false;
+  var loading = false; // the open channel's first page is on its way
   var sending = false;
   var myId = null;
 
@@ -240,6 +241,7 @@
     var seq = ++openSeq;
     current = c;
     msgs = [];
+    loading = true;
     hasOlder = false;
     setError("");
     nameEl.textContent = c.name;
@@ -258,12 +260,15 @@
       var data = await api("/api/messages/channels/" + c.id + "?limit=" + PAGE);
       if (seq !== openSeq) return;
       msgs = data.rows || [];
+      loading = false;
       hasOlder = !!data.more;
       renderList();
       toBottom();
       await markRead();
     } catch (e) {
       if (seq === openSeq) setError(e.message || "Could not load messages");
+    } finally {
+      if (seq === openSeq) loading = false;
     }
   }
 
@@ -288,7 +293,7 @@
 
   // Fetches messages newer than the last one shown. Serialised, so a poll and a send never overlap.
   async function poll() {
-    if (!current || pollBusy) return;
+    if (!current || pollBusy || loading) return;
     pollBusy = true;
     var seq = openSeq;
     var ch = current;
@@ -324,16 +329,19 @@
     if (sending || !current) return;
     var text = bodyEl.value.trim();
     if (!text) return;
+    var ch = current;
     sending = true;
     sendBtn.disabled = true;
     setError("");
     try {
-      var m = await api("/api/messages/channels/" + current.id, { method: "POST", body: JSON.stringify({ body: text }) });
-      bodyEl.value = "";
+      var m = await api("/api/messages/channels/" + ch.id, { method: "POST", body: JSON.stringify({ body: text }) });
+      if (bodyEl.value.trim() === text) bodyEl.value = "";
+      if (!current || current.id !== ch.id) return; // another channel was opened meanwhile
       // The poll picks up anything sent by others before this message, as well as this one.
       var wait = 0;
       while (pollBusy && wait++ < 50) await new Promise(function (r) { setTimeout(r, 100); });
       await poll();
+      if (current.id !== ch.id) return;
       if (!msgs.some(function (x) { return x.id === m.id; })) {
         merge([m]);
         renderList();

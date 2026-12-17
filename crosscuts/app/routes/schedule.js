@@ -158,7 +158,8 @@ r.post("/rows", "board.edit", (req, res) => {
 // rule, one place to keep in step with the board).
 //   { direction: "up" | "down" }  — swap with the neighbour
 //   { toIndex: n }                — drag-and-drop reorder inside the panel
-//   { week: "prev" | "next" }     — move to the adjacent week, workers included
+//   { week: "prev" | "next", from? } — move to the adjacent week, workers included (from: the
+//                                   Monday the board showed the row on; 409 if it has moved since)
 //   { backlog: true }             — send the row back to the To start list
 r.patch("/rows/:id/move", "board.edit", (req, res) => {
   const id = Number(req.params.id);
@@ -191,6 +192,11 @@ r.patch("/rows/:id/move", "board.edit", (req, res) => {
 
   // --- move the row to the adjacent week ---
   if (week === "prev" || week === "next") {
+    // Two people pressing the same arrow must not move the row two weeks.
+    if (req.body.from !== undefined && req.body.from !== row.week_start) {
+      res.status(409).json({ error: "Someone else has already moved this job" });
+      return;
+    }
     const toWeekStart = addDays(row.week_start, week === "next" ? 7 : -7);
     const maxOrder = db
       .prepare("SELECT MAX(sort_order) AS m FROM week_rows WHERE week_start = ? AND panel = ?")
@@ -271,6 +277,10 @@ r.delete("/rows/:id", "board.edit", (req, res) => {
   res.status(204).end();
 });
 
+// The assignments copied to another week: archived workers keep their past weeks but get no new ones.
+const ACTIVE_ASSIGNMENTS = `SELECT a.day, a.worker_id FROM assignments a JOIN workers w ON w.id = a.worker_id
+  WHERE a.week_row_id = ? AND w.archived = 0 ORDER BY a.id ASC`;
+
 r.post("/rows/:id/duplicate", "board.edit", (req, res) => {
   const id = Number(req.params.id);
   const row = getWeekRowOr404(id, res);
@@ -289,7 +299,7 @@ r.post("/rows/:id/duplicate", "board.edit", (req, res) => {
       .prepare("INSERT INTO week_rows (job_id, week_start, panel, sort_order) VALUES (?, ?, ?, ?)")
       .run(row.job_id, toWeekStart, row.panel, (maxOrder ?? -1) + 1);
     const assignments = db
-      .prepare("SELECT day, worker_id FROM assignments WHERE week_row_id = ?")
+      .prepare(ACTIVE_ASSIGNMENTS)
       .all(id);
     const insertAssignment = db.prepare(
       "INSERT INTO assignments (week_row_id, day, worker_id) VALUES (?, ?, ?)"
@@ -604,7 +614,7 @@ r.post("/rows/finish-week", "board.edit", (req, res) => {
         .get(sourceWeek, panel, jobId);
       if (source) {
         const assignments = db
-          .prepare("SELECT day, worker_id FROM assignments WHERE week_row_id = ? ORDER BY id ASC")
+          .prepare(ACTIVE_ASSIGNMENTS)
           .all(source.id);
         const insertAssignment = db.prepare(
           "INSERT INTO assignments (week_row_id, day, worker_id) VALUES (?, ?, ?)"

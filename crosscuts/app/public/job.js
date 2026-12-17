@@ -172,6 +172,8 @@
   // Returns the API value for an input, or throws Error with a message.
   function fromInput(f, node) {
     if (f.type === "archived") return node.checked;
+    // A half-typed date or number reads as "", which would clear the saved one.
+    if (node.validity && node.validity.badInput) throw new Error(`${f.label} is not finished: complete it or clear it`);
     const raw = node.value.trim();
     switch (f.type) {
       case "textarea":
@@ -457,6 +459,25 @@
     return false;
   }
 
+  // Takes a newer server copy while a card may be open: the fields the user has not touched follow it, so
+  // a later Save doesn't put their old values back; what they typed stays.
+  function adoptJob(next) {
+    const untouched = [];
+    if (openCard && job) {
+      for (const [key, node] of Object.entries(inputs)) {
+        const f = FIELD[key];
+        if (!f || f.type === "materials" || (node.validity && node.validity.badInput)) continue;
+        if (f.type === "archived" ? node.checked === !!job[key] : node.value === toInput(f, formValue(f, job))) untouched.push([f, node]);
+      }
+    }
+    job = next;
+    for (const [f, node] of untouched) {
+      if (f.type === "archived") node.checked = !!job[f.key];
+      else node.value = toInput(f, formValue(f, job));
+      if (node.__sync) node.__sync();
+    }
+  }
+
   function closeCard() {
     const k = openCard;
     openCard = null;
@@ -489,7 +510,7 @@
   // The install date saved from Orders & materials (jobmaterials.js): keep this copy and card in step.
   document.addEventListener("cc:job-changed", (ev) => {
     if (isNew || !job || !ev.detail || !("requestedInstallDate" in ev.detail)) return;
-    job.requestedInstallDate = ev.detail.requestedInstallDate;
+    adoptJob({ ...job, requestedInstallDate: ev.detail.requestedInstallDate });
     refreshCards();
   });
 
@@ -512,14 +533,19 @@
     }
   });
 
+  // The value a field shows. A job still at the retired lead stage reads as Quoted (saving moves it there).
+  function formValue(f, j) {
+    if (f.key !== "stage") return j[f.key];
+    const st = shownStage(j);
+    return st === "lead" ? "quoted" : st;
+  }
+
   function fill() {
     for (const g of GROUPS) {
       for (const f of g.fields) {
         const node = inputs[f.key];
         if (!node) continue;
-        // A job still at the retired lead stage reads as Quoted (saving moves it there).
-        let v = job ? (f.key === "stage" ? shownStage(job) : job[f.key]) : f.key === "stage" ? "quoted" : null;
-        if (f.key === "stage" && v === "lead") v = "quoted";
+        const v = job ? formValue(f, job) : f.key === "stage" ? "quoted" : null;
         if (f.type === "materials") fillMaterials(node, v);
         else if (f.type === "archived") node.checked = !!v;
         else node.value = toInput(f, v);
@@ -607,22 +633,26 @@
   }
 
   // The job's invoices, for anyone who can see accounts.
+  let invoicesSeq = 0;
   async function loadInvoices(tableOnly) {
     if (!invoicesEl) return;
     if (isNew || !can("accounts.view")) {
       invoicesEl.hidden = true;
       return;
     }
+    const mine = ++invoicesSeq;
     let list;
     try {
       list = await api("/api/invoices/job/" + jobId);
     } catch (e) {
+      if (mine !== invoicesSeq) return;
       invoicesEl.hidden = false;
       invoicesBody.replaceChildren(el("p", { class: "muted", text: e.message }));
       return;
     }
-    invoicesEl.hidden = false;
     if (!tableOnly) loadSplit();
+    if (mine !== invoicesSeq) return;
+    invoicesEl.hidden = false;
     if (!list.length) {
       invoicesBody.replaceChildren(el("p", { class: "muted", text: "No invoices yet." }));
       return;
@@ -708,18 +738,29 @@
     );
     if (!ok) return;
     try {
-      job = await api("/api/job-records/" + jobId + "/stage", {
+      adoptJob(await api("/api/job-records/" + jobId + "/stage", {
         method: "POST",
         body: JSON.stringify({ stage: to, from: shownStage(job) }),
-      });
+      }));
       setStatus(`Moved to ${stageLabel(to)}.`, "ok");
     } catch (e) {
       setStatus("The stage was not changed: " + e.message, "err");
-      try { job = await api("/api/job-records/" + jobId); } catch (e2) { /* keep the last copy */ }
+      try { adoptJob(await api("/api/job-records/" + jobId)); } catch (e2) { /* keep the last copy */ }
     }
-    if (!openCard) fill();
+    if (openCard) applyAccess();
+    else fill();
     renderMeta();
+    if (window.JobTabs) window.JobTabs.refreshFacts(); // the stage badge in the header
+    loadInvoicesTable(); // a part may have fallen due at the new stage
     if (window.JobStone) window.JobStone.refresh();
+  }
+
+  // A UTC timestamp ("...T...Z", or SQLite's "YYYY-MM-DD HH:MM:SS") as its Sydney day, YYYY-MM-DD.
+  function sydneyDay(v) {
+    const s = String(v);
+    const d = new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(" ", "T") + "Z" : s);
+    if (Number.isNaN(d.getTime())) return s.slice(0, 10);
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   }
 
   function renderMeta() {
@@ -729,8 +770,8 @@
     if (!job) return;
     const bits = [];
     bits.push(`Source: ${job.source === "board_quick_add" ? "board quick add" : job.source}`);
-    if (job.createdAt) bits.push(`Created: ${String(job.createdAt).slice(0, 10)}`);
-    if (job.stageChangedAt) bits.push(`Stage changed: ${job.stageChangedAt.slice(0, 10)}`);
+    if (job.createdAt) bits.push(`Created: ${sydneyDay(job.createdAt)}`);
+    if (job.stageChangedAt) bits.push(`Stage changed: ${sydneyDay(job.stageChangedAt)}`);
     if (job.onBoardWeeks && job.onBoardWeeks.length) bits.push("On board weeks: " + job.onBoardWeeks.map(fmtDate).join(", "));
     if (job.inBacklog) bits.push("In the To start list");
     // M24 (m24-contracts section 4).
@@ -814,11 +855,13 @@
       if (!go) return;
     }
     const btn = saveBtn;
+    let leaving = false;
     btn.disabled = true;
     setStatus("Saving...", "muted");
     try {
       if (isNew) {
         const created = await api("/api/job-records", { method: "POST", body: JSON.stringify(body) });
+        leaving = true; // the button stays off, so a second click can't make a second job
         location.replace("/job.html?id=" + created.id);
         return;
       }
@@ -852,6 +895,7 @@
       renderMeta();
       renderInspection(); // two-pac may have changed
       if (window.JobStone) window.JobStone.refresh(); // M12: the benchtop or archived flag may have changed
+      loadInvoicesTable(); // a value or a new stage may have made one due
       if (stageError) {
         setStatus((hasFields ? "Saved, but the stage was not changed: " : "The stage was not changed: ") + stageError, "err");
       } else {
@@ -860,7 +904,7 @@
     } catch (e) {
       setStatus(e.message, "err");
     } finally {
-      btn.disabled = false;
+      if (!leaving) btn.disabled = false;
     }
   }
 
@@ -958,7 +1002,7 @@
     job.materialsInDate = s.materialsInDate;
     if (inputs.materialsOrderedDate) fillMaterials(inputs.materialsOrderedDate, job.materialsOrderedDate);
     renderOrdersSummary();
-    loadInvoices();
+    loadInvoicesTable(); // not the split bar, which may hold changes not saved yet
   }
 
   // ---- Orders --------------------------------------------------------------------------
@@ -1953,6 +1997,10 @@
           err.textContent = "Date is required.";
           return;
         }
+        if (time.validity.badInput) {
+          err.textContent = "The time is not finished: complete it or clear it.";
+          return;
+        }
         save.disabled = true;
         err.textContent = "";
         try {
@@ -1979,6 +2027,11 @@
     if (!date) {
       setLine(status, "Date is required.", "err");
       $("iDate").focus();
+      return;
+    }
+    if ($("iTime").validity.badInput) {
+      setLine(status, "The time is not finished: complete it or clear it.", "err");
+      $("iTime").focus();
       return;
     }
     const btn = $("iBook");

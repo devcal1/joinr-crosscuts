@@ -15,6 +15,7 @@
   let owners = [];
   let joinr = null; // {linked, hasJoinrLines} from the materials list
   let busy = false;
+  let notesShown = null; // the notes box as last filled from the server
 
   function el(tag, props, ...kids) {
     const node = document.createElement(tag);
@@ -289,6 +290,9 @@
       say("pjStepsStatus", "Choose a date for the check measure.", "err");
       return;
     }
+    const btn = $("pjCmForm").querySelector("button[type=submit]");
+    if (btn.disabled) return;
+    btn.disabled = true;
     try {
       const r = await api(`/api/job-records/${jobId}/check-measures`, {
         method: "POST",
@@ -299,6 +303,8 @@
       say("pjStepsStatus", "Check measure booked. It shows on the Planner (Projects).", "ok");
     } catch (e) {
       say("pjStepsStatus", errText(e), "err");
+    } finally {
+      btn.disabled = false;
     }
   });
 
@@ -368,25 +374,31 @@
     return data.problems.find((p) => p.id === id) || null;
   }
 
+  // The parts of a cell that follow the server's line. The cell being typed in keeps its text.
+  function fillCell(input, line, key) {
+    if (document.activeElement !== input) input.value = key === "qty" ? fmtQty(line.qty) : line[key] || "";
+    const p = problemOf(line.id);
+    input.classList.toggle(
+      "pj-missing",
+      !!p && ((key === "supplier" && p.missing.includes("supplier")) || (key === "qty" && p.missing.includes("quantity")) || (key === "colour" && p.missing.includes("colour")))
+    );
+    input.disabled = !data.can.edit || line.ordered;
+  }
+
   function cellInput(kind, line, key, max) {
-    const value = key === "qty" ? fmtQty(line.qty) : line[key] || "";
     const props = {
       class: "hs-input pj-cell" + (key === "qty" ? " pj-qty" : ""),
       type: key === "qty" ? "number" : "text",
       "aria-label": key.charAt(0).toUpperCase() + key.slice(1) + " for " + line.name,
       autocomplete: "off",
+      "data-key": key,
     };
     if (key === "qty") Object.assign(props, { min: "0", step: "any" });
     else props.maxlength = String(max);
     if (key === "supplier") props.list = "pjSuppliers";
     const input = el("input", props);
-    input.value = value;
-    const p = problemOf(line.id);
-    if (p && ((key === "supplier" && p.missing.includes("supplier")) || (key === "qty" && p.missing.includes("quantity")) || (key === "colour" && p.missing.includes("colour")))) {
-      input.classList.add("pj-missing");
-    }
-    if (!data.can.edit || line.ordered) input.disabled = true;
-    input.addEventListener("change", () => saveField(kind, line, key, input));
+    fillCell(input, line, key);
+    input.addEventListener("change", () => saveField(kind, data[kind].find((l) => l.id === line.id) || line, key, input));
     return input;
   }
 
@@ -407,10 +419,40 @@
     }
   }
 
+  function marksCell(kind, l) {
+    const marks = el("td", { class: "pj-marks" });
+    if (l.ordered) marks.append(el("span", { class: "hs-badge hs-badge-go", text: "Ordered" }));
+    if (l.goneFromJoinr) marks.append(el("span", { class: "hs-badge hs-badge-check", text: "No longer in Joinr" }));
+    if (data.can.edit && !l.ordered) {
+      const rm = el("button", { type: "button", class: "hs-btn hs-btn-quiet hs-btn-stop", text: "Remove" });
+      rm.addEventListener("click", () => removeLine(kind, l));
+      marks.append(rm);
+    }
+    return marks;
+  }
+
+  // A save redraws the page while the person has already moved on to the next cell: with the same
+  // lines, the rows are updated in place, so what they are typing and the focus stay.
+  function updateRows(kind, body) {
+    const cell = document.activeElement;
+    if (!body.contains(cell) || !cell.classList.contains("pj-cell")) return false;
+    const rows = [...body.querySelectorAll("tbody tr")];
+    const lines = data[kind];
+    if (rows.length !== lines.length || rows.some((tr, i) => tr.dataset.id !== String(lines[i].id))) return false;
+    rows.forEach((tr, i) => {
+      const l = lines[i];
+      tr.querySelector(".pj-sec").textContent = sectionLabel(l.section);
+      for (const input of tr.querySelectorAll(".pj-cell")) fillCell(input, l, input.dataset.key);
+      tr.querySelector(".pj-marks").replaceWith(marksCell(kind, l));
+    });
+    return true;
+  }
+
   function renderLines(kind) {
     const lines = data[kind];
     const cols = COLS[kind];
     const body = $(BODY[kind]);
+    if (updateRows(kind, body)) return;
     if (!lines.length) {
       body.replaceChildren(el("p", { class: "jo-empty muted", text: kind === "materials" ? "No materials yet." : "No hardware yet." }));
     } else {
@@ -419,15 +461,7 @@
         const tr = el("tr", { "data-id": String(l.id) });
         tr.append(el("td", { class: "pj-sec", text: sectionLabel(l.section) }));
         for (const [key, , max] of cols) tr.append(el("td", {}, cellInput(kind, l, key, max)));
-        const marks = el("td", { class: "pj-marks" });
-        if (l.ordered) marks.append(el("span", { class: "hs-badge hs-badge-go", text: "Ordered" }));
-        if (l.goneFromJoinr) marks.append(el("span", { class: "hs-badge hs-badge-check", text: "No longer in Joinr" }));
-        if (data.can.edit && !l.ordered) {
-          const rm = el("button", { type: "button", class: "hs-btn hs-btn-quiet hs-btn-stop", text: "Remove" });
-          rm.addEventListener("click", () => removeLine(kind, l));
-          marks.append(rm);
-        }
-        tr.append(marks);
+        tr.append(marksCell(kind, l));
         return tr;
       });
       body.replaceChildren(el("div", { class: "jo-wrap" }, el("table", { class: "hs-table pj-lines" }, el("thead", {}, head), el("tbody", {}, ...rows))));
@@ -514,7 +548,12 @@
 
   function renderNotes() {
     const t = $("pjNotesText");
-    if (document.activeElement !== t) t.value = data.job.projectNotes || "";
+    // Notes typed but not saved yet stay when something else on the page saves and redraws.
+    const saved = data.job.projectNotes || "";
+    if (notesShown === null || t.value === notesShown || t.value === saved) {
+      if (t.value !== saved) t.value = saved;
+      notesShown = t.value;
+    }
     t.disabled = !data.can.edit;
     $("pjNotesSave").hidden = !data.can.edit;
   }

@@ -9,6 +9,9 @@
   const PANEL = { installing: "Install", manufacturing: "Manufacturing" };
   let data = null;
   let added = [];
+  // What each card holds that isn't on the server yet (the issue being typed, the last upload's
+  // message), kept while the cards are drawn again after an upload.
+  const kept = new Map(); // jobId -> {text, open, attach, msg}
 
   function el(tag, props, ...kids) {
     const node = document.createElement(tag);
@@ -44,6 +47,7 @@
     return new Date(iso).toLocaleTimeString("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" });
   }
 
+  // Resolves to a message about photos that could not be saved ("" for none).
   async function upload(jobId, files, msg) {
     const fd = new FormData();
     for (const f of files) fd.append("photos", f);
@@ -51,11 +55,13 @@
     const res = await fetch(`/api/shift/jobs/${jobId}/photos`, { method: "POST", body: fd });
     const body = await res.json().catch(() => ({}));
     if (!res.ok && !(body.created && body.created.length)) throw new Error(body.error || `Upload failed (${res.status})`);
-    msg.textContent = body.failed && body.failed.length ? `${body.failed.length} could not be saved` : "";
+    return body.failed && body.failed.length ? `${body.failed.length} could not be saved` : "";
   }
 
   function card(j) {
     const c = el("article", { class: "sh-card" });
+    if (!kept.has(j.id)) kept.set(j.id, { text: "", open: false, attach: false, msg: "" });
+    const k = kept.get(j.id);
     const sub = el("p", { class: "sh-sub" });
     for (const p of j.panels) sub.append(el("span", { class: p === "installing" ? "hs-badge hs-badge-teal sh-panel" : "hs-badge sh-panel", text: PANEL[p] || p }));
     if (!j.panels.length) sub.append(el("span", { class: "hs-badge hs-badge-na sh-panel", text: "Added" }));
@@ -66,7 +72,7 @@
     for (const p of j.photosToday) photos.append(el("a", { href: p.url, target: "_blank", rel: "noopener" }, el("img", { src: p.thumbUrl, alt: "Photo", loading: "lazy" })));
     c.append(el("p", { class: "muted", text: j.photosToday.length ? `${j.photosToday.length} ${j.photosToday.length === 1 ? "photo" : "photos"} today` : "No photos today" }), photos);
 
-    const msg = el("p", { class: "sh-msg", role: "status" });
+    const msg = el("p", { class: "sh-msg", role: "status", text: k.msg });
     const file = el("input", { class: "sh-file", type: "file", accept: "image/jpeg,image/png,image/webp,image/*", multiple: true, "aria-label": "Photos for " + j.name });
     const addBtn = el("button", { class: "hs-btn", type: "button", text: "Add photos" });
     addBtn.addEventListener("click", () => file.click());
@@ -74,11 +80,13 @@
       if (!file.files.length) return;
       addBtn.disabled = true;
       try {
-        await upload(j.id, [...file.files], msg);
+        k.msg = "";
+        k.msg = await upload(j.id, [...file.files], msg);
         await load();
       } catch (e) {
         msg.textContent = e.message;
         addBtn.disabled = false;
+        file.value = ""; // so choosing the same photos again is a change
       }
     });
     const issueBtn = el("button", { class: "hs-btn", type: "button", text: "Raise an issue" });
@@ -86,18 +94,25 @@
 
     // The issue form, opened by Raise an issue.
     const text = el("textarea", { class: "hs-input", rows: "3", maxlength: "2000", "aria-label": "What is the issue?", placeholder: "What is the issue?" });
+    text.value = k.text;
+    text.addEventListener("input", () => { k.text = text.value; });
     const withPhotos = el("input", { type: "checkbox" });
+    withPhotos.checked = k.attach;
+    withPhotos.addEventListener("change", () => { k.attach = withPhotos.checked; });
     const send = el("button", { class: "hs-btn hs-btn-primary", type: "button", text: "Send issue" });
     const cancel = el("button", { class: "hs-btn hs-btn-quiet", type: "button", text: "Cancel" });
-    const form = el("div", { class: "sh-issue", hidden: true }, text);
+    const form = el("div", { class: "sh-issue", hidden: !k.open }, text);
+    issueBtn.hidden = k.open;
     if (j.photosToday.length) form.append(el("label", { class: "sh-check" }, withPhotos, document.createTextNode("Attach today's photos")));
     form.append(el("div", { class: "sh-row" }, send, cancel));
     issueBtn.addEventListener("click", () => {
+      k.open = true;
       form.hidden = false;
       issueBtn.hidden = true;
       text.focus();
     });
     cancel.addEventListener("click", () => {
+      k.open = false;
       form.hidden = true;
       issueBtn.hidden = false;
     });
@@ -108,6 +123,7 @@
           method: "POST",
           body: JSON.stringify({ body: text.value, photoIds: withPhotos.checked ? j.photosToday.map((p) => p.id) : [] }),
         });
+        Object.assign(k, { text: "", open: false, attach: false });
         toast("Issue sent to the project manager and scheduling");
         await load();
       } catch (e) {
@@ -169,6 +185,7 @@
       }
       try {
         const d = await api("/api/shift/jobs?q=" + encodeURIComponent(q));
+        if ($("shSearch").value.trim() !== q) return; // typed on meanwhile: a newer search draws the list
         const shown = new Set(data.jobs.map((j) => j.id));
         out.replaceChildren(
           ...d.jobs

@@ -481,11 +481,12 @@ function writeConfig(plan) {
       results.push(`${item.name}: NOT restored (something that is not a file has that name)`);
       continue;
     }
-    if (item.action === "replace") fs.renameSync(item.to, item.aside);
     const tmp = path.join(CONFIG_DIR, `.${item.name}.restore-${process.pid}`);
     fs.writeFileSync(tmp, item.data, { mode: 0o600, flag: "wx" });
     fs.chmodSync(tmp, 0o600);
     if (cfg) chownLike(tmp, cfg.uid, cfg.gid);
+    // Set the old one aside only once the new one is written, so a failed write leaves it in place.
+    if (item.action === "replace") fs.renameSync(item.to, item.aside);
     fs.renameSync(tmp, item.to);
     results.push(`${item.name}: ${item.action === "replace" ? "restored (the old one kept as .before-restore)" : "restored"}`);
   }

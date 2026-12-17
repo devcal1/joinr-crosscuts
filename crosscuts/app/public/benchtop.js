@@ -29,6 +29,7 @@
     selCorner: null, // the selected corner (vertex index) of the selected piece
     mode: "select",
     dirty: false,
+    edits: 0, // counts changes, so a save knows if more were made while it was on its way
     readOnly: true,
     rev: null,
     drawn: null, // the last drawing: {svg, set (bool)}
@@ -73,7 +74,15 @@
   function markDirty() {
     if (st.readOnly) return;
     st.dirty = true;
+    st.edits += 1;
     renderHead();
+  }
+
+  // The cut-outs are measured from the piece's one reference edge (the server sets theirs to it too).
+  function setDatum(p, key) {
+    p.datum = key;
+    for (const c of p.cutouts || []) c.edge = key;
+    changed();
   }
 
   function changed() {
@@ -251,6 +260,7 @@
 
   // Drag a piece (All view, Select): moves in 10 mm steps; saved with the plan.
   function onPointerDown(ev) {
+    dragMoved = false; // a drag that ended without a click must not swallow this one
     if (st.readOnly || st.mode !== "select" || !st.drawn.set) return;
     const t = ev.target;
     if (!t.classList.contains("bt-shape")) return;
@@ -261,7 +271,6 @@
     if (!start || !g) return;
     const x0 = p.x || 0;
     const y0 = p.y || 0;
-    dragMoved = false;
     if (t.setPointerCapture) t.setPointerCapture(ev.pointerId);
     const move = (e) => {
       const q = toMm(st.drawn.svg, e);
@@ -278,6 +287,7 @@
     const up = () => {
       t.removeEventListener("pointermove", move);
       t.removeEventListener("pointerup", up);
+      t.removeEventListener("pointercancel", up);
       if (dragMoved) {
         st.sel = i;
         markDirty();
@@ -286,6 +296,7 @@
     };
     t.addEventListener("pointermove", move);
     t.addEventListener("pointerup", up);
+    t.addEventListener("pointercancel", up);
   }
 
   // Type a length in place: Enter saves, Esc (or leaving the box) cancels.
@@ -555,7 +566,7 @@
       kids.push(el("button", {
         type: "button", class: "hs-btn" + (p.datum === e.key ? " on" : ""), disabled: p.datum === e.key,
         text: p.datum === e.key ? "Reference edge for cut-outs" : "Make this the reference edge",
-        onclick: () => { p.datum = e.key; changed(); },
+        onclick: () => setDatum(p, e.key),
       }));
     }
     return section("Selected edge", ...kids);
@@ -575,7 +586,7 @@
   }
 
   function pieceSection(p, o) {
-    const datum = el("select", { class: "hs-input", disabled: st.readOnly, onchange: (ev) => { p.datum = ev.target.value; changed(); } },
+    const datum = el("select", { class: "hs-input", disabled: st.readOnly, onchange: (ev) => setDatum(p, ev.target.value) },
       ...o.edges.map((x) => el("option", { value: x.key, text: x.name, selected: x.key === (p.datum || "e0") })));
     return section(`Piece ${D.letter(st.sel)} · ${D.SHAPE_NAMES[p.shape]}`,
       field("Name", el("input", {
@@ -723,8 +734,16 @@
     changed();
   }
 
-  async function save() {
+  // One save at a time: a second call (Print during a Save) waits for the first one's answer.
+  let saving = null;
+  function save() {
+    if (!saving) saving = saveNow().finally(() => { saving = null; });
+    return saving;
+  }
+
+  async function saveNow() {
     if (st.readOnly || !st.dirty) return true;
+    const edits = st.edits;
     const payload = { design: st.design, notes: st.notes };
     $("btSave").disabled = true;
     try {
@@ -736,9 +755,11 @@
         plan = await api("/api/benchtop-plans/" + st.plan.id, { method: "PUT", body: JSON.stringify(Object.assign(payload, { expectUpdatedAt: st.plan.updatedAt })) });
       }
       st.plan = plan;
-      st.dirty = false;
+      st.dirty = st.edits !== edits;
       setStatus("Saved.");
-      renderAll();
+      // Only what the plan itself changes: redrawing the panel would drop a size being typed.
+      renderHead();
+      renderRevs();
       return true;
     } catch (e) {
       setStatus(failText(e), true);
@@ -753,6 +774,7 @@
       return;
     }
     if (!(await save())) return;
+    if (st.dirty && !(await save())) return; // changed while that save was on its way
     try {
       const r = await api("/api/benchtop-plans/" + st.plan.id + "/print", { method: "POST", body: "{}" });
       location.href = "/benchtopprint.html?plan=" + st.plan.id + "&rev=" + encodeURIComponent(r.letter);

@@ -260,6 +260,9 @@ function summary(db, jobId) {
       projectNotes: job.project_notes || "",
       requestedInstallDate: job.requested_install_date || null,
       promisedInstallDate: job.promised_install_date || null,
+      // 0.2.47: a cancelled job (stage lost) reads Cancelled, with its reason (public/jobprogress.js).
+      cancelledAt: job.cancelled_at || null,
+      cancelledReason: job.cancelled_reason || null,
       owner: owner ? { id: owner.id, name: owner.name, hue: owner.hue == null ? null : owner.hue } : null,
       // Job % complete (lib/jobprogress.js).
       ...require("./jobprogress").fields(require("./jobprogress").forRows(db, [job]).get(Number(job.id))),
@@ -421,9 +424,10 @@ function send(db, req, jobId, opts = {}) {
     if (problems.length) throw new HttpError(400, `${materials.problemText(problems)} before sending`, { problems });
     const sentBefore = revs.filter((r) => r.sent_at).pop() || null;
     const was = new Map(sentBefore ? frozenLines(sentBefore).map((l) => [l.id, l]) : []);
+    // A line already ordered may have no supplier of its own (it was typed on the order).
     const lines = frozenLines(latest)
       .map((l, i) => ({ ...l, i }))
-      .sort((a, b) => a.supplier.localeCompare(b.supplier, "en", { sensitivity: "base" }) || a.i - b.i);
+      .sort((a, b) => (a.supplier || "").localeCompare(b.supplier || "", "en", { sensitivity: "base" }) || a.i - b.i);
     const removed = [...was.values()].filter((l) => !lines.some((x) => x.id === l.id)).length;
     const created = [];
     const updated = [];

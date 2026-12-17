@@ -212,6 +212,8 @@
       const data = await call("/api/reports" + (qs.toString() ? "?" + qs : ""));
       if (mine !== seq) return;
       syncYears(data.years || []);
+      // The chosen year has no reports left, so the filter is back on All years: load those.
+      if (qs.get("year") && !$("year").value) return load();
       setMessage("");
       lastRows = data.rows || [];
       loaded = true;

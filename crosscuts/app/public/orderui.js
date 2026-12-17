@@ -538,6 +538,10 @@
       run: () => {
         const body = {};
         for (const [key, input, before, kind] of read) {
+          // Half-typed dates and unreadable numbers read as "", which would clear the saved value.
+          if (input.validity.badInput) {
+            throw fail(kind === "qty" ? "Quantity must be a number above 0 and up to 99999, with at most 2 decimals" : "That isn't a whole date", input);
+          }
           if (kind === "qty") {
             const v = input.value.trim();
             if (v !== "" && !(/^\d+(\.\d{1,2})?$/.test(v) && Number(v) > 0 && Number(v) <= 99999)) {

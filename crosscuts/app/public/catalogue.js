@@ -240,7 +240,7 @@
       status(said(r, orderable, label), "ok");
     } catch (e) {
       busy = false;
-      await load();
+      try { await load(); } catch (e2) { /* offline: draw the list as it was, with the switches working */ }
       render();
       status(e.message, "err");
     }

@@ -142,10 +142,14 @@
     return q;
   }
 
+  let loadSeq = 0; // the newest request wins, so a slow old one can't show another page's rows
+
   async function load() {
+    const mine = ++loadSeq;
     $("count").textContent = "Loading…";
     try {
       const data = await api("/api/audit?" + currentQuery().toString());
+      if (mine !== loadSeq) return;
       state.total = data.total;
       // A filter change or deletion can leave us past the end; snap back.
       if (data.rows.length === 0 && data.total > 0 && state.offset > 0) {
@@ -164,6 +168,7 @@
       $("prev").disabled = state.offset <= 0;
       $("next").disabled = state.offset + PAGE_SIZE >= data.total;
     } catch (e) {
+      if (mine !== loadSeq) return;
       $("rows").replaceChildren();
       $("empty").hidden = true;
       $("count").textContent = "Couldn't load the audit log: " + e.message;

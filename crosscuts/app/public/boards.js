@@ -437,26 +437,27 @@
     }
     if (input.getAttribute("aria-invalid")) setStatus("", ""); // the sentence about it no longer applies
     input.removeAttribute("aria-invalid");
-    if (qtyText(v) === input.dataset.saved) return;
+    if (qtyText(v) === (input.dataset.sent != null ? input.dataset.sent : input.dataset.saved)) return;
+    input.dataset.sent = qtyText(v);
     const forPeriod = period;
     queue = queue.then(async () => {
-      if (forPeriod !== period) return;
       input.classList.add("bd-saving");
       try {
-        await send("PUT", `/api/boards/counts/${period}/lines`, { lines: [{ boardId, qty: v }] });
+        await send("PUT", `/api/boards/counts/${forPeriod}/lines`, { lines: [{ boardId, qty: v }] });
         if (forPeriod !== period) return;
         input.dataset.saved = qtyText(v);
         const live = document.querySelector(`input.bd-qty[data-board="${boardId}"]`);
         if (live && live !== input) live.dataset.saved = input.dataset.saved; // the box was redrawn meanwhile
         line.qty = v;
-        input.value = qtyText(v);
+        if (parseQty(input) === v) input.value = qtyText(v); // not over something typed since
         input.closest("tr").classList.toggle("bd-row-done", v != null);
         setStatus(`Saved: ${boardName(line)}, ${v == null ? "cleared" : plural(v, "sheet", "sheets")}.`, "ok");
         renderState();
       } catch (e) {
+        delete input.dataset.sent;
         input.value = input.dataset.saved;
         setStatus(errText(e), "err");
-        if (!(e instanceof TypeError)) await reload();
+        if (forPeriod === period && !(e instanceof TypeError)) await reload();
       } finally {
         input.classList.remove("bd-saving");
       }

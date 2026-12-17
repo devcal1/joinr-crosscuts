@@ -66,6 +66,9 @@ function backupBefore(db, dbDir, firstPendingVersion) {
     let dbAt = 0;
     try {
       dbAt = fs.statSync(path.join(dbDir, "photos.db")).mtimeMs;
+      // In WAL mode the newest writes may be in the -wal file only.
+      const wal = fs.statSync(path.join(dbDir, "photos.db-wal"), { throwIfNoEntry: false });
+      if (wal && wal.size > 0) dbAt = Math.max(dbAt, wal.mtimeMs);
     } catch (e) {
       /* no file to compare with: the age rule alone */
     }
@@ -75,7 +78,23 @@ function backupBefore(db, dbDir, firstPendingVersion) {
     }
   }
   const dest = path.join(dir, `${prefix}${utcStamp()}.db`);
-  db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
+  // Written under another name, then renamed: a copy cut short (full disk, power cut) must never be
+  // reused by the next boot as the backup.
+  const part = `${dest}.partial`;
+  fs.rmSync(part, { force: true });
+  try {
+    db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
+    const fd = fs.openSync(part, "r+");
+    try {
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(part, dest);
+  } catch (e) {
+    fs.rmSync(part, { force: true });
+    throw e;
+  }
   console.log(`[migrate] backup written: ${dest}`);
   return dest;
 }

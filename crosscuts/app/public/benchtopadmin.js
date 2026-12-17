@@ -29,11 +29,28 @@
 
   const input = (value, attrs) => el("input", Object.assign({ class: "hs-input", value: value == null ? "" : String(value) }, attrs || {}));
 
+  // Saving one row redraws the lists: what is typed in the others and not saved yet is put back.
+  const rows = () => [...document.querySelectorAll("#baMat tr, #baFin tr")];
+  const controls = (tr) => [...tr.querySelectorAll("input, select")];
+  const valueOf = (c) => (c.type === "checkbox" ? c.checked : c.value);
+  const rowState = (tr) => JSON.stringify(controls(tr).map(valueOf));
+
+  function putBack(typed) {
+    for (const tr of rows()) {
+      const t = typed.find((x) => x.key === tr.dataset.row);
+      if (t) controls(tr).forEach((c, i) => { if (c.type === "checkbox") c.checked = t.values[i]; else c.value = t.values[i]; });
+    }
+  }
+
   async function send(kind, id, body) {
     try {
       if (id) await api(`/api/benchtop-lists/${kind}/${id}`, { method: "PATCH", body: JSON.stringify(body) });
       else await api(`/api/benchtop-lists/${kind}`, { method: "POST", body: JSON.stringify(body) });
+      const typed = rows()
+        .filter((tr) => tr.dataset.row !== kind + (id || "new") && rowState(tr) !== tr.dataset.was)
+        .map((tr) => ({ key: tr.dataset.row, values: controls(tr).map(valueOf) }));
       await load();
+      putBack(typed);
       status(id ? "Saved." : "Added.");
     } catch (e) {
       status(e instanceof TypeError ? "Couldn't reach the server. Try again." : e.message, true);
@@ -47,7 +64,7 @@
     const th = input(m ? m.thickness : 20, { type: "number", min: 5, max: 200, "aria-label": "Thickness" });
     const act = el("input", { type: "checkbox", checked: m ? m.active : true, "aria-label": "Shown" });
     const body = () => ({ supplier: sup.value, range: rng.value, colour: col.value, thickness: Math.round(Number(th.value)), active: act.checked });
-    return el("tr", { class: m ? (m.active ? "" : "ba-hidden") : "ba-new" },
+    return el("tr", { "data-row": "materials" + (m ? m.id : "new"), class: m ? (m.active ? "" : "ba-hidden") : "ba-new" },
       el("td", {}, sup), el("td", {}, rng), el("td", {}, col), el("td", {}, th), el("td", {}, act),
       el("td", {}, el("button", { type: "button", class: "hs-btn" + (m ? "" : " hs-btn-primary"), text: m ? "Save" : "Add", onclick: () => send("materials", m && m.id, body()) })));
   }
@@ -65,7 +82,7 @@
     const sort = input(f ? f.sort : 0, { type: "number", min: 0, max: 999, "aria-label": "Order" });
     const act = el("input", { type: "checkbox", checked: f ? f.active : true, "aria-label": "Shown" });
     const body = () => ({ code: code.value, name: name.value, mark: ls.value, waterfall: wf.checked, sort: Math.round(Number(sort.value)) || 0, active: act.checked });
-    return el("tr", { class: f ? (f.active ? "" : "ba-hidden") : "ba-new" },
+    return el("tr", { "data-row": "finishes" + (f ? f.id : "new"), class: f ? (f.active ? "" : "ba-hidden") : "ba-new" },
       el("td", {}, code), el("td", {}, name), el("td", {}, ls), el("td", {}, wf), el("td", {}, sort), el("td", {}, act),
       el("td", {}, el("button", { type: "button", class: "hs-btn" + (f ? "" : " hs-btn-primary"), text: f ? "Save" : "Add", onclick: () => send("finishes", f && f.id, body()) })));
   }
@@ -75,6 +92,7 @@
     marks = l.marks;
     $("baMat").replaceChildren(...l.materials.map(matRow), matRow(null));
     $("baFin").replaceChildren(...l.finishes.map(finRow), finRow(null));
+    for (const tr of rows()) tr.dataset.was = rowState(tr);
   }
 
   (async () => {

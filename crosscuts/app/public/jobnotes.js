@@ -95,6 +95,17 @@
 
   // ---- the notes ----
   let notes = [];
+  const drafts = new Map(); // note id -> the text being edited, so a redraw of the list keeps it
+  function unsaved() {
+    if (bodyEl.value.trim()) return true;
+    return notes.some((n) => drafts.has(n.id) && drafts.get(n.id) !== n.body);
+  }
+  // As the Overview cards do: leaving the page with something typed and not saved asks first.
+  window.addEventListener("beforeunload", (e) => {
+    if (!unsaved()) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
 
   function fileView(note, f) {
     const wrap = el("li", { class: "jn-file" });
@@ -162,12 +173,15 @@
       acts.append(db);
     }
     if (acts.childNodes.length) li.append(acts);
+    if (n.canEdit && drafts.has(n.id)) editNote(li, n);
     return li;
   }
 
   function editNote(li, n) {
     const ta = el("textarea", { class: "hs-input jn-edit", rows: "3", maxlength: "5000", "aria-label": "Edit note" });
-    ta.value = n.body;
+    ta.value = drafts.has(n.id) ? drafts.get(n.id) : n.body;
+    drafts.set(n.id, ta.value);
+    ta.addEventListener("input", () => drafts.set(n.id, ta.value));
     const save = el("button", { class: "hs-btn hs-btn-primary", type: "button", text: "Save" });
     const cancel = el("button", { class: "hs-btn hs-btn-quiet", type: "button", text: "Cancel" });
     const box = el("div", { class: "jn-editbox" }, ta, el("div", { class: "jo-actions" }, cancel, save));
@@ -176,13 +190,14 @@
     body.replaceWith(box);
     if (acts) acts.hidden = true;
     ta.focus();
-    cancel.addEventListener("click", () => render());
+    cancel.addEventListener("click", () => { drafts.delete(n.id); render(); });
     save.addEventListener("click", async () => {
       const v = ta.value.trim();
       if (!v) { setStatus("A note can't be empty.", "err"); return; }
       save.disabled = true;
       try {
         await api(`/api/job-records/${jobId}/notes/${n.id}`, { method: "PATCH", body: JSON.stringify({ body: v }) });
+        drafts.delete(n.id);
         setStatus("");
         await load();
       } catch (e) { save.disabled = false; setStatus(e.message, "err"); }

@@ -309,7 +309,7 @@
   async function open(opts) {
     opts = opts || {};
     if (!dlg) build();
-    st = { seq: 0, blocked: true, answer: null, updatedAt: null, onSaved: opts.onSaved };
+    var mine = (st = { seq: 0, blocked: true, answer: null, updatedAt: null, onSaved: opts.onSaved });
     f.err.textContent = "";
     f.mineWrap.hidden = true;
     f.note.value = "";
@@ -327,10 +327,10 @@
       var r = await call(API + "/people");
       people = (r.people || []).filter(function (p) { return p.onPayRun && !p.archived; });
     } catch (e) {
-      f.err.textContent = e.message;
+      if (st === mine) f.err.textContent = e.message;
       return;
     }
-    if (!dlg.open) return;
+    if (!dlg.open || st !== mine) return; // closed, or opened again for someone else
     var pick = null;
     people.forEach(function (p) {
       var o = el("option", "", p.name);

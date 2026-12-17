@@ -39,11 +39,13 @@ function itemOf(v) {
 function stillDone(db, key) {
   const m = KEY_RE.exec(key);
   const id = m && m[2] ? Number(m[2]) : null;
-  const one = (sql, v = id) => !!db.prepare(sql).get(v);
+  const one = (sql, ...v) => !!db.prepare(sql).get(...(v.length ? v : [id]));
   switch (m && m[1]) {
     case "task":
-    case "maint":
-      return one(`SELECT 1 FROM ${teamTasks.isTeamId(id) ? "dept_tasks" : "tasks"} WHERE id = ? AND status = 'done'`);
+    case "maint": {
+      const table = !teamTasks.isTeamId(id) ? "tasks" : id >= teamTasks.DEPT_BASE ? "dept_tasks" : "team_tasks";
+      return one(`SELECT 1 FROM ${table} WHERE id = ? AND status = 'done'`);
+    }
     case "order":
       return one("SELECT 1 FROM orders WHERE id = ? AND status = 'received' AND deleted_at IS NULL");
     case "invoice":
@@ -53,8 +55,21 @@ function stillDone(db, key) {
     case "booking":
       return one("SELECT 1 FROM vehicle_bookings WHERE id = ? AND done_at IS NOT NULL AND cancelled_at IS NULL");
     default: {
-      const line = /^stock:stock_line:(\d+)$/.exec(key);
-      return line ? one("SELECT 1 FROM stock_lines WHERE id = ? AND status = 'received' AND deleted_at IS NULL", Number(line[1])) : true;
+      const stock = /^stock:(stock_line|paint|drawer_stock):(\d+)$/.exec(key);
+      const group = /^stock:stock:([^:]+):(.+)$/.exec(key); // "<period>:<supplier>"
+      if (group) {
+        return one(
+          `SELECT 1 FROM stock_order_groups g JOIN stock_orders o ON o.id = g.stock_order_id
+            WHERE o.period = ? AND g.supplier = ? AND g.received_date IS NOT NULL`,
+          group[1],
+          group[2]
+        );
+      }
+      if (!stock) return true;
+      const n = Number(stock[2]);
+      if (stock[1] === "paint") return one("SELECT 1 FROM paint_orders WHERE id = ? AND status = 'received'", n);
+      if (stock[1] === "drawer_stock") return one("SELECT 1 FROM drawer_orders WHERE id = ? AND stock_received_date IS NOT NULL", n);
+      return one("SELECT 1 FROM stock_lines WHERE id = ? AND status = 'received' AND deleted_at IS NULL", n);
     }
   }
 }

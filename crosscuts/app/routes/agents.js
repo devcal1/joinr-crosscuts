@@ -234,7 +234,7 @@ r.put("/settings", "agent.manage", handle((req, res) => {
   }
   if (b.monthlyCapUsd !== undefined) {
     const v = Number(b.monthlyCapUsd);
-    if (!Number.isFinite(v) || v < 1 || v > 500 || Math.round(v * 100) !== v * 100) throw bad("The monthly cap must be US$1 to US$500");
+    if (!Number.isFinite(v) || v < 1 || v > 500 || Number(v.toFixed(2)) !== v) throw bad("The monthly cap must be US$1 to US$500");
     changes.push(["agents.monthly_cap_usd", String(v)]);
   }
   if (!changes.length) throw bad("Nothing to change");

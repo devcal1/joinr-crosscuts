@@ -117,13 +117,17 @@
     $("vhBookEmpty").hidden = !!state.bookings.length;
   }
 
-  async function load() {
+  var loadSeq = 0;
+  async function load(msg) {
+    var mine = ++loadSeq;
     try {
-      state = await api("GET", "/api/vehicles" + ($("vhAll").checked ? "?all=1" : ""));
-      setStatus("");
+      var got = await api("GET", "/api/vehicles" + ($("vhAll").checked ? "?all=1" : ""));
+      if (mine !== loadSeq) return;
+      state = got;
+      setStatus(msg);
       render();
     } catch (e) {
-      setStatus("Couldn't load the vehicles: " + e.message);
+      if (mine === loadSeq) setStatus("Couldn't load the vehicles: " + e.message);
     }
   }
 
@@ -207,8 +211,7 @@
   async function done(b) {
     try {
       await api("POST", "/api/vehicle-bookings/" + b.id + "/done", { done: true });
-      setStatus(KIND[b.kind] + " for " + b.vehicleName + " confirmed done.");
-      await load();
+      await load(KIND[b.kind] + " for " + b.vehicleName + " confirmed done.");
     } catch (e) {
       setStatus(e.message);
     }
@@ -223,6 +226,6 @@
     }
   }
 
-  $("vhAll").addEventListener("change", load);
+  $("vhAll").addEventListener("change", function () { load(); });
   load();
 })();

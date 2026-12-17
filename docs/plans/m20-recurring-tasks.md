@@ -42,7 +42,7 @@ Rule body: `title`, `notes?`, `assigneeId` or `dept`, `repeat`, `repeatEvery?`, 
 - Due dates follow the Planner's rules (`lib/planner/events.js` `occurrenceDates`): monthly and
   yearly keep the start's day, clamped to the month's length (29 Feb falls on 28 Feb outside a leap year).
 - An occurrence due D is made when Sydney today ≥ D − lead days, and only if D ≥ `start_date`,
-  D ≥ `created_from` (no backfill before the rule was made; resuming sets `created_from` to today, so
+  D ≥ `created_from` (no backfill before the rule was made; resuming, or changing the repeat, start or end date (0.2.52), sets `created_from` to today, so
   paused days are skipped) and D ≤ `end_date`.
 - The job runs at boot, hourly (`RECURRING_DISABLED=1` turns the timer off), after a create, edit or
   resume (that rule only), and on `POST /run`. The occurrence row, the task, follows and alerts are

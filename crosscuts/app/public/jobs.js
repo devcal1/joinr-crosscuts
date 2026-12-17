@@ -289,6 +289,8 @@
     let active = -1;
     let jumpTimer = null;
     function close() {
+      clearTimeout(jumpTimer);
+      jumpSeq++; // a search still on its way must not reopen the list
       jumpList.hidden = true;
       jumpEl.setAttribute("aria-expanded", "false");
       jumpEl.removeAttribute("aria-activedescendant");
@@ -393,8 +395,7 @@
     dupBox.replaceChildren(el("summary", { text: `Possible duplicates (${list.length})` }), body);
     dupBox.open = open;
   }
-  loadDuplicates();
-  document.addEventListener("cc:ready", loadDuplicates);
+  document.addEventListener("cc:ready", loadDuplicates); // shell.js loads after this file
 
   // ---- start: the remembered filter, else My jobs for a project manager on a live job, else All ----
   async function start() {

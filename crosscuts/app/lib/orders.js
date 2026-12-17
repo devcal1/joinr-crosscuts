@@ -175,10 +175,7 @@ function list(db, { status, supplier, jobId } = {}, req) {
     where.push("o.status = ?");
     params.push(st);
   }
-  if (supplier !== undefined && supplier !== null && String(supplier).trim() !== "") {
-    where.push("lower(trim(o.supplier)) = ?");
-    params.push(String(supplier).trim().toLowerCase());
-  }
+  const sup = supplier === undefined || supplier === null ? "" : String(supplier).trim().toLowerCase();
   if (jobId !== undefined && jobId !== null && jobId !== "") {
     const id = Number(jobId);
     if (!Number.isInteger(id) || id <= 0) throw bad("jobId must be a positive integer");
@@ -187,13 +184,15 @@ function list(db, { status, supplier, jobId } = {}, req) {
   } else if (st !== "deleted") {
     where.push("j.archived = 0");
   }
-  return listRows(
+  const rows = listRows(
     db,
     where.join(" AND "),
     params,
     st === "deleted" ? "o.deleted_at DESC, o.id DESC" : "(o.expected_date IS NULL), o.expected_date, j.name COLLATE NOCASE, o.id",
     sydneyToday()
   );
+  // Compared here, as the pages group suppliers: SQLite's lower() leaves accented capitals (HÄFELE) alone.
+  return sup ? rows.filter((l) => String(l.supplier || "").trim().toLowerCase() === sup) : rows;
 }
 
 // list() rows: the order object plus jobName, jobStage, jobNumber and clientName.

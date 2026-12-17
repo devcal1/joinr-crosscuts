@@ -18,6 +18,8 @@ const { sydneyToday, parseDateUTC } = require("./time");
 const conflict = (msg) => Object.assign(new Error(msg), { status: 409 });
 const notFound = () => Object.assign(new Error("Not found"), { status: 404 });
 
+const PART_REMOVED = "Split changed: this part was removed";
+
 function daysBetween(a, b) {
   if (!a || !b) return null;
   return Math.round((parseDateUTC(b) - parseDateUTC(a)) / 86400000);
@@ -182,13 +184,14 @@ function jobSplit(db, jobId) {
   const invs = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(jobId);
   const out = parts.map((p, i) => ({ ...p, partNo: i + 1, cents: split.centsFor(job.value_cents, parts, i + 1), invoice: null, locked: false }));
   for (const inv of invs) {
+    if (split.isRemoved(inv, n)) continue;
     const no = Math.min(split.partNoOf(inv, n), n);
     const o = out[no - 1];
     o.invoice = { id: inv.id, status: inv.status, number: inv.number, sentDate: inv.sent_date || null };
     o.locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date;
   }
   const extras = db
-    .prepare("SELECT COUNT(*) AS n, COALESCE(SUM(l.amount_cents), 0) AS cents FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.job_id = ? AND i.kind = 'extra' AND i.status <> 'void'")
+    .prepare("SELECT COUNT(DISTINCT i.id) AS n, COALESCE(SUM(l.amount_cents), 0) AS cents FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.job_id = ? AND i.kind = 'extra' AND i.status <> 'void'")
     .get(jobId);
   return {
     jobId: job.id,
@@ -215,7 +218,7 @@ function saveJobSplit(db, jobId, input, req) {
     const before = split.forJob(job);
     const nb = before.length;
     const n = parts.length;
-    const invs = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(jobId);
+    const invs = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(jobId).filter((inv) => !split.isRemoved(inv, nb));
     for (const inv of invs) {
       const no = Math.min(split.partNoOf(inv, nb), nb);
       const locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date;
@@ -240,7 +243,7 @@ function saveJobSplit(db, jobId, input, req) {
       if (no > n) {
         if (inv.status === "pending" || inv.status === "due") {
           db.prepare("UPDATE invoices SET status = 'waived', waive_reason = ?, updated_at = ? WHERE id = ?").run(
-            "Split changed: this part was removed",
+            PART_REMOVED,
             new Date().toISOString(),
             inv.id
           );
@@ -252,6 +255,14 @@ function saveJobSplit(db, jobId, input, req) {
       if (kind !== inv.kind || inv.part_no !== no) {
         db.prepare("UPDATE invoices SET kind = ?, part_no = ?, updated_at = ? WHERE id = ?").run(kind, no, new Date().toISOString(), inv.id);
       }
+    }
+    // A part an earlier, shorter split removed is back: its invoice goes back to waiting, as before that change.
+    for (const inv of db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status = 'waived' AND part_no > ? AND part_no <= ?").all(jobId, nb, n)) {
+      const to = inv.waive_reason !== PART_REMOVED || job.no_invoice_at ? "waived" : job.value_cents == null ? "pending" : "due";
+      db.prepare("UPDATE invoices SET kind = ?, status = ?, waive_reason = ?, updated_at = ? WHERE id = ?").run(
+        split.kindFor(inv.part_no, n), to, to === "waived" ? inv.waive_reason : null, new Date().toISOString(), inv.id
+      );
+      if (to !== "waived") audit.log(req, { action: "invoice.waive", entityType: "invoice", entityId: inv.id, before: { status: "waived" }, after: { status: to, reason: "split changed" } });
     }
     const text = JSON.stringify(parts);
     db.prepare("UPDATE jobs SET invoice_split = ?, updated_at = ? WHERE id = ?").run(text, new Date().toISOString(), jobId);

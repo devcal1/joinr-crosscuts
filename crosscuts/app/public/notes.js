@@ -40,6 +40,7 @@
   var guardText = $("guardText");
   var guardBtns = $("guardBtns");
 
+  var loadSeq = 0;     // the newest load wins
   var data = null;     // the five weeks on screen, as the server sent them
   // The note being edited or removed, if any: { id, li, dirty(), close() }. Only one at a time, and
   // never while the add form holds text, so a redraw can't swallow work that isn't saved.
@@ -278,7 +279,7 @@
             var saved = await api("/api/notes/" + n.id + "/react/" + r.kind, { method: info.mine ? "DELETE" : "PUT" });
             if (current && current.id === n.id) current = null;
             var fresh = noteItem(saved);
-            li.replaceWith(fresh);
+            (noteEl(n.id) || li).replaceWith(fresh); // an earlier react may have redrawn the note
             focusIn(fresh, '.nt-react[data-kind="' + r.kind + '"]');
           } catch (e) {
             btn.disabled = false;
@@ -413,9 +414,12 @@
   // Loads five weeks starting at a Monday (none = this week centred) and draws them. `push` adds a
   // history entry; "replace" rewrites the current one. The address names the first week only when
   // the window has been moved off centre.
-  async function load(from, push) {
+  // `quiet` (a refresh nobody asked for) gives way to an edit or a new note begun meanwhile.
+  async function load(from, push, quiet) {
+    var seq = quiet ? loadSeq : ++loadSeq;
     var q = "/api/notes?dept=" + encodeURIComponent(dept) + (from ? "&from=" + encodeURIComponent(from) : "");
     var d = await api(q);
+    if (seq !== loadSeq || (quiet && (current || !composer.hidden))) return;
     var changed = !data || data.from !== d.from;
     data = d;
     titleEl.textContent = d.deptLabel + " notes";
@@ -537,7 +541,7 @@
   // A tab left open shows fresh notes (and the right "today") when it is next looked at.
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState !== "visible" || boardEl.hidden || (current && current.li.isConnected) || !composer.hidden) return;
-    load(data.from).catch(function () {});
+    load(data.from, null, true).catch(function () {});
   });
 
   // ---------- start ----------

@@ -71,7 +71,7 @@ r.get("/table", "accounts.view", handle((req, res) => {
   const today = sydneyToday();
   const month = today.slice(0, 7);
   const jobs = db
-    .prepare("SELECT id, name, client_name, site_address, value_cents, stage, archived FROM jobs")
+    .prepare("SELECT id, name, client_name, site_address, value_cents, stage, archived, quote_number, invoice_split FROM jobs")
     .all();
   const jobById = new Map(jobs.map((j) => [j.id, j]));
   const storedBy = new Map();
@@ -121,7 +121,9 @@ r.get("/table", "accounts.view", handle((req, res) => {
       final: null,
       extras: [],
     };
+    const n = invoiceSplit.forJob(job).length;
     for (const inv of invs) {
+      if (invoiceSplit.isRemoved(inv, n)) continue;
       const cell = invoices.cellOf(db, inv, job, storedBy.get(inv.id), today, alloc.get(inv.id));
       if (inv.kind === "extra") row.extras.push(cell);
       // 0.2.37: a split with more than one progress part lists the others after the first.

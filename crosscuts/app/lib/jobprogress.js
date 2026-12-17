@@ -208,7 +208,7 @@ function computeOne(row, facts, t) {
 
 // Map jobId -> {percentComplete (0..100 or null for no bar), percentLabel ("Lost" or null),
 // percentStage (the stage it is read from), percentWithin (0..1, how far through that stage's range)}.
-// rows are jobs rows (snake_case: id, stage, sent_to_ordering_at, is_two_pac, benchtop, completed_date).
+// rows are jobs rows (snake_case: id, stage, sent_to_ordering_at, is_two_pac, benchtop, completed_date, cancelled_at).
 function forRows(db, rows) {
   const out = new Map();
   const list = (rows || []).filter((r) => r && r.id != null);
@@ -226,7 +226,7 @@ function forIds(db, ids) {
   grouped(
     db,
     clean,
-    (m) => `SELECT id, stage, sent_to_ordering_at, is_two_pac, benchtop, completed_date FROM jobs WHERE id IN (${m})`,
+    (m) => `SELECT id, stage, sent_to_ordering_at, is_two_pac, benchtop, completed_date, cancelled_at FROM jobs WHERE id IN (${m})`,
     (r) => rows.push(r)
   );
   return forRows(db, rows);

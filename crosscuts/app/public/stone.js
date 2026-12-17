@@ -652,6 +652,9 @@
     const btn = $("soSave");
     if (btn) btn.disabled = true;
     setMsg("Saving...", "");
+    // The answer redraws the form, so nothing can be typed until it arrives (it would be lost).
+    const form = document.querySelector("#soOrder form");
+    if (form) form.inert = true;
     try {
       if (!order) {
         const r = await call("/api/job-records/" + encodeURIComponent(job.id) + "/stone", { method: "POST", body: JSON.stringify(formNow()) });
@@ -663,6 +666,7 @@
       const body = patchBody();
       if (!Object.keys(body).length) {
         if (btn) btn.disabled = false;
+        if (form) form.inert = false;
         setMsg("No changes to save.", "");
         return true;
       }
@@ -673,6 +677,7 @@
       return true;
     } catch (e) {
       if (btn && btn.isConnected) btn.disabled = false;
+      if (form) form.inert = false;
       // No answer: the save may have gone through (B-m3).
       if (e instanceof TypeError) {
         markUnsure();

@@ -33,6 +33,7 @@
   const num = (q) => String(Math.round(q * 2) / 2);
 
   let data = null;
+  let busy = false; // a write is on its way: a second click must not reserve twice
 
   function resLine(r) {
     const li = el("li", { class: "jr-res" },
@@ -97,7 +98,7 @@
       }
       return el("tr", null,
         el("td", null, el("span", { class: "jr-name", text: l.name }),
-          el("span", { class: "jr-sub", text: [l.section === "edging" ? "Edging" : "Boards", l.qty != null ? `${num(l.qty)}${l.unit ? " " + l.unit : ""}` : ""].filter(Boolean).join(" · ") })),
+          el("span", { class: "jr-sub", text: [l.section === "edging" ? "Edging" : "Boards", l.qty != null ? `${Math.round(l.qty * 1000) / 1000}${l.unit ? " " + l.unit : ""}` : ""].filter(Boolean).join(" · ") })),
         el("td", { text: l.covered ? "From stock" : l.orderStatus === "to_order" ? "To order" : l.orderStatus === "ordered" ? "Ordered" : "Received" }),
         el("td", null, l.reservations.length ? el("ul", { class: "jr-list" }, ...l.reservations.map(resLine)) : el("span", { class: "jr-sub", text: "None" })),
         act);
@@ -122,11 +123,15 @@
   }
 
   async function act(fn, msg) {
+    if (busy) return;
+    busy = true;
     try {
       await fn();
       statusEl.textContent = msg;
     } catch (e) {
       statusEl.textContent = e.message;
+    } finally {
+      busy = false;
     }
     await load();
   }

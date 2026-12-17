@@ -660,12 +660,28 @@ function applyItemInner(db, item) {
     }
     const fields = changedFields(stored, item);
     // J4: the latest quote snapshot. It moves with a real item change (and for a record nobody has
-    // decided on yet), or when none is stored yet; a re-priced quote on an identical item is no change
+    // decided on yet), or when none is stored yet for this revision; a re-priced quote on an identical item is no change
     // and never replaces it. An item without a readable quote leaves the snapshot as it is.
     const keepQuote = (always) => {
       const q = joinrQuote.stateOf(item);
-      if (always || !joinrQuote.hasSnapshot(db, row.id)) joinrQuote.store(db, row.id, item.quoteId, q);
+      if (always || !joinrQuote.hasSnapshot(db, row.id, item.quoteId)) joinrQuote.store(db, row.id, item.quoteId, q);
     };
+
+    // 0.2.42 (joinr-revision-guard-plan section 6): once a record holds a won, live revision,
+    // an event for a DIFFERENT revision that isn't won (an older revision's "won to sent" arriving late,
+    // a superseded revision) only records that it was seen; it never replaces the won revision. A
+    // deleted event for the held revision itself still counts (it has the same quoteId).
+    if (
+      row.state !== "withdrawn" &&
+      row.joinr_status === "won" &&
+      !(stored && stored.deletedAt) &&
+      row.last_event !== "deleted" &&
+      item.quoteId !== row.quote_id &&
+      !isLive(item)
+    ) {
+      db.prepare("UPDATE joinr_intake SET last_seen_at = ? WHERE id = ?").run(now, row.id);
+      return { action: row.state === "ignored" ? "ignored" : "skipped" };
+    }
 
     if (row.state === "new") {
       keepQuote(true);
@@ -687,21 +703,6 @@ function applyItemInner(db, item) {
       }
       update();
       return { action: "updated" };
-    }
-
-    // 0.2.42 (joinr-revision-guard-plan section 6): once a decided record holds a won, live revision,
-    // an event for a DIFFERENT revision that isn't won (an older revision's "won to sent" arriving late,
-    // a superseded revision) only records that it was seen; it never replaces the won revision. A
-    // deleted event for the held revision itself still counts (it has the same quoteId).
-    if (
-      row.joinr_status === "won" &&
-      !(stored && stored.deletedAt) &&
-      row.last_event !== "deleted" &&
-      item.quoteId !== row.quote_id &&
-      !isLive(item)
-    ) {
-      db.prepare("UPDATE joinr_intake SET last_seen_at = ? WHERE id = ?").run(now, row.id);
-      return { action: row.state === "ignored" ? "ignored" : "skipped" };
     }
 
     // After a decision only a real difference from the stored payload counts (M6 · 4.3):

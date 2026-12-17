@@ -365,7 +365,9 @@
 
   async function loadJobs() {
     $("boFilter").value = filter;
-    const r = await send(`/api/bonuses?status=${encodeURIComponent(filter)}`);
+    const asked = filter;
+    const r = await send(`/api/bonuses?status=${encodeURIComponent(asked)}`);
+    if (asked !== filter) return; // the filter changed meanwhile: that load draws the list
     const rows = $("boJobRows");
     rows.replaceChildren();
     const list = r.bonuses || [];

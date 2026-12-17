@@ -166,7 +166,7 @@
   // The key says what it is ("order:12"), so Undo works from the key alone, after a reload too.
   var ROUTINE_OPEN = { stockCount: "Count", boardCount: "Count", payRun: "Review" };
   var WAITING_OPEN = { toConfirm: "Confirm", toOrder: "Order" };
-  var ctx = { cc: null, R: null, D: null, src: null, done: {} }; // done: key -> the line as pressed
+  var ctx = { cc: null, R: null, D: null, src: null, done: {}, busy: {}, ver: 0, waitSeq: 0 }; // done: key -> the line as pressed; busy: keys being sent; ver: goes up with each press or undo
   function doneRows() { return Object.keys(ctx.done).map(function (k) { return { key: k, item: ctx.done[k] }; }); }
 
   function send(method, path, body) {
@@ -252,6 +252,7 @@
     var b = el("button", "hs-btn hs-btn-primary dash-b", act.b);
     b.type = "button";
     b.setAttribute("data-act", act.key);
+    b.disabled = !!ctx.busy[act.key];
     b.setAttribute("aria-label", act.b + ": " + act.item.title);
     b.addEventListener("click", function () { press(act); });
     return b;
@@ -260,6 +261,7 @@
     var b = el("button", "hs-btn hs-btn-quiet dash-b dash-undo", "Undo");
     b.type = "button";
     b.setAttribute("data-undo", key);
+    b.disabled = !!ctx.busy[key];
     b.setAttribute("aria-label", "Undo: " + title);
     b.addEventListener("click", function () { undo(key, title); });
     return b;
@@ -270,15 +272,23 @@
     if (n) n.focus();
   }
   // The same line can show twice (Yesterday's Left undone and Today's Overdue): both lock together.
+  // Kept in ctx.busy too, so a redraw for another line doesn't turn a button being sent back on.
   function lock(key, on) {
+    if (on) ctx.busy[key] = true;
+    else delete ctx.busy[key];
     document.querySelectorAll("[data-act], [data-undo]").forEach(function (n) {
       if (n.getAttribute("data-act") === key || n.getAttribute("data-undo") === key) n.disabled = on;
     });
   }
   // Everything again from the server, then the counts in the menu bar and Waiting on you.
   function reload() {
+    var ver = ctx.ver;
     return api("/api/dashboard/routines").then(function (R) {
-      return loadDays(ctx.cc, R).then(function () { renderRoutines(R); after(); });
+      return loadDays(ctx.cc, R, ver).then(function () {
+        if (ver !== ctx.ver) return reload(); // another line was pressed meanwhile: these answers are old
+        renderRoutines(R);
+        after();
+      });
     });
   }
   function after() {
@@ -293,12 +303,14 @@
     act.run()
       .then(function (res) {
         if (!res) { lock(act.key, false); return null; } // cancelled
-        if (res.refused) return reload(); // the dialog said why; show the line as it is now
+        if (res.refused) { delete ctx.busy[act.key]; return reload(); } // the dialog said why; show the line as it is now
         // The action is done by now; only a planner tick is lost if its row can't be saved.
         var saved = send("PUT", "/api/dashboard/done", row);
         if (act.key.indexOf("plan:") !== 0) saved = saved.catch(function () { return null; });
         return saved
           .then(function () {
+            delete ctx.busy[act.key];
+            ctx.ver++;
             ctx.done[act.key] = row.item;
             if (row.item.section === "rail") return reload();
             renderDays();
@@ -308,6 +320,7 @@
       })
       .catch(function (e) {
         // Someone may have done it already: show the lines as they are, and say why.
+        delete ctx.busy[act.key];
         return reload().catch(function () { lock(act.key, false); }).then(function () { say(e.message, "err"); });
       });
   }
@@ -316,9 +329,15 @@
     say(null);
     UNDO[key.slice(0, key.indexOf(":"))](key)
       .then(function () { return send("DELETE", "/api/dashboard/done?key=" + encodeURIComponent(key)); })
-      .then(reload)
+      .then(function () {
+        delete ctx.busy[key];
+        delete ctx.done[key];
+        ctx.ver++;
+        return reload();
+      })
       .then(function () { focusOn("data-act", key); })
       .catch(function (e) {
+        delete ctx.busy[key];
         return reload().catch(function () { lock(key, false); }).then(function () { say("Couldn't undo " + title + ": " + e.message, "err"); });
       });
   }
@@ -525,7 +544,8 @@
   function taskHref(t) { return "/tasks.html?task=" + encodeURIComponent(t.id); }
 
   // ---------------------------------------------------------------- the days ---
-  function loadDays(cc, R) {
+  // ver: ctx.ver when the caller started; answers older than a press since then are not shown.
+  function loadDays(cc, R, ver) {
     var D = daysFor(R.date);
     var planner = cc.can("planner.view");
     var board = cc.can("board.view");
@@ -543,6 +563,7 @@
       get("/api/dashboard/week", board),
       get("/api/dashboard/done", true),
     ]).then(function (res) {
+      if (ver !== ctx.ver) return;
       ctx.R = R;
       ctx.D = D;
       ctx.src = {
@@ -797,12 +818,14 @@
   // Waiting on you: /api/my-work without the lines that are routines now, plus the stock order lines
   // (stock.order) and the alarm leavers (alarms.manage), each one line.
   function renderWaiting(cc) {
+    var seq = ++ctx.waitSeq;
     var jobs = [
       api("/api/my-work").catch(function () { return null; }),
       get("/api/stock/summary", cc.can("stock.order")),
       get("/api/alarms/summary", cc.can("alarms.manage")),
     ];
     Promise.all(jobs).then(function (res) {
+      if (seq !== ctx.waitSeq) return; // a newer one is on its way
       var list = $("waiting-list");
       list.replaceChildren();
       var n = 0;
@@ -920,8 +943,10 @@
     api("/api/dashboard/routines")
       .then(function (R) {
         if (!R) return;
+        var ver = ctx.ver;
         renderRoutines(R);
-        return loadDays(cc, R).then(function () {
+        return loadDays(cc, R, ver).then(function () {
+          if (ver !== ctx.ver) return reload(); // a routine was pressed while the days were loading
           // A routine ticked earlier today gets its Undo once the saved rows are in.
           if (doneRows().some(function (d) { return d.item.section === "rail"; })) renderRoutines(R);
         });
@@ -930,6 +955,12 @@
     renderWaiting(cc);
     renderAlerts(cc);
     renderMessages(cc);
+    // Left open overnight: "Today" would still be yesterday, so load afresh when the page is next looked at.
+    var opened = sydneyDate(new Date().toISOString());
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden || document.querySelector("dialog[open]")) return;
+      if (sydneyDate(new Date().toISOString()) !== opened) location.reload();
+    });
   }
 
   if (window.cc && window.cc.loaded) init(window.cc);

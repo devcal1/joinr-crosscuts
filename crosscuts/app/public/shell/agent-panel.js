@@ -104,7 +104,7 @@
   }
 
   // ---------- state ----------
-  var state = { open: false, conversationId: null, turns: 0, asking: false, waiting: false, available: false, owner: false, width: DEFAULT_W };
+  var state = { open: false, conversationId: null, turns: 0, view: 0, asking: false, waiting: false, available: false, owner: false, width: DEFAULT_W };
   var root, panel, body, log, input, sendBtn, sugBox, noteEl, tab;
 
   function setConversation(id, turns) {
@@ -270,6 +270,7 @@
     // Kept until the answer arrives here: if the person leaves mid-answer, the next page picks it up.
     saveStore({ pending: { text: text, at: Date.now(), conversationId: state.conversationId, turns: state.turns } });
     var settled = false;
+    var view = state.view; // a new or past chat opened mid-answer keeps its own conversation
     addMessage("user", text);
     var answer = addMessage("assistant", "");
     var answerText = "";
@@ -315,7 +316,7 @@
             scrollDown();
           } else if (ev === "done") {
             settled = true;
-            setConversation(d.conversationId || state.conversationId, state.turns + 1);
+            if (view === state.view) setConversation(d.conversationId || state.conversationId, state.turns + 1);
             saveStore({ pending: null });
           } else if (ev === "error") {
             settled = true;
@@ -424,6 +425,7 @@
   }
 
   function showConversation(c) {
+    state.view++;
     setConversation(c.full ? null : c.id, c.turns);
     log.replaceChildren();
     c.messages.forEach(function (m) { addMessage(m.role, m.text); });
@@ -521,6 +523,7 @@
     var fresh = h("button", { class: "hs-btn hs-btn-sm", type: "button", text: "New chat" });
     fresh.addEventListener("click", function () {
       if (state.waiting) return;
+      state.view++;
       setConversation(null);
       welcome();
       showPendingCards();
@@ -539,7 +542,7 @@
     form.addEventListener("submit", function (e) {
       e.preventDefault();
       var t = input.value.trim();
-      if (!t) return;
+      if (!t || state.asking || state.waiting) return; // keep what is typed until it can be sent
       input.value = "";
       ask(t);
     });

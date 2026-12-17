@@ -151,15 +151,24 @@ function toPayLine(db, out, now) {
 
 function linesFor(db, req, now = new Date()) {
   const out = [];
-  if (can(req, "design.view")) projectLines(db, req, out);
-  if (can(req, "orders.mark_ordered")) orderLines(db, out);
-  if (can(req, "board.edit")) scheduleLines(db, out, now);
-  if (can(req, "shift.report")) shiftLines(db, req, out, now);
-  if (can(req, "maintenance.manage")) workshopLines(db, out, now);
-  if (can(req, "invoices.edit")) accountsLines(db, out, now);
-  if (can(req, "loans.maintain")) loanLines(db, out, now);
-  if (can(req, "users.admin")) toPayLine(db, out, now);
-  if (can(req, "users.admin")) employeeLines(db, out, now);
+  // One part failing must not hide every other line.
+  const part = (key, fn) => {
+    if (!can(req, key)) return;
+    try {
+      fn();
+    } catch (e) {
+      console.error("[mywork]", e);
+    }
+  };
+  part("design.view", () => projectLines(db, req, out));
+  part("orders.mark_ordered", () => orderLines(db, out));
+  part("board.edit", () => scheduleLines(db, out, now));
+  part("shift.report", () => shiftLines(db, req, out, now));
+  part("maintenance.manage", () => workshopLines(db, out, now));
+  part("invoices.edit", () => accountsLines(db, out, now));
+  part("loans.maintain", () => loanLines(db, out, now));
+  part("users.admin", () => toPayLine(db, out, now));
+  part("users.admin", () => employeeLines(db, out, now));
   return { date: sydneyToday(now), items: out };
 }
 

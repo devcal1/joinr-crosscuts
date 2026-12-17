@@ -448,7 +448,11 @@
       let code = null;
       let nameParts = words.slice(1);
       if (nameParts.length > 1 && CODE_RE.test(nameParts[nameParts.length - 1])) code = nameParts.pop();
-      const name = nameParts.join(" ").trim();
+      let name = nameParts.join(" ").trim();
+      // Tabs or wide gaps before the name but one space before the code: the code must not be kept
+      // (and shown, and audited) as part of the name.
+      const tail = code ? null : /^(.*\S)\s+([0-9]{3,12})$/.exec(name);
+      if (tail) [, name, code] = tail;
       const where = "Line " + (i + 1);
       if (!/^\d+$/.test(words[0]) || slotNo < 1 || slotNo > 999) return errors.push(where + ": the slot number must be 1 to 999.");
       if (!name) return errors.push(where + ": no name.");

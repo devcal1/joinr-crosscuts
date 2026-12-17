@@ -366,10 +366,12 @@
       const entry = { it, name: o ? o.name : "the project manager", timer: null };
       entry.timer = setTimeout(() => {
         pending.delete(it.id);
-        load();
+        if (view === "unassigned") load(); // another view has nothing to clear, and may be in use
       }, UNDO_SHOW_MS);
       pending.set(it.id, entry);
     } catch (e) {
+      sel.disabled = false;
+      sel.value = "";
       setMessage(e.message, "err");
     }
     await load();
@@ -552,6 +554,7 @@
       if (mine === seq) {
         syncFailed = true;
         renderSync();
+        busy(false); // the cards stay as they were, so their buttons must work again
         setMessage(e.message, "err");
       }
       return;

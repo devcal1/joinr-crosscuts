@@ -409,7 +409,7 @@
         itemCell(l),
         el("td", { class: "st-c-link" }, linkNode(l)),
         el("td", { class: "st-c-qty st-c-have" }, qtyText(l.target)),
-        el("td", { class: "st-c-qty" }, edit ? qtyInput("have", l, "Have") : qtyText(l.have))));
+        el("td", { class: "st-c-qty" }, edit ? qtyInput(l) : qtyText(l.have))));
       return el("section", { class: "st-group", "aria-labelledby": "st-ch-" + gi },
         groupHead(g, el("span", { class: "st-count", text: `${done}/${g.lines.length}` }), "st-ch-" + gi),
         el("div", { class: "st-wrap" },
@@ -551,17 +551,18 @@
     }
     if (input.getAttribute("aria-invalid")) setStatus("", ""); // the sentence about it no longer applies
     input.removeAttribute("aria-invalid");
-    if (String(v == null ? "" : v) === input.dataset.saved) return;
+    const text = v == null ? "" : String(v);
+    if (text === (input.dataset.sent != null ? input.dataset.sent : input.dataset.saved)) return;
+    input.dataset.sent = text;
     const path = `/api/stock/orders/${period}/have`;
     const body = { lines: [{ itemId, have: v }] };
     const forPeriod = period;
     queue = queue.then(async () => {
-      if (forPeriod !== period) return;
       input.classList.add("st-saving");
       try {
         const res = await send("PUT", path, body);
         if (forPeriod !== period) return;
-        input.dataset.saved = v == null ? "" : String(v);
+        input.dataset.saved = text;
         const live = document.querySelector(`input.st-qty[data-item="${itemId}"]`);
         if (live && live !== input) live.dataset.saved = input.dataset.saved; // the box was redrawn meanwhile
         // Keep the inputs on screen; refresh the figures from the answer.
@@ -570,9 +571,10 @@
         renderState();
         refreshFigures();
       } catch (e) {
+        delete input.dataset.sent;
         input.value = input.dataset.saved;
         setStatus(errText(e), "err");
-        if (!(e instanceof TypeError)) { // refused: the month may have changed elsewhere
+        if (forPeriod === period && !(e instanceof TypeError)) { // refused: the month may have changed elsewhere
           const typed = snapshotTyping(input);
           await reload();
           restoreTyping(typed);

@@ -45,6 +45,7 @@
   let stageOrder = [];
   let search = "";
   let catchCount = null;
+  let remindBtns = new Map(); // invoiceId -> its Remind button, set up once per load, not on every redraw
   // Where sending this part moves the job: only forward (as lib/invoices.js onSent does), else null.
   const movesTo = (j, p) => (p.next && stageOrder.indexOf(j.job.stage) >= 0 && stageOrder.indexOf(j.job.stage) < stageOrder.indexOf(p.next) ? p.next : null);
   const lbl = (s) => (s ? stageLabel[s] || String(s).replace(/_/g, " ") : "");
@@ -68,6 +69,7 @@
       return;
     }
     $("msg").textContent = "";
+    remindBtns = new Map();
     if (can("invoices.edit")) {
       api("/api/invoices/catch-up")
         .then((c) => { catchCount = c.parts.length; drawCatch(); })
@@ -257,10 +259,14 @@
       if (p.invoiceId) row.append(link("Match payment", "/bankfeeds.html?invoice=" + p.invoiceId));
       if (p.invoiceId && !(p.paidCents > 0)) row.append(btn("Mark paid", "", () => openPaid(j, p)));
       if (p.state === "overdue" && p.origin !== "myob" && p.invoiceId) {
-        const rem = btn("Remind", "", () => {});
-        rem.hidden = true;
+        let rem = remindBtns.get(p.invoiceId);
+        if (!rem) {
+          rem = btn("Remind", "", () => {});
+          rem.hidden = true;
+          remindBtns.set(p.invoiceId, rem);
+          setupRemind(j, p, rem);
+        }
         row.append(rem);
-        setupRemind(j, p, rem);
       }
     } else if (p.state === "needs_value") {
       if (can("jobs.edit") && can("jobs.value")) row.append(btn("Set value", "hs-btn-check", () => valueForm(j, p, row, err)));

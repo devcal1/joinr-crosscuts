@@ -191,7 +191,9 @@
   }
 
   // ---- data -----------------------------------------------------------------
+  let loadSeq = 0;
   async function load() {
+    const mine = ++loadSeq;
     statusEl.textContent = "Loading...";
     let list;
     try {
@@ -200,15 +202,17 @@
       const results = await Promise.all(fetches);
       list = results.flat();
     } catch (e) {
+      if (mine !== loadSeq) return;
       statusEl.textContent = "Could not load jobs: " + e.message;
       return;
     }
     // The Joinr lines are extra: if they fail to load the jobs still show.
+    let joinr = null;
     try {
-      takeJoinr(await api("/api/pipeline/joinr-quotes"));
-    } catch (e) {
-      takeJoinr(null);
-    }
+      joinr = await api("/api/pipeline/joinr-quotes");
+    } catch (e) { /* none */ }
+    if (mine !== loadSeq) return; // the toggle was pressed again: the newer answer wins
+    takeJoinr(joinr);
     jobs.clear();
     for (const j of list) setJob(j.id, j);
     loaded = true;

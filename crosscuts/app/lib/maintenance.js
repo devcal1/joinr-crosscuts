@@ -175,7 +175,7 @@ function dueCounts(db, today = sydneyToday()) {
       `SELECT COALESCE(t.due_date, o.due_date) AS d FROM recurring_occurrences o
          JOIN recurring_tasks r ON r.id = o.recurring_id
          JOIN dept_tasks t ON t.id = o.task_id
-        WHERE r.kind = 'maintenance' AND t.status = 'open'`
+        WHERE r.kind = 'maintenance' AND r.deleted_at IS NULL AND t.status = 'open'`
     )
     .all();
   return {
@@ -185,7 +185,7 @@ function dueCounts(db, today = sydneyToday()) {
 }
 
 // An occurrence 7 or more days overdue bells users.admin holders, then again a week later while it
-// stays open. Returns how many occurrences belled.
+// stays open (a deleted item's leftovers never bell: the page no longer lists them). Returns how many occurrences belled.
 function overdueSweep(db, today = sydneyToday()) {
   const cutoff = addDays(today, -OVERDUE_DAYS);
   const rows = db
@@ -194,7 +194,7 @@ function overdueSweep(db, today = sydneyToday()) {
          FROM recurring_occurrences o
          JOIN recurring_tasks r ON r.id = o.recurring_id
          JOIN dept_tasks t ON t.id = o.task_id
-        WHERE r.kind = 'maintenance' AND t.status = 'open'
+        WHERE r.kind = 'maintenance' AND r.deleted_at IS NULL AND t.status = 'open'
           AND COALESCE(t.due_date, o.due_date) <= ?
           AND (o.overdue_belled_on IS NULL OR o.overdue_belled_on <= ?)`
     )

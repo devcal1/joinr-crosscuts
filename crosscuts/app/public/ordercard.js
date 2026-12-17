@@ -362,6 +362,11 @@
         r.inputs[k].focus();
         return;
       }
+      if (install.validity.badInput) { // a half-typed date reads as "", which would clear the saved one
+        showErr("Requested install must be a real date");
+        install.focus();
+        return;
+      }
       showErr("");
       const sending = payload(send);
       setBusy(true);

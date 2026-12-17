@@ -613,6 +613,10 @@
     // ---- open ----
 
     Promise.all([loadPeople(), loadJobs()]).then(function (r) {
+      if (current !== dlg) { // another dialog was opened while this one loaded
+        dlg.remove();
+        return;
+      }
       people = r[0];
       jobs = r[1];
       render();

@@ -367,7 +367,8 @@ function raise(db, jobId, kind, reason, req, trigger = null, partNo = null, read
 function livePartNos(db, job, parts) {
   const n = parts.length;
   const out = new Set();
-  for (const inv of db.prepare("SELECT kind, part_no FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void'").all(job.id)) {
+  for (const inv of db.prepare("SELECT kind, part_no, status FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void'").all(job.id)) {
+    if (split.isRemoved(inv, n)) continue;
     out.add(Math.min(split.partNoOf(inv, n), n));
   }
   return out;
@@ -698,6 +699,7 @@ function unwaive(db, id, req) {
     const inv = getInvoice(db, id);
     if (inv.status !== "waived") throw conflict(`Only a waived invoice can be un-waived (this one is ${inv.status})`);
     const job = getJob(db, inv.job_id);
+    if (job && job.no_invoice_at) throw conflict("This job is marked No invoice needed. Undo that first");
     const to = inv.kind !== "extra" && (!job || job.value_cents == null) ? "pending" : "due";
     db.prepare("UPDATE invoices SET status = ?, waive_reason = NULL, updated_at = ? WHERE id = ?").run(to, nowIso(), id);
     audit.log(req, {
@@ -736,7 +738,7 @@ function scheduleOf(db, inv) {
   const alloc = allocatedMap(db);
   const byPart = new Map();
   for (const r of db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(inv.job_id)) {
-    byPart.set(Math.min(split.partNoOf(r, n), n), r);
+    if (!split.isRemoved(r, n)) byPart.set(Math.min(split.partNoOf(r, n), n), r);
   }
   return parts.map((p, i) => {
     const partNo = i + 1;

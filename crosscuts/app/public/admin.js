@@ -434,6 +434,7 @@
 
     const photoTd = document.createElement("td");
     const img = document.createElement("img");
+    img.loading = "lazy"; // the table holds every photo
     img.src = photo.thumbUrl;
     img.alt = photo.tags || "Job photo";
     photoTd.appendChild(img);
@@ -506,6 +507,7 @@
 
     const rowChips = document.createElement("div");
     rowChips.className = "tag-chips";
+    let chipSave = Promise.resolve(); // one at a time: each save sends the whole tag list
 
     rowSuggestBtn.addEventListener("click", async () => {
       rowSuggestBtn.disabled = true;
@@ -521,8 +523,10 @@
           setStatus("No suggestions for this photo.", "error");
         }
         for (const tag of tags) {
-          rowChips.appendChild(makeTagChip(tag, async (t) => {
-            await commitTags(withAppendedTags(tagsField.value, [t]));
+          rowChips.appendChild(makeTagChip(tag, (t) => {
+            const save = chipSave.then(() => commitTags(withAppendedTags(tagsField.value, [t])));
+            chipSave = save.catch(() => {});
+            return save;
           }));
         }
       } catch (err) {

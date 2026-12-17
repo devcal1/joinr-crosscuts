@@ -1133,8 +1133,11 @@
     const id = p.get("id");
     const t = location.hash.replace("#", "");
     if (TABS.some((x) => x[0] === t)) tab = t;
-    if (id !== curId) openPerson(id, false);
-    else if (file) renderFile();
+    if (id !== curId) {
+      // An open dialog belongs to the person being left: its Save would write to the next one's file.
+      for (const d of document.querySelectorAll("dialog.em-dialog[open]")) d.close();
+      openPerson(id, false);
+    } else if (file) renderFile();
   });
 
   async function start() {

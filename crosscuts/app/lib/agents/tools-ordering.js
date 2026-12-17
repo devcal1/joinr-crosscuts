@@ -18,11 +18,19 @@ const notes = require("../notes");
 const tasks = require("../tasks");
 const jobsearch = require("../jobsearch");
 const { HttpError } = require("../httperror");
+const { sydneyParts } = require("../time");
 
 const MAX_ROWS = 200;
 // Field names that never leave Crosscuts through a helper (second fence; docs/plans/agents-plan.md).
 const KEEP_OUT = /^(pay|payroll|payrun|bonus|alarm|loan|amex|wage|salary|bank|bsb|tfn|super_?fund|account_number|password|pin)/i;
 const PRICE = /(price|cents|cost|value|rate)$/i;
+
+// Stored times are UTC; the model reads the date off them, so it gets Sydney's ("2026-12-14 07:05").
+const STAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
+function sydneyStamp(iso) {
+  const p = sydneyParts(new Date(iso));
+  return `${p.date} ${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
+}
 
 function strip(value, canPrice, depth = 0) {
   if (depth > 8) return null;
@@ -40,6 +48,7 @@ function strip(value, canPrice, depth = 0) {
     }
     return out;
   }
+  if (typeof value === "string" && STAMP.test(value) && !Number.isNaN(Date.parse(value))) return sydneyStamp(value);
   return value;
 }
 

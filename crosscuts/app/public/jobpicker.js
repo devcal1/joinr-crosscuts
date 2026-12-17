@@ -58,6 +58,8 @@
     }
 
     function close() {
+      clearTimeout(timer);
+      seq++; // a search still on its way must not reopen the list
       list.hidden = true;
       input.setAttribute("aria-expanded", "false");
       input.removeAttribute("aria-activedescendant");

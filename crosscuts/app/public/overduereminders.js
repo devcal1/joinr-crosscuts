@@ -356,10 +356,10 @@
       if (sample) {
         var inv = sample.invoice;
         vars = {
-          client: (inv.job && inv.job.clientName) || "",
+          client: inv.billToName || (inv.job && inv.job.clientName) || "",
           number: inv.number || "",
           job: (inv.job && inv.job.name) || "",
-          amount: money(inv.totalCents),
+          amount: money(inv.balanceCents), // what is still owing, as the email says
           due: longDate(inv.dueDate),
           days: days,
           phone: "(our phone number)",

@@ -34,6 +34,7 @@ const RENDER_TIMEOUT_MS = 45 * 1000;
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 
 const tokens = new Map(); // sha256(token) -> { kind, id, expires }
+const served = new Set(); // sha256(token) of the pages handed to the headless browser, until renderPdf has checked
 
 function hash(t) {
   return crypto.createHash("sha256").update(String(t)).digest("hex");
@@ -84,12 +85,13 @@ function invoicePage(db, invoiceId) {
     .all(invoiceId)
     .map((p) => ({ paymentId: p.id, paidDate: p.paid_date, reference: p.reference, cents: p.cents }));
   const data = { invoice: invoices.present(db, inv), business: settings.business(db), contract: invoices.contractOf(db, inv), schedule: invoices.scheduleOf(db, inv), payments };
+  // The data goes in through a function, so a "$" in the text is never read as a replacement pattern.
   let html = fs.readFileSync(path.join(PUBLIC_DIR, "invoice.html"), "utf8");
   html = html
     .replace(/\s*<script src="\/shell\/busy\.js"><\/script>/, "")
     .replace(/\s*<script src="\/shell\/shell\.js"><\/script>/, "")
     .replace(/\s*<script src="invoicesend\.js"><\/script>/, "")
-    .replace('<script src="invoice.js"></script>', `<script>window.__INVOICE_DATA__ = ${scriptJson(data)};</script>\n  <script src="invoice.js"></script>`);
+    .replace('<script src="invoice.js"></script>', () => `<script>window.__INVOICE_DATA__ = ${scriptJson(data)};</script>\n  <script src="invoice.js"></script>`);
   return html;
 }
 
@@ -103,7 +105,7 @@ function poPage(db, id) {
   html = html
     .replace(/\s*<script src="\/shell\/busy\.js"><\/script>/, "")
     .replace(/\s*<script src="\/shell\/shell\.js"><\/script>/, "")
-    .replace('<script src="orderprint.js"></script>', `<script>window.__PO_DATA__ = ${scriptJson({ snapshot })};</script>\n  <script src="orderprint.js"></script>`);
+    .replace('<script src="orderprint.js"></script>', () => `<script>window.__PO_DATA__ = ${scriptJson({ snapshot })};</script>\n  <script src="orderprint.js"></script>`);
   return html;
 }
 
@@ -144,6 +146,7 @@ function middleware(db) {
       if (!Number.isInteger(id) || id < 1 || !consumeToken(req.query.pt, kind, id)) return next();
       const html = KINDS[kind].pageFor(db, id);
       if (!html) return next();
+      served.add(hash(req.query.pt));
       res.set({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" });
       return res.send(html);
     } catch (e) {
@@ -261,9 +264,12 @@ async function renderPdf(kind, id) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-pdf-"));
     try {
       const out = path.join(dir, kind + ".pdf");
-      const url = `http://127.0.0.1:${port()}${KINDS[kind].url(id, makeToken(kind, id))}`;
+      const token = makeToken(kind, id);
+      const url = `http://127.0.0.1:${port()}${KINDS[kind].url(id, token)}`;
       await runChromium(bin, url, out, path.join(dir, "profile"));
       await fileReady(out);
+      // Without its page the browser was sent to the login page, and that is what it printed.
+      if (!served.delete(hash(token))) throw new Error("the page could not be made");
       const pdf = fs.readFileSync(out);
       if (pdf.length < 1000 || pdf.subarray(0, 5).toString() !== "%PDF-") throw new Error("the PDF came out empty");
       return pdf;

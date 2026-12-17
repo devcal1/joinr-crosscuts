@@ -210,7 +210,7 @@ const KINDS = {
         }
       }
       if (i.expectedDate !== undefined) {
-        const d = i.expectedDate === "" ? null : date(i.expectedDate, "expectedDate");
+        const d = i.expectedDate === "" ? null : date(i.expectedDate, "expectedDate") || null;
         if ((d || null) !== (l.expected_date || null)) {
           patch.expectedDate = d;
           changes.push(`expected: ${l.expected_date || "(none)"} -> ${d || "(none)"}`);
@@ -790,8 +790,14 @@ async function execute(db, row, actingReq, { confirmText, suggestedBy } = {}) {
     }
     throw e;
   }
-  if (k.after) await k.after(db, result);
   return result;
+}
+
+// The slow follow-up (the PO's PDF), once the card is marked done: a second click, a discard or a
+// restart while it runs finds the card already decided.
+async function runAfter(db, row, result) {
+  const k = KINDS[row.kind];
+  if (k.after) await k.after(db, result);
 }
 
 // The fingerprint of the records an action depends on, as they are now.
@@ -833,6 +839,7 @@ async function confirm(db, req, id, { confirmText } = {}) {
     id
   );
   audit.log(req, { action: "agent.action.confirm", entityType: "agent_action", entityId: id, after: { kind: row.kind } });
+  await runAfter(db, row, result);
   return present(db, load(db, id));
 }
 
@@ -880,6 +887,7 @@ async function approve(db, req, id, { confirmText } = {}) {
     audit.log(req, { action: "agent.suggestion.approve", entityType: "agent_action", entityId: id, after: { kind: row.kind } });
     tellRequester(db, row, req, true);
   })();
+  await runAfter(db, row, result);
   return present(db, load(db, id));
 }
 

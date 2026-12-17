@@ -186,22 +186,74 @@
     if (i >= 0) data.lines[i] = fresh;
   }
 
-  // One field of a line: saves, then redraws (keeping focus on the same field when the card stays put).
+  // A redraw rebuilds every card. What is typed in them (and in an open Mark ordered form) and isn't
+  // saved yet, and where the cursor is, are noted before it and put back after it.
+  let redrawing = false;
+
+  function fieldAt(card, name) {
+    return $("jmBody").querySelector(`[data-card="${card}"] [data-field="${name}"]`);
+  }
+
+  function snapshotTyping() {
+    const at = document.activeElement;
+    const place = (i) => (i === at ? { start: i.selectionStart, end: i.selectionEnd } : null);
+    const out = { fields: [], mark: null };
+    for (const i of $("jmBody").querySelectorAll("[data-card] [data-field]")) {
+      const typed = i.dataset.saved !== undefined && i.value !== i.dataset.saved;
+      if (!typed && i !== at) continue;
+      out.fields.push({ card: i.closest("[data-card]").dataset.card, name: i.dataset.field, typed, value: i.value, sent: i.dataset.sent, focus: place(i) });
+    }
+    const f = $("jmBody").querySelector("form.jm-mo");
+    if (f) out.mark = { supplier: f.dataset.mark, inputs: [...f.querySelectorAll("input")].map((i) => ({ name: i.name, value: i.value, focus: place(i) })) };
+    return out;
+  }
+
+  function restoreTyping(snap) {
+    const back = (i, t) => {
+      i.focus({ preventScroll: true });
+      if (t.start != null) i.setSelectionRange(t.start, t.end);
+    };
+    for (const t of snap.fields) {
+      const i = fieldAt(t.card, t.name);
+      if (!i || i.disabled) continue;
+      if (t.typed && i.value !== t.value) {
+        i.value = t.value;
+        if (t.sent !== undefined) i.dataset.sent = t.sent;
+      }
+      if (t.focus) back(i, t.focus);
+    }
+    const f = snap.mark && $("jmBody").querySelector("form.jm-mo");
+    if (!f || f.dataset.mark !== snap.mark.supplier) return;
+    for (const t of snap.mark.inputs) {
+      const i = f.elements[t.name];
+      i.value = t.value;
+      if (t.focus) back(i, t.focus);
+    }
+  }
+
+  // One field of a line: saves, then redraws (keeping focus on the same field when the card stays put,
+  // unless the user has moved on to another).
   async function saveField(l, patch, input) {
     const before = laneOf(l);
     const field = input && input.getAttribute("data-field");
+    const sent = input && input.value;
+    const live = () => (field && fieldAt("m" + l.id, field)) || input;
     try {
       const fresh = await api("/api/job-records/" + jobId + "/materials/" + l.id, { method: "PATCH", body: JSON.stringify(patch) });
       replaceLine(fresh);
       setLine("", "muted");
       await loadPreview();
       const moved = laneOf(fresh) !== before;
+      if (live().value === sent) live().dataset.saved = sent;
       render();
       if (moved) setLine("Saved: " + fresh.name + ". It moved to " + laneName(laneOf(fresh)) + ".", "ok");
-      const again = field && $("jmBody").querySelector(`[data-card="m${fresh.id}"] [data-field="${field}"]`);
+      const a = document.activeElement;
+      if (a && a !== document.body) return;
+      const again = field && fieldAt("m" + fresh.id, field);
       if (again) again.focus();
       else focusCard("m" + fresh.id);
     } catch (e) {
+      delete live().dataset.sent;
       setLine(errText(e), "err");
     }
   }
@@ -431,13 +483,24 @@
     const inp = el("input", Object.assign({ class: "hs-input jm-in" + (sug ? " jm-sug" : ""), "data-field": field, autocomplete: "off", "aria-label": props.label + " for " + l.name }, props.attrs || {}));
     inp.value = props.value == null ? "" : String(props.value);
     inp.disabled = !canEdit;
-    inp.addEventListener("change", () => {
+    inp.dataset.saved = inp.value;
+    // change, and blur for text put back by a redraw (which fires no change). Each value is sent once.
+    const save = () => {
+      if (redrawing) return;
+      if (inp.validity.badInput) {
+        setLine(props.label + " for " + l.name + " must be a number.", "err");
+        return;
+      }
       const v = inp.value;
+      if (v === (inp.dataset.sent !== undefined ? inp.dataset.sent : inp.dataset.saved)) return;
+      inp.dataset.sent = v;
       const patch = {};
       if (field === "qty") patch.qty = v === "" ? null : Number(v);
       else patch[field] = v;
       saveField(l, patch, inp);
-    });
+    };
+    inp.addEventListener("change", save);
+    inp.addEventListener("blur", save);
     return inp;
   }
 
@@ -750,7 +813,11 @@
     if (!canEdit) $("jmForm").hidden = true;
     $("jmFill").hidden = !(canEdit && data && data.joinr.linked && !data.joinr.hasJoinrLines);
     renderSummary(m);
+    const typed = snapshotTyping();
+    redrawing = true;
     renderLanes(m);
+    redrawing = false;
+    restoreTyping(typed);
     renderHand(m);
     renderFoot(m);
   }

@@ -232,7 +232,7 @@ function openLineOf(db, jobId, brandId) {
   return db
     .prepare(
       `SELECT o.id FROM orders o JOIN order_drawers od ON od.order_id = o.id
-       WHERE o.job_id = ? AND od.brand = ? AND o.status = 'to_order' LIMIT 1`
+       WHERE o.job_id = ? AND od.brand = ? AND o.status = 'to_order' AND o.deleted_at IS NULL LIMIT 1`
     )
     .get(jobId, brandId);
 }
@@ -243,7 +243,7 @@ function liveLineOf(db, jobId, brandId) {
   return db
     .prepare(
       `SELECT o.id FROM orders o JOIN order_drawers od ON od.order_id = o.id
-       WHERE o.job_id = ? AND od.brand = ? AND o.status <> 'cancelled' LIMIT 1`
+       WHERE o.job_id = ? AND od.brand = ? AND o.status <> 'cancelled' AND o.deleted_at IS NULL LIMIT 1`
     )
     .get(jobId, brandId);
 }
@@ -400,7 +400,7 @@ function forJob(db, user, jobId) {
   const ids = db
     .prepare(
       `SELECT o.id FROM orders o JOIN order_drawers od ON od.order_id = o.id
-       WHERE o.job_id = ? AND o.status <> 'cancelled' ORDER BY o.id`
+       WHERE o.job_id = ? AND o.status <> 'cancelled' AND o.deleted_at IS NULL ORDER BY o.id`
     )
     .all(jobId)
     .map((r) => r.id);
@@ -568,7 +568,7 @@ function openLines(db, brandId) {
        JOIN order_drawers od ON od.order_id = o.id
        JOIN jobs j ON j.id = o.job_id
        LEFT JOIN users u ON u.id = od.checked_by
-       WHERE o.status = 'to_order' AND od.brand = ? AND ${LIVE_JOB}
+       WHERE o.status = 'to_order' AND o.deleted_at IS NULL AND od.brand = ? AND ${LIVE_JOB}
        ORDER BY j.name COLLATE NOCASE, o.id`
     )
     .all(brandId)
@@ -1075,7 +1075,7 @@ function summary(db) {
        FROM orders o
        JOIN order_drawers od ON od.order_id = o.id
        JOIN jobs j ON j.id = o.job_id
-       WHERE o.status = 'to_order' AND ${LIVE_JOB}`
+       WHERE o.status = 'to_order' AND o.deleted_at IS NULL AND ${LIVE_JOB}`
     )
     .get();
   return { toOrder: Number(r.to_order), waiting: Number(r.waiting) };

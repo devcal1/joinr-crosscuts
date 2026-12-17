@@ -673,6 +673,9 @@ async function deliver(db, req, p) {
       console.error("[invoice-reminders] PDF failed:", e && e.message ? e.message : e);
       return status >= 400 && status <= 499 ? refuse(msg, status) : transient(msg, 0);
     }
+    // Making the PDF takes seconds: paid or voided meanwhile means no reminder.
+    const now = db.prepare("SELECT status FROM invoices WHERE id = ?").get(inv.id);
+    if (!now || now.status !== "issued") return drop("no longer issued (paid, waived or void)");
     const filename = invoicepdf.fileName(fresh);
     let resendId;
     try {

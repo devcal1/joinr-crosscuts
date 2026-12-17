@@ -86,7 +86,7 @@
     $("dgTitle").textContent = "Ordering digest";
     var bits = [d.week ? "Week of " + day(d.week) : "Built " + day(d.figures.today)];
     bits.push(d.source === "claude" ? "Summary written by Claude from the figures below" : "Summary not available this week; figures below");
-    if (d.createdAt) bits.push("sent " + day(d.createdAt));
+    if (d.createdAt) bits.push("sent " + day(new Date(d.createdAt).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" })));
     if (d.forced) bits.push("sent with Send now");
     $("dgMeta").textContent = bits.join(" · ");
     $("dgSummary").textContent = d.summary;

@@ -35,7 +35,7 @@
     const m = /^\$?\s*(\d[\d,]*)(?:\.(\d{1,2}))?$/.exec(String(s).trim());
     return m ? Number(m[1].replace(/,/g, "")) * 100 + Number((m[2] || "").padEnd(2, "0") || 0) : null;
   }
-  const today = () => new Date(Date.now() + 10 * 3600e3).toISOString().slice(0, 10); // Sydney is at least UTC+10
+  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date()); // YYYY-MM-DD
 
   const CHOICES = [
     { as: "paid", text: "Already paid", key: "p" },
@@ -182,7 +182,7 @@
           type: f.type,
           "aria-label": `${f.label} for ${p.label} of ${p.job.name}`,
           autocomplete: "off",
-          max: f.type === "date" ? today() : null,
+          max: f.type === "date" && f.k !== "dueDate" ? today() : null, // a due date may be in the future
           inputmode: f.k === "amount" ? "decimal" : null,
         });
         input.value = r.vals[f.k] || "";
@@ -301,6 +301,7 @@
         try {
           await api(`/api/invoices/${invoice.id}/undo-catch-up`, { method: "POST", body: "{}" });
           r.result = null;
+          r.part = { ...r.part, invoiceId: null, state: r.part.job.valueCents == null ? "needs_value" : "not_raised" }; // Undo deletes the row
           r.choice = as;
           toast("Undone. This part is back in the list.");
           redraw(r, ".cu-radio:checked");

@@ -60,6 +60,7 @@
           await render();
         } catch (e) {
           status.textContent = e.message;
+          sel.value = p.job.owner ? String(p.job.owner.id) : "";
           sel.disabled = false;
         }
       });

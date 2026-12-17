@@ -14,6 +14,7 @@ const completion = require("../completion");
 const handoffs = require("../handoffs");
 const jobsearch = require("../jobsearch");
 const { HttpError } = require("../httperror");
+const { sydneyToday } = require("../time");
 const { strip, has } = require("./tools-ordering");
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -215,7 +216,7 @@ const TOOLS = [
       const rows = db
         .prepare(`${OWNER_JOIN} WHERE (j.stage IN (${stages.map(() => "?").join(",")})${i.stage ? "" : " OR j.archived = 1"})`)
         .all(...stages);
-      const when = (j) => j.completed_date || j.installed_date || j.won_date || (j.stage_changed_at || "").slice(0, 10) || null;
+      const when = (j) => j.completed_date || j.installed_date || j.won_date || (j.stage_changed_at ? sydneyToday(new Date(j.stage_changed_at)) : null);
       const hits = rows.filter((j) => {
         const hay = ` ${[j.name, j.job_number, j.quote_number, j.client_name, j.site_address].map(jobsearch.norm).filter(Boolean).join(" ")} `;
         if (typed.length && !typed.every((w) => hay.includes(w))) return false;

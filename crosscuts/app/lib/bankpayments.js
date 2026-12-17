@@ -248,6 +248,9 @@ function undo(db, req, id) {
 
 const STOP = new Set(["pty", "ltd", "the", "and", "mrs", "family", "trust", "transfer", "payment", "deposit", "invoice", "inv"]);
 const norm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, "");
+// The normalised number n as a whole in a reference: any punctuation inside it, no more digits either side
+// (CC-0012 is not in "CC-00123", and MYOB's 1234 is not in "TFR 0012345").
+const wholeNumberRe = (n) => new RegExp("(?<![0-9])" + n.split("").join("[^A-Z0-9]*") + "(?![0-9])");
 const words = (s, min) => [...new Set(String(s || "").toLowerCase().match(/[a-z0-9]+/g) || [])].filter((w) => w.length >= min && !STOP.has(w));
 
 // Does the reference name this invoice number? The number itself (any punctuation), or its digits as a whole
@@ -255,7 +258,7 @@ const words = (s, min) => [...new Set(String(s || "").toLowerCase().match(/[a-z0
 function namesNumber(reference, number) {
   if (!number) return false;
   const n = norm(number);
-  if (n.length >= 3 && norm(reference).includes(n)) return true;
+  if (n.length >= 3 && wholeNumberRe(n).test(String(reference).toUpperCase())) return true;
   const digits = (/(\d+)$/.exec(number) || [])[1];
   if (!digits || digits.length < 3) return false;
   return (String(reference).match(/\d+/g) || []).some((t) => t.length >= 3 && Number(t) === Number(digits));

@@ -224,6 +224,7 @@
     }
 
     async function post() {
+      if (postBtn.disabled) return; // Ctrl+Enter again while the first is still sending
       var text = input.value.trim();
       if (!text) {
         say("Write something first.", true);

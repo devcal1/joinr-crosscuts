@@ -9,6 +9,7 @@ const audit = require("./audit");
 const jobnumber = require("./jobnumber");
 const jobstage = require("./jobstage");
 const invoices = require("./invoices");
+const split = require("./invoicesplit");
 const { HttpError } = require("./httperror");
 
 // Tables with a job_id column, by how the merge treats them.
@@ -49,13 +50,18 @@ function touched(db, inv) {
   );
 }
 
-// The kinds both jobs hold a live (not void, not extra) invoice of: [{kind, dup, keep}] (the rows).
+// The invoices both jobs hold a live (not void, not extra) one of: [{kind, dup, keep}] (the rows). A deposit
+// or a final is one per job; a split of four or more parts has several progress payments, so those pair
+// by part number.
 function invoicePairs(db, dupId, keepId) {
   const live = (id) =>
     db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void'").all(id);
   const mine = live(keepId);
+  // Part numbers as the kept job's split has them: one past its last progress part counts as that part.
+  const n = split.forJob(one(db, "SELECT invoice_split FROM jobs WHERE id = ?", keepId)).length;
+  const partOf = (inv) => (inv.kind === "progress" ? Math.min(split.partNoOf(inv, n), n - 1) : null);
   return live(dupId)
-    .map((d) => ({ kind: d.kind, dup: d, keep: mine.find((k) => k.kind === d.kind) }))
+    .map((d) => ({ kind: d.kind, dup: d, keep: mine.find((k) => k.kind === d.kind && partOf(k) === partOf(d)) }))
     .filter((p) => p.keep);
 }
 
@@ -147,6 +153,8 @@ const FILL = [
   "installed_date", "design_folder_url", "joinr_quote_url", "quote_number", "external_ref", "project_owner_id", "sent_to_ordering_at",
   // 0.2.42: the Joinr revision the job was built from travels with its Joinr record.
   "joinr_quote_id", "joinr_revision", "joinr_won_at", "joinr_applied_at",
+  // An admin's "Go ahead anyway" belongs to that Joinr record, so it travels too.
+  "joinr_override_quote_id", "joinr_override_status", "joinr_override_by", "joinr_override_at", "joinr_override_reason",
   // 0.2.49: the client's purchase order number.
   "client_po",
 ];
@@ -220,8 +228,13 @@ function mergeMaterials(db, dupId, keepId) {
 
 function rewriteLinks(db, dupId, keepId) {
   let changed = 0;
-  const from = `/job.html?id=${dupId}`;
-  const to = `/job.html?id=${keepId}`;
+  // The job page, the project page (confirm complete, the owner's alerts) and the job's order lines.
+  for (const base of ["/job.html?id=", "/project.html?id=", "/orders.html?job="]) changed += rewriteLink(db, base + dupId, base + keepId);
+  return changed;
+}
+
+function rewriteLink(db, from, to) {
+  let changed = 0;
   for (const row of db.prepare("SELECT id, link FROM notifications WHERE link LIKE ?").all(`%${from}%`)) {
     const at = row.link.indexOf(from);
     const after = row.link.charAt(at + from.length);
@@ -268,6 +281,8 @@ function merge(db, req, dupId, keepId) {
     // leaves the duplicate first.
     const fills = {};
     for (const col of FILL) if (empty(keep[col]) && !empty(dup[col])) fills[col] = dup[col];
+    // The kept job's stage wins: this column is what tells Projects from Ordering.
+    if (keep.stage === "design_ordering") delete fills.sent_to_ordering_at;
     if (fills.external_ref) db.prepare("UPDATE jobs SET external_ref = NULL WHERE id = ?").run(dup.id);
     const notes = appended(keep.notes, dup.notes, dup.name, null);
     if (notes != null) fills.notes = notes;

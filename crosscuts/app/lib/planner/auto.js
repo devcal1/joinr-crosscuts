@@ -49,10 +49,12 @@ const SQL = {
       FROM invoices i JOIN jobs j ON j.id = i.job_id
      WHERE i.status = 'issued' AND i.due_date BETWEEN ? AND ?`,
   invoicesOverdue: "SELECT COUNT(*) AS n FROM invoices WHERE status = 'issued' AND due_date < ?",
-  // 0.2.0: tasks made by a recurring task show as the recurring item instead (lib/recurring.js).
+  // 0.2.0: tasks made by a recurring task show as the recurring item instead (lib/recurring.js),
+  // on the planner of the rule's own person only; one handed to someone else shows here for them.
   tasksDue: `SELECT id, title, due_date FROM tasks
      WHERE assignee_id = ? AND status = 'open' AND due_date BETWEEN ? AND ?
-       AND id NOT IN (SELECT task_id FROM recurring_occurrences)`,
+       AND NOT EXISTS (SELECT 1 FROM recurring_occurrences o JOIN recurring_tasks r ON r.id = o.recurring_id
+                        WHERE o.task_id = tasks.id AND r.assignee_id = tasks.assignee_id)`,
 };
 
 // Prepared statements, once per database handle.

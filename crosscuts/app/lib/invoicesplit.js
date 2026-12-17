@@ -92,6 +92,12 @@ function partNoOf(inv, n) {
   return Math.min(2, n);
 }
 
+// A row waived because the split got shorter (saveJobSplit): it keeps its old part number, past the new
+// end, and stands for no part of the split now.
+function isRemoved(inv, n) {
+  return inv.status === "waived" && inv.part_no != null && inv.part_no > n;
+}
+
 // Cents of part partNo for a GST-inclusive value; the parts always add up to the value exactly
 // (the last part takes the rounding). Null value gives null.
 function centsFor(valueCents, split, partNo) {
@@ -124,6 +130,7 @@ module.exports = {
   forJob,
   kindFor,
   partNoOf,
+  isRemoved,
   centsFor,
   pctLabel,
 };

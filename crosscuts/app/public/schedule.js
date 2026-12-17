@@ -98,6 +98,18 @@
   }
 
   // api(), toast(), guarded() now live in shared.js, loaded before this file.
+  // Here a refused edit also reloads: the row or chip was usually moved or removed by someone else,
+  // and the board would go on showing it. (A TypeError is fetch finding no server: nothing to load.)
+  function guarded(fn) {
+    return window.guarded(async (...args) => {
+      try {
+        await fn(...args);
+      } catch (e) {
+        if (!(e instanceof TypeError)) refresh().catch(() => {});
+        throw e;
+      }
+    });
+  }
 
   // --- data loading ---
   async function loadWorkers() {
@@ -392,7 +404,7 @@
   }
 
   // --- row rendering ---
-  function rowEl(row, panelKey, todayIndex) {
+  function rowEl(row, panelKey, todayIndex, weekStart) {
     const wrap = document.createDocumentFragment();
 
     const rowDiv = document.createElement("div");
@@ -463,12 +475,12 @@
     // Move (not copy) to the adjacent week. Assignments and flags hang off
     // week_row_id, which the server leaves alone — the workers come along.
     actions.appendChild(iconBtn("ph-arrow-square-left", "Move to previous week", oneAtATime(async () => {
-      await api(`/api/rows/${row.rowId}/move`, { method: "PATCH", body: JSON.stringify({ week: "prev" }) });
+      await api(`/api/rows/${row.rowId}/move`, { method: "PATCH", body: JSON.stringify({ week: "prev", from: weekStart }) });
       toast("Moved to previous week");
       await refresh();
     })));
     actions.appendChild(iconBtn("ph-arrow-square-right", "Move to next week", oneAtATime(async () => {
-      await api(`/api/rows/${row.rowId}/move`, { method: "PATCH", body: JSON.stringify({ week: "next" }) });
+      await api(`/api/rows/${row.rowId}/move`, { method: "PATCH", body: JSON.stringify({ week: "next", from: weekStart }) });
       toast("Moved to next week");
       await refresh();
     })));
@@ -553,6 +565,7 @@
     textarea.className = "input";
     textarea.placeholder = "Notes for this job…";
     textarea.value = row.notes || "";
+    textarea.dataset.loaded = textarea.value; // what it held before any typing (see renderWeeks)
     notes.appendChild(textarea);
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
@@ -810,7 +823,7 @@
     grid.appendChild(head);
 
     for (const row of rows) {
-      grid.appendChild(row ? rowEl(row, panelDef.key, todayIndex) : blankRowEl(todayIndex));
+      grid.appendChild(row ? rowEl(row, panelDef.key, todayIndex, week.start) : blankRowEl(todayIndex));
     }
 
     wireDropTarget(grid, panelDef.key, week.start);
@@ -860,7 +873,10 @@
     // any unsaved draft text) so a chip/flag edit elsewhere can't destroy them.
     const openNotes = new Map();
     for (const el of weeksContainer.querySelectorAll(".job-notes:not([hidden])")) {
-      openNotes.set(el.id, el.querySelector("textarea").value);
+      // Only typing is kept: an untouched box takes the new notes, or saving it later would put
+      // back the old text over someone else's.
+      const ta = el.querySelector("textarea");
+      openNotes.set(el.id, ta.value === ta.dataset.loaded ? null : ta.value);
     }
     // M5 review: the panels' "Add job…" boxes are rebuilt too; keep their text
     // (same order: one week, manufacturing then installing).
@@ -909,7 +925,7 @@
       if (!el) continue;
       el.hidden = false;
       const textarea = el.querySelector("textarea");
-      if (textarea.value !== draft) textarea.value = draft;
+      if (draft !== null && textarea.value !== draft) textarea.value = draft;
     }
     const addInputs = weeksContainer.querySelectorAll(".add-row .input");
     if (addInputs.length === addDrafts.length) {

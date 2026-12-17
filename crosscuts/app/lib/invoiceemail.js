@@ -177,6 +177,10 @@ function overview(db, inv) {
 // --- sending ---------------------------------------------------------------------------------------
 
 const sending = new Set(); // invoice ids with a send under way
+// invoice id -> {same, key, pdf, at}: a send Resend never answered (a timeout, a dropped line, a 5xx) may have gone.
+// The same email tried again goes with the same Idempotency-Key and bytes, so Resend can't deliver it twice.
+const unsure = new Map();
+const UNSURE_MS = 20 * 60 * 60 * 1000; // Resend remembers a key for 24 hours
 
 function parseBody(b) {
   b = b && typeof b === "object" && !Array.isArray(b) ? b : {};
@@ -216,9 +220,12 @@ async function send(db, req, id, body) {
   if (sending.has(id)) throw conflict("This invoice is already being sent. Wait a moment and check the email history.");
   sending.add(id);
   try {
+    const same = JSON.stringify([from.text, m, inv.updated_at, invoices.allocatedCents(db, id)]);
+    let held = unsure.get(id);
+    if (held && (held.same !== same || Date.now() - held.at > UNSURE_MS)) held = null;
     let pdf;
     try {
-      pdf = await invoicepdf.renderInvoicePdf(db, id);
+      pdf = held ? held.pdf : await invoicepdf.renderInvoicePdf(db, id);
     } catch (e) {
       if (e instanceof HttpError || (e && typeof e.status === "number" && e.status >= 400 && e.status <= 499)) throw e;
       console.error("[invoice-email] PDF failed:", e && e.message ? e.message : e);
@@ -226,14 +233,22 @@ async function send(db, req, id, body) {
       failed(req, inv, m, msg);
       throw new HttpError(502, msg);
     }
+    // Making the PDF takes seconds: the invoice may have been voided meanwhile.
+    const now = db.prepare("SELECT status FROM invoices WHERE id = ?").get(id);
+    if (!now || (now.status !== "issued" && now.status !== "paid")) {
+      throw conflict(`Only an issued invoice can be sent (this one is ${now ? now.status : "gone"})`);
+    }
     const filename = invoicepdf.fileName(inv);
+    const key = held ? held.key : require("crypto").randomUUID();
     let resendId;
     try {
       resendId = await resend.sendEmail(
         { from: from.text, replyTo: from.address, to: m.to, cc: m.cc, subject: m.subject, text: m.body, attachments: [{ filename, content: pdf }] },
-        require("crypto").randomUUID()
+        key
       );
+      unsure.delete(id);
     } catch (e) {
+      if (e instanceof resend.ResendError && (e.status === 0 || e.status >= 500)) unsure.set(id, { same, key, pdf, at: held ? held.at : Date.now() });
       const msg = e instanceof resend.ResendError ? e.message : "The email couldn't be sent. Nothing was sent.";
       if (!(e instanceof resend.ResendError)) console.error("[invoice-email] send failed:", e && e.message ? e.message : e);
       failed(req, inv, m, msg);
@@ -331,15 +346,16 @@ async function pollInFlight(db, { invoiceId = null, now = Date.now() } = {}) {
         db.prepare("UPDATE invoice_emails SET status_checked_at = ?, last_event = ? WHERE id = ?").run(at, ev, r.id);
         continue;
       }
-      out.changed++;
       db.transaction(() => {
-        db.prepare("UPDATE invoice_emails SET status = ?, last_event = ?, status_checked_at = ?, status_changed_at = ? WHERE id = ?").run(
+        const upd = db.prepare("UPDATE invoice_emails SET status = ?, last_event = ?, status_checked_at = ?, status_changed_at = ? WHERE id = ? AND status = 'sent'").run(
           st,
           ev,
           at,
           at,
           r.id
         );
+        if (!upd.changes) return; // the sweep and Check now overlapped: the other one has told everyone
+        out.changed++;
         if (st === "bounced" || st === "failed") {
           audit.log(SYSTEM_REQ, {
             action: "invoice.email_" + st,
