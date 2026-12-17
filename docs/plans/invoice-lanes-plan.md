@@ -35,9 +35,16 @@ Mockups (local, untracked: they carry real client names, so never commit them): 
 
 Other places that read paid or unpaid must follow part payments: `followup.js`, `invoicereminders.js`, `dashboarddone.js`, `jobclose.js`, `invoicequeue.js`, `jobmerge.js`.
 
-## 3. Needed from Todd before the first real invoice
+## 3. Before the first real invoice (told Todd 2026-12-17, his to do)
 
-Business details (all blank live, and Issue refuses without trading name, ABN and address), bank account name, BSB and number, terms wording, and the logo file used on quotes. Bank details are typed into live Settings, never into this repo.
+Business details, bank details and the logo are in. Still to check on the live app:
+
+- The terms wording says 7 days, but Default days to pay is 10 (Users > Business details).
+- The first number will be JRI027001; prefix and number lock at the first issue.
+- Some clients are short codes (THC, BPM, LP, HH): "Bill to" needs the full name or ABN at $1,000 or more.
+- The address has no state. The wording mentions Terms & Conditions, but Terms reference is blank.
+- MYOB catch-up, 156 lines (38 ready, 32 never raised, 86 with no value). "No invoice needed" first for Bins, Tip Run and the like. **Send nothing until it is done.**
+- Not tested: printing on paper, and the description line from a Joinr snapshot (job 20 had none: `quoteDescription` was null).
 
 ## 4. Not in this build
 
@@ -45,9 +52,4 @@ A live bank connection or bank file import, and any MYOB connection.
 
 ## 5. Clearing the sample picture
 
-Only this one file holds the details; no text in the repo or its history does. It was added in `7311691` and is on public `main`.
-
-1. Done locally 2026-12-16: the file is deleted. On its own this does not clear the history.
-2. With Todd's OK: full backup clone, then `git filter-repo --invert-paths --path docs/plans/m2-sample-invoice.png` in a fresh clone.
-3. With Todd's separate OK: force-push `main`. Every commit id from `7311691` on changes, so ids in the docs and the `sha-` image tags stop matching. Published images keep working. Old worktree branches must be removed or rebuilt, or they bring the file back.
-4. Ask GitHub Support to purge cached copies; until then the old commit can still open by its id. Anyone who already copied it keeps it. There were no forks on 2026-12-16.
+Done 2026-12-17: history rewritten and force-pushed (history file). Left: Todd sends `review/github-support/request.txt` so GitHub clears the old direct links; when they reply, check `raw.githubusercontent.com` for the old commit returns 404. Then ask him whether to keep the backup, which still holds the picture.
