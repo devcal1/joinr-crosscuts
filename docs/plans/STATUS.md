@@ -2,10 +2,10 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-16)
+## Start here (2026-12-17)
 
-- **Released: 0.2.49** invoice lanes, MYOB catch-up, Bank feeds, invoice PDF (migration 086): app `499e205`, image `0.2.49@sha256:3d255e4adcf495a3fdd25d0b6070f69e145922c02667bd3867942606530647de`, store `3f1ba28`. Not yet installed. **Built, not pushed: 0.2.50** (invoice logo only). Next migration **087**.
-- **Next action:** Todd clicks Update for 0.2.49 (`invoice-lanes-plan.md`), then check the live app. He then does: Business details, next number, catch-up. Separate OK: clear the old sample picture from GitHub (plan section 5). Also: Todd switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
+- **Released: 0.2.50** (logo on the client invoice; no migration): app `03e3bd2`, image `0.2.50@sha256:117313d906ca73acb840a8d09c343f0a222264794f7eb0e741671f43652720ff`, store `b3a7d3e`. It carries 0.2.49 (invoice lanes, MYOB catch-up, Bank feeds, invoice PDF, migration 086). Next migration **087**, next version **0.2.51**.
+- **Next action:** Todd clicks Update for 0.2.50 (`invoice-lanes-plan.md`), then check the live app. He then does: Business details, next number, catch-up. Separate OK: clear the old sample picture from GitHub (plan section 5). Also: Todd switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
 - **Check:** the NAS copy due Sat 2026-12-19 01:30.
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
