@@ -143,7 +143,7 @@ body {
 
 /* header: logo and the words left, the business right */
 .inv-head { display: flex; gap: 14pt; align-items: center; }
-.inv-logo { width: 40pt; height: 40pt; display: block; border-radius: 1pt; flex: none; object-fit: cover; }
+.inv-logo { width: 133.5pt; height: 43.2pt; display: block; flex: none; object-fit: contain; }
 .inv-ttl { flex: 1; min-width: 0; }
 .inv-eyebrow { font-size: 8.5pt; font-weight: 700; letter-spacing: 1.1pt; text-transform: uppercase; color: var(--p-teal-text); }
 .inv-h1 { font-size: 20pt; font-weight: 700; line-height: 1.15; margin-top: 1pt; }

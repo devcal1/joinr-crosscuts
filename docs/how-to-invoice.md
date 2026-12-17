@@ -20,7 +20,7 @@ The invoice puts payment first. Across the top is the business, the words **Tax 
 - A **part paid** invoice lists each payment received with its date and shows the **balance** as the amount due. A **paid** invoice shows the date it was paid and nothing due. A **void** invoice is stamped VOID.
 - An **extra** (a variation) has no payment steps, so it shows the job summary instead.
 - A long invoice runs onto more pages. The lines heading repeats, no line or total is cut in half, and every page is marked "Invoice CC-0007, page 1 of 2".
-- The picture at the top left is the file `public/assets/invoice-logo.png`. To change it, replace that file (a square picture works best) in a new release.
+- The picture at the top left is the TH Cabinets logo (shield with CABINETS), the file `public/assets/invoice-logo.svg`. To change it, replace that file in a new release.
 - The **Client PO** is typed on the job page, under **Client**. It is copied onto an invoice when the invoice is issued, so a later change does not alter invoices already issued.
 
 ## The Invoices page: four lanes (from 0.2.49)

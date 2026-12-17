@@ -5,9 +5,9 @@
 (function () {
   "use strict";
 
-  // The picture in the top left of the invoice. To change it, replace the file public/assets/invoice-logo.png
-  // (square works best) or change this one line.
-  var LOGO_SRC = "/assets/invoice-logo.png";
+  // The picture in the top left of the invoice. To change it, replace the file public/assets/invoice-logo.svg
+  // (a wide picture: its size is .inv-logo in invoice.css) or change this one line.
+  var LOGO_SRC = "/assets/invoice-logo.svg";
 
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var sheet = document.getElementById("sheet");
@@ -157,7 +157,7 @@
 
     var ttl = el("div", "inv-ttl");
     if (isDraft(inv)) {
-      add(ttl, el("p", "inv-eyebrow", "Draft - not a tax invoice yet"), el("h1", "inv-h1", "Draft invoice"));
+      add(ttl, el("p", "inv-eyebrow", "Draft - not a tax invoice"), el("h1", "inv-h1", "Draft invoice"));
     } else if (inv.status === "waived") {
       add(ttl, el("p", "inv-eyebrow", "Not a tax invoice"), el("h1", "inv-h1", "Waived"));
     } else {
