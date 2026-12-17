@@ -122,7 +122,9 @@ function standardLine(job, kind, inv) {
   const p = inv ? partOf(inv, job) : null;
   if (p && p.part) label = `${p.part.label} (${split.pctLabel(p.part.pct)})`;
   const name = (job && job.name) || "";
-  const site = job && (job.site_address || job.siteAddress);
+  const addr = job && (job.site_address || job.siteAddress);
+  // A job named after its address prints it once.
+  const site = addr && String(addr).trim().toLowerCase() !== name.trim().toLowerCase() ? addr : null;
   const quote = job && (job.quote_number || job.quoteNumber);
   return `${label}${quote ? ` of quote ${String(quote).trim()}` : ""}: ${name}${site ? `, ${site}` : ""}`;
 }

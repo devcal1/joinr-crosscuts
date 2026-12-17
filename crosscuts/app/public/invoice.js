@@ -373,7 +373,7 @@
     if (has(ref)) jobCol.appendChild(el("p", "inv-party-name", txt(ref)));
     if (has(inv.quoteDescription)) jobCol.appendChild(el("p", "inv-small inv-pre", txt(inv.quoteDescription)));
     var site = has(inv.siteAddress) ? inv.siteAddress : job.siteAddress;
-    if (has(site)) jobCol.appendChild(el("p", "inv-small inv-pre", txt(site)));
+    if (has(site) && txt(site).trim().toLowerCase() !== txt(ref).trim().toLowerCase()) jobCol.appendChild(el("p", "inv-small inv-pre", txt(site)));
     wrap.appendChild(jobCol);
 
     var refs = el("div", "inv-refs");

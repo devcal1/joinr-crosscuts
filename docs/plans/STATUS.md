@@ -4,8 +4,8 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-17)
 
-- **Released: 0.2.50** (logo on the client invoice; no migration): app `03e3bd2`, image `0.2.50@sha256:117313d906ca73acb840a8d09c343f0a222264794f7eb0e741671f43652720ff`, store `b3a7d3e`. It carries 0.2.49 (invoice lanes, MYOB catch-up, Bank feeds, invoice PDF, migration 086). Next migration **087**, next version **0.2.51**.
-- **Next action:** Todd clicks Update for 0.2.50 (`invoice-lanes-plan.md`), then check the live app. He then does: Business details, next number, catch-up. The repo history was rewritten 2026-12-17: older commit ids no longer match (history file); never push a pre-rewrite branch. Also: Todd switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
+- **Released: 0.2.50** (logo on the client invoice; no migration): app `03e3bd2`, image `0.2.50@sha256:117313d906ca73acb840a8d09c343f0a222264794f7eb0e741671f43652720ff`, store `b3a7d3e`. It carries 0.2.49 (invoice lanes, MYOB catch-up, Bank feeds, invoice PDF, migration 086). Installed 2026-12-17. **Built, not pushed: 0.2.51** (two wording fixes). Next migration **087**.
+- **Next action:** Todd does the MYOB catch-up 2026-12-18 (`invoice-lanes-plan.md`), then push 0.2.51 with anything it turns up. The repo history was rewritten 2026-12-17: older commit ids no longer match (history file); never push a pre-rewrite branch. Also: Todd switches off unwanted items on Admin > Catalogue filter, and presses Use revision 2 on job 20 (115 Osbourne).
 - **Check:** the NAS copy due Sat 2026-12-19 01:30.
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.

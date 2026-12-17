@@ -42,8 +42,11 @@
   let lanes = null; // GET /api/invoices/lanes
   let meta = null; // GET /api/invoices/queue: only the stage lists are used
   let stageLabel = {};
+  let stageOrder = [];
   let search = "";
   let catchCount = null;
+  // Where sending this part moves the job: only forward (as lib/invoices.js onSent does), else null.
+  const movesTo = (j, p) => (p.next && stageOrder.indexOf(j.job.stage) >= 0 && stageOrder.indexOf(j.job.stage) < stageOrder.indexOf(p.next) ? p.next : null);
   const lbl = (s) => (s ? stageLabel[s] || String(s).replace(/_/g, " ") : "");
 
   const LANES = [
@@ -204,7 +207,7 @@
     const row = el("div", { class: "iv-cf" });
     if (can("invoices.edit")) buttons(j, p, row, block, err);
     if (row.childElementCount) block.append(row);
-    if (can("invoices.edit") && p.state === "ready" && p.next) {
+    if (can("invoices.edit") && p.state === "ready" && movesTo(j, p)) {
       block.append(el("div", { class: "iv-sm", text: `Once sent, ${j.job.name} moves to ${lbl(p.next)}.` }));
     }
     block.append(err);
@@ -240,7 +243,7 @@
       } else {
         row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, false)));
         const ms = btn("Mark sent", "", () =>
-          run(ms, err, () => api(`/api/invoices/${p.invoiceId}/sent`, { method: "POST", body: "{}" }), p.next ? `Marked sent. ${j.job.name} moves to ${lbl(p.next)}.` : "Marked sent.")
+          run(ms, err, () => api(`/api/invoices/${p.invoiceId}/sent`, { method: "POST", body: "{}" }), movesTo(j, p) ? `Marked sent. ${j.job.name} moves to ${lbl(p.next)}.` : "Marked sent.")
         );
         row.append(ms);
       }
@@ -349,7 +352,7 @@
     const acts = el("div", { class: "cc-dialog-actions" }, cancel);
     if (issueFirst) acts.append(el("a", { class: "hs-btn", href: "/invoice.html?id=" + inv.id, target: "_blank", rel: "noopener", text: "Preview" }));
     acts.append(go);
-    const moves = p.next ? `When it is sent, ${j.job.name} moves to ${lbl(p.next)}.` : "Sending does not move the job to another stage.";
+    const moves = movesTo(j, p) ? `When it is sent, ${j.job.name} moves to ${lbl(p.next)}.` : "Sending does not move the job to another stage.";
     dlg.replaceChildren(
       el(
         "div",
@@ -530,6 +533,7 @@
       .then((q) => {
         meta = q;
         stageLabel = Object.fromEntries(q.stages.map((s) => [s.value, s.label]));
+        stageOrder = q.stages.map((s) => s.value);
         if (lanes) render();
       })
       .catch(() => {});
