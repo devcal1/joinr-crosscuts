@@ -613,7 +613,7 @@ Logged out: 401 (the auth layer). Any other role: 403. The scaffold registers bo
 - `<section class="card hs-card" id="backups" aria-labelledby="backupTitle">`, heading **Backups** (the bell links to `/users.html#backups`).
 - Intro: "Every night at 1:30 am an encrypted copy of the database is kept on this server. Every Saturday at 1:30 am everything the NAS doesn't have yet is copied to it. The passphrase and the NAS password are placed with the backup helper and are never shown here."
 - **Snapshots** (sub-bar): the state ("On", "Off: the backup passphrase is not on the server", "Not usable: …", "7-Zip is missing"); the last snapshot's sentence and time; the next run ("Next: tonight at 1:30 am" / "Next try: 3:45 pm" / "Not scheduled on this server" when `scheduleOn` is false); "Overdue: no good snapshot since …" when `overdue`.
-- **Copy to the NAS** (sub-bar): the state ("Not set up", "Half set up: nas-password is missing", "Not usable: …", "Locked: " + the fix-first sentence, "Set up"); the last copy's sentence and time; the next run; overdue as above.
+- **Copy to the NAS** (sub-bar): the state ("Not set up", or once a copy has succeeded "Off: the NAS address and password files are not on the server", "Half set up: nas-password is missing", "Not usable: …", "Locked: " + the fix-first sentence, "Set up"); the last copy's sentence and time; the next run; overdue as above.
 - **Archives on this server**: an `hs-table` (Made, Kind: "Nightly" / "Back up now" / "Before migration NNN", Size), newest 10, and a line with the totals ("14 archives, 31 MB; 2 unverified set aside").
 - **Back up now** (`hs-btn-primary`, `id="backupRun"`): first `GET /api/backup/status` and note the newest finished run id, then `POST /api/backup/run`; disabled while `running`; 202 shows "Backing up…" and polls `GET /api/backup/status` every 3 s until `running` is null, then shows the sentences of the runs with an id above the noted one (4.3: never matched by the browser's clock); 409/429 show `{error}` in orange in `role="status"`. A failed poll stops polling, re-enables the button and shows one short orange line (4.3).
 - Hint: "Back up now takes a snapshot and, when the NAS is set up, copies to it. It can't run again within 10 minutes of a good snapshot."
@@ -632,8 +632,12 @@ Logged out: 401 (the auth layer). Any other role: 403. The scaffold registers bo
 | `backup.failed` | `premigrate` | A pre-migration backup could not be archived | `premigrateFailed > 0` |
 | `backup.overdue` | `snapshot` | No good database snapshot for 2 days | snapshot `state ≠ off` and more than 48 h since the newest succeeded snapshot's `finished_at` (none yet: since `backup.seeded_at`) |
 | `backup.overdue` | `copy` | No proven copy on the NAS for 8 days | NAS `state ≠ off` and more than 192 h since the newest succeeded copy (none yet: since the oldest attempted copy; none attempted: never) |
+| `backup.overdue` | `snapshot` | The nightly backup is off | snapshot `state = off` (the passphrase file is missing) and a snapshot has ever succeeded: at once (0.2.53) |
+| `backup.overdue` | `copy` | The weekly copy to the NAS is off | NAS `state = off` (both NAS files are missing) and a copy has ever succeeded: at once (0.2.53) |
 
-Overdue is checked on each tick and bells **at most once per Sydney day per kind** (`backup.overdue_alerted_<kind>`); dedupe then hides repeats while unread. `status()` reports `overdue` whether or not the schedule is on.
+The two "off" bodies are `sentences.OFF`, not the last run's sentence. A kind that has never succeeded stays quiet while off, and so does either kind under `BACKUP_SCHEDULE_DISABLED` or `BACKUP_DISABLED` (`overdue` false in the status too).
+
+Overdue is checked on each tick and bells **at most once per Sydney day per kind** (`backup.overdue_alerted_<kind>`); dedupe then hides repeats while unread. Apart from the "off" case, `status()` reports `overdue` whether or not the schedule is on.
 
 ### 11.2 Audit
 
@@ -753,7 +757,7 @@ Checks, in order:
 10. **Daemon down:** stop the stand-in (`pkill -f bk-rsyncd`); `bk_rewind`; `POST /run`; `bk_wait`; the copy failed with reason `unreachable`, the sentence starts "The NAS did not answer"; `copy.locked` false.
 11. **No leaks:** the test passphrase, the NAS password, the full address, `ci-cc-backup`, `ccnas` and `8873` appear in none of: every `GET /api/backup/status` body seen, `GET /api/audit` (all rows), the admin's `GET /api/notifications`, and `docker logs "$CONTAINER"`.
 12. **Restore drill:** a scratch `$WORK/bk-drill/{db,uploads/files,config,in}` with a dummy `db/photos.db` (one table, one row) and the newest archive and the test blob copied into `in/` (`sudo cp`, `docker cp`); `docker run --rm -i --network none -v "$WORK/bk-drill:/data" "$IMAGE" node tools/restore.js db /data/in/<archive> --config --yes` with the passphrase on stdin → exit 0; `db/photos.db` passes `integrity_check` and its counts equal the archive's `MANIFEST.txt`; `db/photos-before-restore-*.db` holds the dummy (never deleted); `config/nas-url` exists with mode 600; `restore.js files /data/in/files` puts the test file back with the right sha256; `restore.js db` with a wrong passphrase exits 1 and changes nothing.
-13. **Clean-up:** stop the stand-in; remove `/tmp/fake-nas` and the three config files, so step k sees no backup set-up.
+13. **Clean-up:** stop the stand-in; remove `/tmp/fake-nas` and the three config files, so step k sees no backup set-up. Then `ci/backup-overdue-check.js` (0.2.53) runs on a throwaway database: the "off" bells, their repeat rate and the quiet cases.
 
 Optional, informational only (never a failure): print whether this image's 7-Zip accepts a passphrase on stdin (§18 item 2).
 

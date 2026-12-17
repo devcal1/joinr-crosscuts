@@ -70,6 +70,7 @@
       const b = await res.json().catch(() => ({}));
       const e = new Error(b.error || `Request failed (${res.status})`);
       e.status = res.status;
+      e.body = b;
       throw e;
     }
     return res.status === 204 ? null : res.json();
@@ -772,7 +773,15 @@
     const addBtn = $("addBtn");
     addBtn.disabled = true;
     try {
-      const made = await call("POST", "/api/bank-payments", { paidDate: date, amountCents: m.cents, reference: $("fRef").value.trim(), note: $("fNote").value.trim() });
+      const typed = { paidDate: date, amountCents: m.cents, reference: $("fRef").value.trim(), note: $("fNote").value.trim() };
+      let made;
+      try {
+        made = await call("POST", "/api/bank-payments", typed);
+      } catch (e) {
+        if (!e.body || e.body.needsConfirm !== "duplicate") throw e;
+        if (!confirm(e.message)) { setAddMsg("Not added."); return; }
+        made = await call("POST", "/api/bank-payments", { ...typed, confirmDuplicate: true });
+      }
       $("fAmount").value = "";
       $("fRef").value = "";
       $("fNote").value = "";

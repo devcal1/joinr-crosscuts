@@ -13,7 +13,7 @@ Todd, 2026-12-04: jobs typed freehand on the board ("echuca st") often duplicate
 - The Add job inputs in the week panels and To start keep their size and place. The native `<datalist>` is replaced by a suggestion list under the input.
 - Matching: every word typed must appear somewhere in the job's name, job number, quote number, client or site address (case-insensitive, any order). Best matches first (name starts-with, then whole-word matches, then most recent).
 - Lists live (non-archived) jobs, then open Joinr quotes from `joinr_open_quotes` (status sent) that have no job yet, shown as "JRQ… · client · address · QUOTE". Last line always: "Create new job '<typed text>'".
-- Picking a job reuses it (week panels and To start alike; To start moves the existing job into the backlog if it is not already there).
+- Picking a job reuses it (week panels and To start alike; To start moves the existing job into the backlog if it is not already there; adding a job to this week or a later one takes it out of To start, 0.2.53).
 - Picking a Joinr quote creates the job from it: name = the quote's label/address, `quote_number`, `joinr_quote_url`, client and site filled, source `board_quick_add`, `external_ref` left empty, so when the quote is won the existing auto-link (same quote number) attaches it instead of creating a second job.
 - Enter with nothing highlighted keeps today's behaviour (exact match or create). Keyboard: up/down/Enter/Escape.
 - Screen only: `exportJpg()` and print never show inputs, so nothing to mirror. Rows, columns and sizes unchanged.
@@ -22,7 +22,7 @@ Todd, 2026-12-04: jobs typed freehand on the board ("echuca st") often duplicate
 ## 2. Merge into another job
 
 - On the job page Overview: "Merge into another job" (needs the jobs edit permission). Also offered from the Possible duplicates list.
-- Pick the job to keep (same search). A confirm dialog shows both jobs and counts of what will move (board weeks, notes, photos, tasks, orders, invoices, planner events, files), and says the duplicate is deleted and this cannot be undone.
+- Pick the job to keep (same search). A confirm dialog shows both jobs and counts of what will move (board weeks, notes, photos, tasks, orders, invoices, planner events, files), and says the duplicate is deleted and this cannot be undone. When the duplicate has its own invoice split, which is dropped, it says so with both splits (0.2.53).
 - One transaction, repointing every reference from the duplicate to the kept job (all tables listed in the investigation: week_rows, backlog, photos, invoices, orders, inspections, tasks, production_stages, joinr_intake, planner_events, paint_order_lines/jobs, stone_orders, bonuses, team_tasks, job_people, job_materials, dept_tasks, benchtop_plans, project_order_lists, job_steps, check_measures, job_issues, production_days, stock_reservations, job_cuts, job_notes, comments/follows (entity_type job), notifications entity and `/job.html?id=` links, shift_reports.job_ids JSON).
 - Empty fields on the kept job are filled from the duplicate (client, address, dates, quote number, value, notes appended). The kept job's name and stage win.
 - Clashes:

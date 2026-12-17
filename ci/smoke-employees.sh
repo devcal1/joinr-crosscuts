@@ -331,6 +331,20 @@ expect_jq '.total == 0 and (.rows | length) == 0' "no employee rows for them"
 req GET "/api/audit?limit=500" "$EMP_AUDJ"
 expect_status 200 "that login reads the whole log"
 case $BODY in *'"entityType":"employee"'*|*'"entityType": "employee"'*) fail "an employee row leaks in the whole log" ;; *) ok ;; esac
+# 0.2.53: pay run, pay person (day notes included) and timesheet rows too.
+expect_jq '[.rows[] | select(.entityType == "timesheet" or .entityType == "pay_person" or .entityType == "pay_run")] | length == 0' "no pay rows in the whole log"
+for t in timesheet pay_person pay_run; do
+  req GET "/api/audit?entityType=$t&limit=1" "$ADMIN"
+  expect_jq '.total >= 1 and (.rows | length) == 1' "the admin reads $t rows"
+  req GET "/api/audit?entityType=$t&limit=1" "$EMP_AUDJ"
+  expect_status 200 "that login asks for $t rows"
+  expect_jq '.total == 0 and (.rows | length) == 0' "no $t rows for them"
+done
+req GET /api/audit/actions "$ADMIN"
+expect_jq 'any(.[]; startswith("payrun.")) and any(.[]; startswith("timesheet."))' "the admin's filter offers the pay actions"
+req GET /api/audit/actions "$EMP_AUDJ"
+expect_status 200 "that login reads the action names"
+expect_jq 'any(.[]; startswith("payrun.") or startswith("timesheet.") or startswith("payperson.")) | not' "no pay actions in their filter"
 req DELETE "/api/users/$EMP_AUD_ID/overrides/audit.view" "$ADMIN"
 expect_status 200 "revoke it again"
 

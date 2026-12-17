@@ -256,7 +256,16 @@ function countsFor(db, x) {
   return c;
 }
 
-// {dup, keep, counts, clashes, ok}: what the confirm dialog shows. Writes nothing.
+// Whether the merge puts the kept file on the pay run (Todd, 2026-12-18: on if either file was): the
+// duplicate is on it now and the kept file isn't. An archived kept file stays off; one whose board
+// worker alone is archived counts as current when the duplicate's active worker brings it back.
+function joinsPayRun(dup, keep) {
+  const dupOn = dup.person.onPayRun && !dup.person.archived && !(dup.row && dup.row.archived);
+  const keepArchived = !!(keep.row && keep.row.archived) || (keep.person.archived && dup.wid == null);
+  return dupOn && !keep.person.onPayRun && !keepArchived;
+}
+
+// {dup, keep, counts, joinsPayRun, clashes, ok}: what the confirm dialog shows. Writes nothing.
 function preview(db, rawDup, rawKeep) {
   const { dup, keep } = checkPair(db, rawDup, rawKeep, false);
   const list = clashes(db, dup, keep);
@@ -265,6 +274,7 @@ function preview(db, rawDup, rawKeep) {
     keep: summary(db, keep),
     counts: countsFor(db, dup),
     board: dup.wid != null && keep.wid != null ? "both" : dup.wid != null ? "link" : "none",
+    joinsPayRun: joinsPayRun(dup, keep),
     clashes: list,
     ok: list.length === 0,
   };
@@ -445,12 +455,15 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
       filled.push("surname");
     }
 
-    // 7. The duplicate is archived and marked merged, and taken off the pay run.
+    // 7. The duplicate is archived and marked merged, and taken off the pay run. The kept file goes on
+    // it if the duplicate was.
+    const payRunAdded = joinsPayRun(dup, keep);
+    if (payRunAdded) db.prepare("UPDATE pay_people SET on_pay_run = 1, updated_at = ? WHERE id = ?").run(now, K);
     db.prepare("DELETE FROM employee_not_duplicate WHERE a = ? OR b = ?").run(D, D);
     db.prepare("UPDATE pay_people SET archived = 1, on_pay_run = 0, merged_into = ?, updated_at = ? WHERE id = ?").run(K, now, D);
 
     // 8. One admin log entry on the kept file, so nothing of the duplicate's is lost silently.
-    let body = `Merged from ${dupLabel}` + (lines.length ? `. Values that differed or were not moved: ${lines.join("; ")}.` : ". Nothing differed.");
+    let body = `Merged from ${dupLabel}` + (payRunAdded ? ". Put on the pay run, because the merged file was on it" : "") + (lines.length ? `. Values that differed or were not moved: ${lines.join("; ")}.` : ". Nothing differed.");
     if (workerRestored) body += " The archived board worker was restored.";
     if (body.length > LOG_MAX) body = body.slice(0, LOG_MAX - 3) + "...";
     db.prepare("INSERT INTO employee_log (person_id, date, kind, body, created_by) VALUES (?, ?, 'note', ?, ?)").run(K, today, body, userId(req));
@@ -467,6 +480,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
         counts,
         board,
         workerRestored,
+        payRunAdded,
         filled,
         dropped,
         qualsMoved: qm.changes,

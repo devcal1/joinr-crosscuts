@@ -65,6 +65,7 @@ Only invoices that were sent, are overdue, have a client email and haven't bounc
 
 - **Send reminder** on an invoice sends the next reminder by hand at any time, even for invoices that were overdue before reminders were turned on.
 - **Pause reminders** on an invoice stops them, optionally until a date and with a reason. Paused clients are listed in the Reminder emails box.
+- **"This reminder may already have gone to the client"** means Resend didn't answer clearly. Where the message says sending it again unchanged is safe, do that: the client can't get it twice. Where it says to check with the client, do that first, because the next one is a new email.
 - Each reminder appears in the invoice's **Email history** with its delivery status, and counts as contacting the client for follow-up.
 
 Try it first: put your own address as a job's client email and press **Send reminder** on one of its overdue invoices, before choosing Ready for approval.

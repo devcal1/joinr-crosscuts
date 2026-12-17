@@ -16,8 +16,13 @@ db.pragma("journal_mode = WAL");
 // Schema lives in db/migrations/NNN_name.sql|.js (see db/migrate.js).
 migrate(db, { dbDir: DB_DIR });
 
-// Foreign keys are enforced from here on (new writes only). Existing rows that
-// violate a constraint are reported, not rejected.
+// Foreign keys are already on: better-sqlite3 is built with them on by default, so
+// they are enforced (and ON DELETE actions fire) during the migrations above too.
+// A future migration that rebuilds a parent table must see that they are turned off
+// first, and before its transaction starts: the runner wraps each migration in one,
+// and PRAGMA foreign_keys does nothing inside a transaction. This line only makes
+// the setting explicit. Existing rows that violate a constraint are reported below,
+// not rejected.
 db.pragma("foreign_keys = ON");
 const fkProblems = db.pragma("foreign_key_check");
 if (fkProblems.length === 0) {

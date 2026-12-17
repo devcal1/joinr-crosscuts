@@ -320,7 +320,12 @@ req PATCH "/api/invoices/$DEP" "$ACCT" '{"notes":"Emailed to the client","follow
 expect_status 200 "notes on an issued invoice"
 expect_jq '.notes == "Emailed to the client" and .followUpNotes == "Call Friday"' "the notes stick"
 
-m2a_issue "$PROG"
+req POST "/api/invoices/$PROG/issue" "$ACCT" '{}'
+expect_status 409 "a due date before today asks first"
+expect_jq ".needsConfirm == \"dueDate\" and .dueDate == \"$M2A_PAST\" and (.error | contains(\"already overdue\"))" "saying it will go out already overdue"
+req POST "/api/invoices/$PROG/issue" "$ACCT" '{"confirmDueDate":"2001-01-01"}'
+expect_status 409 "a yes to another date doesn't count"
+m2a_issue "$PROG" "{\"confirmDueDate\":\"$M2A_PAST\"}"
 expect_jq '.totalCents == 500001 and .gstCents == 45455' "progress: 50% and its GST"
 expect_jq ".dueDate == \"$M2A_PAST\" and .overdue == true" "an edited past due date makes it overdue"
 expect_jq '.billToName == "M2 Client" and (.lines[0].description | startswith("Progress payment (50%)"))' "snapshot from the job; standard progress line"
@@ -362,6 +367,7 @@ expect_status 200 "void the deposit"
 expect_jq '.voided.status == "void" and .voided.voidReason == "Wrong client name" and .voided.number == "'"$DEP_NUM"'"' "the void keeps its number"
 expect_jq '.replacement.status == "due" and .replacement.kind == "deposit" and .replacement.number == null' "a due copy"
 expect_jq ".replacement.replacesId == $DEP and .replacement.dueReason == \"manual\" and .replacement.linesCustom == 1 and .replacement.totalCents == 100000" "the copy points back and has the same lines"
+expect_jq '.replacement.billToName == "M2 Client Pty Ltd" and .replacement.billToAddress == null and .replacement.billToAbn == null and .replacement.dueDate == null' "the copy keeps the typed bill-to name; what came from the job, and the due date, are worked out afresh"
 DEP2=$(jqr '.replacement.id')
 m2a_audit_min invoice.void "$DEP" 1
 req POST "/api/invoices/$DEP/void" "$ACCT" '{"reason":"Again"}'

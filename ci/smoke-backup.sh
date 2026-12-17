@@ -867,4 +867,10 @@ docker exec "$CONTAINER" rm -rf /tmp/fake-nas /tmp/bk-x /tmp/bk-xf /tmp/bk-rsync
 bk_rm_config
 bk_status
 expect_jq '.snapshot.state == "off" and .copy.state == "off" and .running == null' "no backup set-up is left"
+expect_jq '.snapshot.lastSuccess != null and .copy.lastSuccess != null and .snapshot.overdue == false and .copy.overdue == false' "off after working is quiet where the schedule is off"
+
+echo "--- files gone after a backup has worked: overdue and the bell (throwaway database) ---"
+docker cp "$(dirname "$0")/backup-overdue-check.js" "$CONTAINER":/tmp/backup-overdue-check.js
+BK_OD=$(docker exec "$CONTAINER" node /tmp/backup-overdue-check.js 2>&1 | tr -d '\r') || fail "backup-overdue-check.js failed: ${BK_OD: -600}"
+case $BK_OD in *"backup-overdue-check: ok"*) ok ;; *) fail "backup-overdue-check.js did not report ok: ${BK_OD: -600}" ;; esac
 echo "Backup suite passed."

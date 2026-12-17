@@ -48,14 +48,16 @@ m7a_one() {
 m7a_none() {
   expect_jq "[.events[] | select(.id == \"$1\")] | length == 0" "$2"
 }
-# m7a_issue INVOICE_ID: issues as acct; sets the business details first if no earlier suite has.
+# m7a_issue INVOICE_ID [BODY]: issues as acct; sets the business details first if no earlier suite has.
 m7a_issue() {
-  req POST "/api/invoices/$1/issue" "$ACCT" '{}'
+  local body=${2:-}
+  [ -n "$body" ] || body='{}'
+  req POST "/api/invoices/$1/issue" "$ACCT" "$body"
   if [ "$STATUS" = 409 ] && [[ $BODY == *"Business details"* ]]; then
     req PUT /api/settings "$ADMIN" \
       '{"business":{"tradingName":"Crosscuts CI Joinery","abn":"51824753556","address":"1 Workshop Rd, Sydney NSW 2000","phone":"0200000000","email":"accounts@example.test","bankAccountName":"Crosscuts CI","bsb":"062000","accountNumber":"12345678"},"invoice":{"termsText":"Payment within 10 days."}}'
     expect_status 200 "admin sets the business details"
-    req POST "/api/invoices/$1/issue" "$ACCT" '{}'
+    req POST "/api/invoices/$1/issue" "$ACCT" "$body"
   fi
   expect_status 200 "issue invoice $1"
   M7A_NUM=$(jqr '.number')
@@ -143,7 +145,7 @@ expect_status 201 "a deposit for job D"
 M7A_INVD=$(jqr '.id')
 req PATCH "/api/invoices/$M7A_INVD" "$ACCT" "{\"dueDate\":\"$M7A_YESTERDAY\"}"
 expect_status 200 "job D's deposit due yesterday"
-m7a_issue "$M7A_INVD"
+m7a_issue "$M7A_INVD" "{\"confirmDueDate\":\"$M7A_YESTERDAY\"}"
 expect_jq '.overdue == true' "job D's deposit is overdue once issued"
 
 req POST /api/tasks "$ACCT" "{\"title\":\"CI M7A chase the stone\",\"assigneeId\":$M7A_ACCT_ID,\"dueDate\":\"2035-06-08\"}"

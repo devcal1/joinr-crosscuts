@@ -267,7 +267,7 @@ The passphrase and the NAS files are placed with the backup helper, `tools/backu
 
 Other options:
 - `--only nas` or `--only passphrase` places one group. For example, use `--only nas` after changing the rsync password on the NAS.
-- `--remove nas`, `--remove passphrase` or `--remove all` deletes files from the Umbrel (it asks first; `--yes` skips the question). Removing the NAS files stops the copy, and removing the passphrase stops the snapshots. Nothing on the NAS is touched, and the archives already made stay.
+- `--remove nas`, `--remove passphrase` or `--remove all` deletes files from the Umbrel (it asks first; `--yes` skips the question). Removing the NAS files stops the copy, and removing the passphrase stops the snapshots. Admins then get a bell alert, again each day once it is read, until the files are placed again (only if that backup has ever worked). Nothing on the NAS is touched, and the archives already made stay.
 - `--help` lists them all.
 
 ## The refusal lock
@@ -296,3 +296,4 @@ Crosscuts never deletes on the NAS. If a client asks for their photos or files t
 - **"The copy took longer than 30 minutes and was stopped part way":** normal for a first copy of many photos. What was sent is kept; the next run carries on. **"The copy to the NAS stalled"** is different: the NAS stopped answering in the middle of a transfer (rsync's own two-minute timeout). Check the NAS and Tailscale as for "did not answer".
 - **"There is not enough free space on the Umbrel to encrypt the private files":** the copy encrypts each batch of private files into `data/db/backups/.staging/` before sending it, and needs room for the batch plus 256 MB. Free some space on the Umbrel; the copy tries again by itself.
 - **No copy for 8 days, or no snapshot for 2 days:** admins get a bell alert, and the Users page says "Overdue". Look at the last run's sentence on the Users page.
+- **The nightly backup, or the copy to the NAS, is off:** its files in `data/config/` are missing. A backup that has worked before raises this bell straight away. Place the files again with the helper.

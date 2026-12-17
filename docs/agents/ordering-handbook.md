@@ -85,7 +85,7 @@ The Stock list is the list of stock items. Anything not on it is ordered per job
 ### Reserving stock for a job
 
 - An order manager can cover a job's board or edging line from stock instead of ordering it (on the job, Reserve from stock), up to the free amount.
-- The workshop manager is told, labels the stock and confirms it. When the job is cut, the reserved amount comes off on hand.
+- The workshop manager is told, labels the stock and confirms it. When the job is cut, all its reserved stock comes off on hand, labelled or not.
 - A line that's fully covered by stock counts as done for "all ordered".
 
 ## 8. Pages

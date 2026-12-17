@@ -20,7 +20,7 @@ Under the Scheduling notes wall (`/notes.html?dept=scheduling#morningCheck`), fo
 
 ## 3. Installed, then confirmed
 
-- Finish week's `complete` outcome (shown as **Installed** in the dialog) sets `jobs.installed_date` to today (once; audited `job.installed`) and no longer completes the job. The project owner (else every design.view holder), except the person finishing the week, gets kind `job.installed`, "X installed: confirm complete", link `/project.html?id=N#confirmComplete`. The answer gains `installed: [jobIds]`; `completed` stays, always empty. Stages are still recorded. Jobs already complete are untouched.
+- Finish week's `complete` outcome (shown as **Installed** in the dialog) sets `jobs.installed_date` to today (once; audited `job.installed`) and no longer completes the job. The project owner (else every design.view holder), except the person finishing the week, gets kind `job.installed`, "X installed: confirm complete", link `/project.html?id=N#confirmComplete`. The answer gains `installed: [jobIds]`; `completed` stays, always empty. Stages are still recorded. Jobs already complete are untouched. A completed job put back on the board (a return visit) has `installed_date` cleared, so the next Installed records a new date and alerts again; the old date is in the `job.stage` audit entry's before values (0.2.53).
 - `awaitingConfirm` (on every job object): installed and not complete, invoiced, lost or archived.
 - `GET /api/job-records/:id/completion` (jobs.view or design.view) → `{installedDate, completedDate, awaitingConfirm, canConfirm, openIssues}`.
 - `POST /api/job-records/:id/confirm-complete` (route: design.view or users.admin; rule: the project owner or an admin, else 403; not waiting 409) runs the existing completion path (stage complete, `completed_date` today, the final invoice and pending extras fall due), audited `job.stage` with `via: "confirm_complete"`. Open issues don't block it; the page warns.
@@ -34,7 +34,7 @@ Under the Scheduling notes wall (`/notes.html?dept=scheduling#morningCheck`), fo
 
 | Who (key held) | Lines |
 |---|---|
-| design.view | `steps` (owned jobs at Won or Projects with a step to do), `noRequested` (owned jobs at Won, Projects or Ordering with no requested install date), `toConfirm` (owned installs to confirm; an admin sees every one), `myIssues` (open issues on owned jobs) |
+| design.view | `steps` (owned jobs at Won or Projects with a step to do), `noRequested` (owned jobs at Won, Projects or Ordering with no requested install date), `toConfirm` (owned installs to confirm; an admin sees every one), `myIssues` (open issues on owned live jobs, the ones `/projects.html` lists) |
 | orders.mark_ordered | `toOrder` (lines to order), `noEta` (ordered lines with no expected date) |
 | board.edit | `morning` (weekday, Morning check not done today), `needsInstall`, `issues` (open job issues) |
 | shift.report | `shiftReport` (on the board today with no report sent) |

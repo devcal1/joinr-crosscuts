@@ -432,6 +432,7 @@ module.exports = {
   STEPS,
   STEP_LABEL,
   MARKS,
+  LIVE_SHOWN,
   canWork,
   stepsOf,
   setStep,

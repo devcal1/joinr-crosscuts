@@ -57,6 +57,9 @@
   // midnight rollover check so an always-on TV doesn't keep highlighting
   // yesterday's column.
   let renderedToday = localTodayStr();
+  // The server's version when this page loaded, and at the last data load (see idleReloadTick).
+  let loadedVersion = null;
+  let serverVersion = null;
 
   // --- date helpers (client-local, so "today" always matches the browser) ---
   function localTodayStr() {
@@ -128,6 +131,8 @@
     // so a one-element array needs no special-casing.
     state.weeks = data.weeks.slice(0, 1);
     state.backlog = data.backlog || [];
+    serverVersion = data.appVersion || null;
+    if (!loadedVersion) loadedVersion = serverVersion;
   }
 
   // --- legend ---
@@ -1454,8 +1459,7 @@
       document.body.classList.add("tv-idle");
     }, 4000);
   }
-  async function enterTv() {
-    if (tvActive) return;
+  async function tvFullscreen() {
     const el = document.documentElement;
     try {
       const req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -1463,6 +1467,10 @@
     } catch {
       // Fullscreen refused: TV mode still works in the window.
     }
+  }
+  async function enterTv() {
+    if (tvActive) return;
+    await tvFullscreen();
     tvActive = true;
     document.body.classList.add("tv-mode");
     popover.hidden = true;
@@ -1830,16 +1838,55 @@
     } catch {
       // Server unreachable for a moment: keep what is on screen; the next tick retries.
     }
+    if (serverVersion && loadedVersion && serverVersion !== loadedVersion && safeToReload()) reloadPage();
     return true;
   }
   setInterval(idleReloadTick, IDLE_RELOAD_MS);
 
+  // 0.2.53 (Todd, 2026-12-18): after a Crosscuts update the page reloads itself, at the data reload above.
+  // A data reload keeps half-typed text but a page reload would not, so this asks for more: no text left
+  // in any box, no menu or list open, nothing touched for 30 seconds. Otherwise the next tick tries again.
+  // The reloaded page starts from the new version, so it can't reload twice for one update.
+  const RELOAD_KEY = "ccBoardReload";
+  function safeToReload() {
+    if (!boardIsIdle() || Date.now() - lastActivity < 30000) return false;
+    if (document.querySelector('[aria-expanded="true"]')) return false;
+    if (uncommittedField && uncommittedField.isConnected && uncommittedField.value) return false;
+    if ([...document.querySelectorAll(".add-row .input")].some((i) => i.value.trim())) return false;
+    return ![...weeksContainer.querySelectorAll(".job-notes textarea")].some((t) => t.value !== t.dataset.loaded);
+  }
+  function reloadPage() {
+    try {
+      sessionStorage.setItem(RELOAD_KEY, JSON.stringify({ at: Date.now(), week: state.weekStart, tv: tvActive }));
+    } catch { /* no storage: it comes back on this week */ }
+    location.reload();
+  }
+  // What the page was showing before it reloaded itself, once, and only straight after.
+  function takeReloadState() {
+    try {
+      const back = JSON.parse(sessionStorage.getItem(RELOAD_KEY));
+      sessionStorage.removeItem(RELOAD_KEY);
+      return back && Date.now() - back.at < 2 * 60 * 1000 ? back : null;
+    } catch {
+      return null;
+    }
+  }
+
   // --- boot ---
   (async function init() {
+    const back = takeReloadState();
+    if (back) state.weekStart = back.week;
     try {
       await refresh();
     } catch (e) {
       weeksContainer.innerHTML = `<div class="empty-schedule">Couldn't load the schedule: ${e.message}</div>`;
+    }
+    if (back && back.tv) {
+      await enterTv();
+      // A browser only goes fullscreen after a click: until then TV mode fills the window.
+      document.addEventListener("click", (e) => {
+        if (tvActive && !document.fullscreenElement && e.target !== tvExitBtn) tvFullscreen();
+      }, { once: true });
     }
   })();
 })();

@@ -6,7 +6,7 @@ For the laptop connected to the TV in the factory.
 2. Press **TV mode** (next to PDF and JPG, at the top right of the week strip). The screen goes fullscreen and shows the current week, scaled up as large as it will go without scrolling. The menu bar, week buttons and the edit controls are hidden, and clicking does nothing, so nobody changes the board by accident.
 3. To leave, press **Esc**, or move the mouse and press **Exit TV mode** at the top right. The cursor and that button hide a few seconds after the mouse stops.
 
-While TV mode is on, the screen is kept awake, the data reloads every 5 minutes, and on Monday morning (when the date changes) it moves on to the new week by itself.
+While TV mode is on, the screen is kept awake, the data reloads every 5 minutes, and on Monday morning (when the date changes) it moves on to the new week by itself. After a Crosscuts update the board reloads itself within about 5 minutes and comes back in TV mode. It may then show inside the browser window: click once anywhere on the board to go fullscreen again.
 
 Tips:
 

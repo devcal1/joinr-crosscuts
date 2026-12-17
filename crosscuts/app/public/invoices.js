@@ -387,7 +387,8 @@
       try {
         let live = inv;
         if (issueFirst) {
-          live = await api(`/api/invoices/${inv.id}/issue`, { method: "POST", body: JSON.stringify({ expectedTotalCents: inv.totalCents }) });
+          live = await issueInvoice(inv.id, { expectedTotalCents: inv.totalCents });
+          if (!live) { go.disabled = false; return; }
           toast(`Issued ${live.number}. Now email it.`);
           load();
         }

@@ -13,6 +13,8 @@ Crosscuts is **not connected to the bank**. You type each payment in by hand, fr
 
 The payment appears under **To match**.
 
+If a payment with the same date, amount and reference is already there, Crosscuts asks before adding it again. Press Cancel if you typed it twice, or OK if the client really did pay twice.
+
 ## Match a payment to its invoices
 
 1. Under **To match**, click a payment.

@@ -174,7 +174,7 @@ Errors are `{error}`. Validation → 400, not found → 404, rule break (wrong s
 | `POST /:id/paid` | `invoices.edit` | `{paidDate?}` (default today) → invoice. Only from `issued`. Audited as `invoice.paid`. |
 | `POST /:id/unpaid` | `invoices.edit` | → invoice. Only from `paid`, back to `issued`. Audited as `invoice.paid` with after `{status:'issued'}`. |
 | `POST /:id/myob` | `invoices.edit` | `{entered: bool}` → invoice. Sets or clears `myob_entered_date` (today). Only for `issued` or `paid`. Audited as `invoice.myob`. |
-| `POST /:id/void` | `invoices.edit` | `{reason}` (required) → `{voided, replacement}`. Only from `issued`. The replacement is a new `due` row with the same kind, job and lines (`lines_custom=1`), `replaces_id` = the old id, and `due_reason 'manual'`. Audited as `invoice.void`. **Paid invoices can't be voided** (credit notes are deferred): 409. |
+| `POST /:id/void` | `invoices.edit` | `{reason}` (required) → `{voided, replacement}`. Only from `issued`. The replacement is a new `due` row with the same kind, job and lines (`lines_custom=1`), `replaces_id` = the old id, `due_reason 'manual'`, and the bill-to fields and site address a person typed (not those filled in from the job at issue; the audit log says which). The due date and client PO are worked out afresh at issue. Audited as `invoice.void`. **Paid invoices can't be voided** (credit notes are deferred): 409. |
 | `POST /:id/waive` | `invoices.edit` | `{reason}` (required) → invoice. Only from `pending` or `due`. Audited as `invoice.waive`. |
 
 ### `/api/notifications` (`routes/notifications.js`, Wave 1 B)
@@ -281,6 +281,7 @@ These override the sections above where they differ.
    `GET /:id` returns `contract` from the frozen columns for issued, paid and void invoices. For drafts it computes the same sum live. `invoice.js` uses the job's live client name, ABN, site and name only for `pending` or `due` invoices; issued ones print only their snapshot.
 3. **Issue guards:**
    - `POST /:id/issue` accepts an optional `{expectedTotalCents}`. It returns 409 `"The amount changed; check and issue again"` if that is sent and differs from the live total. `accounts.js` always sends it.
+   - A draft whose due date is before today returns 409 `{error, needsConfirm: "dueDate", dueDate}` until it is sent again with `confirmDueDate` equal to that date (0.2.53).
    - Issue also returns 409 `"Bill-to name required"` when there is neither an edited bill-to name nor a job client name.
 4. **Un-waive:** a new `POST /:id/unwaive` (`invoices.edit`) takes `waived` back to `due`. It is audited as `invoice.waive` with after `{status:'due'}`.
 5. **A hand-set `complete` keeps a `completedDate` sent in the same PATCH.** `jobstage.onFinishedComplete(db, jobId, req, completedDate?)` gains the optional date.

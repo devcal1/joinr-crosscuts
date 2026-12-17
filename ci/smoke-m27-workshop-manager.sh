@@ -160,9 +160,18 @@ expect_jq "[.rows[] | select(.kind == \"maintenance.overdue\" and .title == \"Ma
 req POST "/api/maintenance/$M27_M2/pause" "$WSMGR" '{}'
 expect_status 200 "paused"
 expect_jq '.active == false' "inactive"
+# Deleting an item cancels its open Workshop tasks; the finished one stays (Todd 2026-12-18).
+req GET "/api/maintenance/$M27_M1" "$WSMGR"
+M27_OPEN=$(jqr '.open[0].taskId')
 for m in $M27_M1 $M27_M2; do req DELETE "/api/maintenance/$m" "$WSMGR"; expect_status 204 "deleted"; done
 req GET "/api/maintenance/$M27_M1" "$WSMGR"
 expect_status 404 "gone"
+req GET "/api/tasks/$M27_OPEN" "$WSMGR"
+expect_jq '.status == "cancelled"' "its open task is cancelled with it"
+req GET "/api/tasks/$M27_T1" "$WSMGR"
+expect_jq '.status == "done"' "its finished task stays"
+req GET "/api/audit?action=task.cancel&entityId=$M27_OPEN&limit=5" "$ADMIN"
+expect_jq '(.rows | length) == 1' "the cancel is audited"
 
 echo "--- board and edge tape stock ---"
 req POST /api/boards "$WSMGR" "{\"name\":\"$M27_TAG white melamine\",\"thickness\":16,\"onHand\":20}"
@@ -248,13 +257,11 @@ expect_jq '.status == "released"' "released"
 req GET /api/boards "$WSMGR"
 expect_jq "[.boards[] | select(.id == $M27_E)][0].free == 10" "back to free stock"
 req POST "/api/job-records/$M27_J/reservations" "$ORDR" "{\"orderId\":$M27_OE,\"boardId\":$M27_E,\"qty\":4,\"covers\":true}"
-expect_status 201 "reserved again"
+expect_status 201 "reserved again, and left unlabelled"
 M27_RE=$(jqr '.id')
-req POST "/api/reservations/$M27_RE/confirm" "$WSMGR" '{}'
-expect_status 200 "and labelled"
 req GET /api/reservations "$WSMGR"
 expect_status 200 "the To reserve page"
-expect_jq "([.toCut[] | select(.jobId == $M27_J)] | length == 1) and ([.reservedNotCut[] | select(.jobId == $M27_J)] | length == 2)" "the job is waiting to be cut"
+expect_jq "([.toCut[] | select(.jobId == $M27_J)] | length == 1) and ([.reservedNotCut[] | select(.jobId == $M27_J)] | length == 1) and ([.toLabel[] | select(.jobId == $M27_J)] | length == 1)" "the job is waiting to be cut"
 req GET /api/my-work "$WSMGR"
 expect_jq '[.items[] | select(.key == "toCut")][0].count >= 1' "Waiting on you: a job to mark cut"
 req POST /api/workshop/cut "$ACCT" "{\"jobIds\":[$M27_J]}"
@@ -263,7 +270,7 @@ req POST /api/workshop/cut "$WSMGR" '{"jobIds":[]}'
 expect_status 400 "no jobs"
 req POST /api/workshop/cut "$WSMGR" "{\"jobIds\":[$M27_J]}"
 expect_status 200 "cut 100%"
-expect_jq "[.cut[] | select(.jobId == $M27_J)][0].taken == 2" "both reservations come off stock"
+expect_jq "[.cut[] | select(.jobId == $M27_J)][0].taken == 2" "both reservations come off stock, labelled or not"
 req GET /api/boards "$WSMGR"
 expect_jq "[.boards[] | select(.id == $M27_B)][0] | .onHand == 12 and .reserved == 0 and .free == 12" "the board's on hand goes down by 8"
 expect_jq "[.boards[] | select(.id == $M27_E)][0].onHand == 6" "the tape's by 4"
@@ -272,7 +279,7 @@ expect_jq "[.skipped[] | select(.jobId == $M27_J)] | length == 1" "a second time
 req POST "/api/reservations/$M27_RB/release" "$WSMGR" '{}'
 expect_status 409 "a cut reservation can't be released"
 req GET "/api/audit?action=job.cut_complete&entityId=$M27_J&limit=5" "$ADMIN"
-expect_jq '(.rows | length) == 1' "cut 100% is audited"
+expect_jq '(.rows | length) == 1 and ([.rows[0].after.taken[].labelled] | sort) == [false, true]' "cut 100% is audited"
 req GET "/api/job-records/$M27_J/reservations" "$DPM"
 expect_jq ".cut.date == \"$M27_TODAY\" and .cut.by.name == \"CI Workshop Manager\"" "the job page shows it"
 req GET "/job.html?id=$M27_J" "$DPM"

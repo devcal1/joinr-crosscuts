@@ -1027,7 +1027,7 @@
     const f = c.files || {};
     switch (c.state) {
       case "off":
-        return ["Not set up", "bk-attend"];
+        return [c.lastSuccess ? "Off: the NAS address and password files are not on the server" : "Not set up", "bk-attend"];
       case "half":
         return [`Half set up: ${f.nasUrl === "missing" ? "nas-url" : "nas-password"} is missing`, "bk-attend"];
       case "invalid": {

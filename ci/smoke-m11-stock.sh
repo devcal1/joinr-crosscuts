@@ -383,6 +383,16 @@ expect_jq "[.boards[] | select(.id == $M11_ST_B1)] | length == 1" "wsmgr's ?all=
 req GET "/api/boards?all=1" "$ORDR"
 expect_jq "[.boards[] | select(.id == $M11_ST_B1)] | length == 1" "ordr's ?all=1 includes the inactive board"
 
+echo "--- the page's Have boxes carry the item id (0.2.27 lost it, and no count saved) ---"
+M11_ST_BOX=$(docker exec "$CONTAINER" node -e '
+const src = require("fs").readFileSync("public/stock.js", "utf8");
+const fn = (src.match(/\n  function qtyInput\(l\) \{[\s\S]*?\n  \}/) || [""])[0];
+const el = (tag, props) => ({ props, dataset: {} });
+const box = new Function("el", "QTY_MAX", fn + "; return qtyInput;")(el, 9999)({ itemId: 42, item: "Screws", have: 3 });
+const calls = (src.match(/qtyInput\([^)]*\)/g) || []).every((c) => c === "qtyInput(l)");
+console.log(calls && box.props["data-item"] === "42" && box.value === "3" ? "ok" : "bad");' 2>&1 | tr -d '\r' | tail -1)
+expect_eq "$M11_ST_BOX" "ok" "a Have box knows which item it counts"
+
 echo "--- the dashboard summary ---"
 req GET /api/stock/summary "$WSMGR"
 expect_status 200 "wsmgr GET /api/stock/summary"

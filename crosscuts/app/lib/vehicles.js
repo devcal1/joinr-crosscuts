@@ -38,6 +38,11 @@ const BOOKING_FIELDS = {
 function nowIso() {
   return new Date().toISOString();
 }
+// Always later than the row's last stamp, so the stale check can't miss a change in the same millisecond.
+function nextStamp(prev) {
+  const p = Date.parse(prev);
+  return new Date(Math.max(Date.now(), Number.isFinite(p) ? p + 1 : 0)).toISOString();
+}
 function userId(req) {
   return req && req.user ? req.user.id : null;
 }
@@ -124,6 +129,7 @@ function toBooking(r, today) {
     doneAt: r.done_at || null,
     doneBy: r.done_by == null ? null : { id: r.done_by, name: r.done_by_name || null },
     overdue: r.done_at == null && r.date < today,
+    updatedAt: r.updated_at,
   };
 }
 
@@ -192,6 +198,13 @@ function list(db, { all = false } = {}, today = sydneyToday()) {
   return { today, vehicles, bookings: open.filter((b) => shown.has(b.vehicleId)) };
 }
 
+// Refuses a save over someone else's newer change. A body without updatedAt is not checked.
+function staleCheck(row, body, what) {
+  if (body && typeof body.updatedAt === "string" && body.updatedAt !== row.updated_at) {
+    throw conflict(`Someone else changed this ${what} since you opened it, so nothing was saved. Cancel and open it again to see the change.`);
+  }
+}
+
 // ------------------------------------------------------------ vehicles ---
 
 function create(db, req, body) {
@@ -216,6 +229,7 @@ function update(db, req, id, body) {
   if (!Object.keys(v).length) throw bad("Nothing to update");
   return db.transaction(() => {
     const row = vehicleRow(db, id);
+    staleCheck(row, body, "vehicle");
     const before = {};
     const after = {};
     for (const [c, x] of Object.entries(v)) {
@@ -228,7 +242,7 @@ function update(db, req, id, body) {
     if (cols.length) {
       db.prepare(`UPDATE vehicles SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ?, updated_by = ? WHERE id = ?`).run(
         ...cols.map((c) => after[c]),
-        nowIso(),
+        nextStamp(row.updated_at),
         userId(req),
         id
       );
@@ -264,6 +278,7 @@ function updateBooking(db, req, id, body) {
   if (!Object.keys(v).length) throw bad("Nothing to update");
   return db.transaction(() => {
     const row = bookingRow(db, id);
+    staleCheck(row, body, "booking");
     const before = {};
     const after = {};
     for (const [c, x] of Object.entries(v)) {
@@ -276,7 +291,7 @@ function updateBooking(db, req, id, body) {
     if (cols.length) {
       db.prepare(`UPDATE vehicle_bookings SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = ? WHERE id = ?`).run(
         ...cols.map((c) => after[c]),
-        nowIso(),
+        nextStamp(row.updated_at),
         id
       );
       audit.log(req, { action: "vehicle_booking.update", entityType: "vehicle", entityId: row.vehicle_id, before: { bookingId: id, ...before }, after });
@@ -295,7 +310,7 @@ function setDone(db, req, id, done) {
     db.prepare("UPDATE vehicle_bookings SET done_at = ?, done_by = ?, updated_at = ? WHERE id = ?").run(
       done ? nowIso() : null,
       done ? userId(req) : null,
-      nowIso(),
+      nextStamp(row.updated_at),
       id
     );
     audit.log(req, {

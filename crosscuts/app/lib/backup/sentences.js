@@ -179,6 +179,19 @@ function copySentence(run) {
   return `${copyBody(r.reason, r.exitCode, d)} ${COPY_TAIL}`;
 }
 
+// ---- switched off (section 11.1) ----------------------------------------------------------------
+// The bell for a kind that has worked before and whose config files are now missing.
+const OFF = {
+  snapshot: {
+    title: "The nightly backup is off",
+    body: `The nightly backup is off: its passphrase file is missing from the server. Place it again with the backup helper. ${SNAPSHOT_TAIL}`,
+  },
+  copy: {
+    title: "The weekly copy to the NAS is off",
+    body: `The weekly copy to the NAS is off: its address and password files are missing from the server. Place them again with the backup helper. ${COPY_TAIL}`,
+  },
+};
+
 // ---- Back up now (section 7.7) ------------------------------------------------------------------
 // The 429 answer within MANUAL_GAP_MS of a good snapshot.
 function tooSoonSentence(minutes) {
@@ -191,6 +204,7 @@ module.exports = {
   COPY_TAIL,
   FIX_FIRST,
   DISABLED,
+  OFF,
   snapshotSentence,
   copySentence,
   tooSoonSentence,

@@ -252,7 +252,10 @@ async function send(db, req, id, body) {
       const msg = e instanceof resend.ResendError ? e.message : "The email couldn't be sent. Nothing was sent.";
       if (!(e instanceof resend.ResendError)) console.error("[invoice-email] send failed:", e && e.message ? e.message : e);
       failed(req, inv, m, msg);
-      throw new HttpError(502, msg + (e instanceof resend.ResendError && e.status > 0 && e.status < 500 ? " Nothing was sent." : ""));
+      const tail = held
+        ? " An earlier try may already have gone: check with the client before sending it again."
+        : e instanceof resend.ResendError && e.status > 0 && e.status < 500 ? " Nothing was sent." : "";
+      throw new HttpError(502, msg + tail);
     }
     const userId = req && req.user ? req.user.id : null;
     const rowId = Number(

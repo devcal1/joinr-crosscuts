@@ -324,7 +324,10 @@ const OVERDUE = {
   },
 };
 
+// A kind switched off by missing files is only a problem where the schedule runs (not in CI, nor
+// under the kill switch).
 function overdueOf(kind, rows, now, state, seededAt) {
+  if (state === "off" && (disabled() || scheduleDisabled())) return false;
   const runs = [rows.lastSuccess, kind === "copy" ? rows.oldestAttempted : null].filter(Boolean);
   return schedule.isOverdue(kind, { runs, now, state, seededAt });
 }
@@ -347,8 +350,10 @@ function checkOverdue(db, now) {
       const key = `backup.overdue_alerted_${kind}`;
       if (settings.get(db, key) === today) continue;
       settings.set(db, key, today, null, { audit: false });
-      const body = rows.last ? sentenceOf(rows.last) : OVERDUE[kind].none;
-      bell(db, { kind: "backup.overdue", entityId: kind, title: OVERDUE[kind].title, body });
+      const off = state === "off" ? sentences.OFF[kind] : null;
+      const title = off ? off.title : OVERDUE[kind].title;
+      const body = off ? off.body : rows.last ? sentenceOf(rows.last) : OVERDUE[kind].none;
+      bell(db, { kind: "backup.overdue", entityId: kind, title, body });
       console.log(`[backup] ${kind} overdue: bell raised`);
     } catch (e) {
       console.error(`[backup] overdue check failed (${safe(e)})`);

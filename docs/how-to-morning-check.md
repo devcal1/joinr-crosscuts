@@ -15,8 +15,9 @@ For the schedule manager and project managers. From 0.2.5. The details are in `d
 - In **Finish week**, the last choice is now **Installed** (it used to say Complete). It records the job as installed and alerts the job's project manager. It no longer completes the job or makes the final invoice due.
 - The project manager opens the job or project page, where an orange line says it is waiting, and presses **Confirm complete**. That completes the job, and the final 40% (and any pending extras) falls due. Open issues on the job show as a warning but don't stop it.
 - If the project manager is away, an admin can confirm instead.
+- A completed job put back on the board for a return visit starts again: its old installed date is cleared, and **Installed** in Finish week records the new date and alerts the project manager. The old date stays in the audit log.
 - On the **Pipeline**, a job waiting for confirmation shows in Complete, marked **Awaiting PM confirm**.
 
 ## Waiting on you
 
-The dashboard's **Waiting on you** tile lists what is waiting on you: steps to do, installs to confirm and open issues on your projects; lines to order and missing expected dates; the morning check, jobs that need an install date, and open issues; your end-of-shift report.
+The dashboard's **Waiting on you** tile lists what is waiting on you: steps to do, installs to confirm and open issues on your live projects; lines to order and missing expected dates; the morning check, jobs that need an install date, and open issues; your end-of-shift report.

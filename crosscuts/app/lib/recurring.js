@@ -328,13 +328,22 @@ function setActive(db, req, id, active, body, opts) {
   return get(db, id, opts);
 }
 
-// Delete: no more occurrences; the tasks already made stay as they are.
+// Delete: no more occurrences; the tasks already made stay as they are. A maintenance item's open
+// Workshop tasks are cancelled with it (Todd 2026-12-18), as lib/team-tasks.js cancels one.
 function remove(db, req, id, opts) {
   const row = loadRow(db, id, opts);
   db.transaction(() => {
     db.prepare("UPDATE recurring_tasks SET deleted_at = ?, active = 0, updated_by = ?, updated_at = ? WHERE id = ?")
       .run(nowIso(), req.user.id, nextStamp(row.updated_at), id);
     audit.log(req, { action: "recurring_task.delete", entityType: "recurring_task", entityId: id, before: { title: row.title } });
+    if (row.kind !== "maintenance") return;
+    const open = db
+      .prepare("SELECT t.id, t.updated_at FROM recurring_occurrences o JOIN dept_tasks t ON t.id = o.task_id WHERE o.recurring_id = ? AND t.status = 'open' ORDER BY t.id")
+      .all(id);
+    for (const t of open) {
+      db.prepare("UPDATE dept_tasks SET status = 'cancelled', updated_at = ? WHERE id = ?").run(nextStamp(t.updated_at), t.id);
+      audit.log(req, { action: "task.cancel", entityType: "task", entityId: t.id, before: { status: "open" }, after: { status: "cancelled", recurringId: id } });
+    }
   })();
 }
 

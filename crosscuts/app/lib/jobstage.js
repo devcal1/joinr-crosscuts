@@ -39,7 +39,8 @@ function nowIso() {
 // Set the stage if it actually changes. Writes stage_changed_at and updated_at
 // (plus any extra columns, e.g. completed_date) and audits job.stage.
 // Returns true when something changed. `extra` keys are trusted column names.
-function setStage(db, jobId, to, req, extra, auditExtra) {
+// `auditBefore` adds to the entry's before values.
+function setStage(db, jobId, to, req, extra, auditExtra, auditBefore) {
   const job = db.prepare("SELECT stage, cancelled_at FROM jobs WHERE id = ?").get(jobId);
   if (!job || job.stage === to) return false;
   const now = nowIso();
@@ -58,7 +59,7 @@ function setStage(db, jobId, to, req, extra, auditExtra) {
     action: "job.stage",
     entityType: "job",
     entityId: jobId,
-    before: { stage: job.stage },
+    before: { stage: job.stage, ...(auditBefore || {}) },
     after: { stage: to, ...(auditExtra || {}) },
   });
   // 0.2.37: invoice parts ready at the new stage fall due (never throws).
@@ -83,13 +84,19 @@ function safely(label, fn) {
 }
 
 // A row was placed on a week (weekStart, a Monday): pre-board stages (or no
-// stage) become on_board. Then, whatever the stage did, the invoice hook gets
-// its chance (a deposit may fall due). It runs in its own savepoint and never
-// throws.
+// stage) become on_board. A completed job (a return visit) loses its old
+// installed date, so the next Finish week "Installed" records a new one and
+// alerts; the audit entry keeps the old one. Then, whatever the stage did, the
+// invoice hook gets its chance (a deposit may fall due). It runs in its own
+// savepoint and never throws.
 function onScheduled(db, jobId, req, weekStart) {
   const moved = safely("onScheduled", () => {
-    const job = db.prepare("SELECT stage FROM jobs WHERE id = ?").get(jobId);
+    const job = db.prepare("SELECT stage, installed_date FROM jobs WHERE id = ?").get(jobId);
     if (!job) return false;
+    if (job.stage === "complete" && job.installed_date) {
+      const cleared = { installed_date: null };
+      return setStage(db, jobId, "on_board", req, cleared, cleared, { installed_date: job.installed_date });
+    }
     if (job.stage == null || PRE_BOARD.has(job.stage)) return setStage(db, jobId, "on_board", req);
     return false;
   });

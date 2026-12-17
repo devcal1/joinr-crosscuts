@@ -1060,6 +1060,7 @@
     const boardNote = pv.board === "both"
       ? "Both are on the board: board weeks, leave and a login move to the kept worker, which keeps its name and colour. The duplicate worker is archived."
       : pv.board === "link" ? "Only the duplicate is on the board: its board worker moves to the kept file." : "";
+    const payNote = pv.joinsPayRun ? "The kept file is off the pay run and the duplicate is on it: the kept file goes on the pay run." : "";
     const clash = pv.clashes.length ? el("div", { class: "em-clash", role: "alert" }, ...pv.clashes.map((c) => el("p", { text: c }))) : null;
     const status = el("p", { class: "cc-dialog-error", role: "alert" });
     const yes = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: "Merge" });
@@ -1085,6 +1086,7 @@
       el("div", { class: "em-pair" }, sideBox("dup", pv.dup), sideBox("keep", pv.keep)),
       el("span", { class: "em-sidelabel", text: "Moves to the kept file" }), list,
       boardNote ? el("p", { class: "em-fhint", text: boardNote }) : null,
+      payNote ? el("p", { class: "em-fhint", text: payNote }) : null,
       clash,
       el("p", { class: "em-warn", text: "The duplicate is archived and marked merged. A merge can't be undone." }),
       status,

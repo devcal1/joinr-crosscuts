@@ -455,6 +455,10 @@ week1_dow=$(date -u -d "$week1_start" +%u)
 expected_week2=$(date -u -d "$week1_start + 7 days" +%F)
 [ "$week2_start" = "$expected_week2" ] || { echo "Expected week2 $expected_week2, got $week2_start" >&2; exit 1; }
 
+echo "GET /api/schedule should carry the app version (the board reloads itself when it changes)..."
+app_version=$(jq -r '.version' "$APP_SRC/package.json")
+[ "$(echo "$schedule" | jq -r '.appVersion')" = "$app_version" ] || { echo "Expected appVersion $app_version in /api/schedule" >&2; exit 1; }
+
 echo "Adding a job row to week 1 manufacturing..."
 row=$(ccurl -sf -X POST -H "Content-Type: application/json" \
   -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobName\":\"CI Job\",\"notes\":\"n1\"}" \
@@ -812,15 +816,36 @@ ccurl -sf "$BASE/api/schedule?week=$sb_week" \
 ccurl -sf "$BASE/api/schedule?week=$sb_week" \
   | jq -e ".backlog[] | select(.id == $sb_backlog_id and .jobId == $sb_job)" > /dev/null
 
-echo "Adding a second row for the same job, then sending it back..."
+echo "Adding the waiting job to a past week should leave it in To start..."
+sb_past=$(ccurl -sf -X POST -H "Content-Type: application/json" \
+  -d "{\"weekStart\":\"2025-11-17\",\"panel\":\"manufacturing\",\"jobId\":$sb_job}" \
+  "$BASE"/api/rows | jq -r '.rowId')
+ccurl -sf "$BASE/api/schedule?week=$sb_week" \
+  | jq -e ".backlog[] | select(.id == $sb_backlog_id)" > /dev/null
+ccurl -sf -X DELETE "$BASE/api/rows/$sb_past" > /dev/null
+
+echo "Adding the waiting job to two panels of a coming week should take it out of To start..."
 sb_row2=$(ccurl -sf -X POST -H "Content-Type: application/json" \
   -d "{\"weekStart\":\"$sb_week\",\"panel\":\"installing\",\"jobId\":$sb_job}" \
   "$BASE"/api/rows | jq -r '.rowId')
 [ "$sb_row2" != "null" ] || { echo "Second send-back row not created" >&2; exit 1; }
+sb_row3=$(ccurl -sf -X POST -H "Content-Type: application/json" \
+  -d "{\"weekStart\":\"$sb_week\",\"panel\":\"manufacturing\",\"jobId\":$sb_job}" \
+  "$BASE"/api/rows | jq -r '.rowId')
+[ "$sb_row3" != "null" ] || { echo "Third send-back row not created" >&2; exit 1; }
+ccurl -sf "$BASE/api/schedule?week=$sb_week" \
+  | jq -e "[.backlog[] | select(.jobId == $sb_job)] | length == 0" > /dev/null
+
+echo "Sending both rows back should make one To start entry, not two..."
 status=$(ci_req -X PATCH -H "Content-Type: application/json" -d '{"backlog":true}' \
   "$BASE/api/rows/$sb_row2/move")
 [ "$status" = "200" ] || { echo "Expected 200 on second send-back, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
-[ "$(jq -r '.backlogId' "$CI_BODY")" = "$sb_backlog_id" ] || { echo "Second send-back created a different backlog id" >&2; exit 1; }
+sb_backlog_id=$(jq -r '.backlogId' "$CI_BODY")
+[ "$sb_backlog_id" != "null" ] || { echo "No backlogId returned: $(cat "$CI_BODY")" >&2; exit 1; }
+status=$(ci_req -X PATCH -H "Content-Type: application/json" -d '{"backlog":true}' \
+  "$BASE/api/rows/$sb_row3/move")
+[ "$status" = "200" ] || { echo "Expected 200 on the repeat send-back, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$(jq -r '.backlogId' "$CI_BODY")" = "$sb_backlog_id" ] || { echo "The repeat send-back created a different backlog id" >&2; exit 1; }
 echo "Confirming the job still has exactly one backlog entry..."
 ccurl -sf "$BASE/api/schedule?week=$sb_week" \
   | jq -e "[.backlog[] | select(.jobId == $sb_job)] | length == 1" > /dev/null

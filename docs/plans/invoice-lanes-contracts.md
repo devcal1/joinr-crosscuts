@@ -122,7 +122,7 @@ A payment object:
 | call | rule |
 |---|---|
 | `GET /api/bank-payments?state=open\|matched\|not_client\|all` | `{"payments": [...], "counts": {"open": 2, "matched": 5, "notClient": 1}}`, newest payment date first; removed payments never appear |
-| `POST /api/bank-payments` `{paidDate, amountCents, reference, note}` | 201 the payment. `paidDate` may not be in the future (400); `amountCents` a whole number above 0 |
+| `POST /api/bank-payments` `{paidDate, amountCents, reference, note}` | 201 the payment. `paidDate` may not be in the future (400); `amountCents` a whole number above 0. The same date, amount and reference (case and spaces aside) as a payment already there is 409 `{error, needsConfirm: "duplicate", payment}` until sent with `confirmDuplicate: true` |
 | `PATCH /api/bank-payments/:id` any of the four fields | only while unallocated; matched is 409 "Undo it first" |
 | `DELETE /api/bank-payments/:id` | soft remove, only while unallocated |
 | `POST /api/bank-payments/:id/not-client` `{"notClient": true\|false}` | sets aside / puts back to open; 409 when matched |

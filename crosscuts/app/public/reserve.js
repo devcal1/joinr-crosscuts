@@ -61,15 +61,23 @@
       el("tbody", null, ...rows)));
   }
 
+  // "Recorded 2 jobs as cut 100%. 1 job was already recorded as cut." from the server's cut and skipped lists.
+  function recorded(r) {
+    const n = r.cut.length;
+    const s = r.skipped.length;
+    const again = s ? `${s} ${s === 1 ? "job was" : "jobs were"} already recorded as cut.` : "";
+    return n ? `Recorded ${n} ${n === 1 ? "job" : "jobs"} as cut 100%. ${again}`.trim() : again;
+  }
+
   function cutList() {
     if (!data.toCut.length) return el("p", { class: "rv-empty", text: "No jobs to mark cut." });
     const boxes = [];
     const picks = data.toCut.map((j) => {
       const cb = el("input", { type: "checkbox", value: String(j.jobId), id: `rvc-${j.jobId}` });
       boxes.push(cb);
-      const held = j.reservations.filter((r) => r.status === "confirmed").length;
+      const held = j.reservations.length;
       const waiting = j.reservations.filter((r) => r.status === "reserved").length;
-      const sub = [held ? `${held} reserved ${held === 1 ? "item" : "items"} come off stock` : "", waiting ? `${waiting} not yet labelled (stays reserved)` : ""].filter(Boolean).join(" · ");
+      const sub = [held ? `${held} reserved ${held === 1 ? "item comes" : "items come"} off on hand` : "", waiting ? `${waiting} not yet labelled` : ""].filter(Boolean).join(" · ");
       return el("div", { class: "rv-pick" }, cb,
         el("label", { for: `rvc-${j.jobId}` }, el("span", { class: "rv-job", text: j.name }),
           sub ? el("span", { class: "rv-sub", text: sub }) : null));
@@ -83,11 +91,8 @@
           setStatus("Tick the jobs cut 100% first.");
           return;
         }
-        if (!confirm(`Record ${ids.length} ${ids.length === 1 ? "job" : "jobs"} as cut 100%? Their reserved stock comes off on hand.`)) return;
-        act(async () => {
-          const r = await api("/api/workshop/cut", { method: "POST", body: JSON.stringify({ jobIds: ids }) });
-          return r;
-        }, `Recorded ${ids.length} ${ids.length === 1 ? "job" : "jobs"} as cut 100%.`);
+        if (!confirm(`Record ${ids.length} ${ids.length === 1 ? "job" : "jobs"} as cut 100%? All their reserved stock comes off on hand, labelled or not.`)) return;
+        act(() => api("/api/workshop/cut", { method: "POST", body: JSON.stringify({ jobIds: ids }) }), recorded);
       });
       host.append(el("div", { class: "rv-cutbar" }, b));
     }
@@ -123,10 +128,11 @@
     }
   }
 
+  // msg: the words, or a function that makes them from the server's answer.
   async function act(fn, msg) {
     try {
-      await fn();
-      await load(msg);
+      const r = await fn();
+      await load(typeof msg === "function" ? msg(r) : msg);
     } catch (e) {
       await load(e.message);
     }

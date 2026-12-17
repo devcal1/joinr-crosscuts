@@ -223,11 +223,14 @@ function isLocked(copyRuns, mtimes) {
 // snapshot: state != 'off' and more than 48 h since the newest succeeded snapshot finished (none
 // yet: since seededAt). copy: state != 'off' and more than 192 h since the newest succeeded copy
 // (none yet: since the oldest copy that reached the NAS; none: never).
+// Either kind: state 'off' (its config files are missing) is overdue at once if the kind has ever
+// succeeded, and never otherwise (Todd, 2026-12-18).
 function isOverdue(kind, { runs, now, state, seededAt } = {}) {
-  if (state === "off" || state === undefined || state === null) return false;
+  if (state === undefined || state === null) return false;
   const at = ms(now);
   if (at === null) return false;
   const rs = list(runs);
+  if (state === "off") return rs.some((r) => r.status === "succeeded");
   const succeeded = rs
     .filter((r) => r.status === "succeeded")
     .map((r) => ms(r.finishedAt) ?? ms(r.startedAt))

@@ -542,7 +542,8 @@ function invoicedBeforeCents(db, jobId, exceptId) {
 
 // Issue a due invoice: number, frozen lines/total/GST, bill-to snapshot, dates,
 // and the contract summary (job value and amount invoiced before this one).
-// `opts.expectedTotalCents`, when given, must equal the live total. Issuing a
+// `opts.expectedTotalCents`, when given, must equal the live total. A due date already
+// past is a 409 with needsConfirm until `opts.confirmDueDate` repeats that date. Issuing a
 // final moves the job to the invoiced stage. Returns the new row.
 function issue(db, id, req, opts) {
   return db.transaction(() => {
@@ -563,6 +564,12 @@ function issue(db, id, req, opts) {
     }
     const billName = inv.bill_to_name || (job && job.client_name) || null;
     if (!billName) throw conflict("Bill-to name required");
+    const today = sydneyToday();
+    if (inv.due_date && inv.due_date < today && !(opts && opts.confirmDueDate === inv.due_date)) {
+      const e = conflict(`This invoice is due on ${dayLabel(inv.due_date)}, before today. It will go out already overdue. Issue it anyway?`);
+      e.extra = { needsConfirm: "dueDate", dueDate: inv.due_date };
+      throw e;
+    }
     const gst = Math.round(total / 11);
 
     // Take the next number (the series is locked once issuing starts).
@@ -586,7 +593,6 @@ function issue(db, id, req, opts) {
       lines.forEach((l, i) => ins.run(id, i, l.description, l.amountCents));
     }
 
-    const today = sydneyToday();
     const days = parseInt(settings.get(db, "invoice.default_days"), 10);
     const dueDate = inv.due_date || addDays(today, Number.isFinite(days) ? days : 10);
     const billAddress = inv.bill_to_address || (job && job.site_address) || null;
@@ -628,8 +634,35 @@ function needReason(reason) {
   return r;
 }
 
+// The bill-to fields a person typed on an invoice: {column: value}. Issuing fills the blank ones from the job,
+// so the row alone can't say which were typed; the audit log's last word on each field does.
+const TYPED_COLS = ["bill_to_name", "bill_to_address", "bill_to_abn", "site_address"];
+function typedBillTo(db, inv) {
+  const out = {};
+  const rows = db
+    .prepare(
+      "SELECT after_json FROM audit_log WHERE entity_type = 'invoice' AND entity_id = ? AND action IN ('invoice.create', 'invoice.update') ORDER BY id"
+    )
+    .all(String(inv.id));
+  for (const r of rows) {
+    let after = null;
+    try {
+      after = JSON.parse(r.after_json);
+    } catch {
+      continue;
+    }
+    for (const c of TYPED_COLS) {
+      if (!after || after[c] === undefined) continue;
+      if (after[c]) out[c] = inv[c];
+      else delete out[c];
+    }
+  }
+  return out;
+}
+
 // Void an issued (not paid) invoice. Its number is never reused. A new due
-// copy (same kind, job and lines, replaces_id = this one) is made for fixing.
+// copy (same kind, job, lines and typed bill-to, replaces_id = this one) is made for
+// fixing. Its due date and client PO are worked out afresh when it is issued.
 function voidInvoice(db, id, reason, req) {
   const why = needReason(reason);
   return db.transaction(() => {
@@ -647,6 +680,8 @@ function voidInvoice(db, id, reason, req) {
       )
       .run(inv.job_id, inv.kind, sydneyToday(), id, inv.part_no, inv.ready_stage);
     const newId = Number(info.lastInsertRowid);
+    const typed = typedBillTo(db, inv);
+    for (const c of Object.keys(typed)) db.prepare(`UPDATE invoices SET ${c} = ? WHERE id = ?`).run(typed[c], newId);
     const ins = db.prepare(
       "INSERT INTO invoice_lines (invoice_id, sort_order, description, amount_cents) VALUES (?, ?, ?, ?)"
     );
@@ -662,7 +697,7 @@ function voidInvoice(db, id, reason, req) {
       action: "invoice.create",
       entityType: "invoice",
       entityId: newId,
-      after: { jobId: inv.job_id, kind: inv.kind, status: "due", replacesId: id },
+      after: { jobId: inv.job_id, kind: inv.kind, status: "due", replacesId: id, ...typed },
     });
     return { voided: getInvoice(db, id), replacement: getInvoice(db, newId) };
   })();
@@ -861,6 +896,7 @@ module.exports = {
   HttpError,
   KINDS,
   validDate,
+  dayLabel,
   money,
   getInvoice,
   getJob,

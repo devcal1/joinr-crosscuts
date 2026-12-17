@@ -398,6 +398,14 @@ expect_status 400 "not a real date"
 ivl_pay "$IVL_P5" 12345 "Tester deposit $IVL_TAG"
 IVL_PA=$IVL_PAY
 expect_jq ".id == $IVL_PA and .state == \"open\" and .allocatedCents == 0 and .unallocatedCents == 12345 and .allocations == [] and .reference == \"Tester deposit $IVL_TAG\"" "the payment is open"
+req POST /api/bank-payments "$ACCT" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":12345,\"reference\":\"  TESTER  deposit $IVL_TAG \"}"
+expect_status 409 "the same date, amount and reference (case and spaces aside) asks first"
+expect_jq ".needsConfirm == \"duplicate\" and .payment.id == $IVL_PA and (.error | contains(\"Add it anyway?\"))" "naming the payment that is there"
+req POST /api/bank-payments "$ACCT" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":12345,\"reference\":\"Tester deposit $IVL_TAG\",\"confirmDuplicate\":true}"
+expect_status 201 "and is added once confirmed"
+IVL_PDUP=$(jqr '.id')
+req DELETE "/api/bank-payments/$IVL_PDUP" "$ACCT"
+expect_status 200 "remove the second one"
 req PATCH "/api/bank-payments/$IVL_PA" "$ACCT" '{"amountCents":12346,"note":"fixed"}'
 expect_status 200 "edit while unallocated"
 expect_jq '.amountCents == 12346 and .note == "fixed"' "edited"
@@ -427,6 +435,9 @@ req GET "/api/bank-payments" "$ACCT"
 expect_jq "([.payments[] | select(.id == $IVL_PA)] | length) == 0" "a removed payment is out of every list"
 req PATCH "/api/bank-payments/$IVL_PA" "$ACCT" '{"note":"again"}'
 expect_status 404 "and can't be edited"
+ivl_pay "$IVL_P5" 12346 "Tester deposit $IVL_TAG" # the same as the removed one: no question asked
+req DELETE "/api/bank-payments/$IVL_PAY" "$ACCT"
+expect_status 200 "remove that too"
 expect_eq "$(ivl_v "SELECT COUNT(*) AS v FROM bank_payments WHERE id = ? AND removed_at IS NOT NULL" "$IVL_PA")" "1" "the row is kept (soft remove)"
 
 echo "--- reconcile: the rules ---"

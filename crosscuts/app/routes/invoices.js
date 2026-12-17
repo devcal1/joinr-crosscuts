@@ -24,7 +24,7 @@ function handle(fn) {
     } catch (e) {
       // 0.2.7: lib/followup.js throws lib/httperror's HttpError, so match on the status as sendError does.
       if (e instanceof HttpError || (e && typeof e.status === "number" && e.status >= 400 && e.status <= 499)) {
-        return res.status(e.status).json({ error: e.message });
+        return res.status(e.status).json({ error: e.message, ...(e.extra || {}) });
       }
       if (e && /UNIQUE constraint failed: invoices\.number/.test(e.message)) {
         return res.status(409).json({ error: "That invoice number is already used" });
@@ -455,7 +455,7 @@ r.post("/:id/issue", "invoices.edit", handle((req, res) => {
   if (expected !== undefined && expected !== null && !Number.isInteger(expected)) {
     throw bad("expectedTotalCents must be a whole number of cents");
   }
-  const out = db.transaction(() => invoices.issue(db, inv.id, req, { expectedTotalCents: expected }))();
+  const out = db.transaction(() => invoices.issue(db, inv.id, req, { expectedTotalCents: expected, confirmDueDate: b.confirmDueDate }))();
   res.json(invoices.present(db, out));
 }));
 

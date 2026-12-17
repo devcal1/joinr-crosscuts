@@ -219,6 +219,12 @@ expect_status 201 "a note on the duplicate"
 req GET "/api/job-records/$JM_D/merge-preview?into=$JM_KEEP" "$DPM"
 expect_status 200 "the preview"
 expect_jq ".ok == true and .clashes == [] and .counts.boardWeeks == 1 and .counts.notes == 1 and .dup.id == $JM_D and .keep.id == $JM_KEEP" "counts what will move"
+expect_jq '.droppedSplit == null' "no split of its own, nothing said about one"
+JM_SPLIT='[{"label":"Deposit","pct":30,"ready":"won","next":"projects"},{"label":"Progress payment","pct":40,"ready":"ordering","next":"ready_to_cut"},{"label":"Final payment","pct":30,"ready":"complete","next":"invoiced"}]'
+jm_exec "UPDATE jobs SET invoice_split = ? WHERE id = ?" "$JM_SPLIT" "$JM_D" >/dev/null
+req GET "/api/job-records/$JM_D/merge-preview?into=$JM_KEEP" "$DPM"
+expect_jq '.ok == true and .droppedSplit.dup == "30/40/30" and (.droppedSplit.keep | test("^[0-9./]+$"))' "the preview names the duplicate's split that is dropped"
+jm_exec "UPDATE jobs SET invoice_split = NULL WHERE id = ?" "$JM_D" >/dev/null
 req GET "/api/job-records/$JM_D/merge-preview?into=$JM_D" "$DPM"
 expect_status 400 "a job can't merge into itself"
 req GET "/api/job-records/$JM_D/merge-preview?into=999999999" "$DPM"

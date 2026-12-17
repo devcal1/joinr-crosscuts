@@ -676,7 +676,8 @@
         const issueBody = shownTotalCents == null ? {} : { expectedTotalCents: shownTotalCents };
         let out;
         try {
-          out = await api("/api/invoices/" + inv.id + "/issue", { method: "POST", body: JSON.stringify(issueBody) });
+          out = await issueInvoice(inv.id, issueBody);
+          if (!out) return;
         } catch (e) {
           if (/amount changed/i.test(e.message)) {
             // Show the new amount, and say why nothing was issued.

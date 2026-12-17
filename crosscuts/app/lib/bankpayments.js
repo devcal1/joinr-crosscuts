@@ -86,12 +86,28 @@ function textOf(v, what, max) {
   return t;
 }
 
+const sameRef = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+
+// The same date, amount and reference as a payment already there is a 409 with needsConfirm until
+// b.confirmDuplicate is true.
 function create(db, req, b) {
   const paidDate = paidDateOf(b.paidDate);
   const amount = amountOf(b.amountCents);
   const reference = textOf(b.reference, "reference", 500);
   const note = textOf(b.note, "note", 1000);
   return db.transaction(() => {
+    if (b.confirmDuplicate !== true) {
+      const twin = db
+        .prepare("SELECT * FROM bank_payments WHERE paid_date = ? AND amount_cents = ? AND removed_at IS NULL ORDER BY id")
+        .all(paidDate, amount)
+        .find((p) => sameRef(p.reference) === sameRef(reference));
+      if (twin) {
+        const ref = sameRef(reference) ? "with the same reference" : "with no reference";
+        const e = conflict(`A payment of ${money(amount)} on ${invoices.dayLabel(paidDate)} ${ref} is already here. Add it anyway?`);
+        e.extra = { needsConfirm: "duplicate", payment: present(db, twin) };
+        throw e;
+      }
+    }
     const id = Number(
       db
         .prepare("INSERT INTO bank_payments (paid_date, amount_cents, reference, note, created_by) VALUES (?, ?, ?, ?, ?)")

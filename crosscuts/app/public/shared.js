@@ -14,10 +14,21 @@ async function api(path, options) {
   }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Request failed (${res.status})`);
+    throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status, body });
   }
   if (res.status === 204) return null;
   return res.json();
+}
+
+// Issue an invoice. One whose due date has already passed is issued only once the person says so (null: they said no).
+async function issueInvoice(id, body) {
+  const post = (b) => api("/api/invoices/" + id + "/issue", { method: "POST", body: JSON.stringify(b) });
+  try {
+    return await post(body);
+  } catch (e) {
+    if (!e.body || e.body.needsConfirm !== "dueDate") throw e;
+    return confirm(e.message) ? post({ ...body, confirmDueDate: e.body.dueDate }) : null;
+  }
 }
 
 function toast(msg) {

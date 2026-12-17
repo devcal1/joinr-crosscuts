@@ -109,6 +109,10 @@ const PRIVATE_ENTITY_TYPES = Object.freeze({
   // 0.2.28 (docs/plans/employees-contracts.md section 5): the Employees page, for accounts.view holders.
   employee: "accounts.view",
   employee_qual_type: "accounts.view",
+  // Pay runs (Todd, 2026-12-18): hours, pay people and the day notes (payrun.daynote is a pay_person row).
+  timesheet: "accounts.view",
+  pay_person: "accounts.view",
+  pay_run: "accounts.view",
 });
 
 // The private entity types the user may NOT read (perms: a Set or an array of keys).

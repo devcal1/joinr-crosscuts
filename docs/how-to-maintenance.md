@@ -21,7 +21,7 @@ Open **Workshop**, then **Maintenance**.
 
 Each time an item is due, it becomes a Workshop task, the Workshop Manager gets a bell, and it shows on the **Workshop** layer of the Planner on its due date. Nothing is made for dates before the item was added.
 
-**Edit** changes an item; **Pause** stops it (Resume starts it again from today); **Delete** stops it for good. What has been recorded stays.
+**Edit** changes an item; **Pause** stops it (Resume starts it again from today); **Delete** stops it for good and cancels its open Workshop tasks. What has been recorded stays.
 
 Maintenance items are not on **Admin > Tasks**; that page keeps the other recurring tasks.
 
@@ -60,7 +60,7 @@ Open **Workshop**, then **To reserve**. Under **To label as reserved**, label th
 
 ### End of every shift: jobs cut 100% (Workshop Manager)
 
-On **To reserve** (under **End of shift: jobs cut 100%**) or on the **End of shift** page, tick each job that has been cut 100% and press **Record cut 100%**. Every reservation for those jobs that has been ticked Reserved comes off on hand. A reservation not yet labelled stays reserved.
+On **To reserve** (under **End of shift: jobs cut 100%**) or on the **End of shift** page, tick each job that has been cut 100% and press **Record cut 100%**. All the stock reserved for those jobs comes off on hand, whether or not it was labelled. On hand never goes below 0. A job already recorded as cut is skipped, and the message says so.
 
 The job page then shows "Cut 100% on <date>, recorded by <name>". It is recorded in the audit log and can only be recorded once per job.
 

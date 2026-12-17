@@ -45,6 +45,13 @@ const RECENT_DAYS = 30;
 const LINK = "/accounts.html?view=overdue";
 
 const inflight = new Set(); // reminder ids being sent by this process right now
+// "<invoice id>-<step>" -> {key, email, sig, at}: a send Resend never clearly answered, so it may have gone. A retry sends
+// exactly this again under the same key, which Resend can't deliver twice (the key with any other body is a 409). Lost on a
+// restart; the row's note, which starts with UNSURE, is what remains, and such a row is never re-sent by itself.
+const unsure = new Map();
+const UNSURE = "This reminder may already have gone to the client.";
+const CHECK_FIRST = "Check with the client before sending it again.";
+const isUnsure = (row) => !!row && String(row.note || "").startsWith(UNSURE);
 const manualRepeat = new Set(); // invoice ids with an extra (row-less) manual reminder under way
 
 function nowIso() {
@@ -248,9 +255,16 @@ function setSettings(db, req, body, { today = sydneyToday() } = {}) {
 }
 
 function cancelQueued(db, req, why, where = "", args = []) {
-  const rows = db.prepare(`SELECT id, invoice_id, step FROM invoice_reminders WHERE state = 'queued' ${where}`).all(...args);
+  const rows = db.prepare(`SELECT id, invoice_id, step, note FROM invoice_reminders WHERE state = 'queued' ${where}`).all(...args);
   for (const r of rows) {
-    db.prepare("UPDATE invoice_reminders SET state = 'cancelled', note = ?, updated_at = ? WHERE id = ? AND state = 'queued'").run(why, nowIso(), r.id);
+    // One that may have gone is closed, not cancelled: a cancelled step is prepared and sent afresh.
+    const doubt = isUnsure(r);
+    db.prepare("UPDATE invoice_reminders SET state = ?, note = ?, updated_at = ? WHERE id = ? AND state = 'queued'").run(
+      doubt ? "failed" : "cancelled",
+      doubt ? `${UNSURE} It was not tried again: ${why}.` : why,
+      nowIso(),
+      r.id
+    );
     audit.log(req, { action: "invoice.reminder_skipped", entityType: "invoice", entityId: r.invoice_id, after: { step: r.step, reason: why } });
   }
   return rows.length;
@@ -599,14 +613,31 @@ function failBell(db, inv, step, error) {
 
 // The whole send of one reminder. `row` is its invoice_reminders row (already claimed, state 'sending'), or
 // null for an extra manual reminder after every step went (that one is only recorded in invoice_emails).
-// Returns {result: 'sent'|'dry'|'cancelled'|'failed'|'retry'|'notConfigured', ...}; never throws.
+// Returns {result: 'sent'|'dry'|'cancelled'|'failed'|'retry'|'notConfigured', ...}; never throws. `unsure` on a
+// failed or retry result: the email may have gone.
 async function deliver(db, req, p) {
   const { row, inv, step, how, override } = p;
   const rowId = row ? row.id : null;
-  const key = p.key || (row ? row.idem_key : idemKey(inv.id, step));
+  let key = p.key || (row ? row.idem_key : idemKey(inv.id, step));
+  const wasUnsure = isUnsure(row);
+  const doubt = wasUnsure || !!p.recovering; // recovering: the process died while sending it
+  const holdKey = `${inv.id}-${step}${row ? "" : "-extra"}`;
   const today = p.today || sydneyToday();
   const cfg = getSettings(db);
+  const refuse = (error, status, mayHaveGone) => {
+    if (rowId) setRow(db, rowId, { state: "failed", note: error });
+    audit.log(req, { action: "invoice.reminder_failed", entityType: "invoice", entityId: inv.id, after: { step, error } });
+    failBell(db, inv, step, error);
+    return { result: "failed", step, error, status, unsure: !!mayHaveGone };
+  };
   const drop = (note) => {
+    if (doubt) {
+      // closed, not cancelled (as cancelQueued)
+      const error = `${UNSURE} It was not tried again: ${note}.`;
+      if (rowId) setRow(db, rowId, { state: "failed", note: error });
+      audit.log(req, { action: "invoice.reminder_failed", entityType: "invoice", entityId: inv.id, after: { step, error } });
+      return { result: "failed", step, error, unsure: true };
+    }
     if (rowId) setRow(db, rowId, { state: "cancelled", note });
     audit.log(req, { action: "invoice.reminder_skipped", entityType: "invoice", entityId: inv.id, after: { step, reason: note } });
     return { result: "cancelled", step, note };
@@ -640,55 +671,86 @@ async function deliver(db, req, p) {
     }
 
     if (!resend.keyStatus().configured) {
-      if (rowId) setRow(db, rowId, { state: "queued", tries: Math.max((row.tries || 1) - 1, 0), note: "email isn't set up" });
+      if (rowId) setRow(db, rowId, { state: "queued", tries: Math.max((row.tries || 1) - 1, 0), note: doubt ? UNSURE : "email isn't set up" });
       return { result: "notConfigured", step, error: resend.NOT_SET_UP };
     }
     const from = invoiceemail.fromSetting(db);
     if (!from) {
-      if (rowId) setRow(db, rowId, { state: "queued", tries: Math.max((row.tries || 1) - 1, 0), note: "the From address isn't valid" });
+      if (rowId) setRow(db, rowId, { state: "queued", tries: Math.max((row.tries || 1) - 1, 0), note: doubt ? UNSURE : "the From address isn't valid" });
       return { result: "notConfigured", step, error: "The From address for invoice emails isn't valid." };
     }
 
-    const transient = (error, status) => {
-      const tries = row ? row.tries || 1 : MAX_TRIES;
-      if (rowId && tries < MAX_TRIES) {
-        setRow(db, rowId, { state: "queued", note: error });
-        return { result: "retry", step, error, status };
-      }
-      return refuse(error, status);
-    };
-    const refuse = (error, status) => {
-      if (rowId) setRow(db, rowId, { state: "failed", note: error });
-      audit.log(req, { action: "invoice.reminder_failed", entityType: "invoice", entityId: inv.id, after: { step, error } });
-      failBell(db, inv, step, error);
-      return { result: "failed", step, error, status };
+    const lastTry = !rowId || (row.tries || 1) >= MAX_TRIES;
+    const transient = (error, status, mayHaveGone) => {
+      if (lastTry) return refuse(error, status, mayHaveGone);
+      setRow(db, rowId, { state: "queued", note: error });
+      return { result: "retry", step, error, status, unsure: !!mayHaveGone };
     };
 
-    let pdf;
-    try {
-      pdf = await invoicepdf.renderInvoicePdf(db, inv.id);
-    } catch (e) {
-      const status = e && typeof e.status === "number" ? e.status : 0;
-      const msg = `The invoice PDF couldn't be made (${e && e.message ? e.message : "unknown problem"}). Nothing was sent.`;
-      console.error("[invoice-reminders] PDF failed:", e && e.message ? e.message : e);
-      return status >= 400 && status <= 499 ? refuse(msg, status) : transient(msg, 0);
+    // An earlier try that may have gone: repeat it exactly, or (it is no longer held, is too old, or the invoice, the
+    // client's address or the typed message has changed) leave it to a person.
+    const sig = JSON.stringify([fresh.updated_at, invoices.allocatedCents(db, inv.id)]);
+    const typed = (x) => JSON.stringify([x.to, x.cc, x.subject, x.body]);
+    let held = unsure.get(holdKey) || null;
+    if (held && (held.sig !== sig || Date.now() - held.at > SENDING_MAX_AGE_MS)) held = null;
+    if (held && (override ? typed(override) !== typed(held.m) : JSON.stringify(ev.to) !== JSON.stringify(held.m.to))) held = null;
+    if (wasUnsure && !held) return refuse(`${UNSURE} Crosscuts can't repeat exactly the same email any more, so nothing was sent this time. ${CHECK_FIRST}`, 0, true);
+
+    let email;
+    if (held) {
+      m = held.m;
+      key = held.key;
+      email = held.email;
+      if (rowId) setRow(db, rowId, { idem_key: key });
+    } else {
+      let pdf;
+      try {
+        pdf = await invoicepdf.renderInvoicePdf(db, inv.id);
+      } catch (e) {
+        const status = e && typeof e.status === "number" ? e.status : 0;
+        if (doubt) return refuse(`${UNSURE} The invoice PDF couldn't be made, so nothing was sent this time. ${CHECK_FIRST}`, 0, true);
+        const msg = `The invoice PDF couldn't be made (${e && e.message ? e.message : "unknown problem"}). Nothing was sent.`;
+        console.error("[invoice-reminders] PDF failed:", e && e.message ? e.message : e);
+        return status >= 400 && status <= 499 ? refuse(msg, status) : transient(msg, 0);
+      }
+      email = {
+        from: from.text,
+        replyTo: from.address,
+        to: m.to,
+        cc: m.cc,
+        bcc,
+        subject: m.subject,
+        text: m.body,
+        attachments: [{ filename: invoicepdf.fileName(fresh), content: pdf }],
+      };
     }
     // Making the PDF takes seconds: paid or voided meanwhile means no reminder.
     const now = db.prepare("SELECT status FROM invoices WHERE id = ?").get(inv.id);
     if (!now || now.status !== "issued") return drop("no longer issued (paid, waived or void)");
-    const filename = invoicepdf.fileName(fresh);
     let resendId;
     try {
-      resendId = await resend.sendEmail(
-        { from: from.text, replyTo: from.address, to: m.to, cc: m.cc, bcc, subject: m.subject, text: m.body, attachments: [{ filename, content: pdf }] },
-        key
-      );
+      resendId = await resend.sendEmail(email, key);
+      unsure.delete(holdKey);
     } catch (e) {
+      const status = e instanceof resend.ResendError ? e.status : -1;
+      if (status === 409 && !held) {
+        // The key is known with another body: a try from before a restart reached Resend.
+        return refuse(`${UNSURE} Resend already had an earlier copy of it, so nothing was sent this time. ${CHECK_FIRST}`, status, true);
+      }
+      if (held || doubt || status === 0 || status >= 500) {
+        unsure.set(holdKey, { key, email, m, sig, at: held ? held.at : Date.now() });
+        const why = status === 0 || status >= 500 ? "Resend gave no clear answer." : `${e.message}.`.replace(/([.!?])\.$/, "$1");
+        return transient(
+          `${UNSURE} ${why} ${lastTry ? CHECK_FIRST : "Sending it again unchanged is safe: the client can't get it twice."}`,
+          Math.max(status, 0),
+          true
+        );
+      }
       if (!(e instanceof resend.ResendError)) {
         console.error("[invoice-reminders] send failed:", e && e.message ? e.message : e);
         return transient("The email couldn't be sent.", 0);
       }
-      // 4xx other than 429: Resend refused it. Timeouts, network trouble, 429 and 5xx are retried with the same key.
+      // 4xx other than 429: Resend refused it. A 429 is retried.
       if (e.status >= 400 && e.status < 500 && e.status !== 429) return refuse(e.message, e.status);
       return transient(e.message, e.status);
     }
@@ -702,7 +764,7 @@ async function deliver(db, req, p) {
             `INSERT INTO invoice_emails (invoice_id, to_addrs, cc_addrs, subject, body, attachment_name, resend_id, status, sent_by, kind, reminder_step, bcc_addrs)
              VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?, 'reminder', ?, ?)`
           )
-          .run(inv.id, m.to.join(", "), m.cc.join(", "), m.subject, m.body, filename, resendId, userId(req), step, bcc.join(", ")).lastInsertRowid
+          .run(inv.id, m.to.join(", "), m.cc.join(", "), m.subject, m.body, email.attachments[0].filename, resendId, userId(req), step, email.bcc.join(", ")).lastInsertRowid
       );
       if (rowId) setRow(db, rowId, { state: "sent", email_id: id, note: null });
       audit.log(req, {
@@ -742,11 +804,11 @@ async function sendOne(db, req, reminderId, { how = "approved", override = null,
   return run1(db, req, row, how, override, today);
 }
 
-async function run1(db, req, row, how, override, today) {
+async function run1(db, req, row, how, override, today, recovering = false) {
   const inv = db.prepare("SELECT * FROM invoices WHERE id = ?").get(row.invoice_id);
   inflight.add(row.id);
   try {
-    return await deliver(db, req, { row, inv, step: row.step, how, override, today });
+    return await deliver(db, req, { row, inv, step: row.step, how, override, today, recovering });
   } finally {
     inflight.delete(row.id);
   }
@@ -823,11 +885,12 @@ async function sendManual(db, req, invoiceId, body, { today = sydneyToday() } = 
   if (out.result === "cancelled") throw conflict(`The reminder wasn't sent: ${out.note}.`);
   if (out.result === "notConfigured") throw conflict(out.error);
   const msg = out.error || "The reminder couldn't be sent.";
-  throw new HttpError(502, msg + (out.result === "failed" ? " Nothing was sent." : ""));
+  throw new HttpError(502, msg + (out.result === "failed" && !out.unsure && !msg.endsWith("Nothing was sent.") ? " Nothing was sent." : ""));
 }
 
 // A row left in 'sending' (the process died mid-send): under 20 hours old it is retried with the same
-// Idempotency-Key (Resend then sends it or answers with the email it already sent); older it is failed.
+// Idempotency-Key: Resend sends it if the first never arrived, else refuses it (the PDF is new, so the body differs) and
+// the row is failed as "may already have gone". Older, or already unsure before the restart, it is failed.
 async function recover(db, now = Date.now()) {
   const nowMs = now instanceof Date ? now.getTime() : now;
   const today = sydneyToday(new Date(nowMs));
@@ -840,7 +903,7 @@ async function recover(db, now = Date.now()) {
       db.prepare("UPDATE invoice_reminders SET tries = tries + 1, updated_at = ? WHERE id = ? AND state = 'sending'").run(nowIso(), row.id);
       const fresh = db.prepare("SELECT * FROM invoice_reminders WHERE id = ?").get(row.id);
       out.retried++;
-      await run1(db, SYSTEM, fresh, row.how || "auto", null, today);
+      await run1(db, SYSTEM, fresh, row.how || "auto", null, today, true);
     } else {
       const msg = "Crosscuts restarted while sending; check with the client before sending again";
       const inv = db.prepare("SELECT * FROM invoices WHERE id = ?").get(row.invoice_id);
@@ -982,10 +1045,12 @@ function overviewFor(db, inv, { today = sydneyToday() } = {}) {
     }
     return cfg.days.length;
   })();
+  const manualRow = ev.byStep.get(manualStep);
   let draft = null;
   if (inv.status === "issued") {
     const msg = messageFor(db, inv, ev, manualStep, cfg);
     draft = { step: manualStep, to: ev.to.join(", "), toFrom: ev.toFrom, cc: "", subject: msg.subject, body: msg.body, bcc: bccList(db).join(", ") };
+    if (isUnsure(manualRow)) draft.warning = manualRow.note;
   }
   const cp = ctx.pauses.get(followup.clientKey(ev.job.client_name));
   return {

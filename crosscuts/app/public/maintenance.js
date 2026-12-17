@@ -102,7 +102,7 @@
       });
       var del = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: "Delete", "aria-label": "Delete " + it.title });
       del.addEventListener("click", function () {
-        if (!confirm("Delete “" + it.title + "”? It will not come up again. What has been recorded stays.")) return;
+        if (!confirm("Delete “" + it.title + "”? It will not come up again, and its open Workshop tasks are cancelled. What has been recorded stays.")) return;
         act(function () { return api("DELETE", "/api/maintenance/" + it.id); }, "Deleted.");
       });
       var actions = el("td", null, el("div", { class: "mt-actions" }, edit, toggle, del));

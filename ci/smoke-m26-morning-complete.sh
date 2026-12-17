@@ -68,6 +68,7 @@ expect_status 201 "an open issue"
 req GET "/api/job-records/$M26_J/completion" "$DPM"
 expect_jq '.openIssues == 1 and .canConfirm == true' "the issue warns, doesn't block"
 req GET "/api/my-work" "$DPM"
+M26_ISS=$(jqr '[.items[] | select(.key == "myIssues")][0].count // 0')
 expect_jq "[.items[] | select(.key == \"toConfirm\")] | length == 1" "waiting on the owner: an install to confirm"
 req GET /job.html "$DPM"
 case $BODY in *'id="confirmComplete"'*'confirmcomplete.js'*) ok ;; *) fail "the job page has no Confirm complete line" ;; esac
@@ -81,6 +82,33 @@ expect_jq ".stage == \"complete\" and .completedDate == \"$M26_TODAY\" and .awai
 expect_eq "$(m26_q "SELECT status FROM invoices WHERE job_id = ? AND kind = 'final'" "$M26_J" | jq -r '.[0].status')" "due" "the final is due"
 req POST "/api/job-records/$M26_J/confirm-complete" "$DPM" '{}'
 expect_status 409 "not waiting any more"
+# 0.2.53: the dashboard counts open issues on live jobs only, as /projects.html lists them.
+req GET "/api/my-work" "$DPM"
+expect_jq "([.items[] | select(.key == \"myIssues\")][0].count // 0) == $((M26_ISS - 1))" "a completed job's open issue leaves the owner's count"
+
+echo "--- a return visit: the old installed date is cleared ---"
+m26_exec() {
+  docker exec "$CONTAINER" node -e '
+const d = require("better-sqlite3")("/data/db/photos.db");
+d.pragma("busy_timeout = 5000");
+const [sql, ...args] = process.argv.slice(1);
+d.prepare(sql).run(...args);' "$@"
+}
+m26_exec "UPDATE jobs SET installed_date = '2026-01-05' WHERE id = ?" "$M26_J"
+req POST /api/rows "$SCHED" "{\"weekStart\":\"$M26_MON\",\"panel\":\"manufacturing\",\"jobId\":$M26_J}"
+expect_status 201 "the completed job goes back on the board"
+req GET "/api/job-records/$M26_J" "$DPM"
+expect_jq '.stage == "on_board" and .installedDate == null and .awaitingConfirm == false' "live again, not waiting to be confirmed"
+req GET "/api/audit?action=job.stage&entityId=$M26_J&limit=1" "$ADMIN"
+expect_jq '.rows[0] | .before.stage == "complete" and .before.installed_date == "2026-01-05" and .after.installed_date == null' "the audit entry keeps the old date"
+req POST /api/rows/finish-week "$SCHED" "{\"weekStart\":\"$M26_MON\",\"results\":[{\"jobId\":$M26_J,\"outcome\":\"complete\"}]}"
+expect_jq ".installed == [$M26_J]" "Installed records the return visit"
+req GET "/api/job-records/$M26_J" "$DPM"
+expect_jq ".installedDate == \"$M26_TODAY\" and .awaitingConfirm == true" "with today's date, awaiting confirm"
+req GET "/api/notifications?limit=50" "$DPM"
+expect_jq "[.rows[] | select(.kind == \"job.installed\" and .title == \"$M26_TAG fitted installed: confirm complete\")] | length == 2" "the owner is asked again"
+req POST "/api/job-records/$M26_J/confirm-complete" "$DPM" '{}'
+expect_status 200 "confirmed again"
 req GET /pipeline.js "$DPM"
 case $BODY in *'Awaiting PM confirm'*) ok ;; *) fail "pipeline.js has no Awaiting PM confirm" ;; esac
 

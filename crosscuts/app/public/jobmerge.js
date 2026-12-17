@@ -118,7 +118,9 @@
       el("div", { class: "jm-pair" },
         el("div", { class: "jm-side is-dup" }, el("span", { class: "jm-label", text: "Duplicate (deleted)" }), jobFacts(pv.dup)),
         el("div", { class: "jm-side is-keep" }, el("span", { class: "jm-label", text: "Kept" }), jobFacts(pv.keep))),
-      el("span", { class: "jm-label", text: "Moves to the kept job" }), list, clash,
+      el("span", { class: "jm-label", text: "Moves to the kept job" }), list,
+      pv.droppedSplit ? el("p", { class: "cc-dialog-note", text: `The duplicate's own invoice split (${pv.droppedSplit.dup}) is dropped. The kept job's split (${pv.droppedSplit.keep}) is used.` }) : null,
+      clash,
       el("p", { class: "jm-warn", text: "The duplicate job is deleted once everything has moved. This cannot be undone." }),
       status, actions);
   }

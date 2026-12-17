@@ -11,7 +11,7 @@ function handle(fn) {
     try {
       fn(req, res);
     } catch (e) {
-      if (e && typeof e.status === "number" && e.status >= 400 && e.status <= 499) return res.status(e.status).json({ error: e.message });
+      if (e && typeof e.status === "number" && e.status >= 400 && e.status <= 499) return res.status(e.status).json({ error: e.message, ...(e.extra || {}) });
       console.error("[bank-payments]", e);
       res.status(500).json({ error: "Server error" });
     }

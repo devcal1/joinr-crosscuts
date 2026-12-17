@@ -10,6 +10,7 @@ const jobnumber = require("./jobnumber");
 const jobstage = require("./jobstage");
 const invoices = require("./invoices");
 const split = require("./invoicesplit");
+const settings = require("./settings");
 const { HttpError } = require("./httperror");
 
 // Tables with a job_id column, by how the merge treats them.
@@ -138,11 +139,23 @@ function checkPair(db, dupId, keepId) {
   return { dup, keep };
 }
 
-// {dup, keep, counts, clashes, ok}: what the confirm dialog shows. Writes nothing.
+// The duplicate's own invoice split, which the merge drops: {dup: "30/40/30", keep: "10/50/40"}. Null when
+// it has none of its own (it follows the company default) or it is the same as the kept job's.
+function droppedSplit(db, dup, keep) {
+  if (dup.invoice_split == null) return null;
+  const mine = split.forJob(dup);
+  const kept = split.forJob(keep);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (same(mine, kept) || same(mine, split.parse(settings.get(db, "invoices.split_default")))) return null;
+  const pcts = (parts) => parts.map((p) => p.pct).join("/");
+  return { dup: pcts(mine), keep: pcts(kept) };
+}
+
+// {dup, keep, counts, clashes, droppedSplit, ok}: what the confirm dialog shows. Writes nothing.
 function preview(db, dupId, keepId) {
   const { dup, keep } = checkPair(db, dupId, keepId);
   const list = clashes(db, dup, keep);
-  return { dup: summary(dup), keep: summary(keep), counts: countsFor(db, dup.id), clashes: list, ok: list.length === 0 };
+  return { dup: summary(dup), keep: summary(keep), counts: countsFor(db, dup.id), clashes: list, droppedSplit: droppedSplit(db, dup, keep), ok: list.length === 0 };
 }
 
 // Job columns copied into the kept job when it has nothing there.

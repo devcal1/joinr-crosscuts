@@ -52,6 +52,13 @@ expect_jq ".regoExpiry.date == \"$M28_PLUS20\" and .regoExpiry.days == 20 and .r
 req PATCH "/api/vehicles/$M28_V" "$ACCT" '{"policyNumber":"P-2"}'
 expect_status 200 "accounts edits the policy number"
 expect_jq '.policyNumber == "P-2"' "saved"
+M28_STAMP=$(jqr '.updatedAt')
+req PATCH "/api/vehicles/$M28_V" "$ACCT" "{\"notes\":\"first\",\"updatedAt\":\"$M28_STAMP\"}"
+expect_status 200 "a save with the stamp as read"
+req PATCH "/api/vehicles/$M28_V" "$ACCT" "{\"notes\":\"second\",\"updatedAt\":\"$M28_STAMP\"}"
+expect_status 409 "a save over a newer change is refused"
+req GET "/api/vehicles/$M28_V" "$ACCT"
+expect_jq '.notes == "first"' "and changes nothing"
 req PATCH "/api/vehicles/$M28_V" "$WSMGR" '{"policyNumber":"P-3"}'
 expect_status 403 "the workshop manager doesn't"
 
@@ -71,6 +78,11 @@ expect_status 201 "and a repair in three days"
 M28_B2=$(jqr '.id')
 req PATCH "/api/vehicle-bookings/$M28_B2" "$WSMGR" '{"notes":"Made-up note"}'
 expect_status 200 "the booking is edited"
+M28_STAMP=$(jqr '.updatedAt')
+req PATCH "/api/vehicle-bookings/$M28_B2" "$WSMGR" "{\"place\":\"Made-up Garage\",\"updatedAt\":\"$M28_STAMP\"}"
+expect_status 200 "and again with the stamp as read"
+req PATCH "/api/vehicle-bookings/$M28_B2" "$WSMGR" "{\"place\":\"Elsewhere\",\"updatedAt\":\"$M28_STAMP\"}"
+expect_status 409 "a booking save over a newer change is refused"
 req GET /api/my-work "$WSMGR"
 expect_jq '[.items[] | select(.key == "vehicleBookings")][0].count >= 1' "Waiting on you: a vehicle booking due"
 req GET "/api/planner/events?from=$M28_TODAY&to=$M28_PLUS30" "$ADMIN"
@@ -233,7 +245,7 @@ req POST "/api/invoices/$M28_I/sent" "$ACCT" '{}'
 expect_status 409 "a due invoice isn't sent"
 req PATCH "/api/invoices/$M28_I" "$ACCT" '{"dueDate":"2020-01-02"}'
 expect_status 200 "due long ago"
-req POST "/api/invoices/$M28_I/issue" "$ACCT" '{}'
+req POST "/api/invoices/$M28_I/issue" "$ACCT" '{"confirmDueDate":"2020-01-02"}'
 expect_status 200 "issued"
 expect_jq '.sentDate == null and .followUpDays == null and .followUpDaysEffective == 7 and .followUpDaysFrom == "default" and .needsFollowUp == true' "not sent; 7 days from the default; needs follow-up"
 req GET /api/my-work "$ACCT"

@@ -5,7 +5,7 @@
 //   node fake-resend.js <port> <key>
 //
 // Also used by ci/smoke-invoice-reminders.sh. An Idempotency-Key seen before answers the first email's id (200)
-// and records nothing new, as Resend does for 24 hours; /_control/emails shows bcc (and hasBcc, whether the
+// and records nothing new when the body is the same, and 409 when it differs, as Resend does for 24 hours; /_control/emails shows bcc (and hasBcc, whether the
 // field was sent at all) and the key.
 //
 // The API (Bearer <key> required, 401 otherwise):
@@ -13,7 +13,8 @@
 //   GET  /emails/:id    {id, last_event} (404 for an unknown id)
 // Control endpoints (no auth; test use only):
 //   POST /_control/fail    {status, message, count}: the next `count` (default 1) POST /emails answer
-//                          that status with {message}; status 0 drops the connection
+//                          that status with {message}; status 0 drops the connection; with
+//                          "deliver": true a valid email is recorded first, as if only the answer was lost
 //   POST /_control/event   {id, last_event}: what GET /emails/:id will say for that id
 //   GET  /_control/emails  what was received, newest last: the headers that matter, the fields, and for
 //                          each attachment its filename, byte size, first five bytes and whether the
@@ -21,6 +22,7 @@
 //   POST /_control/exit    ends the process
 "use strict";
 const http = require("http");
+const { createHash } = require("crypto");
 
 const port = Number(process.argv[2]);
 const key = process.argv[3];
@@ -66,7 +68,7 @@ http
       if (p === "/_control/emails" && req.method === "GET") return send(res, 200, { emails });
       const b = (await readBody(req)) || {};
       if (p === "/_control/fail") {
-        failNext = b.status === undefined ? null : { status: Number(b.status), message: String(b.message || ""), count: b.count === undefined ? 1 : Number(b.count) };
+        failNext = b.status === undefined ? null : { status: Number(b.status), message: String(b.message || ""), count: b.count === undefined ? 1 : Number(b.count), deliver: b.deliver === true };
         return send(res, 200, { ok: true });
       }
       if (p === "/_control/event") {
@@ -78,18 +80,24 @@ http
     if (req.headers.authorization !== "Bearer " + key) return send(res, 401, { message: "API key is invalid", name: "validation_error" });
     if (p === "/emails" && req.method === "POST") {
       const b = await readBody(req);
-      // Idempotency-Key: a repeated key is the same email (Resend does this for 24 hours): the first id, no new record.
+      // Idempotency-Key (Resend keeps it for 24 hours): the same body again gets the first id and no new record.
       const idem = req.headers["idempotency-key"] || null;
+      const bodyHash = createHash("sha256").update(JSON.stringify(b)).digest("hex");
       if (idem) {
         const prior = emails.find((e) => e.idempotencyKey === idem);
+        if (prior && prior.bodyHash !== bodyHash) {
+          return send(res, 409, { message: "Same idempotency key used with a different request payload", name: "invalid_idempotent_request" });
+        }
         if (prior) return send(res, 200, { id: prior.id });
       }
+      let lost = null; // a planned failure that answers only after the email is recorded
       if (failNext && failNext.count > 0) {
         failNext.count -= 1;
         const f = failNext;
         if (failNext.count <= 0) failNext = null;
-        if (f.status === 0) return req.socket.destroy();
-        return send(res, f.status, { message: f.message, name: "error" });
+        if (f.deliver) lost = f;
+        else if (f.status === 0) return req.socket.destroy();
+        else return send(res, f.status, { message: f.message, name: "error" });
       }
       if (!b || typeof b.from !== "string" || !Array.isArray(b.to) || !b.to.length || typeof b.subject !== "string" || typeof b.text !== "string") {
         return send(res, 422, { message: "Missing required fields", name: "validation_error" });
@@ -115,8 +123,10 @@ http
         subject: b.subject,
         text: b.text,
         idempotencyKey: idem,
+        bodyHash,
         attachments,
       });
+      if (lost) return lost.status === 0 ? req.socket.destroy() : send(res, lost.status, { message: lost.message, name: "error" });
       return send(res, 200, { id });
     }
     const m = /^\/emails\/([^/]+)$/.exec(p);

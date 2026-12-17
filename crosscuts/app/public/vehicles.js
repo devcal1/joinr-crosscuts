@@ -36,7 +36,11 @@
     if (res.status === 204) return null;
     var data = null;
     try { data = await res.json(); } catch (e) { data = null; }
-    if (!res.ok) throw new Error((data && data.error) || "Something went wrong (" + res.status + ")");
+    if (!res.ok) {
+      var err = new Error((data && data.error) || "Something went wrong (" + res.status + ")");
+      err.status = res.status;
+      throw err;
+    }
     return data;
   }
 
@@ -163,7 +167,10 @@
       policyNumber: $("vPolicy").value,
       notes: $("vNotes").value,
     };
-    if (editing) body.active = $("vActive").checked;
+    if (editing) {
+      body.active = $("vActive").checked;
+      body.updatedAt = editing.updatedAt;
+    }
     $("vSave").disabled = true;
     try {
       if (editing) await api("PATCH", "/api/vehicles/" + editing.id, body);
@@ -172,6 +179,7 @@
       await load();
     } catch (err) {
       $("vError").textContent = err.message;
+      if (err.status === 409) load(); // the list behind gets the other change; what was typed stays here
     } finally {
       $("vSave").disabled = false;
     }
@@ -195,6 +203,7 @@
   $("vbForm").addEventListener("submit", async function (e) {
     e.preventDefault();
     var body = { kind: $("bKind").value, date: $("bDate").value, time: $("bTime").value || null, place: $("bPlace").value, notes: $("bNotes").value };
+    if (booking.booking) body.updatedAt = booking.booking.updatedAt;
     $("bSave").disabled = true;
     try {
       if (booking.booking) await api("PATCH", "/api/vehicle-bookings/" + booking.booking.id, body);
@@ -203,6 +212,7 @@
       await load();
     } catch (err) {
       $("bError").textContent = err.message;
+      if (err.status === 409) load();
     } finally {
       $("bSave").disabled = false;
     }

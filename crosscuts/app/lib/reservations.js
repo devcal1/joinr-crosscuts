@@ -6,7 +6,7 @@
 // order" (covers) makes the line count as ordered for the all-ordered rule (lib/orders.js); else the
 // rest is still ordered as usual. The workshop manager (stock.count) gets a bell, labels the stock for
 // the job and ticks Reserved (confirmed). At the end of a shift they record which jobs have been cut
-// 100%: every confirmed reservation of those jobs is cut, and its quantity comes off on hand. Either
+// 100%: every live reservation of those jobs, labelled or not, is cut, and its quantity comes off on hand. Either
 // of them may release a reservation before it is cut (back to free stock). Everything is audited.
 //
 // Every function takes db first; nothing here requires ../db.
@@ -290,14 +290,20 @@ function cut(db, req, body) {
       const at = nowIso();
       db.prepare("INSERT INTO job_cuts (job_id, date, cut_by, cut_at) VALUES (?, ?, ?, ?)").run(jobId, date, userId(req), at);
       const taken = [];
-      for (const r of db.prepare("SELECT * FROM stock_reservations WHERE job_id = ? AND status = 'confirmed'").all(jobId)) {
+      // Labelled (confirmed) or not (Todd 2026-12-18).
+      for (const r of db.prepare("SELECT * FROM stock_reservations WHERE job_id = ? AND status IN ('reserved','confirmed') ORDER BY id").all(jobId)) {
         const item = boards.boardRow(db, r.board_id);
         const onHand = Math.max((item.on_hand || 0) - r.qty, 0);
         db.prepare("UPDATE boards SET on_hand = ?, on_hand_at = ? WHERE id = ?").run(onHand, at, item.id);
         db.prepare("UPDATE stock_reservations SET status = 'cut', cut_by = ?, cut_at = ? WHERE id = ?").run(userId(req), at, r.id);
-        taken.push({ reservationId: r.id, boardId: item.id, qty: r.qty, onHandBefore: item.on_hand, onHandAfter: onHand });
+        const line = { reservationId: r.id, boardId: item.id, qty: r.qty, labelled: r.status === "confirmed", onHandBefore: item.on_hand, onHandAfter: onHand };
+        const short = r.qty - (item.on_hand || 0);
+        if (short > 0) line.short = short; // more was reserved than the count said was there
+        taken.push(line);
       }
       audit.log(req, { action: "job.cut_complete", entityType: "job", entityId: jobId, after: { date, taken } });
+      // An unlabelled line wholly from stock counts as in only now.
+      if (taken.some((t) => !t.labelled)) require("./orders").refreshMaterialsIn(db, jobId, req);
       done.push({ jobId, name: job.name, taken: taken.length });
     }
   })();

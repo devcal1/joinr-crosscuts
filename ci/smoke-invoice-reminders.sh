@@ -76,7 +76,7 @@ rm_invoice() {
   RM_ID=$(jqr '.id')
   req PATCH "/api/invoices/$RM_ID" "$ACCT" "{\"dueDate\":\"$(rm_date "$off")\"}"
   expect_status 200 "due date for $label"
-  req POST "/api/invoices/$RM_ID/issue" "$ACCT" '{}'
+  req POST "/api/invoices/$RM_ID/issue" "$ACCT" "{\"confirmDueDate\":\"$(rm_date "$off")\"}"
   expect_status 200 "issued $label"
   RM_NUM=$(jqr '.number')
   if [ "$sent" = 1 ]; then
@@ -375,7 +375,7 @@ req POST "/api/invoices/$RM_P/reminders" "$ACCT" '{"to":"a@example.com","subject
 expect_status 409 "and on one that is not overdue yet (P is due today)"
 
 # --- 8. Recovery -----------------------------------------------------------------------------------------------
-echo "--- 8. recovery: a reminder stuck in 'sending' is retried with the same key, and Resend holds one email ---"
+echo "--- 8. recovery: a reminder stuck in 'sending' is tried again with the same key, and Resend holds one email ---"
 rm_invoice W "w-$RM_TAG@example.com" -1 1 # due yesterday: the recovery runs on the real day, so it must be overdue by the real clock
 RM_W=$RM_ID
 rm_invoice W2 "w2-$RM_TAG@example.com" -1 1
@@ -384,7 +384,8 @@ rm_run "$RM_D7"
 expect_jq '.queuedNow == 2' "two reminders queued (W and W2)"
 RM_WROW=$(rm_qid "$RM_W")
 RM_W2ROW=$(rm_qid "$RM_W2")
-# W: the process "died" after Resend took the email but before Crosscuts recorded it.
+# W: the process "died" after Resend took the email but before Crosscuts recorded it. The PDF is made again, so the
+# body can't be the same: Resend refuses the key, and the row says the first may have gone.
 docker exec "$CONTAINER" node -e '
 fetch("http://127.0.0.1:" + process.argv[1] + "/emails", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + process.argv[2], "idempotency-key": process.argv[3] },
   body: JSON.stringify({ from: "A <a@example.test>", to: ["w-" + process.argv[4] + "@example.com"], subject: "pre-sent", text: "pre-sent" }) })
@@ -398,21 +399,57 @@ RM_OLD_ISO=$(date -u -d '21 hours ago' +%Y-%m-%dT%H:%M:%S.000Z)
 rm_db "UPDATE invoice_reminders SET state = 'sending', how = 'approved', tries = 1, updated_at = ? WHERE id = ?" "$RM_OLD_ISO" "$RM_W2ROW" >/dev/null
 rm_run "$RM_D7"
 expect_jq '.recovered == 2' "the run recovered both stuck rows"
-expect_eq "$(rm_row "$RM_W" 1 state)" "sent" "W: retried and recorded as sent"
+expect_eq "$(rm_row "$RM_W" 1 state)" "failed" "W: Resend already had it, so it is closed"
+case "$(rm_row "$RM_W" 1 note)" in *"may already have gone"*"earlier copy"*) ok ;; *) fail "W's note does not say it may have gone: $(rm_row "$RM_W" 1 note)" ;; esac
 expect_eq "$(rm_key_count "crosscuts-reminder-$RM_W-1")" "1" "W: the stand-in still holds exactly one email for that key"
 expect_eq "$(rm_count)" "$RM_PRE" "and no new email was added"
-req GET "/api/invoices/$RM_W/email" "$ACCT"
-expect_jq '(.history | length) == 1 and .history[0].kind == "reminder" and .history[0].reminderStep == 1' "W: the history has one reminder row"
 expect_eq "$(rm_row "$RM_W2" 1 state)" "failed" "W2: too old, so failed rather than re-sent"
 expect_eq "$(rm_key_count "crosscuts-reminder-$RM_W2-1")" "0" "W2: nothing was sent"
 case "$(rm_row "$RM_W2" 1 note)" in *"restarted while sending"*) ok ;; *) fail "W2's note does not explain the restart: $(rm_row "$RM_W2" 1 note)" ;; esac
 req GET "/api/notifications?limit=100" "$ACCT"
 expect_jq '[.rows[] | select(.kind == "invoice.reminder_failed" and (.body | contains("restarted")))] | length >= 1' "accounts is belled about W2"
 
+# --- 8b. An unsure send ------------------------------------------------------------------------------------------
+echo "--- 8b. Resend takes the email but the answer is lost: the retry is the same email, and nobody is told nothing was sent ---"
+rm_invoice U "u-$RM_TAG@example.com" -1 1
+RM_U=$RM_ID
+rm_invoice U2 "u2-$RM_TAG@example.com" -1 1
+RM_U2=$RM_ID
+rm_run "$RM_D7"
+expect_jq '.queuedNow == 2' "two reminders queued (U and U2)"
+RM_UROW=$(rm_qid "$RM_U")
+RM_U2ROW=$(rm_qid "$RM_U2")
+RM_BEFORE=$(rm_count)
+rm_fake POST /_control/fail '{"status":0,"deliver":true}' >/dev/null
+req POST /api/invoice-reminders/queue/send "$ACCT" "{\"ids\":[$RM_UROW],\"today\":\"$RM_D7\"}"
+expect_jq '.results[0].ok == false and (.results[0].error | contains("may already have gone")) and (.results[0].error | contains("othing was sent") | not)' "the answer says it may have gone"
+expect_eq "$(rm_row "$RM_U" 1 state)" "queued" "U waits to be tried again"
+expect_eq "$(rm_count)" "$((RM_BEFORE + 1))" "Resend has it"
+req POST /api/invoice-reminders/queue/send "$ACCT" "{\"ids\":[$RM_UROW],\"today\":\"$RM_D7\"}"
+expect_jq '.results[0].ok == true' "the retry is accepted: the same key with the same email and PDF"
+expect_eq "$(rm_row "$RM_U" 1 state)" "sent" "U is recorded as sent"
+expect_eq "$(rm_count)" "$((RM_BEFORE + 1))" "and the client has one email"
+# U2: as after a restart, when the exact email is no longer held.
+rm_db "UPDATE invoice_reminders SET note = 'This reminder may already have gone to the client.', tries = 1 WHERE id = ?" "$RM_U2ROW" >/dev/null
+req POST /api/invoice-reminders/queue/send "$ACCT" "{\"ids\":[$RM_U2ROW],\"today\":\"$RM_D7\"}"
+expect_jq '.results[0].ok == false and (.results[0].error | contains("Check with the client"))' "an unsure reminder that can't be repeated exactly is not sent again"
+expect_eq "$(rm_row "$RM_U2" 1 state)" "failed" "U2 is closed for a person to look at"
+expect_eq "$(rm_count)" "$((RM_BEFORE + 1))" "nothing more reached the stand-in"
+req GET "/api/invoices/$RM_U2/reminders" "$ACCT"
+expect_jq '.draft.step == 1 and (.draft.warning | contains("may already have gone"))' "the Send reminder window warns"
+RM_U2BODY=$(printf '%s' "$BODY" | jq -c '{to:.draft.to,cc:"",subject:.draft.subject,body:.draft.body}')
+rm_fake POST /_control/fail '{"status":0,"deliver":true}' >/dev/null
+req POST "/api/invoices/$RM_U2/reminders" "$ACCT" "$RM_U2BODY"
+expect_status 502 "by hand, and the answer is lost again"
+expect_jq '(.error | contains("may already have gone")) and (.error | contains("othing was sent") | not)' "still honest"
+req POST "/api/invoices/$RM_U2/reminders" "$ACCT" "$RM_U2BODY"
+expect_status 201 "pressing Send again repeats that email"
+expect_eq "$(rm_count)" "$((RM_BEFORE + 2))" "so only one more reached the client"
+
 # --- 6. Automatic: catch-up ---------------------------------------------------------------------------------
 echo "--- 6. Automatic: an invoice never reminded sends only step 3, and records steps 1 and 2 as caught up ---"
 # Pay off everything still eligible so only K is in play.
-for RM_X in "$RM_Y" "$RM_W" "$RM_W2" "$RM_R1" "$RM_R2"; do
+for RM_X in "$RM_Y" "$RM_W" "$RM_W2" "$RM_U" "$RM_U2" "$RM_R1" "$RM_R2"; do
   req POST "/api/invoices/$RM_X/paid" "$ACCT" '{}'
   expect_status 200 "paid $RM_X"
 done

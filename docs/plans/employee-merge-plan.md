@@ -33,7 +33,7 @@ Who can do it: the Employees edit permission (`users.admin`), the same as editin
 - Details: the kept file's values win, and its blank fields are filled from the duplicate. Any value of the duplicate's that differed is written into one admin log entry on the kept file ("Merged from Michael (board): phone 0400…, start date …"), so nothing is lost silently. Sensitive numbers in that entry are masked like everywhere else.
 - Bank account slots, qualifications, alarm slots and bonus holders: if both people hold the same one, the kept person's stays and the duplicate's is dropped (the entry above lists it).
 - **Refused, with a message naming the clash:** both people have a timesheet in the same pay run; both are on the board **and** both have their own login.
-- The duplicate's `pay_people` row is archived with a new `merged_into` column (migration 074, additive) and taken off the pay run. Under the Archived filter it reads "Merged into Michael Smith", with no Restore. The audit log records the merge with the counts.
+- The duplicate's `pay_people` row is archived with a new `merged_into` column (migration 074, additive) and taken off the pay run. If either file was on the pay run, the kept file is on it afterwards (0.2.53): when that changes the kept file, the confirm dialog and the log entry say so. An archived kept file is not put on, and an archived duplicate doesn't count as on. Under the Archived filter it reads "Merged into Michael Smith", with no Restore. The audit log records the merge with the counts.
 
 ## 3. Archive and Restore
 

@@ -8,6 +8,7 @@ const handoffs = require("./handoffs");
 const morning = require("./morning");
 const completion = require("./completion");
 const jobstage = require("./jobstage");
+const { openCount } = require("./issues");
 const { can } = require("./httperror");
 const { sydneyToday, sydneyMonday, sydneyParts } = require("./time");
 
@@ -21,12 +22,15 @@ function projectLines(db, req, out) {
   const owned = db.prepare("SELECT * FROM jobs WHERE archived = 0 AND project_owner_id = ?").all(me);
   let steps = 0;
   let noDate = 0;
+  let issues = 0;
   for (const j of owned) {
     const shown = jobstage.pipelineStage(j);
     if (shown === "won" || shown === "projects") {
       if (projectsteps.marksOf(db, j.id).marks.some((m) => !m.done)) steps++;
     }
     if (["won", "projects", "ordering"].includes(shown) && !j.requested_install_date) noDate++;
+    // Live jobs only: the ones /projects.html lists.
+    if (projectsteps.LIVE_SHOWN.includes(shown)) issues += openCount(db, j.id);
   }
   // 0.2.32 (Todd, 2026-12-04): Projects message board hidden; these link to /projects.html.
   if (steps) out.push({ key: "steps", text: `${plural(steps, "project", "projects")} with steps to do`, count: steps, href: "/projects.html" });
@@ -45,9 +49,6 @@ function projectLines(db, req, out) {
       href: awaiting.length === 1 ? `/project.html?id=${awaiting[0].id}#confirmComplete` : "/pipeline.html",
     });
   }
-  const issues = db
-    .prepare("SELECT COUNT(*) AS n FROM job_issues i JOIN jobs j ON j.id = i.job_id WHERE i.status = 'open' AND j.project_owner_id = ?")
-    .get(me).n;
   if (issues) out.push({ key: "myIssues", text: `${plural(issues, "open issue", "open issues")} on your projects`, count: issues, href: "/projects.html" });
 }
 

@@ -131,7 +131,7 @@ All pages pass `node ci/style-check.js`; house style; user text via `textContent
   - **Away chips:** chips with `away` get a grey style from tokens (`--na` ground, `--muted` text; inline colours replaced, class `away`), with `title` "On leave" / "Sick" / "Away" / "Day off"; `overDays` chips get an orange outline (`--orange`). Same in the legend if relevant.
   - **JPG twin:** away chips drawn with the grey fill and muted text; over-days with an orange stroke. **Print twin:** `(away)` / `(over days)` text after the name, black on white.
   - **Picker:** workers away that day listed last with their kind; workers who would go over their days marked "Over days"; choosing one asks `confirm()` first ("Sam is on leave that day. Assign anyway?").
-  - **Idle reload:** every 5 minutes, `refresh()` only if no popover, dialog, note editor or drag is open and no input is focused; otherwise skip that tick.
+  - **Idle reload:** every 5 minutes, `refresh()` only if no popover, dialog, note editor or drag is open and no input is focused; otherwise skip that tick. From 0.2.53 `GET /api/schedule` also answers `appVersion`; when it differs from the one the page loaded with, the same tick reloads the page, unless text is unsaved or anything is open (then the next tick tries again). The week and TV mode come back.
 
 ## 5. Tests
 

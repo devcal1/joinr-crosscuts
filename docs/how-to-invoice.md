@@ -63,7 +63,7 @@ Jobs that were already on the board before invoicing started don't get automatic
 3. Check the **Bill to** name and address. Crosscuts won't issue without a name.
 4. Leave the due date blank for the standard terms (10 days), or set one.
 5. **Preview** shows the draft, marked "DRAFT – not a tax invoice".
-6. Press **Issue**. The invoice gets its number and is locked: it can't be changed after this.
+6. Press **Issue**. The invoice gets its number and is locked: it can't be changed after this. If its due date has already passed, Crosscuts says so and asks before issuing it.
 7. Press **Send invoice** to email it to the client (see below). Or press **View / Save as PDF** and choose "Save as PDF" in the print window to send it yourself.
 8. Enter the invoice in MYOB, then tick **Entered in MYOB**. The table and the Friday round-up show anything not yet entered.
 
@@ -85,7 +85,7 @@ Type the payment into **Accounts > Bank feeds** and match it to the invoice (`ho
 ## Mistakes
 
 - **Wrong details on an issued invoice:**
-  1. Press **Void** and give a reason. That invoice keeps its number, is marked VOID, and a new draft copy opens for you to correct and issue under a new number.
+  1. Press **Void** and give a reason. That invoice keeps its number, is marked VOID, and a new draft copy opens for you to correct and issue under a new number. The copy keeps the lines and any **Bill to** details you typed (name, ABN, address, site address). The due date is worked out again when you issue it.
   2. Void the old one in MYOB too.
   3. If it was the final invoice, the job stays at "Invoiced" while the replacement is a draft. Issue the replacement promptly.
 - **Paid invoices can't be voided.** Talk to Todd; credit notes aren't built yet.

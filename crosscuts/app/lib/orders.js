@@ -796,8 +796,35 @@ function deleteCard(db, jobId, { onlyToOrder = false } = {}, req) {
   })();
 }
 
+const SENT_AGAIN_MSG = "This item has been sent to Orders again since it was deleted, so it can't be restored";
+
+// The job material a deleted line was made from, or null (a line typed on Orders). Taking a line off
+// the order card, or switching its catalogue item off, clears the material's link, but every send
+// records which material made which order line in its audit row (lib/materials.js toOrders,
+// lib/projectjobs.js send). Never guessed from the text.
+function materialOfDeleted(db, line) {
+  const linked = db.prepare("SELECT * FROM job_materials WHERE order_id = ? AND removed_at IS NULL").get(line.id);
+  if (linked) return linked;
+  const rows = db
+    .prepare("SELECT action, after_json FROM audit_log WHERE action IN ('project.send', 'material.to_order') AND (after_json LIKE ? OR after_json LIKE ?) ORDER BY id DESC")
+    .all(`%"orderId":${line.id}}%`, `%"orderId":${line.id},%`);
+  for (const r of rows) {
+    let after = null;
+    try {
+      after = JSON.parse(r.after_json);
+    } catch (_) {
+      continue;
+    }
+    const made = (r.action === "project.send" ? after.created : after.lines) || [];
+    const hit = Array.isArray(made) ? made.find((c) => c && c.orderId === line.id) : null;
+    if (hit) return db.prepare("SELECT * FROM job_materials WHERE id = ? AND job_id = ? AND removed_at IS NULL").get(hit.id, line.job_id) || null;
+  }
+  return null;
+}
+
 // Bring a deleted line back as to_order -> {order, job: jobState}. users.admin only. Invoices and
-// hand-offs the delete may have triggered are not reversed.
+// hand-offs the delete may have triggered are not reversed. The material it was made from is linked to it
+// again (and no longer left out), so it can't be ordered a second time.
 function restoreLine(db, orderId, req) {
   if (!can(req, "users.admin")) throw forbidden();
   const line = db.prepare("SELECT * FROM orders WHERE id = ?").get(orderId);
@@ -818,19 +845,34 @@ function restoreLine(db, orderId, req) {
       if (theirs.join(",") === mine.join(",")) return true;
       return oldWording && theirs[0] === mine[0] && theirs.every((p) => mine.includes(p));
     });
-  if (again) throw conflict("This item has been sent to Orders again since it was deleted, so it can't be restored");
+  if (again) throw conflict(SENT_AGAIN_MSG);
+  const material = materialOfDeleted(db, line);
+  if (
+    material && material.order_id != null && material.order_id !== line.id &&
+    db.prepare("SELECT 1 FROM orders WHERE id = ? AND deleted_at IS NULL AND status <> 'cancelled'").get(material.order_id)
+  ) {
+    throw conflict(SENT_AGAIN_MSG);
+  }
   return db.transaction(() => {
     db.prepare("UPDATE orders SET deleted_at = NULL, deleted_by = NULL, status = 'to_order', updated_at = ?, updated_by = ? WHERE id = ?").run(
       nowIso(),
       userId(req),
       orderId
     );
+    if (material && (material.order_id !== line.id || material.skip_order)) {
+      db.prepare("UPDATE job_materials SET order_id = ?, skip_order = 0, skip_reason = NULL, updated_at = ?, updated_by = ? WHERE id = ?").run(
+        line.id,
+        nowIso(),
+        userId(req),
+        material.id
+      );
+    }
     audit.log(req, {
       action: "order.restore",
       entityType: "order",
       entityId: orderId,
       before: { deleted: true },
-      after: { deleted: false, jobId: line.job_id, supplier: line.supplier, description: line.description },
+      after: { deleted: false, materialId: material ? material.id : null, jobId: line.job_id, supplier: line.supplier, description: line.description },
     });
     refreshMaterialsIn(db, line.job_id, req);
     return { order: present(loadLine(db, orderId)), job: jobState(db, line.job_id) };

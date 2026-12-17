@@ -1,6 +1,6 @@
 // Jobs cut 100% on the end-of-shift page (0.2.6, docs/plans/m27-contracts.md section 5). For
 // stock.count holders (the workshop manager): tick the jobs cut 100% this shift and record them;
-// their confirmed reservations come off stock. Hidden for anyone else (the list answers 403).
+// all their reserved stock comes off on hand, labelled or not. Hidden for anyone else (the list answers 403).
 (function () {
   "use strict";
 
@@ -19,6 +19,14 @@
     }
     for (const c of kids) if (c != null) n.append(c);
     return n;
+  }
+
+  // "Recorded 2 jobs as cut 100%. 1 job was already recorded as cut." from the server's cut and skipped lists.
+  function recorded(r) {
+    const n = r.cut.length;
+    const s = r.skipped.length;
+    const again = s ? `${s} ${s === 1 ? "job was" : "jobs were"} already recorded as cut.` : "";
+    return n ? `Recorded ${n} ${n === 1 ? "job" : "jobs"} as cut 100%. ${again}`.trim() : again;
   }
 
   async function load(note) {
@@ -52,14 +60,14 @@
       }
       btn.disabled = true;
       try {
-        await api("/api/workshop/cut", { method: "POST", body: JSON.stringify({ jobIds: ids }) });
-        await load(`Recorded ${ids.length} ${ids.length === 1 ? "job" : "jobs"} as cut 100%.`);
+        const r = await api("/api/workshop/cut", { method: "POST", body: JSON.stringify({ jobIds: ids }) });
+        await load(recorded(r));
       } catch (e) {
         msg.textContent = e.message;
         btn.disabled = false;
       }
     });
-    host.replaceChildren(...rows, btn);
+    host.replaceChildren(el("p", { class: "muted", text: "All stock reserved for these jobs comes off on hand, labelled or not." }), ...rows, btn);
   }
 
   load();

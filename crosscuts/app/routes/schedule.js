@@ -20,6 +20,7 @@ const audit = require("../lib/audit");
 const production = require("../lib/production");
 const completion = require("../lib/completion");
 const employeemerge = require("../lib/employeemerge");
+const { version: APP_VERSION } = require("../package.json");
 
 const r = defineRoutes("/api");
 
@@ -113,7 +114,8 @@ r.get("/schedule", "board.view", (req, res) => {
   const week1Start = requested ? mondayOf(requested) : sydneyMonday();
   const week2Start = addDays(week1Start, 7);
   const backlog = selectBacklog.all().map((b) => ({ id: b.id, jobId: b.job_id, name: b.name, notes: b.notes }));
-  res.json({ weeks: [buildWeek(week1Start), buildWeek(week2Start)], backlog });
+  // 0.2.53: the board compares appVersion with the one it loaded with, and reloads itself after an update.
+  res.json({ weeks: [buildWeek(week1Start), buildWeek(week2Start)], backlog, appVersion: APP_VERSION });
 });
 
 r.post("/rows", "board.edit", (req, res) => {
@@ -144,7 +146,12 @@ r.post("/rows", "board.edit", (req, res) => {
         db.prepare("UPDATE jobs SET notes = ? WHERE id = ?").run(notes, picked.jobId);
       }
       // M24: the shared add (lib/boardrows.js), also used by the automatic placement.
-      return require("../lib/boardrows").addRow(db, req, picked.jobId, snappedWeekStart, panel);
+      const rowId = require("../lib/boardrows").addRow(db, req, picked.jobId, snappedWeekStart, panel);
+      // 0.2.53: a job waiting in To start leaves it once it is on this week or a later one, as dragging does.
+      if (jobstage.hasCurrentOrFutureRows(db, picked.jobId)) {
+        db.prepare("DELETE FROM backlog WHERE job_id = ?").run(picked.jobId);
+      }
+      return rowId;
     })();
   } catch (e) {
     return sendError(res, e, "[schedule]");

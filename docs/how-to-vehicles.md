@@ -18,4 +18,4 @@ Crosscuts sends Accounts an alert 30 days and again 7 days before a rego or insu
 1. Open **Workshop > Vehicles**.
 2. On the vehicle, click **Book**: the kind (service, repair, inspection or other), the date, a time if there is one, where, and notes.
 3. Bookings show on the Planner's Workshop layer and, on the day and after, in your **Waiting on you**.
-4. When it is done, click **Confirm done** under Open bookings. **Edit** changes a booking; **Cancel booking** removes one that won't happen.
+4. When it is done, click **Confirm done** under Open bookings. **Edit** changes a booking; **Cancel booking** removes one that won't happen. If someone else changed the same vehicle or booking while you had it open, your save is refused with a message: click **Cancel** and open it again.

@@ -138,6 +138,56 @@ const qualType = one("SELECT id FROM employee_qual_types ORDER BY id LIMIT 1").i
   ok(one("SELECT archived FROM workers WHERE id = ?", dup.workerId).archived === 0, "the board worker stays on the board");
 }
 
+// ---- 2b2. the pay run: on if either file was, never for an archived kept file ----
+{
+  const onRun = (id) => one("SELECT on_pay_run FROM pay_people WHERE id = ?", id).on_pay_run;
+  const off = (id) => db.prepare("UPDATE pay_people SET on_pay_run = 0 WHERE id = ?").run(id);
+  const entryOf = (id) => one("SELECT body FROM employee_log WHERE person_id = ? AND body LIKE 'Merged from%' ORDER BY id DESC LIMIT 1", id).body;
+  const NOTE = "Put on the pay run, because the merged file was on it.";
+  // [what, the duplicate, the kept file, on the pay run after, noted]
+  const go = (what, dup, keep, want, noted) => {
+    const pv = em.preview(db, String(dup.id), String(keep.id));
+    ok(pv.joinsPayRun === noted, `${what}: the preview says ${pv.joinsPayRun}`);
+    em.merge(db, REQ, String(dup.id), String(keep.id), "2040-06-01");
+    ok(onRun(keep.id) === want, `${what}: on_pay_run is ${onRun(keep.id)}`);
+    ok(entryOf(keep.id).includes(NOTE) === noted, `${what}: the log entry: ${entryOf(keep.id)}`);
+    ok(onRun(dup.id) === 0, `${what}: the duplicate is off the pay run`);
+  };
+  let dup = add("Pia", "Checkpayone", false);
+  let keep = add("Pi", "Checkpayone", false);
+  off(keep.id);
+  go("only the duplicate on", dup, keep, 1, true);
+  dup = add("Pia", "Checkpaytwo", true);
+  keep = add("Pi", "Checkpaytwo", false);
+  off(keep.id);
+  go("a board duplicate on", dup, keep, 1, true);
+  dup = add("Pia", "Checkpaythree", false);
+  keep = add("Pi", "Checkpaythree", false);
+  off(dup.id);
+  go("only the kept file on", dup, keep, 1, false);
+  dup = add("Pia", "Checkpayfour", false);
+  keep = add("Pi", "Checkpayfour", false);
+  off(dup.id);
+  off(keep.id);
+  go("neither on", dup, keep, 0, false);
+  dup = add("Pia", "Checkpayfive", false);
+  keep = add("Pi", "Checkpayfive", false);
+  off(keep.id);
+  em.archive(db, REQ, String(keep.id));
+  go("an archived kept file", dup, keep, 0, false);
+  dup = add("Pia", "Checkpaysix", false);
+  keep = add("Pi", "Checkpaysix", false);
+  off(keep.id);
+  em.archive(db, REQ, String(dup.id));
+  go("an archived duplicate", dup, keep, 0, false);
+  dup = add("Pia", "Checkpayseven", true);
+  keep = add("Pi", "Checkpayseven", true);
+  off(keep.id);
+  db.prepare("UPDATE workers SET archived = 1 WHERE id = ?").run(keep.workerId);
+  go("a kept board worker brought back", dup, keep, 1, true);
+  ok(one("SELECT archived FROM workers WHERE id = ?", keep.workerId).archived === 0, "the kept worker is back on the board");
+}
+
 // ---- 2c. the refusals ----
 {
   const dup = add("Ann", "Checkclash", false);
