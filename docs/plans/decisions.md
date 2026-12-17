@@ -83,3 +83,25 @@ Todd chose the landscape logo (shield with CABINETS, the version for light paper
 ## 2026-12-16: the client invoice's font (`invoice-lanes-plan.md`, 0.2.49)
 
 Todd chose **Inter, on the client invoice only**, so it matches the Joinr quotes. It is the twelfth named style exception: `ci/style-check.js` allows Inter in `invoice.css` and nowhere else. The files are in `public/fonts/` with their licence.
+
+## 2026-12-18: after the full code review (`review-2026-12-18.md`)
+
+Todd answered each of these one at a time:
+
+- **Backups:** a kind of backup that has ever worked and is now "off" (its config files are gone) counts as overdue and rings the bell.
+- **Old drawer grid lines stay hidden** from New supplier order and its print. This replaces the 2026-12-09 "orderable like any plain line" there; they are ordered from the Orders list.
+- **Cut 100% takes all the job's reserved stock off on hand, labelled or not** (replaces m27 contract section 5's "confirmed only").
+- **The 76-hour fortnight minimum applies to everyone**, part-timers included.
+- **Sick during booked leave:** the pay run keeps suggesting annual leave (the earlier entry), though the board shows Sick.
+- **Audit log:** timesheet, pay person and pay run entries show only to people with `accounts.view`.
+- **Return visits:** a completed job put back on the board has its installed date cleared (the old one stays in the audit log).
+- **Replacement invoices** keep a typed Bill to name, ABN and address; the due date is worked out afresh.
+- **To start:** adding a waiting job through a week's Add job box takes it out of To start, as dragging does.
+- **The board reloads itself** when the server has a new version, but never while someone is typing or has something open.
+- **Maintenance:** deleting an item cancels its open Workshop tasks.
+- **Vehicles and bookings:** a save over someone else's newer change is refused with a message.
+- **Job merge** says when the duplicate's custom invoice split will be dropped.
+- **Dashboard open issues** count live jobs only.
+- **Employee merge:** the person stays on the pay run if either file was on it, noted in the log.
+- **Bank feeds:** a payment with the same date, amount and reference as one already there asks first.
+- **A draft whose due date is before its issue date** can be issued, after a warning.

@@ -50,7 +50,7 @@ If someone else changed one of the lines in the meantime (marked it ordered, can
 
 Mark N ordered marks stock items and job items in one step, under one PO number. If any ticked item has changed, nothing is marked and the list reloads. Stock items never touch a job's materials or invoices.
 
-Lines reserved from stock, drawer lines and paint lines are not on the supplier list: drawers and paint are ordered from their own pages.
+Lines reserved from stock, drawer lines and paint lines are not on the supplier list: old drawer grid lines are marked ordered from the Orders list, and no screen creates paint orders now.
 
 ## Supplier orders
 
