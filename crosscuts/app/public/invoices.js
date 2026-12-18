@@ -24,7 +24,7 @@
     if (c == null) return "";
     const neg = c < 0;
     const a = Math.abs(c);
-    return (neg ? "-" : "") + "$" + String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (a % 100 ? "." + String(a % 100).padStart(2, "0") : "");
+    return (neg ? "-" : "") + "$" + String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + "." + String(a % 100).padStart(2, "0");
   }
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   function day(s) {

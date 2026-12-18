@@ -90,7 +90,7 @@
     if (!m) return "";
     return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` + (m[1] !== thisYear ? " " + m[1] : "");
   }
-  const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", maximumFractionDigits: 0 });
+  const money = new Intl.NumberFormat("en-AU", { style: "currency", currency: "AUD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
   // ---- state ----------------------------------------------------------------
   const boardEl = document.getElementById("plBoard");

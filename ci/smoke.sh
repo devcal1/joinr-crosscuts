@@ -213,6 +213,23 @@ ccurl() {
   curl -s -H "Origin: $ORIGIN_OK" -b "$ADMIN" "$@"
 }
 
+# A job as the board made them before 2026-12-18 (source board_quick_add, no invoices yet): the board
+# no longer makes jobs, but such jobs stay in live data, so the suites that test what happens to one
+# (its deposit when it is placed, Possible duplicates) write it straight into the database, as the old
+# quick add did. legacy_board_job NAME STAGE (on_board or ready_to_cut) -> prints the job id. It does
+# not put the job on a week or in To start: the caller adds it by jobId.
+legacy_board_job() {
+  docker exec "$CONTAINER" node -e '
+const D = require("better-sqlite3");
+const d = new D("/data/db/photos.db");
+d.pragma("busy_timeout = 5000");
+const now = new Date().toISOString();
+const info = d.prepare("INSERT INTO jobs (name, notes, source, stage, stage_changed_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+  .run(process.argv[1], "", "board_quick_add", process.argv[2], now, now);
+console.log(String(info.lastInsertRowid));
+d.close();' "$1" "$2" | tr -d '\r'
+}
+
 start_container() { # name image host-dir mount-root
   local name=$1 image=$2 dir=$3 root=$4
   docker rm -f "$name" >/dev/null 2>&1 || true
@@ -459,13 +476,42 @@ echo "GET /api/schedule should carry the app version (the board reloads itself w
 app_version=$(jq -r '.version' "$APP_SRC/package.json")
 [ "$(echo "$schedule" | jq -r '.appVersion')" = "$app_version" ] || { echo "Expected appVersion $app_version in /api/schedule" >&2; exit 1; }
 
+# The board only pulls in jobs already in Crosscuts (Todd, 2026-12-18): each test job is made the
+# normal way first (POST /api/job-records, as New job on Projects > Jobs does). Prints the job id.
+ci_job() {
+  ccurl -sf -X POST -H "Content-Type: application/json" \
+    -d "$(jq -nc --arg n "$1" '{name: $n}')" "$BASE"/api/job-records | jq -r '.id'
+}
+# Jobs in Crosscuts, to prove a refused board add made none.
+ci_job_count() {
+  ccurl -sf "$BASE"/api/job-records | jq 'length'
+}
+
+echo "The board refuses a typed name that is no job, and makes no job..."
+jobs_before=$(ci_job_count)
+status=$(ccurl -s -o "$CI_BODY" -w "%{http_code}" -X POST -H "Content-Type: application/json" \
+  -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobName\":\"CI No Such Job\"}" \
+  "$BASE"/api/rows)
+[ "$status" = "400" ] || { echo "Expected 400 adding an unknown job name to a week, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+jq -e '.error == "Pick a job from the list. To add a new job, use New job on Projects > Jobs first."' "$CI_BODY" > /dev/null \
+  || { echo "Unexpected message for an unknown job name: $(cat "$CI_BODY")" >&2; exit 1; }
+status=$(ccurl -s -o "$CI_BODY" -w "%{http_code}" -X POST -H "Content-Type: application/json" \
+  -d '{"name":"CI No Such Job"}' "$BASE"/api/jobs/backlog)
+[ "$status" = "400" ] || { echo "Expected 400 adding an unknown job name to To start, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$(ci_job_count)" = "$jobs_before" ] || { echo "A refused board add still made a job" >&2; exit 1; }
+ccurl -sf "$BASE"/api/jobs | jq -e '[.[] | select(.name == "CI No Such Job")] | length == 0' > /dev/null \
+  || { echo "A job named CI No Such Job exists after the refusals" >&2; exit 1; }
+
 echo "Adding a job row to week 1 manufacturing..."
+ci_job_id=$(ci_job "CI Job")
+[ "$ci_job_id" != "null" ] && [ -n "$ci_job_id" ] || { echo "Could not make the CI Job" >&2; exit 1; }
 row=$(ccurl -sf -X POST -H "Content-Type: application/json" \
-  -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobName\":\"CI Job\",\"notes\":\"n1\"}" \
+  -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobId\":$ci_job_id}" \
   "$BASE"/api/rows)
 row_id=$(echo "$row" | jq -r '.rowId')
 job_id=$(echo "$row" | jq -r '.jobId')
 [ "$row_id" != "null" ] || { echo "No rowId returned: $row" >&2; exit 1; }
+[ "$job_id" = "$ci_job_id" ] || { echo "The row is not on the picked job: $row" >&2; exit 1; }
 
 echo "Confirming the job shows up in /api/jobs..."
 ccurl -sf "$BASE"/api/jobs | jq -e ".[] | select(.id == $job_id and .name == \"CI Job\")" > /dev/null
@@ -547,7 +593,7 @@ echo "--- Row reordering and week moves ---"
 echo "Adding three manufacturing rows to reorder..."
 add_order_row() {
   ccurl -sf -X POST -H "Content-Type: application/json" \
-    -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobName\":\"CI Order $1\"}" \
+    -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobId\":$(ci_job "CI Order $1")}" \
     "$BASE"/api/rows | jq -r '.rowId'
 }
 ra=$(add_order_row A)
@@ -617,7 +663,8 @@ ci_req() {
 }
 
 echo "Adding a backlog item..."
-status=$(ci_req -X POST -H "Content-Type: application/json" -d '{"name":"CI Backlog"}' \
+ci_backlog_job=$(ci_job "CI Backlog")
+status=$(ci_req -X POST -H "Content-Type: application/json" -d "{\"jobId\":$ci_backlog_job}" \
   "$BASE"/api/jobs/backlog)
 [ "$status" = "201" ] || { echo "Expected 201 adding backlog item, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
 backlog_id=$(jq -r '.id' "$CI_BODY")
@@ -647,7 +694,7 @@ echo "Backlog round trip passed."
 
 echo "Placing a backlog item into a week's installing panel..."
 place_week="2031-03-24"
-status=$(ci_req -X POST -H "Content-Type: application/json" -d '{"name":"CI Placed"}' \
+status=$(ci_req -X POST -H "Content-Type: application/json" -d "{\"jobId\":$(ci_job "CI Placed")}" \
   "$BASE"/api/jobs/backlog)
 [ "$status" = "201" ] || { echo "Expected 201 adding backlog item, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
 placed_backlog_id=$(jq -r '.id' "$CI_BODY")
@@ -688,10 +735,10 @@ echo "Finish-week: creating jobs in the source week..."
 fw_src="2031-03-03"
 fw_next=$(date -u -d "$fw_src + 7 days" +%F)
 
-# Adds a row to the source week for a job (args: job name, panel); prints the response JSON.
+# Makes a job (args: job name, panel) and adds it to the source week; prints the response JSON.
 new_src_row() {
   ccurl -sf -X POST -H "Content-Type: application/json" \
-    -d "{\"weekStart\":\"$fw_src\",\"panel\":\"$2\",\"jobName\":\"$1\"}" \
+    -d "{\"weekStart\":\"$fw_src\",\"panel\":\"$2\",\"jobId\":$(ci_job "$1")}" \
     "$BASE"/api/rows
 }
 
@@ -797,7 +844,7 @@ done
 echo "Send-back to backlog: creating a row to send back..."
 sb_week="2031-03-24"
 sb_body=$(ccurl -sf -X POST -H "Content-Type: application/json" \
-  -d "{\"weekStart\":\"$sb_week\",\"panel\":\"manufacturing\",\"jobName\":\"CI Send Back\"}" \
+  -d "{\"weekStart\":\"$sb_week\",\"panel\":\"manufacturing\",\"jobId\":$(ci_job "CI Send Back")}" \
   "$BASE"/api/rows)
 sb_row=$(echo "$sb_body" | jq -r '.rowId')
 sb_job=$(echo "$sb_body" | jq -r '.jobId')
@@ -962,8 +1009,17 @@ D_WEEK=2032-03-01   # a Monday far from every other test week
 echo "scheduling preset..."
 req GET /api/schedule "$SCHED"
 expect_status 200 "sched GET /api/schedule"
+# The board pulls in jobs already made (2026-12-18); scheduling has no jobs.edit, so admin makes them.
+req POST /api/job-records "$ADMIN" '{"name":"CI Sched Row"}'
+expect_status 201 "admin makes the job scheduling will add"
+D_JOB=$(jqr '.id')
 req POST /api/rows "$SCHED" \
-  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"CI Sched Row\"}"
+  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"CI Sched Typed $D_WEEK\"}"
+expect_status 400 "sched POST /api/rows with a name that is no job"
+req POST /api/job-records "$SCHED" '{"name":"CI Sched Own Job"}'
+expect_status 403 "sched can't make a job (no jobs.edit)"
+req POST /api/rows "$SCHED" \
+  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
 expect_status 201 "sched POST /api/rows"
 SCHED_ROW1=$(jqr '.rowId')
 req GET /api/users "$SCHED"
@@ -975,7 +1031,7 @@ echo "accounts preset..."
 req GET /api/schedule "$ACCT"
 expect_status 200 "acct GET /api/schedule"
 req POST /api/rows "$ACCT" \
-  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"CI Acct Row\"}"
+  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
 expect_status 403 "acct POST /api/rows"
 req GET /api/job-records "$ACCT"
 expect_status 200 "acct GET /api/job-records"
@@ -1025,12 +1081,12 @@ echo "per-user override (revoke board.edit from sched)..."
 req PUT "/api/users/$SCHED_ID/overrides/board.edit" "$ADMIN" '{"effect":"revoke"}'
 expect_status 200 "admin revokes board.edit from sched"
 req POST /api/rows "$SCHED" \
-  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"CI Sched Row Revoked\"}"
+  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
 expect_status 403 "sched POST /api/rows after the revoke"
 req DELETE "/api/users/$SCHED_ID/overrides/board.edit" "$ADMIN"
 expect_status 200 "admin removes the override"
 req POST /api/rows "$SCHED" \
-  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"CI Sched Row Restored\"}"
+  "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
 expect_status 201 "sched POST /api/rows after the override is removed"
 SCHED_ROW2=$(jqr '.rowId')
 

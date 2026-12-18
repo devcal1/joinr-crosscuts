@@ -42,7 +42,10 @@ expect_status 200 "acct unread-count"
 expect_jq '.unread | type == "number"' "unread-count shape"
 N_UNREAD_BEFORE=$(jqr '.unread')
 
-req POST /api/jobs/backlog "$ADMIN" '{"name":"CI Notify Job"}'
+# A job the old board quick add made (ready to cut, no invoices yet; ci/smoke.sh legacy_board_job):
+# the board no longer makes jobs (2026-12-18), but such jobs remain, and placing one still raises its invoices.
+N_LEGACY_JOB=$(legacy_board_job "CI Notify Job" ready_to_cut)
+req POST /api/jobs/backlog "$ADMIN" "{\"jobId\":$N_LEGACY_JOB}"
 expect_status 201 "add the notify job to the backlog"
 N_BACKLOG_ID=$(jqr '.id')
 N_JOB_ID=$(jqr '.jobId')

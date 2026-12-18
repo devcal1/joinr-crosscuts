@@ -26,9 +26,11 @@ m2a_find() { # JOB_ID KIND
   M2A_INV=$(jqr "[.[] | select(.kind == \"$2\" and .status != \"void\")] | .[0].id // \"\"")
 }
 
-# A job on the To start list, optionally with a value -> M2A_BL, M2A_JOB.
+# A job on the To start list, optionally with a value -> M2A_BL, M2A_JOB. The job is one the old board
+# quick add made (ready to cut, no invoices yet; ci/smoke.sh legacy_board_job): the board no longer
+# makes jobs (2026-12-18), and it pulls this one into To start by id.
 m2a_backlog_job() { # NAME [VALUE_CENTS]
-  req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"$1\"}"
+  req POST /api/jobs/backlog "$ADMIN" "{\"jobId\":$(legacy_board_job "$1" ready_to_cut)}"
   expect_status 201 "POST /api/jobs/backlog $1"
   M2A_BL=$(jqr '.id')
   M2A_JOB=$(jqr '.jobId')
@@ -123,10 +125,12 @@ expect_status 201 "add the job to the board again"
 m2a_job_invoices "$J1"
 expect_jq '[.[] | select(.kind == "deposit")] | length == 1 and .[0].id == '"$DEP" "still the one deposit"
 
-echo "--- a job typed straight onto the board gets a deposit too ---"
+echo "--- a job the old board typed in gets a deposit too ---"
 req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M2A_WEEK_NEXT\",\"panel\":\"manufacturing\",\"jobName\":\"M2 Quick Add\"}"
-expect_status 201 "quick-add a job to the board"
-JQA=$(jqr '.jobId')
+expect_status 400 "the board no longer makes a job from a typed name"
+JQA=$(legacy_board_job "M2 Quick Add" on_board)
+req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M2A_WEEK_NEXT\",\"panel\":\"manufacturing\",\"jobId\":$JQA}"
+expect_status 201 "pull the old quick-add job onto the board"
 m2a_job_invoices "$JQA"
 # An invoice always has a value (Todd, 2026-10-11): with no job value the deposit waits as pending.
 expect_jq '[.[] | select(.kind == "deposit")] | length == 1 and .[0].kind == "deposit" and .[0].status == "pending" and .[0].readyStage == "won"' \

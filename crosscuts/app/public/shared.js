@@ -31,7 +31,7 @@ async function issueInvoice(id, body) {
   }
 }
 
-function toast(msg) {
+function toast(msg, ms) {
   const el = document.createElement("div");
   el.textContent = msg;
   el.style.cssText =
@@ -39,7 +39,7 @@ function toast(msg) {
     "color:var(--body);border:1px solid var(--hairline);border-radius:var(--r-card);padding:8px 14px;" +
     "font-family:var(--font);font-size:13px;z-index:50";
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 1800);
+  setTimeout(() => el.remove(), ms || 1800);
 }
 
 function guarded(fn) {

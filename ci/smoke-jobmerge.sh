@@ -1,5 +1,6 @@
 # Job merge smoke (0.2.33, docs/plans/job-merge-plan.md): the shared job and quote search, the board's
-# smart picker (a picked job is reused, a picked Joinr quote makes a job that later auto-links on win),
+# smart picker (a picked job is reused, a picked Joinr quote finds the job that holds it, and since
+# 2026-12-18 the board never makes a job: a typed name or an unheld quote is refused),
 # Merge into another job, Link to Joinr quote and Possible duplicates. Sourced by ci/smoke.sh after the
 # jobs-as-containers suite, so it shares that script's helpers (step, req, expect_status, expect_jq,
 # expect_eq, jqr, fail, ok) and the cookie jars ($ADMIN $DPM $SCHED $ACCT $SHOW), $BASE, $WORK and
@@ -61,7 +62,7 @@ jm_q2="d3300000-0000-4000-8000-000000000002"  # won, listed
 jm_q3="d3300000-0000-4000-8000-000000000003"  # sent: picked from To start
 jm_q4="d3300000-0000-4000-8000-000000000004"  # sent: linked from a job page
 jm_q5="d3300000-0000-4000-8000-000000000005"  # won, waiting in the inbox: linked from a job page
-jm_q6="d3300000-0000-4000-8000-000000000006"  # sent: unheld, a possible duplicate of a board job
+jm_q6="d3300000-0000-4000-8000-000000000006"  # sent: unheld, a possible duplicate of a board-typed job
 jm_q7="d3300000-0000-4000-8000-000000000007"  # sent, dealt with in intake: never listed
 jm_q8="d3300000-0000-4000-8000-000000000008"  # sent: nothing to do with any job
 jm_exec "DELETE FROM joinr_open_quotes WHERE quote_id LIKE 'd3300000-%'" >/dev/null
@@ -90,9 +91,9 @@ echo "--- search: words in any order, name first ---"
 req POST /api/job-records "$DPM" "{\"name\":\"THC 10 $JM_WS St\",\"clientName\":\"Echuca Client $JM_WS\",\"siteAddress\":\"10 $JM_WS St, Echuca\",\"stage\":\"won\"}"
 expect_status 201 "a real job to search for"
 JM_K=$(jqr '.id')
-req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"jobName\":\"$JM_WS st\"}"
-expect_status 201 "a job typed freehand on the board"
-JM_T=$(jqr '.jobId')
+JM_T=$(legacy_board_job "$JM_WS st" on_board)
+req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"jobId\":$JM_T}"
+expect_status 201 "a job typed freehand on an older board, put on a week"
 req POST /api/job-records "$DPM" "{\"name\":\"Hidden $JM_WS archived\",\"stage\":\"won\"}"
 JM_ARCH=$(jqr '.id')
 req PATCH "/api/job-records/$JM_ARCH" "$DPM" '{"archived":true}'
@@ -150,11 +151,18 @@ expect_jq '.inBacklog == true and .stage == "ready_to_cut"' "the picked job wait
 req POST /api/jobs/backlog "$SCHED" "{\"jobId\":$JM_B}"
 expect_status 200 "picking it again changes nothing"
 expect_jq ".id == $JM_BL" "the same To start place"
+JM_JOBS0=$(jm_val "SELECT COUNT(*) AS v FROM jobs")
 req POST /api/jobs/backlog "$SCHED" "{\"name\":\"Typed $JM_WB\"}"
-expect_status 201 "a typed name still makes a new job in To start"
-JM_TB=$(jqr '.jobId')
-req GET "/api/job-records/$JM_TB" "$DPM"
-expect_jq '.source == "board_quick_add" and .stage == "ready_to_cut"' "the typed job is a board job"
+expect_status 400 "a typed name that is no job is refused in To start"
+expect_jq '.error == "Pick a job from the list. To add a new job, use New job on Projects > Jobs first."' "with the plain message"
+req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"Typed $JM_WB\"}"
+expect_status 400 "and in a week panel"
+expect_jq '.error == "Pick a job from the list. To add a new job, use New job on Projects > Jobs first."' "with the same message"
+expect_eq "$(jm_val "SELECT COUNT(*) AS v FROM jobs")" "$JM_JOBS0" "the board made no job"
+expect_eq "$(jm_val "SELECT COUNT(*) AS v FROM jobs WHERE name = ?" "Typed $JM_WB")" "0" "nothing named that exists"
+req POST /api/jobs/backlog "$SCHED" "{\"name\":\"backlog pick $JM_WB\"}"
+expect_status 200 "the exact name of one job (any case) is that job, already in To start"
+expect_jq ".jobId == $JM_B" "the named job, not a new one"
 req POST /api/jobs/backlog "$SCHED" '{}'
 expect_status 400 "nothing to add"
 req POST /api/jobs/backlog "$SCHED" '{"jobId":999999999}'
@@ -162,13 +170,20 @@ expect_status 404 "a job that does not exist"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$JM_B}"
 expect_status 201 "pick the To start job into a week"
 
-echo "--- the board picker: a picked Joinr quote makes the job from it ---"
+echo "--- the board picker: a picked Joinr quote is used only through the job that holds it ---"
+JM_JOBS0=$(jm_val "SELECT COUNT(*) AS v FROM jobs")
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"quoteId\":\"$jm_q1\"}"
-expect_status 201 "pick a Joinr quote into a week panel"
-JM_J=$(jqr '.jobId')
-expect_jq ".jobName == \"$JM_WS Echuca kitchen\"" "the job is named from the quote's label"
+expect_status 400 "a quote no job holds is refused"
+expect_jq '.error == "That Joinr quote has no job in Crosscuts yet. Make the job on Projects > Jobs first, then pick it here."' "with the plain message"
+expect_eq "$(jm_val "SELECT COUNT(*) AS v FROM jobs")" "$JM_JOBS0" "no job was made from the quote"
+req POST /api/job-records "$DPM" "{\"name\":\"$JM_WS Echuca kitchen\",\"quoteNumber\":\"JM$JM-Q1\",\"clientName\":\"Quote Client $JM_WS\",\"siteAddress\":\"10 $JM_WS St, Echuca\",\"joinrQuoteUrl\":\"https://joinr.example.test/quotes/$jm_q1\",\"stage\":\"won\"}"
+expect_status 201 "the job is made in Projects, with the quote's number"
+JM_J=$(jqr '.id')
+req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"quoteId\":\"$jm_q1\"}"
+expect_status 201 "now the quote picks into a week panel"
+expect_jq ".jobId == $JM_J and .jobName == \"$JM_WS Echuca kitchen\"" "on the job that holds the quote"
 req GET "/api/job-records/$JM_J" "$DPM"
-expect_jq ".source == \"board_quick_add\" and .quoteNumber == \"JM$JM-Q1\" and .clientName == \"Quote Client $JM_WS\" and .siteAddress == \"10 $JM_WS St, Echuca\" and (.joinrQuoteUrl | endswith(\"/$jm_q1\")) and .externalRef == null" "the job carries the quote's number, client, site and link, with no Joinr link yet"
+expect_jq ".quoteNumber == \"JM$JM-Q1\" and .externalRef == null" "the job has the quote number, with no Joinr link yet"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK2\",\"panel\":\"installing\",\"quoteId\":\"$jm_q1\"}"
 expect_status 201 "picking the same quote again"
 expect_jq ".jobId == $JM_J" "uses the job that already holds it"
@@ -176,18 +191,22 @@ req GET "/api/job-records?q=JM$JM-Q1" "$DPM"
 expect_eq "$(jqr 'length')" "1" "one job holds the quote number"
 jm_quote "$jm_q3" sent "JM$JM-Q3" "Backlog Quote $JM_WQ" "3 $JM_WQ Ave" "$JM_WQ Ave job"
 req POST /api/jobs/backlog "$SCHED" "{\"quoteId\":\"$jm_q3\"}"
-expect_status 201 "pick a Joinr quote into To start"
-JM_J3=$(jqr '.jobId')
+expect_status 400 "To start refuses a quote no job holds"
+req POST /api/job-records "$DPM" "{\"name\":\"$JM_WQ Ave job\",\"quoteNumber\":\"JM$JM-Q3\",\"stage\":\"won\"}"
+JM_J3=$(jqr '.id')
+req POST /api/jobs/backlog "$SCHED" "{\"quoteId\":\"$jm_q3\"}"
+expect_status 201 "pick a Joinr quote a job holds into To start"
+expect_jq ".jobId == $JM_J3" "To start holds that job"
 req GET "/api/job-records/$JM_J3" "$DPM"
-expect_jq ".quoteNumber == \"JM$JM-Q3\" and .inBacklog == true and .stage == \"ready_to_cut\"" "To start made the job from the quote"
+expect_jq ".quoteNumber == \"JM$JM-Q3\" and .inBacklog == true and .stage == \"ready_to_cut\"" "the job waits in To start, ready to cut"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"quoteId\":\"d3300000-0000-4000-8000-0000000000ff\"}"
 expect_status 404 "a quote that is not listed"
 req GET /api/pipeline/joinr-quotes "$DPM"
 expect_status 200 "the Pipeline's Joinr lines"
-expect_jq ".source == \"cache\" and ([.quotes[].id] | index(\"$jm_q1\")) == null and ([.quotes[].id] | index(\"$jm_q3\")) == null" "a quote a board job holds is not listed again in the Quoted column"
+expect_jq ".source == \"cache\" and ([.quotes[].id] | index(\"$jm_q1\")) == null" "a quote a job holds by number and link is not listed again in the Quoted column"
 expect_jq "([.quotes[].id] | index(\"$jm_q2\")) != null" "other quotes are still listed"
 
-echo "--- the quote is won: the board job is linked, not doubled ---"
+echo "--- the quote is won: the job holding it is linked, not doubled ---"
 jm_intake "$jm_q1" "JM$JM-Q1" new
 JM_INTAKE_ID=$(jm_val "SELECT id AS v FROM joinr_intake WHERE quote_id = ?" "$jm_q1")
 JM_AUTO=$(docker exec "$CONTAINER" node -e '
@@ -197,15 +216,15 @@ const intake = require("/app/lib/intake");
 process.stdout.write(JSON.stringify(intake.autoDecide(db, Number(process.argv[1]))));
 db.close();' "$JM_INTAKE_ID" | tr -d '\r' | tail -n 1)
 expect_eq "$(printf '%s' "$JM_AUTO" | jq -r '.state')" "linked" "the win auto-links (same quote number)"
-expect_eq "$(printf '%s' "$JM_AUTO" | jq -r '.jobId')" "$JM_J" "to the board job, not a new one"
+expect_eq "$(printf '%s' "$JM_AUTO" | jq -r '.jobId')" "$JM_J" "to the job that holds it, not a new one"
 req GET "/api/job-records/$JM_J" "$DPM"
 expect_jq ".externalRef == \"r-$jm_q1\" and .stage == \"on_board\"" "the job is now tied to the Joinr quote and stays on the board"
 req GET "/api/job-records?q=JM$JM-Q1" "$DPM"
 expect_eq "$(jqr 'length')" "1" "still one job for the quote"
 
 echo "--- merge: the preview, the clashes and the merge ---"
-req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"jobName\":\"$JM_WM dup\"}"
-JM_D=$(jqr '.jobId')
+JM_D=$(legacy_board_job "$JM_WM dup" on_board)
+req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"installing\",\"jobId\":$JM_D}"
 JM_DROW=$(jqr '.rowId')
 req POST "/api/rows/$JM_DROW/assignments" "$SCHED" '{"day":"mon","workerId":1}'
 expect_status 201 "a person on the duplicate's board row"
@@ -330,10 +349,8 @@ JM_RN=$(jm_val "SELECT COUNT(*) AS v FROM audit_log WHERE action = 'job.renumber
 expect_eq "$JM_RN" "2" "each renumbering is audited"
 
 echo "--- possible duplicates ---"
-req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"$JM_WD st\"}"
-JM_DT=$(jqr '.jobId')
-req POST /api/rows "$SCHED" "{\"weekStart\":\"$JM_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"10\"}"
-JM_NUM=$(jqr '.jobId')
+JM_DT=$(legacy_board_job "$JM_WD st" on_board)
+JM_NUM=$(legacy_board_job "10" on_board)
 req POST /api/job-records "$DPM" "{\"name\":\"THC 10 $JM_WD St\",\"stage\":\"won\"}"
 JM_DK=$(jqr '.id')
 jm_quote "$jm_q6" sent "JM$JM-Q6" "Dupe Client" "7 $JM_WD St, Echuca" ""

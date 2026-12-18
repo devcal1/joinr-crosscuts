@@ -119,7 +119,7 @@ r.get("/schedule", "board.view", (req, res) => {
 });
 
 r.post("/rows", "board.edit", (req, res) => {
-  const { weekStart, panel, jobId, quoteId, jobName, notes } = req.body;
+  const { weekStart, panel, jobId, quoteId, jobName } = req.body;
   if (typeof weekStart !== "string" || !DATE_RE.test(weekStart)) {
     res.status(400).json({ error: "weekStart must be a YYYY-MM-DD date" });
     return;
@@ -135,16 +135,13 @@ r.post("/rows", "board.edit", (req, res) => {
     return;
   }
 
-  // One transaction: the new job (if any), the row and the stage/invoice hooks
-  // land together or not at all. 0.2.33 (board exception 9): the picker may send an existing job's
-  // id, or a Joinr quote's id (the job is made from the quote, or the one already holding it is used).
+  // One transaction: the row and the stage/invoice hooks land together or not at all. The board
+  // never makes a job (Todd, 2026-12-18): the pick must be a job already in Crosscuts, by id, by a
+  // Joinr quote a job already holds, or by the exact name of one live job (lib/boardpick.js).
   let newRowId;
   try {
     newRowId = db.transaction(() => {
-      const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: typed }, "on_board");
-      if (picked.created && typeof notes === "string" && notes) {
-        db.prepare("UPDATE jobs SET notes = ? WHERE id = ?").run(notes, picked.jobId);
-      }
+      const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: typed });
       // M24: the shared add (lib/boardrows.js), also used by the automatic placement.
       const rowId = require("../lib/boardrows").addRow(db, req, picked.jobId, snappedWeekStart, panel);
       // 0.2.53: a job waiting in To start leaves it once it is on this week or a later one, as dragging does.
@@ -408,12 +405,12 @@ r.post("/jobs/backlog", "board.edit", (req, res) => {
     res.status(400).json({ error: "Name is required" });
     return;
   }
-  // 0.2.33 (board exception 9): To start no longer always makes a new job. A picked job (or the job
-  // made from a picked Joinr quote) goes into the list; one already there is returned as it is.
+  // 0.2.33 (board exception 9); 2026-12-18: To start never makes a job. A picked job (or the job
+  // already holding a picked Joinr quote) goes into the list; one already there is returned as it is.
   let out;
   try {
     out = db.transaction(() => {
-      const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: name }, "ready_to_cut");
+      const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: name });
       const job = db.prepare("SELECT id, name, notes, stage FROM jobs WHERE id = ?").get(picked.jobId);
       const there = db.prepare("SELECT id FROM backlog WHERE job_id = ?").get(job.id);
       if (there) return { status: 200, body: { id: there.id, jobId: job.id, name: job.name, notes: job.notes } };
@@ -421,7 +418,7 @@ r.post("/jobs/backlog", "board.edit", (req, res) => {
       const maxOrder = db.prepare("SELECT MAX(sort_order) AS m FROM backlog").get().m;
       const info = db.prepare("INSERT INTO backlog (job_id, sort_order) VALUES (?, ?)").run(job.id, (maxOrder ?? -1) + 1);
       // A job that was only quoted or won is ready to cut once it waits to start.
-      if (!picked.created && ["lead", "quoted", "won", "design_ordering"].includes(job.stage)) {
+      if (["lead", "quoted", "won", "design_ordering"].includes(job.stage)) {
         jobstage.setStage(db, job.id, "ready_to_cut", req);
       }
       return { status: 201, body: { id: info.lastInsertRowid, jobId: job.id, name: job.name, notes: job.notes } };

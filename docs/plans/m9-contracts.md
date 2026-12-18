@@ -237,6 +237,8 @@ function waitingCount(db, period);                     // number, for the round-
 
 **Who is listed in month P:** every supplier with a `supplier_statements` row for P, plus every supplier with `from_period <= P` and (`archived_from` null or `P < archived_from`). Archiving sets `archived_from` to the current month. **Restoring skips the gap** (Todd, 2026-10-13): in one transaction it gives every month from the old `from_period` up to the month before the old `archived_from` that has no row a `waiting` row (so the months before the archive keep listing it), then sets `from_period` to the current month and clears `archived_from`; the months it was archived gain nothing, and the round-up's count doesn't change. `create` takes `fromPeriod` (default the current month; the page sends the month on screen, so a supplier added while doing last month's pass shows there).
 
+**2026-12-18, Monthly suppliers** (`supplier-monthly-plan.md`, migration 087): `GET`/`POST /monthly` (the list, changed from the current month on), `POST /months/:period` (Add to <month>: a one-off line, or the Undo of a removal), `DELETE /months/:period/:supplierId` needs `?confirm=paid` for a Paid line; the line gains `oneOff`, the month gains `started`. Where this section differs, that plan wins.
+
 ### 7.2 Routes (`routes/suppliers.js`, `defineRoutes('/api/suppliers')`)
 
 Literal paths (`/months`) are registered before `/:id`. A `:period` that isn't valid, is before `HISTORY_START` or after next month → 404 (next month allowed, approved by Todd 2026-10-24).

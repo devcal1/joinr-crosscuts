@@ -129,10 +129,13 @@ req GET "/api/job-records/$M24_U" "$DPM"
 expect_jq '.stage == "ready_to_cut" and .inBacklog == true' "Ready to cut, in To start"
 req PUT /api/settings "$ADMIN" '{"board":{"leadWeeks":2}}'
 
-echo "--- the quick-add fallback ---"
+echo "--- the quick-add fallback (a job the old board typed in) ---"
 req POST /api/rows "$SCHED" "{\"weekStart\":\"$M24_W2\",\"panel\":\"manufacturing\",\"jobName\":\"$M24_TAG quick\"}"
-expect_status 201 "a board quick add"
-M24_Q=$(m24_q "SELECT id FROM jobs WHERE name = ?" "$M24_TAG quick" | jq -r '.[0].id')
+expect_status 400 "the board no longer makes a job from a typed name"
+expect_eq "$(m24_q "SELECT COUNT(*) AS n FROM jobs WHERE name = ?" "$M24_TAG quick" | jq -r '.[0].n')" "0" "no job was made"
+M24_Q=$(legacy_board_job "$M24_TAG quick" on_board)
+req POST /api/rows "$SCHED" "{\"weekStart\":\"$M24_W2\",\"panel\":\"manufacturing\",\"jobId\":$M24_Q}"
+expect_status 201 "the old quick-add job pulled onto the board"
 expect_eq "$(m24_q "SELECT due_reason, due_trigger FROM invoices WHERE job_id = ? AND kind = 'deposit'" "$M24_Q" | jq -c '.')" '[{"due_reason":null,"due_trigger":null}]' "placing it on the board catches up on the deposit"
 
 echo "--- the 7:00 ETA nudge ---"

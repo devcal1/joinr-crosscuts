@@ -159,7 +159,10 @@
       if (!line.supplier) {
         const conv = el("button", { type: "button", class: "hs-btn", text: "Make a supplier account" });
         conv.addEventListener("click", async () => {
-          if (!confirm(`Add ${line.payee} as a supplier account from ${P.longLabel(line.period)}? This invoice stays where it is.`)) return;
+          // On the monthly list from this month, or the invoice's month if later (Todd 2026-12-18).
+          const cur = P.currentPeriod(todayISO());
+          const from = line.period > cur ? line.period : cur;
+          if (!confirm(`Add ${line.payee} to Monthly suppliers from ${P.longLabel(from)}? This invoice moves up into its supplier line for ${P.longLabel(line.period)}, with its amount, ticks, file, description and dates.`)) return;
           try {
             await call("POST", `/api/payables/${line.id}/convert`, {});
             d.close();

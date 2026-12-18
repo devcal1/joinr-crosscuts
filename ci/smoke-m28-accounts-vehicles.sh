@@ -202,14 +202,15 @@ expect_status 201 "the payee is made a supplier account"
 expect_jq ".supplier.name == \"$M28_TAG plumber\" and .payable.supplier.id == .supplier.id" "linked"
 M28_S=$(jqr '.supplier.id')
 req POST "/api/payables/$M28_P/convert" "$ACCT" '{}'
-expect_status 409 "only once"
+expect_status 404 "only once: the invoice has moved"
 req GET "/api/suppliers/months/$M28_MONTH" "$ACCT"
 expect_jq "[.lines[] | select(.supplier.id == $M28_S)] | length == 1" "listed on Supplier accounts this month"
+M28_SU0=$(jqr "[.lines[] | select(.supplier.id == $M28_S)][0].updatedAt")
 
 echo "--- Paid on a supplier line is admin's ---"
-req PUT "/api/suppliers/months/$M28_MONTH/$M28_S" "$ACCT" '{"state":"have","totalCents":5000,"paid":true,"updatedAt":null}'
+req PUT "/api/suppliers/months/$M28_MONTH/$M28_S" "$ACCT" "$(jq -nc --arg u "$M28_SU0" '{state:"have",totalCents:5000,paid:true,updatedAt:$u}')"
 expect_status 403 "accounts doesn't tick a supplier line paid"
-req PUT "/api/suppliers/months/$M28_MONTH/$M28_S" "$ACCT" '{"state":"have","totalCents":5000,"updatedAt":null}'
+req PUT "/api/suppliers/months/$M28_MONTH/$M28_S" "$ACCT" "$(jq -nc --arg u "$M28_SU0" '{state:"have",totalCents:5000,updatedAt:$u}')"
 expect_status 200 "accounts still saves the line"
 M28_SU=$(jqr '.updatedAt')
 req PUT "/api/suppliers/months/$M28_MONTH/$M28_S" "$ADMIN" "$(jq -nc --arg u "$M28_SU" '{paid:true,updatedAt:$u}')"
@@ -233,9 +234,9 @@ req PUT /api/followup/default "$ACCT" '{"days":7}'
 expect_status 200 "the default is 7"
 req PUT /api/followup/default "$DPM" '{"days":7}'
 expect_status 403 "design/PM doesn't"
-req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"$M28_TAG job\"}"
+req POST /api/job-records "$ADMIN" "{\"name\":\"$M28_TAG job\"}"
 expect_status 201 "a job"
-M28_J=$(jqr '.jobId')
+M28_J=$(jqr '.id')
 req PATCH "/api/job-records/$M28_J" "$ADMIN" "{\"clientName\":\"$M28_TAG Client\",\"valueCents\":200000}"
 expect_status 200 "with a client and a value"
 req POST /api/invoices "$ACCT" "{\"jobId\":$M28_J,\"kind\":\"deposit\"}"

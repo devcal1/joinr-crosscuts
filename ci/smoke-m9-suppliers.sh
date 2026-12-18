@@ -383,4 +383,183 @@ expect_eq "$(jqr '.totalCents')" "$((M9S_TOTAL_C1 - 70000))" "an N/A line's tota
 req PATCH "/api/suppliers/$M9S_C" "$ACCT" '{"archived":true}'
 expect_status 200 "archive supplier C"
 
+echo "--- Make a supplier account: the individual invoice moves into the supplier line (Todd 2026-12-18) ---"
+M9S_NAME_D="M9 Payee D $M9S_TAG"
+req POST /api/payables "$ACCT" "$(jq -nc --arg n "$M9S_NAME_D" '{payee:$n,description:"Made-up desk repair",amountCents:855190,dueDate:"2024-06-18",period:"2024-06",myob:true}')"
+expect_status 201 "an individual invoice in 2024-06"
+M9S_P=$(jqr '.id')
+req PATCH "/api/payables/$M9S_P" "$ACCT" '{"reconciled":true}'
+expect_status 200 "ticked Reconciled"
+req POST "/api/payables/$M9S_P/paid" "$ADMIN" '{"paid":true,"paidDate":"2024-06-20"}'
+expect_status 200 "admin ticks it paid on 20 June"
+LAST_REQ="POST /api/payables/$M9S_P/file"
+STATUS=$(curl -s -o "$BODY_FILE" -D "$HDR_FILE" -w '%{http_code}' -X POST -H "Origin: $REQ_ORIGIN" \
+  -b "$ACCT" -c "$ACCT" -F "file=@$WORK/m9s-statement.pdf;filename=M9 payee bill.pdf;type=application/pdf" "$BASE/api/payables/$M9S_P/file")
+BODY=$(cat "$BODY_FILE")
+expect_status 201 "the invoice has a file"
+M9S_PF=$(jqr '.file.id')
+req POST "/api/payables/$M9S_P/convert" "$ACCT" '{}'
+expect_status 201 "Make a supplier account"
+M9S_D=$(jqr '.supplier.id')
+expect_jq ".supplier.name == \"$M9S_NAME_D\" and .supplier.fromPeriod == \"$M9S_CUR\" and .payable.supplier.id == .supplier.id and .payable.file == null" "the supplier, on the monthly list from this month (a list change never reaches back); linked; the invoice no longer holds the file"
+expect_jq ".line.supplier.id == $M9S_D and .line.period == \"2024-06\" and .line.saved == true and .line.state == \"have\" and .line.totalCents == 855190 and .line.reconciled == true and .line.paid == true and .line.myob == true" "the line takes the amount, Have, Reconciled, Paid and MYOB"
+expect_jq '.line.note == "Made-up desk repair; Due 18 Jun 2024; Paid 20 Jun 2024"' "the description, due date and paid date go into the line's note"
+expect_jq '.line.oneOff == true' "the 2024-06 line is a one-off (before the supplier joined the list)"
+expect_jq ".line.file.id == $M9S_PF and .line.file.name == \"M9 payee bill.pdf\"" "the same file record moves to the line"
+m9s_month 2024-06
+expect_jq "[.lines[] | select(.supplier.id == $M9S_D)] | length == 1 and .[0].totalCents == 855190 and .[0].file.id == $M9S_PF" "the month lists the moved line with its file"
+req GET "/api/files/$M9S_PF" "$ACCT"
+expect_status 200 "the moved file is still served"
+req GET "/api/files/$M9S_PF" "$SCHED"
+expect_status 404 "and still private to Accounts"
+req GET "/api/payables/$M9S_P" "$ACCT"
+expect_status 404 "the individual invoice has gone"
+req GET "/api/payables/months/2024-06" "$ACCT"
+expect_jq "[.lines[] | select(.id == $M9S_P)] | length == 0" "and is no longer listed in its month"
+req POST "/api/payables/$M9S_P/convert" "$ACCT" '{}'
+expect_status 404 "a second convert finds nothing"
+req GET "/api/audit?entityType=supplier_statement&entityId=$M9S_D:2024-06&limit=20" "$ADMIN"
+expect_jq "[.rows[] | select(.action == \"supplier_statement.update\")] | length == 1 and .[0].after.fromPayable == $M9S_P and .[0].after.fileId == $M9S_PF" "the line's audit names the invoice it came from"
+req GET "/api/audit?entityType=payable&entityId=$M9S_P&limit=20" "$ADMIN"
+expect_jq "[.rows[] | select(.action == \"payable.convert\")] | length == 1 and .[0].after.supplierId == $M9S_D and .[0].before.fileId == $M9S_PF" "payable.convert audited"
+req POST /api/payables "$ACCT" "$(jq -nc --arg n "$M9S_NAME_D" '{payee:$n,period:"2024-07"}')"
+M9S_P2=$(jqr '.id')
+req POST "/api/payables/$M9S_P2/convert" "$ACCT" '{}'
+expect_status 409 "a payee already a supplier: 409, nothing moved"
+req GET "/api/payables/$M9S_P2" "$ACCT"
+expect_status 200 "the invoice stays"
+req DELETE "/api/payables/$M9S_P2" "$ACCT"
+req PATCH "/api/suppliers/$M9S_D" "$ACCT" '{"archived":true}'
+expect_status 200 "archive supplier D"
+
+echo "--- Monthly suppliers: the list every month starts with, from this month on (Todd 2026-12-18) ---"
+M9S_NAME_M="M9 Monthly M $M9S_TAG"
+M9S_NAME_M2="M9 Monthly N $M9S_TAG"
+M9S_NAME_O="M9 One-off O $M9S_TAG"
+M9S_NEXT2=$(date -u -d "${M9S_CUR}-15 +2 month" +%Y-%m)
+req GET /api/suppliers/monthly "$ACCT"
+expect_status 200 "acct GET /api/suppliers/monthly"
+expect_jq ".current == \"$M9S_CUR\" and (.listed | type == \"array\") and (.notListed | type == \"array\")" "the monthly list's shape"
+req GET /api/suppliers/monthly "$SCHED"
+expect_status 403 "sched GET /api/suppliers/monthly"
+req POST /api/suppliers/monthly "$SCHED" "$(jq -nc --arg n "$M9S_NAME_M" '{add:[$n]}')"
+expect_status 403 "sched changes the monthly list"
+req POST /api/suppliers/monthly "$ACCT" '{"add":"not a list"}'
+expect_status 400 "add must be a list"
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --arg n "$M9S_NAME_M" --arg n2 "$M9S_NAME_M2" '{add:[$n,$n2]}')"
+expect_status 200 "add two suppliers to the monthly list"
+expect_jq "[.listed[] | select(.name == \"$M9S_NAME_M\" or .name == \"$M9S_NAME_M2\") | .fromPeriod] == [\"$M9S_CUR\",\"$M9S_CUR\"]" "both listed from this month"
+M9S_M=$(jqr ".listed[] | select(.name == \"$M9S_NAME_M\") | .id")
+M9S_M2=$(jqr ".listed[] | select(.name == \"$M9S_NAME_M2\") | .id")
+m9s_month "$M9S_PREV"
+m9s_absent "$M9S_M" "an added supplier isn't in the month before (earlier months unchanged)"
+m9s_month "$M9S_CUR"
+expect_jq '.started == true' "the current month has started"
+m9s_line "$M9S_M" '.state == "waiting" and .saved == false and .oneOff == false' "an added supplier is in this month"
+m9s_month "$M9S_NEXT2"
+expect_jq '.started == false' "a later month hasn't started (the page shows Not started and counts nothing missing)"
+m9s_line "$M9S_M" '.saved == false' "and in later months"
+req GET /suppliers.js "$ACCT"
+grep -q "Not started" "$BODY_FILE" || fail "suppliers.js shows Not started for a later month"
+grep -q "return started(line.period) &&" "$BODY_FILE" || fail "suppliers.js counts nothing missing in a month not started"
+ok "a later month shows Not started and counts nothing as missing"
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --arg n "$M9S_NAME_M" '{add:[($n | ascii_upcase)]}')"
+expect_status 409 "add a name already on the list"
+req PUT "/api/suppliers/months/$M9S_CUR/$M9S_M" "$ACCT" '{"state":"have","totalCents":123400,"updatedAt":null}'
+expect_status 200 "save M's line this month"
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --argjson a "$M9S_M" --argjson b "$M9S_M2" '{remove:[$a,$b]}')"
+expect_status 200 "remove M and N from the monthly list"
+expect_jq "[.notListed[] | select(.id == $M9S_M or .id == $M9S_M2) | .archivedFrom] == [\"$M9S_CUR\",\"$M9S_CUR\"]" "both not on the list from this month"
+m9s_month "$M9S_CUR"
+m9s_line "$M9S_M" '.totalCents == 123400 and .state == "have"' "a month that already has a saved line keeps it"
+m9s_absent "$M9S_M2" "a removed supplier with nothing saved leaves this month"
+m9s_month "$M9S_NEXT"
+m9s_absent "$M9S_M" "and later months"
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --argjson a "$M9S_M" '{remove:[$a]}')"
+expect_status 409 "remove one not on the list"
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --argjson a "$M9S_M" --arg n "$M9S_NAME_M Renamed" '{addBack:[$a], rename:[{id:$a,name:$n}]}')"
+expect_status 200 "add M back to the list, renamed"
+expect_jq "[.listed[] | select(.id == $M9S_M)] | length == 1 and .[0].fromPeriod == \"$M9S_CUR\" and .[0].name == \"$M9S_NAME_M Renamed\"" "M is on the list again from this month, renamed"
+m9s_month "$M9S_NEXT"
+m9s_line "$M9S_M" 'true' "M is back in later months"
+m9s_month "$M9S_PREV"
+m9s_absent "$M9S_M" "and still not in the month before"
+req GET "/api/audit?entityType=supplier&entityId=$M9S_M&limit=20" "$ADMIN"
+expect_jq '[.rows[].action] | (index("supplier.create") != null) and ([.[] | select(. == "supplier.update")] | length >= 2)' "the list changes are audited (supplier.create, supplier.update)"
+
+echo "--- Add to <month>: a one-off for that month only ---"
+req POST "/api/suppliers/months/$M9S_CUR" "$SCHED" "$(jq -nc --arg n "$M9S_NAME_O" '{name:$n}')"
+expect_status 403 "sched adds to a month"
+req POST "/api/suppliers/months/$M9S_CUR" "$ACCT" '{}'
+expect_status 400 "add to a month without a name"
+req POST "/api/suppliers/months/$M9S_CUR" "$ACCT" "$(jq -nc --arg n "$M9S_NAME_O" '{name:$n}')"
+expect_status 201 "add a new one-off supplier to this month"
+expect_jq ".supplier.name == \"$M9S_NAME_O\" and .period == \"$M9S_CUR\" and .oneOff == true and .saved == true and .state == \"waiting\"" "a Waiting line tagged one-off"
+M9S_O=$(jqr '.supplier.id')
+m9s_month "$M9S_NEXT"
+m9s_absent "$M9S_O" "the one-off isn't in the next month"
+m9s_month "$M9S_PREV"
+m9s_absent "$M9S_O" "nor the month before"
+req GET /api/suppliers/monthly "$ACCT"
+expect_jq "[.notListed[] | select(.id == $M9S_O)] | length == 1 and .[0].oneOffOnly == true and .[0].lastPeriod == \"$M9S_CUR\"" "the one-off is under Not on the list"
+expect_jq "[.listed[] | select(.id == $M9S_O)] | length == 0" "and not on the monthly list"
+req POST "/api/suppliers/months/$M9S_CUR" "$ACCT" "$(jq -nc --arg n "$M9S_NAME_O" '{name:($n | ascii_downcase)}')"
+expect_status 409 "add it again (already listed)"
+req POST "/api/suppliers/months/$M9S_PREV" "$ACCT" "$(jq -nc --argjson a "$M9S_M" '{supplierId:$a}')"
+expect_status 201 "add an existing supplier to the month before"
+expect_jq '.oneOff == true' "a one-off there (it joined the list this month)"
+m9s_month "$M9S_PREV"
+m9s_line "$M9S_M" '.oneOff == true' "the month before lists it, as a one-off"
+req GET "/api/audit?entityType=supplier_statement&entityId=$M9S_O:$M9S_CUR&limit=20" "$ADMIN"
+expect_jq '[.rows[] | select(.action == "supplier_statement.add")] | length == 1 and .[0].after.oneOff == true and .[0].after.newSupplier == true' "supplier_statement.add audited"
+req DELETE "/api/suppliers/months/$M9S_PREV/$M9S_M" "$ACCT"
+expect_status 200 "remove the one-off from the month before"
+m9s_month "$M9S_PREV"
+m9s_absent "$M9S_M" "gone from the month before"
+
+echo "--- Remove from <month>: a Paid line needs the confirmation, and comes back with Undo ---"
+req GET "/api/suppliers/months/$M9S_CUR" "$ACCT"
+M9S_MU=$(jqr ".lines[] | select(.supplier.id == $M9S_M) | .updatedAt")
+req PUT "/api/suppliers/months/$M9S_CUR/$M9S_M" "$ADMIN" "$(jq -nc --arg u "$M9S_MU" '{paid:true,updatedAt:$u}')"
+expect_status 200 "admin ticks M's line Paid"
+m9s_month "$M9S_CUR"
+M9S_MTOTAL=$(jqr '.totalCents')
+req DELETE "/api/suppliers/months/$M9S_CUR/$M9S_M?confirm=paid" "$ACCT"
+expect_status 403 "accounts cannot remove a Paid line (admins only)"
+req DELETE "/api/suppliers/months/$M9S_CUR/$M9S_M" "$ADMIN"
+expect_status 409 "remove a Paid line without the confirmation"
+expect_jq '.paid == true and (.error | contains("marked Paid")) and (.error | contains("total too"))' "the Paid warning"
+m9s_month "$M9S_CUR"
+m9s_line "$M9S_M" '.paid == true' "the Paid line is still listed"
+req DELETE "/api/suppliers/months/$M9S_CUR/$M9S_M?confirm=paid" "$ADMIN"
+expect_status 200 "remove the Paid line, confirmed"
+m9s_month "$M9S_CUR"
+m9s_absent "$M9S_M" "the Paid line is off this month"
+expect_eq "$(jqr '.totalCents')" "$((M9S_MTOTAL - 123400))" "its payment left the month's total"
+req POST "/api/suppliers/months/$M9S_CUR" "$ACCT" "$(jq -nc --argjson a "$M9S_M" '{supplierId:$a}')"
+expect_status 201 "Undo: put it back"
+expect_jq '.paid == true and .totalCents == 123400 and .state == "have" and .oneOff == false' "the line comes back as it was"
+m9s_month "$M9S_CUR"
+expect_eq "$(jqr '.totalCents')" "$M9S_MTOTAL" "the month's total is back"
+req GET "/api/audit?entityType=supplier_statement&entityId=$M9S_M:$M9S_CUR&limit=20" "$ADMIN"
+expect_jq '[.rows[].action] | (index("supplier_statement.remove") != null) and (index("supplier_statement.add") != null)' "the removal and the Undo are audited"
+
+echo "--- Make a supplier account (this month): a monthly supplier from this month on ---"
+M9S_NAME_E="M9 Payee E $M9S_TAG"
+req POST /api/payables "$ACCT" "$(jq -nc --arg n "$M9S_NAME_E" --arg p "$M9S_CUR" '{payee:$n,amountCents:4500,period:$p}')"
+expect_status 201 "an individual invoice this month"
+M9S_PE=$(jqr '.id')
+req POST "/api/payables/$M9S_PE/convert" "$ACCT" '{}'
+expect_status 201 "Make a supplier account"
+expect_jq ".supplier.fromPeriod == \"$M9S_CUR\" and .supplier.archived == false and .line.oneOff == false and .line.totalCents == 4500" "on the monthly list from this month; the line is not a one-off"
+M9S_SE=$(jqr '.supplier.id')
+req GET /api/suppliers/monthly "$ACCT"
+expect_jq "[.listed[] | select(.id == $M9S_SE)] | length == 1" "listed under Monthly suppliers"
+m9s_month "$M9S_NEXT"
+m9s_line "$M9S_SE" 'true' "and in next month"
+
+# Tidy: this suite's suppliers leave the monthly list (their saved lines stay).
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --argjson a "$M9S_M" --argjson e "$M9S_SE" '{remove:[$a,$e]}')"
+expect_status 200 "this suite's suppliers leave the monthly list"
+
 echo "Supplier accounts smoke test passed."

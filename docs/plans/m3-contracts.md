@@ -131,7 +131,7 @@ All are synchronous, take the better-sqlite3 handle `db` first, and are safe ins
 - New kinds (free text, as M2): `materials.in`, `inspection.booked`, `inspection.moved`, `inspection.cancelled`. Links are site-relative: `/job.html?id=<jobId>#orders` and `/job.html?id=<jobId>#inspection`.
 
 ### `lib/jobstage.js` (scaffold writes in full; Wave 1 A owns it afterwards)
-New exports. The existing ones (`setStage`, `onScheduled`, `onSentToBacklog`, `onFinishedComplete`, `onDesignReadyToCut`, `createBoardJob`) keep their behaviour; the board routes keep calling them.
+New exports. The existing ones (`setStage`, `onScheduled`, `onSentToBacklog`, `onFinishedComplete`, `onDesignReadyToCut`, `createBoardJob`) keep their behaviour; the board routes keep calling them. (`createBoardJob` was removed on 2026-12-18, when the board stopped making jobs.)
 - `STAGES` (the ten, in order), `MANUAL_STAGES` = `quoted won design_ordering ready_to_cut lost archived` (`lead` was dropped on 2026-10-17, see section 13), `DERIVED_STAGES` = `on_board complete invoiced`.
 - `STAGE_DATE` = `{quoted:'quoted_date', won:'won_date', ready_to_cut:'ready_to_cut_date'}`.
 - `allowedTargets(fromStage)`: the pipeline rules, pure. It returns the manual stages a job may be moved to from `fromStage` (never `fromStage` itself):

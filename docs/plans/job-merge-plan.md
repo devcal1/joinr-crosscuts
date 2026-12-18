@@ -10,6 +10,8 @@ Todd, 2026-12-04: jobs typed freehand on the board ("echuca st") often duplicate
 
 ## 1. Smart job picker on the board (board exception 9)
 
+> **Changed by Todd, 2026-12-18:** the board never makes a job. The board's picker lists only jobs already in Crosscuts (no Joinr quotes, no "Create new job" line). `lib/boardpick.js` takes a job id, a Joinr quote only when a job already holds it (else 400 "That Joinr quote has no job in Crosscuts yet. Make the job on Projects > Jobs first, then pick it here."), or the exact name of one live job (else 400 "Pick a job from the list. To add a new job, use New job on Projects > Jobs first."). The bullets below about "Create new job", picking a quote making the job, and Enter creating a job describe 0.2.33 and no longer apply. Jobs the board made before then keep `source = board_quick_add` and still show under Possible duplicates.
+
 - The Add job inputs in the week panels and To start keep their size and place. The native `<datalist>` is replaced by a suggestion list under the input.
 - Matching: every word typed must appear somewhere in the job's name, job number, quote number, client or site address (case-insensitive, any order). Best matches first (name starts-with, then whole-word matches, then most recent).
 - Lists live (non-archived) jobs, then open Joinr quotes from `joinr_open_quotes` (status sent) that have no job yet, shown as "JRQ… · client · address · QUOTE". Last line always: "Create new job '<typed text>'".

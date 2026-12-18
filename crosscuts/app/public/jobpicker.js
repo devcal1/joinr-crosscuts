@@ -1,13 +1,14 @@
 // The job picker (0.2.33, docs/plans/job-merge-plan.md; board exception 9). A suggestion list under a
-// text input: jobs, then open Joinr quotes, then "Create new job". It replaces the native datalist on
-// the board's Add job boxes, and is the search in the merge and link dialogs.
+// text input: jobs, then open Joinr quotes. It replaces the native datalist on the board's Add job
+// boxes (jobs only: the board never makes a job, Todd 2026-12-18), and is the search in the merge and
+// link dialogs.
 //
 //   JobPicker.attach(input, {
 //     kind: "both" | "jobs" | "quotes",   // what to list (default both)
 //     won: false,                         // quotes: include won ones (the link dialog)
 //     exclude: jobId,                     // leave this job out (the merge dialog)
-//     create: true,                       // a last line "Create new job '...'" (the board)
-//     onPick(item),                       // item {kind:'job'|'quote'|'new', ...}
+//     empty: "...",                       // the line shown when nothing matches (default "Nothing matches.")
+//     onPick(item),                       // item {kind:'job'|'quote', ...}
 //   })
 //
 // The list is drawn fixed under the input, so nothing on the page moves. Keyboard: up and down,
@@ -85,9 +86,7 @@
       li.id = "jpk-" + Math.random().toString(36).slice(2, 8) + "-" + i;
       li.setAttribute("role", "option");
       li.setAttribute("aria-selected", "false");
-      if (item.kind === "new") {
-        li.append(el("span", "jpk-new", "Create new job"), el("span", "jpk-name", "‘" + item.name + "’"));
-      } else if (item.kind === "job") {
+      if (item.kind === "job") {
         const top = el("span", "jpk-top");
         if (item.jobNumber) top.append(el("span", "jpk-no", item.jobNumber));
         top.append(el("span", "jpk-name", item.name));
@@ -142,9 +141,8 @@
       }
       if (mine !== seq) return; // a newer search superseded this one
       items = [...(res.jobs || []), ...(res.quotes || [])];
-      if (opts.create) items.push({ kind: "new", name: typed });
-      if (!(res.jobs || []).length && !(res.quotes || []).length && !opts.create) {
-        list.replaceChildren(el("li", "jpk-none", "Nothing matches."));
+      if (!items.length) {
+        list.replaceChildren(el("li", "jpk-none", opts.empty || "Nothing matches."));
         list.hidden = false;
         place();
         items = [];

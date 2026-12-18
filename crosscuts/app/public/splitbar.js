@@ -23,8 +23,9 @@
   }
   function money(c) {
     if (c == null) return "";
-    var d = Math.round(c / 100);
-    return "$" + String(d).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var a = Math.abs(c);
+    var d = String(Math.floor(a / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (c < 0 ? "-" : "") + "$" + d + "." + String(a % 100).padStart(2, "0");
   }
   function pctText(p) {
     return Number(Number(p).toFixed(2)) + "%";
@@ -130,7 +131,7 @@
         seg.append(el("span", "sb-seg-sub", p.label + ": " + labelOf(p.ready) + " → " + labelOf(p.next)));
         var st = statusOf(p);
         if (st) seg.append(el("span", "sb-seg-st", st));
-        seg.title = p.label + ", " + pctText(p.pct) + (st ? ", " + st : "");
+        seg.title = p.label + ", " + pctText(p.pct) + (c != null ? ", " + money(c) : "") + (st ? ", " + st : "");
         seg.setAttribute("aria-label", seg.title + ". Ready at " + labelOf(p.ready) + ", sending moves the job to " + labelOf(p.next));
         seg.addEventListener("click", function () {
           sel = sel === i ? -1 : i;

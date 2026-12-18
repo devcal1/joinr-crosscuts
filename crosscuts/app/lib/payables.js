@@ -375,17 +375,66 @@ function detach(db, req, id) {
   })();
 }
 
-// Makes the payee a supplier account, listed from this invoice's month (409 on a name clash, as
-// Add supplier). The individual invoice stays where it is and is linked to the new supplier.
+// Makes the payee a supplier account, on the monthly list from this invoice's month or the current
+// month, whichever is later (a list change never reaches back before the current month, Todd
+// 2026-12-18; 409 on a name clash, as Add supplier), and moves the invoice into its month's supplier
+// line, a one-off when that month is before the current one (Todd 2026-12-18: "it should move all
+// the details of that invoice, and the attached file, into the top suppliers section").
+// The line takes the amount, Reconciled, Paid and the file (the same file record, not a copy); a
+// supplier line has no description, due date or paid date, so those go into the line's note. The
+// invoice is then taken off its month (removed, linked to the supplier). One transaction.
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const NOTE_MAX = 500; // a supplier line's note (lib/suppliers.js)
+function dayLabel(s) {
+  const m = DATE_RE.exec(s || "") ? s.split("-").map(Number) : null;
+  return m ? `${m[2]} ${SHORT_MONTHS[m[1] - 1]} ${m[0]}` : "";
+}
+function movedNote(r) {
+  const extra = [];
+  if (r.due_date) extra.push(`Due ${dayLabel(r.due_date)}`);
+  if (r.paid_date) extra.push(`Paid ${dayLabel(r.paid_date)}`);
+  let desc = (r.description || "").trim();
+  const tail = extra.join("; ");
+  const room = NOTE_MAX - (tail ? tail.length + (desc ? 2 : 0) : 0);
+  if (desc.length > room) desc = desc.slice(0, Math.max(0, room - 3)).trimEnd() + "...";
+  return [desc, tail].filter(Boolean).join("; ");
+}
 function convert(db, req, id, suppliers) {
-  const r = row(db, id);
-  if (r.supplier_id != null) throw conflict("This payee is already a supplier account");
-  const supplier = suppliers.create(db, req, { name: r.payee, fromPeriod: r.period });
-  db.transaction(() => {
-    db.prepare("UPDATE payables SET supplier_id = ?, updated_at = ? WHERE id = ?").run(supplier.id, nowIso(), id);
-    audit.log(req, { action: "payable.convert", entityType: "payable", entityId: id, after: { supplierId: supplier.id, name: supplier.name } });
+  return db.transaction(() => {
+    const r = row(db, id);
+    if (r.supplier_id != null) throw conflict("This payee is already a supplier account");
+    const current = Periods.currentPeriod(sydneyToday());
+    const supplier = suppliers.create(db, req, { name: r.payee, fromPeriod: r.period > current ? r.period : current });
+    const now = nowIso();
+    const fileId = r.f_id == null ? null : r.f_id;
+    // The invoice lets go of its file first: file_id is UNIQUE on both tables.
+    db.prepare("UPDATE payables SET supplier_id = ?, file_id = NULL, removed_at = ?, removed_by = ?, updated_at = ? WHERE id = ?").run(
+      supplier.id, now, userId(req), now, id
+    );
+    const amount = r.amount_cents == null ? null : Number(r.amount_cents);
+    const line = suppliers.moveIn(
+      db, req, r.period, supplier.id,
+      {
+        state: amount != null || fileId != null || r.paid_date ? "have" : "waiting",
+        totalCents: amount,
+        note: movedNote(r),
+        reconciled: !!r.reconciled,
+        paid: r.paid_date != null,
+        myob: !!r.myob,
+      },
+      fileId,
+      id
+    );
+    audit.log(req, {
+      action: "payable.convert",
+      entityType: "payable",
+      entityId: id,
+      before: { payee: r.payee, period: r.period, amountCents: r.amount_cents, dueDate: r.due_date || null, paidDate: r.paid_date || null, fileId },
+      after: { supplierId: supplier.id, name: supplier.name, movedToLine: `${supplier.id}:${r.period}` },
+    });
+    const gone = db.prepare(`${SELECT} WHERE p.id = ?`).get(id);
+    return { payable: toPayable(gone), supplier, line };
   })();
-  return { payable: get(db, id), supplier };
 }
 
 // This month's to pay, for admin's dashboard line: unpaid individual invoices plus supplier lines

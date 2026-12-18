@@ -4,16 +4,29 @@ For Todd and the accounts team. **Supplier accounts** is the monthly checklist o
 
 Anyone with Accounts access can see it. Changing lines, attaching statements and managing suppliers need the Accounts edit access (the same as invoicing).
 
-Open **Accounts**, then **Supplier accounts**. It opens on **last month**, because a month's statements arrive after it ends. **Previous month** and **Next month** move between months, from June 2023 to this month.
+Open **Accounts**, then **Supplier accounts**. It shows three months side by side: last month, **this month** in the middle (outlined) and next month. **Previous** and **Next** move all three by a month, from June 2023 to three years ahead; **This month** comes back.
 
-## Setting up the suppliers (once)
+## Monthly suppliers: the list every month starts with
 
-Under **Suppliers**, below the list:
-- **Add supplier** adds a name. It's listed from the month on screen onwards, so add suppliers while looking at the first month you want them in.
-- **Rename** changes the name everywhere, past months included.
-- **Archive** stops a supplier being listed from this month on. Archived suppliers stay on the months they already have lines in. Tick **Show archived** to see them and **Restore** one: it's listed again from this month on, and the months it was archived stay as they were. (The months before it was archived keep their lines; any that were never filled in show as Waiting, saved by whoever restored it.)
+**Monthly suppliers** (top right, beside Print) is the list of suppliers every month starts with, A to Z.
+- Type a name and press **Add** to put a new supplier on the list.
+- **Rename** changes a name everywhere, past months included.
+- **Remove** takes a supplier off the list. **Undo** (before you save) changes your mind.
+- **Not on the list** shows suppliers used before and one-offs, with the last month they were in. **Add to list** puts one back.
+- Nothing changes until you press **Save**. **Cancel** leaves without saving.
+
+A change to the list applies from **this month on**. Last month and earlier stay exactly as they were, so a supplier added today doesn't appear in last month, and one removed today stays on the months it was in. If its line this month already has something saved (a statement, a total, a note), that line stays this month too.
 
 Suppliers are never deleted, so their history stays.
+
+## One month only
+
+- **Add to <month>** (under each month's list) adds a supplier to that month only: pick one used before, or type a new name. A supplier added this way is marked **ONE-OFF**. It doesn't go on the monthly list; to have it every month, add it in Monthly suppliers.
+- **Remove from <month>**: open the supplier's name and choose **Remove from <month>** to take its line off that month only. The line is kept, hidden, and **Undo** (in the month's status line, straight after) puts it back as it was. Only admins can remove a line ticked **Paid**, and they're warned first: its payment comes out of that month's total too.
+
+## Months that haven't started
+
+Next month and later say **Not started** under Left to pay. They show the monthly list as it is now, and nothing counts as missing until the month starts. You can still fill in a statement that arrives early.
 
 ## Each month
 
@@ -25,7 +38,7 @@ Each supplier has one line. Changes save by themselves, line by line, as you go 
 4. **Note:** anything worth remembering.
 5. **Statement file:** **Attach** the statement (a PDF, or a JPEG or PNG photo). The file's name then links to it; **Replace** swaps it and **Remove** takes it off. One file per supplier per month.
 
-The footer counts the month: how many have a statement, are waiting or are N/A, the sum of the totals (N/A lines are not counted in it, and are greyed out like Paid ones), and how many are reconciled and paid.
+**Left to pay** at the top of each month counts it: what's left to pay, how many lines are missing a total ("4 missing — total not final"), how many have a statement, are waiting or are N/A, the sum of the totals (N/A lines are not counted in it, and are greyed out like Paid ones), and how many are paid.
 
 - A box outlined in orange wasn't saved; the reason shows beside the line. Fix it and it saves.
 - If someone else changed the same line meanwhile, the line says so: press **Reload** to see what they saved, then make your change again.
@@ -41,16 +54,10 @@ Choose Save as PDF in the print dialog to keep a copy.
 
 If any statements for last month are still **Waiting**, the Friday round-up says so ("3 supplier statements still waiting for September"). When that's the only thing in it, its link opens this page on that month. Set the line to Have statement or N/A and it drops out of the next round-up.
 
-## Admin accounts (BAS, Workcover, insurance)
+## BAS, Workcover and insurance
 
-Some bills aren't from suppliers: the BAS, Workcover, business insurance. They have their own page so they don't sit in the supplier list. Open **Accounts**, then **Admin accounts** (it comes right after **Supplier accounts**).
-
-It works exactly like Supplier accounts: the same monthly lines (statement, total, reconciled, paid, note, statement file), the same **Previous month** and **Next month**, the same access (Accounts to see, Accounts edit access to change), and the same **Print** and **Print blank form**. The only differences:
-
-- You add the accounts under **Accounts**, below the list, with **Add account** (for example **BAS**, **Workcover**, **Business insurance**). **Rename** and **Archive** work as they do for suppliers, and archived accounts keep the months they already have lines in.
-- An admin account and a supplier can't share a name.
-- These accounts are never offered as suppliers on Orders, Stock or Paint, and the Friday round-up's "statements still waiting" line counts suppliers only.
+There is no separate Admin accounts page any more: those accounts were moved into Supplier accounts (October 2026) and are listed with the suppliers. Keep them on the monthly list like any supplier.
 
 ## Individual invoices and Paid (0.2.7)
 
-One-off bills (not supplier accounts) are listed under the supplier accounts in each month as **Individual invoices**, and only admins tick **Paid** on Supplier accounts. See [how-to-to-pay.md](how-to-to-pay.md).
+One-off bills (not supplier accounts) are listed under the supplier accounts in each month as **Individual invoices**, and only admins tick **Paid** on Supplier accounts. **Make a supplier account** on an individual invoice puts that payee on the monthly list (from this month, or the invoice's month if that's later) and moves the invoice, with its file, into the supplier's line for the invoice's month. See [how-to-to-pay.md](how-to-to-pay.md).

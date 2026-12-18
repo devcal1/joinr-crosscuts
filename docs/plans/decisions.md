@@ -105,3 +105,11 @@ Todd answered each of these one at a time:
 - **Employee merge:** the person stays on the pay run if either file was on it, noted in the log.
 - **Bank feeds:** a payment with the same date, amount and reference as one already there asks first.
 - **A draft whose due date is before its issue date** can be issued, after a warning.
+
+## 2026-12-18: board jobs, money to the cent, Default suppliers
+
+- **The board never makes a job.** Its Add job boxes and To start add take only a job already in Crosscuts (a Joinr quote only if a job already holds it; a typed name only if exactly one live job has it). New jobs come from New job on Projects > Jobs or from Joinr.
+- **Money is shown to the cent** wherever practical ($8,551.90, never $8,552). Chart axis ticks may stay rounded.
+- **Supplier accounts: option A** (`review/supplier-defaults/`): a Default suppliers list that every month starts from, in Todd's order, with Add to <month> for one-offs. A change to the list applies from the current month on; earlier months stay as they were. Called **Monthly suppliers** (not "default", which the Users page uses for ordering). Months stay **A to Z**. A line marked Paid **can** be removed from a month by an admin only, after a warning that its payment leaves that month's total (undoable).
+- **Make a supplier account** on an individual invoice moves the invoice into that month's supplier line: amount, ticks and the same file; description, due and paid dates go into the line's note.
+- **After a save, a supplier line's status note** clears after 4 seconds and never squeezes the name.

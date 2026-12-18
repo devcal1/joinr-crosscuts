@@ -57,9 +57,9 @@ expect_status 200 "login workshop manager"
 own_password "$AG_WM" "Tmp-$AG_WM_PW" "$AG_WM_PW"
 
 echo "--- a job with order lines, and a keep-out marker in an owner-only area ---"
-req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"AG $AG_TAG kitchen\"}"
+req POST /api/job-records "$ADMIN" "{\"name\":\"AG $AG_TAG kitchen\"}"
 expect_status 201 "a job"
-AG_J=$(jqr '.jobId')
+AG_J=$(jqr '.id')
 for d in "Hinges $AG_TAG" "Handles $AG_TAG" "Drawer runners $AG_TAG" "White board $AG_TAG"; do
   req POST "/api/job-records/$AG_J/orders" "$ADMIN" "$(jq -nc --arg d "$d" '{supplier:"Smoke Hardware",description:$d,quantity:4}')"
   expect_status 201 "order line $d"

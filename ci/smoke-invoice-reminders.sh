@@ -65,9 +65,9 @@ rm_row() { # INVOICE_ID STEP FIELD: one column of the reminder row, straight fro
 # due DUE_OFFSET days from today (the draft's due date is set before it is issued). Sets RM_ID and RM_NUM.
 rm_invoice() {
   local label=$1 email=$2 off=$3 sent=$4 j
-  req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"RM $RM_TAG $label job\"}"
+  req POST /api/job-records "$ADMIN" "{\"name\":\"RM $RM_TAG $label job\"}"
   expect_status 201 "job $label"
-  j=$(jqr '.jobId')
+  j=$(jqr '.id')
   req PATCH "/api/job-records/$j" "$ADMIN" "$(jq -nc --arg c "RM $RM_TAG $label Client" --arg e "$email" \
     '{clientName:$c,valueCents:300000} + (if $e == "" then {} else {clientEmail:$e} end)')"
   expect_status 200 "client for $label"

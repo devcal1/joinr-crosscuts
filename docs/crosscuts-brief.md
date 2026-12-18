@@ -86,7 +86,7 @@ reachable from home over Tailscale.
 | D11 | **Invoice schedule:** 10% when first scheduled, 50% when Todd flags materials ordered, 40% + extras on completion. | Stages: deposit, progress, final, variations/extras. "Invoiced" and "paid" are marked by hand. |
 | D12 | **No MYOB integration now**; keep a slot for an external invoice id so a read-only MYOB link can be added later. | 2026-10-10: still no MYOB link; issued invoices are re-keyed by hand, and Crosscuts tracks "Entered in MYOB". |
 | D13 | **Board layout unchanged.** Two panels, one week, as today. New data appears as small indicators only. | Lowest risk to the live board. `exportJpg` mirror rule still applies to any new indicator. |
-| D14 | **Only Design/PM creates jobs and moves lifecycle stages**, but the board keeps a **quick-add** that creates a minimal job at "ready to cut". | Design/PM fills the rest in later. |
+| D14 | **Only Design/PM creates jobs and moves lifecycle stages**, but the board keeps a **quick-add** that creates a minimal job at "ready to cut". | Design/PM fills the rest in later. **Changed by Todd 2026-12-18: the board never creates a job. Its Add job boxes only pull in a job already in Crosscuts (made with New job on Projects > Jobs, or from Joinr). Jobs the board made before then stay as they are.** |
 | D15 | **Production stage is captured at Finish week only** (extend the existing dialog), not live. | Stages: cut & edge, kit, assemble, inspect, paint, install, return visit. |
 | D16 | **Tailscale is just the pipe.** Same app, same login on LAN and Tailscale; no LAN-only features; no Tailscale-identity login. | Test both. |
 | D17 | **Backup: weekly to the offsite NAS over Tailscale.** Documented restore. | Todd supplies NAS details. Not Backblaze. |
@@ -287,7 +287,8 @@ to build it.
    photos uploaded against them; tags still drive the showroom search.
 8. **Edit rights.** Only `design_pm` (and admin) create jobs and move stages.
    Scheduling has the board **quick-add** only (creates a minimal job at
-   `ready_to_cut`, `source = board_quick_add`).
+   `ready_to_cut`, `source = board_quick_add`). *Changed by Todd 2026-12-18:
+   no quick-add; the board only pulls in jobs already in Crosscuts (D14).*
 9. **Design/PM tools (M12, approved by Todd 2026-10-14).**
    - **Stone orders.** A job's **Benchtops** section holds its stone orders:
      our own form (supplier, job and site, contacts, stone brand and colour,
@@ -316,7 +317,8 @@ to build it.
 on it and around it.
 
 1. **Board** — unchanged layout. Backlog ("To start") is fed by Design/PM
-   moving jobs to `ready_to_cut`, plus quick-add. Finish week continues to
+   moving jobs to `ready_to_cut`, plus picking an existing job into it (no
+   quick-add since 2026-12-18, D14). Finish week continues to
    drive the next week.
 2. **Indicators on rows** (small, and mirrored in `exportJpg`): materials
    received / not; current production stage; a worker-chip style for a person

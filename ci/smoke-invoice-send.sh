@@ -42,9 +42,9 @@ if [ "$(jqr '.business.tradingName // empty')" = "" ]; then
 fi
 
 echo "--- a job with a client email, and invoices ---"
-req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"IS $IS_TAG job\"}"
+req POST /api/job-records "$ADMIN" "{\"name\":\"IS $IS_TAG job\"}"
 expect_status 201 "a job"
-IS_J=$(jqr '.jobId')
+IS_J=$(jqr '.id')
 req PATCH "/api/job-records/$IS_J" "$ADMIN" "{\"clientName\":\"IS $IS_TAG Client\",\"clientEmail\":\"accounts-$IS_TAG@example.com\",\"valueCents\":400000}"
 expect_status 200 "with a client, an email and a value"
 IS_ID=()
@@ -61,9 +61,9 @@ expect_status 200 "A issued"
 IS_A_NUM=$(jqr '.number')
 req POST "/api/invoices/$IS_B/issue" "$ACCT" '{}'
 expect_status 200 "B issued"
-req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"IS $IS_TAG void job\"}"
+req POST /api/job-records "$ADMIN" "{\"name\":\"IS $IS_TAG void job\"}"
 expect_status 201 "a second job"
-IS_J2=$(jqr '.jobId')
+IS_J2=$(jqr '.id')
 req PATCH "/api/job-records/$IS_J2" "$ADMIN" '{"clientName":"IS void client","valueCents":100000}'
 expect_status 200 "with a value"
 req POST /api/invoices "$ACCT" "{\"jobId\":$IS_J2,\"kind\":\"deposit\"}"

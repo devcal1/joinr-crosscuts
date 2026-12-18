@@ -14,7 +14,9 @@ WE_NEXT=2035-04-09
 board_worker "CI Weekend Worker"
 expect_status 201 "create the weekend worker"
 WE_W=$(jqr '.id')
-req POST /api/rows "$ADMIN" "{\"weekStart\":\"$WE_MON\",\"panel\":\"installing\",\"jobName\":\"CI Weekend Job\"}"
+req POST /api/job-records "$ADMIN" '{"name":"CI Weekend Job"}'
+expect_status 201 "create the weekend job (the board only pulls in jobs already made)"
+req POST /api/rows "$ADMIN" "{\"weekStart\":\"$WE_MON\",\"panel\":\"installing\",\"jobId\":$(jqr '.id')}"
 expect_status 201 "create the weekend board row"
 WE_ROW=$(jqr '.rowId')
 expect_jq '.cells | has("wknd") and (.wknd == [])' "a new row carries an empty Weekend cell"

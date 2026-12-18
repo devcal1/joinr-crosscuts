@@ -22,7 +22,7 @@ Three read-only surveys of the code, 2026-10-11.
 
 **What already exists:**
 - **The job record is complete** (`003_jobs.js`, plus `client_abn` in 006 and `quote_number` in 009): client, site, the typed spec fields (sheet count, two-pac, benchtop), value, all eight key dates, the OneDrive and Joinr links, `source`, `external_ref`. Only `job_type` is free text. Nothing in §5.2.1 is missing.
-- **Stages and hooks** in `lib/jobstage.js`: `setStage`, `onScheduled`, `onSentToBacklog`, `onFinishedComplete`, `onDesignReadyToCut` (sets `ready_to_cut` and adds a "To start" row unless the job already has current or future week rows; this is brief §5.2.3's link), `createBoardJob`. Issuing a final invoice sets `invoiced`.
+- **Stages and hooks** in `lib/jobstage.js`: `setStage`, `onScheduled`, `onSentToBacklog`, `onFinishedComplete`, `onDesignReadyToCut` (sets `ready_to_cut` and adds a "To start" row unless the job already has current or future week rows; this is brief §5.2.3's link), `createBoardJob` (removed 2026-12-18: the board no longer makes jobs). Issuing a final invoice sets `invoiced`.
 - **Stage moves today** are a PATCH `{stage}` on `/api/job-records/:id` (`jobs.edit`). The derived stages `on_board`, `complete`, `invoiced` need `users.admin`.
 - **Permissions are already in place for all of M3:**
   - `orders.edit` (admin, design_pm), `orders.mark_ordered` (admin), `inspections.edit` (admin, design_pm), `photos.admin` (admin, design_pm). They're defined but nothing beyond the placeholders uses them yet.

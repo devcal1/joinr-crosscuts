@@ -63,7 +63,9 @@ expect_status 201 "create the CI worker"
 M5B_W=$(jqr '.id')
 req GET /api/availability "$ADMIN"
 expect_jq "[.workers[] | select(.id == $M5B_W)][0] | .name == \"CI M5B Worker\" and .daysPerWeek == null and .regularDaysOff == [] and .archived == false" "a new worker has no pattern"
-req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M5B_MON\",\"panel\":\"manufacturing\",\"jobName\":\"CI M5B Job\"}"
+req POST /api/job-records "$ADMIN" '{"name":"CI M5B Job"}'
+expect_status 201 "create the CI job (the board only pulls in jobs already made)"
+req POST /api/rows "$ADMIN" "{\"weekStart\":\"$M5B_MON\",\"panel\":\"manufacturing\",\"jobId\":$(jqr '.id')}"
 expect_status 201 "create the CI board row"
 M5B_ROW=$(jqr '.rowId')
 req POST "/api/rows/$M5B_ROW/assignments" "$ADMIN" "{\"day\":\"wed\",\"workerId\":$M5B_W}"

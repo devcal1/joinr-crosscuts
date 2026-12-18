@@ -142,7 +142,6 @@
   let current = P.currentPeriod(today);
   let centre = null; // the centre month
   let panes = []; // [before, centre, after]; a pane outside the months there are is null
-  let showArchived = false;
   let suppliers = [];
   let leaving = false; // navigating away on purpose: no unsaved-changes prompt
   let rowSeq = 0;
@@ -207,9 +206,17 @@
   function lineTotalText(line) {
     return line.totalCents == null ? "" : P.dollars(line.totalCents);
   }
-  // No total for a line that should have one: never saved, or Waiting (or Have) with no total.
+  // No total for a line that should have one: never saved, or Waiting (or Have) with no total. A
+  // month that hasn't started yet counts nothing as missing (Todd 2026-12-18).
   function isMissing(line) {
-    return line.state !== "na" && line.totalCents == null;
+    return started(line.period) && line.state !== "na" && line.totalCents == null;
+  }
+  function started(period) {
+    return period <= current;
+  }
+  // "December" of 2026-12.
+  function monthName(period) {
+    return P.longLabel(period).split(" ")[0];
   }
   function missingSentence(line) {
     return line.state === "have" ? "Information missing: no total yet" : "Information missing: waiting on statement";
@@ -258,8 +265,11 @@
     // MISSING itself shows in the empty Total box; the full sentence stays here for screen readers.
     R.warnEl = el("span", { class: "su-warn" });
     R.stateEl = el("span", { class: "su-rowstate" });
+    // ONE-OFF: added to this month only, not on the monthly list (Todd 2026-12-18).
+    R.oneOffEl = el("span", { class: "su-tag su-tag-oneoff", text: "One-off", title: "Added to this month only" });
+    R.oneOffEl.hidden = !line.oneOff;
     R.nameTd = el("th", { scope: "row", class: "su-c-name" },
-      el("span", { class: "su-namebox" }, R.noteWrap, R.warnEl, R.stateEl, R.marks));
+      el("span", { class: "su-namebox" }, R.noteWrap, R.oneOffEl, R.warnEl, R.stateEl, R.marks));
     R.stateTd = el("td", { class: "su-c-state" });
     R.totalTd = el("td", { class: "su-c-total num" });
     R.tickTds = {};
@@ -276,8 +286,8 @@
         el("span", { class: "su-det-label", text: "Statement file" }), R.fileBox)));
     if (canEdit) {
       const del = el("button", {
-        type: "button", class: "hs-btn hs-btn-stop su-mini", text: "Delete from this month",
-        "aria-label": `Delete ${R.name} from ${P.longLabel(pane.period)}`,
+        type: "button", class: "hs-btn hs-btn-stop su-mini", text: `Remove from ${monthName(pane.period)}`,
+        "aria-label": `Remove ${R.name} from ${P.longLabel(pane.period)}`,
       });
       del.addEventListener("click", () => removeLine(R));
       R.detailTr.firstChild.firstChild.append(el("span", { class: "su-det-label" }), el("div", { class: "su-det-del" }, del));
@@ -494,6 +504,9 @@
     // A paid line is greyed out, so only outstanding lines stand out (Todd 2026-12-01); an N/A line
     // (no statement to expect) is greyed the same way (Todd 2026-12-03).
     R.tr.classList.toggle("su-row-paid", !!l.paid || l.state === "na");
+    // A month not started yet: its unsaved lines are the monthly list as it is now, shown quietly.
+    R.tr.classList.toggle("su-row-future", !started(l.period) && !l.saved);
+    R.oneOffEl.hidden = !l.oneOff;
     R.marks.replaceChildren();
     if (l.file) {
       R.marks.append(el("a", {
@@ -585,6 +598,20 @@
     R.stateEl.textContent = st || "";
     R.stateEl.className = cls;
     renderInfo(R);
+  }
+
+  // A short note after a change ("Saved", "File attached") shows for a few seconds and then goes, so it
+  // never keeps the supplier name cut short (Todd 2026-12-18). The CSS also gives it up before the name.
+  const FLASH_MS = 4000;
+  function flashRow(R, text) {
+    R.flash = text;
+    clearTimeout(R.flashTimer);
+    R.flashTimer = setTimeout(() => {
+      R.flashTimer = null;
+      if (R.dead || R.flash !== text) return;
+      R.flash = "";
+      renderMsg(R);
+    }, FLASH_MS);
   }
 
   function setBad(input, on, R) {
@@ -711,7 +738,7 @@
       applyServer(R, line, body);
       R.refused = refused;
       R.error = null;
-      R.flash = "Saved";
+      flashRow(R, "Saved");
       say(`Saved the line for ${R.name}, ${P.longLabel(sentPeriod)}.`);
     } catch (e) {
       if (R.dead) return;
@@ -828,7 +855,7 @@
     R.refused = null;
     R.error = null;
     R.fileError = null;
-    R.flash = "Reloaded";
+    flashRow(R, "Reloaded");
     renameRow(R, line.supplier.name);
     setAllUi(R, line);
     renderFile(R);
@@ -891,7 +918,7 @@
         if (R.stale) R.stale.line = line;
         else applyServer(R, line, before);
         R.fileError = null;
-        R.flash = old ? "File replaced" : "File attached";
+        flashRow(R, old ? "File replaced" : "File attached");
         say(`${old ? "Replaced" : "Attached"} the statement for ${R.name}: ${file.name}.`);
       } catch (e) {
         if (R.dead) return;
@@ -938,7 +965,7 @@
         if (R.dead) return;
         applyServer(R, line, before);
         R.fileError = null;
-        R.flash = "File removed";
+        flashRow(R, "File removed");
         say(`Removed the statement for ${R.name}.`);
       } catch (e) {
         if (R.dead) return;
@@ -966,21 +993,50 @@
     }).then(() => focusFileTool(R));
   }
 
-  // Deletes the supplier's line from this month (the server keeps it hidden, with an audit row).
+  // Takes the supplier's line off this month (the server keeps it hidden, with an audit row); Undo
+  // puts it back as it was. A line ticked Paid warns first: its payment leaves the month's total too
+  // (Todd 2026-12-18), and the server wants ?confirm=paid for it.
+  function paidSentence(R, month) {
+    return `${R.name} is marked Paid in ${month}. Removing it takes its payment out of ${month}'s total too.`;
+  }
   function removeLine(R) {
     if (R.dead) return;
     const month = P.longLabel(R.pane.period);
-    if (!confirm(`Delete ${R.name} from ${month}? It will no longer be listed in ${month}.`)) return;
+    let paid = !!R.server.paid;
+    // As ticking Paid: admins only (the server refuses it too).
+    if (paid && !canPay()) {
+      R.error = `${R.name} is marked Paid in ${month}. Only an admin can remove it.`;
+      renderMsg(R);
+      say(R.error);
+      return;
+    }
+    const ask = paid
+      ? `${paidSentence(R, month)} Remove it from ${month}?`
+      : `Remove ${R.name} from ${month}? It will no longer be listed in ${month}. You can undo this straight after.`;
+    if (!confirm(ask)) return;
     enqueue(R, async () => {
       if (R.dead) return;
-      R.busyText = "Deleting...";
+      R.busyText = "Removing...";
       renderMsg(R);
+      const url = `${K.api}/months/${R.pane.period}/${R.id}`;
       try {
-        await call("DELETE", `${K.api}/months/${R.pane.period}/${R.id}`);
+        try {
+          await call("DELETE", paid ? `${url}?confirm=paid` : url);
+        } catch (e) {
+          // Ticked Paid by someone else meanwhile: ask again, with the warning.
+          if (e.status !== 409 || !e.body || !e.body.paid || paid) throw e;
+          if (!confirm(`${paidSentence(R, month)} Remove it from ${month}?`)) {
+            R.busyText = "";
+            renderMsg(R);
+            return;
+          }
+          paid = true;
+          await call("DELETE", `${url}?confirm=paid`);
+        }
       } catch (e) {
         if (e.status !== 404) {
           R.busyText = "";
-          R.error = `Not deleted. ${e.message}`;
+          R.error = `Not removed. ${e.message}`;
           renderMsg(R);
           say(R.error);
           return;
@@ -988,18 +1044,31 @@
       }
       R.busyText = "";
       const pane = R.pane;
-      try {
-        const m = await call("GET", `${K.api}/months/${pane.period}`);
-        pane.month = m;
-        pane.syncRows(m.lines || []);
-        pane.renderAfterSync();
-      } catch (e) {
-        toast(`Error: ${e.message}`);
-      }
-      const s = `Deleted ${R.name} from ${month}.`;
-      pane.setStatus(s);
+      await pane.refresh().catch((e) => toast(`Error: ${e.message}`));
+      loadOwing();
+      const s = paid
+        ? `Removed ${R.name} from ${month}; its payment is out of ${month}'s total.`
+        : `Removed ${R.name} from ${month}.`;
+      pane.setStatus(s, { undo: { id: R.id, name: R.name } });
       say(s);
     });
+  }
+
+  // Undo of Remove from <month>: puts the line back as it was.
+  async function undoRemove(pane, who) {
+    const month = P.longLabel(pane.period);
+    try {
+      await call("POST", `${K.api}/months/${pane.period}`, { supplierId: who.id });
+    } catch (e) {
+      pane.setStatus(`Not put back. ${e.message}`);
+      say(`Not put back. ${e.message}`);
+      return;
+    }
+    await pane.refresh().catch((e) => toast(`Error: ${e.message}`));
+    loadOwing();
+    const s = `Put ${who.name} back on ${month}.`;
+    pane.setStatus(s);
+    say(s);
   }
 
   function focusFileTool(R) {
@@ -1072,8 +1141,18 @@
       el("th", { scope: "col", class: "su-c-paid", text: "Paid" }));
     pane.table = el("table", { class: "su-table", "aria-labelledby": headId }, el("thead", null, headRow), pane.tbody);
     pane.table.hidden = true;
+    // Add to <month>: a one-off for this month only, or a supplier used before (Todd 2026-12-18).
+    pane.addLine = null;
+    if (canEdit) {
+      const addBtn = el("button", {
+        type: "button", class: "hs-btn su-mini", text: `Add to ${monthName(period)}`,
+        "aria-label": `Add a supplier to ${label} only`,
+      });
+      addBtn.addEventListener("click", () => openAdd(pane, addBtn));
+      pane.addLine = el("div", { class: "su-addline" }, addBtn, el("span", { text: "a one-off, or a supplier used before" }));
+    }
     pane.root = el("section", {
-      class: `su-col su-col-${["before", "centre", "after"][slot]}${isCurrent ? " su-col-cur" : ""}`,
+      class: `su-col su-col-${["before", "centre", "after"][slot]}${isCurrent ? " su-col-cur" : ""}${started(period) ? "" : " su-col-future"}`,
       "aria-labelledby": headId,
     },
       el("div", { class: "su-col-head" },
@@ -1084,7 +1163,7 @@
         el("span", { class: "su-left-label", text: "Left to pay" }),
         pane.leftValue, pane.leftMissing, pane.leftMeta, pane.leftTags),
       pane.statusEl, pane.emptyEl,
-      el("p", { class: "su-key", text: "REC = Reconciled" }), pane.table);
+      el("p", { class: "su-key", text: "REC = Reconciled" }), pane.table, pane.addLine);
     // Minimise a month to a small summary tile (Todd 2026-12-01). Remembered per month in this browser.
     const minKey = `su-min-${K.page}-${period}`;
     pane.setMin = (on) => {
@@ -1116,8 +1195,15 @@
       pane.root.append(pane.ind.root);
     }
 
-    pane.setStatus = (text) => {
+    // The pane's status line; opts.undo {id, name} adds an Undo for Remove from <month>.
+    pane.setStatus = (text, opts) => {
       pane.statusEl.textContent = text || "";
+      const who = opts && opts.undo;
+      if (who && canEdit) {
+        const b = el("button", { type: "button", class: "hs-btn su-mini su-undo", text: "Undo", "aria-label": `Undo: put ${who.name} back on ${label}` });
+        b.addEventListener("click", once(b, () => undoRemove(pane, who)));
+        pane.statusEl.append(" ", b);
+      }
     };
 
     // Brings the rows in line with the lines: new ones are made, gone ones removed, and a row with
@@ -1161,7 +1247,7 @@
       pane.table.hidden = !has;
       pane.emptyEl.hidden = has;
       pane.emptyEl.textContent = has ? "" :
-        `No ${K.many} are listed for ${label}.` + (canEdit && slot === 1 ? ` Add one with Add ${K.one} below.` : "");
+        `No ${K.many} are listed for ${label}.` + (canEdit ? ` Add one with Add to ${monthName(period)} below.` : "");
       pane.updateSummary();
     };
 
@@ -1198,7 +1284,16 @@
       // 0.2.7: Left to pay and the missing count include the individual invoices.
       if (pane.ind) {
         c.leftCents += pane.ind.leftCents();
-        c.missing += pane.ind.missing();
+        if (started(period)) c.missing += pane.ind.missing();
+      }
+      if (!started(period)) {
+        // Not started (Todd 2026-12-18): no missing count; the list is the monthly list as it is now.
+        pane.leftValue.textContent = c.leftCents ? P.dollars(c.leftCents) : DASH;
+        pane.leftMissing.textContent = "Not started";
+        pane.leftMeta.textContent = `Fills from Monthly suppliers on 1 ${monthName(period)}. Until then it shows them as they are now.`;
+        pane.leftNotes.textContent = c.notes ? `${c.notes} ${c.notes === 1 ? "note" : "notes"}` : "";
+        pane.leftFiles.textContent = c.files ? `${c.files} ${c.files === 1 ? "file" : "files"}` : "";
+        return;
       }
       pane.leftValue.textContent = P.dollars(c.leftCents);
       pane.leftMissing.textContent = c.missing
@@ -1343,55 +1438,16 @@
     cols.classList.add(to > centreBefore ? "su-slide-l" : "su-slide-r");
   }
 
-  // ------------------------------------------------------- the suppliers list ---
+  // ------------------------------------------------- Monthly suppliers, Add to ---
 
+  // Every supplier (archived too), for Add to <month>'s choices.
   async function loadSuppliers() {
     if (!canEdit) return;
-    const st = $("suManageStatus");
     try {
-      const data = await call("GET", `${K.api}${showArchived ? "?all=1" : ""}`);
+      const data = await call("GET", `${K.api}?all=1`);
       suppliers = data.suppliers || [];
-      st.textContent = "";
-      renderSuppliers();
     } catch (e) {
-      st.textContent = `Couldn't load the ${K.many}: ${e.message}`;
-    }
-  }
-
-  function renderSuppliers() {
-    const list = $("suSupplierList");
-    list.replaceChildren();
-    const shown = suppliers.filter((s) => showArchived || !s.archived);
-    if (!shown.length) {
-      list.append(el("li", { class: "su-none", text: showArchived ? `No ${K.many} yet.` : `No ${K.many} yet. Add the first with Add ${K.one}.` }));
-      return;
-    }
-    for (const s of shown) {
-      const li = el("li", { class: "su-sitem" + (s.archived ? " su-sitem-arch" : ""), "data-id": String(s.id) });
-      li.append(el("span", { class: "su-sname", text: s.name }));
-      const meta = el("span", { class: "su-smeta" });
-      if (s.archived) {
-        meta.append(el("span", { class: "hs-badge hs-badge-na", text: "Archived" }));
-        meta.append(el("span", { text: ` from ${P.label(s.archivedFrom)}` }));
-      } else {
-        meta.append(el("span", { text: `Listed from ${P.label(s.fromPeriod)}` }));
-      }
-      li.append(meta);
-      const tools = el("span", { class: "su-stools" });
-      const ren = el("button", { type: "button", class: "hs-btn su-mini", text: "Rename", "aria-label": `Rename ${s.name}` });
-      ren.addEventListener("click", () => openRename(s));
-      tools.append(ren);
-      if (s.archived) {
-        const res = el("button", { type: "button", class: "hs-btn su-mini", text: "Restore", "aria-label": `Restore ${s.name}` });
-        res.addEventListener("click", once(res, () => setArchived(s, false)));
-        tools.append(res);
-      } else {
-        const arc = el("button", { type: "button", class: "hs-btn su-mini", text: "Archive", "aria-label": `Archive ${s.name}` });
-        arc.addEventListener("click", once(arc, () => setArchived(s, true)));
-        tools.append(arc);
-      }
-      li.append(tools);
-      list.append(li);
+      suppliers = [];
     }
   }
 
@@ -1414,19 +1470,25 @@
     await Promise.all([loadSuppliers(), loadOwing(), ...panes.map((pn) => pn && pn.refresh())]);
   }
 
-  async function setArchived(s, archived) {
-    if (archived && !confirm(`Archive ${s.name}? It won't be listed from ${P.longLabel(current)} on. Months that already have a line for it keep it.`)) return;
-    await call("PATCH", `${K.api}/${s.id}`, { archived });
-    toast(archived ? `Archived ${s.name}.` : `Restored ${s.name}.`);
-    await afterSupplierChange();
-    const item = $("suSupplierList").querySelector(`.su-sitem[data-id="${s.id}"] button:last-child`);
-    (item || $("suShowArchived")).focus();
+  // A name folded for matching, as the server does (lib/suppliers.js foldName).
+  function fold(name) {
+    return String(name).trim().normalize("NFC").toLocaleLowerCase("en-AU");
   }
 
-  function openAdd() {
+  // Add to <month> (Todd 2026-12-18): a supplier used before (picked from the list), or a new name,
+  // which becomes a one-off in that month only.
+  let adding = null; // {pane, from: the button}
+  function openAdd(pane, from) {
+    adding = { pane, from };
+    const label = P.longLabel(pane.period);
+    const listedIds = new Set(pane.rows.map((R) => R.id));
+    const list = $("suAddList");
+    list.replaceChildren(...suppliers.filter((s) => !listedIds.has(s.id)).map((s) => el("option", { value: s.name })));
+    $("suAddTitle").textContent = `Add to ${label}`;
+    $("suAddNote").textContent = `Pick a supplier used before, or type a new name. It is added to ${label} only (a new name shows as One-off). To list a supplier every month, use Monthly suppliers.`;
+    $("suAddOk").textContent = `Add to ${monthName(pane.period)}`;
     $("suAddError").textContent = "";
     $("suAddName").value = "";
-    $("suAddNote").textContent = `Listed from ${P.longLabel(centre)} (the centre month) on.`;
     $("suAddOk").disabled = false;
     $("suAddDlg").showModal();
     $("suAddName").focus();
@@ -1435,24 +1497,27 @@
   async function submitAdd(e) {
     e.preventDefault();
     const ok = $("suAddOk");
-    if (ok.disabled) return;
+    if (ok.disabled || !adding) return;
+    const { pane, from } = adding;
     const name = $("suAddName").value.trim();
     if (!name) {
       $("suAddError").textContent = `Give the ${K.one} a name`;
       $("suAddName").focus();
       return;
     }
+    const known = suppliers.find((s) => fold(s.name) === fold(name));
     ok.disabled = true;
     $("suAddError").textContent = "";
     try {
-      const s = await call("POST", K.api, { name, fromPeriod: centre });
+      const line = await call("POST", `${K.api}/months/${pane.period}`, known ? { supplierId: known.id } : { name });
       $("suAddDlg").close();
-      toast(`Added ${s.name}.`);
+      const s = `Added ${line.supplier.name} to ${P.longLabel(pane.period)}${line.oneOff ? " (one-off)" : ""}.`;
       await afterSupplierChange();
-      const cp = centrePane();
-      const R = cp ? cp.rows.find((x) => x.id === s.id) : null;
-      if (R && canEdit) (R.radios[R.server.state] || R.totalIn).focus();
-      else $("suAdd").focus();
+      pane.setStatus(s);
+      say(s);
+      const R = pane.rows.find((x) => x.id === line.supplier.id);
+      if (R && R.radios) (R.radios[R.server.state] || R.totalIn).focus();
+      else if (from && from.isConnected) from.focus();
     } catch (err) {
       $("suAddError").textContent = err.message;
       ok.disabled = false;
@@ -1460,46 +1525,186 @@
     }
   }
 
-  let renaming = null;
-  function openRename(s) {
-    renaming = s;
-    $("suRenameError").textContent = "";
-    $("suRenameName").value = s.name;
-    $("suRenameOk").disabled = false;
-    $("suRenameDlg").showModal();
-    $("suRenameName").focus();
-    $("suRenameName").select();
+  // Monthly suppliers: the list every month starts with, A to Z (Todd 2026-12-18). Changes are kept
+  // in the dialog and sent together on Save; they apply from the current month on.
+  let mdata = null; // the server's monthly(): {current, label, listed, notListed}
+  let mpend = null; // {remove: Set, addBack: Set, add: [name], rename: Map(id -> name), editing: id|null}
+
+  function mDirty() {
+    return !!mpend && (mpend.remove.size || mpend.addBack.size || mpend.add.length || mpend.rename.size);
   }
 
-  async function submitRename(e) {
-    e.preventDefault();
-    const ok = $("suRenameOk");
-    const s = renaming;
-    if (ok.disabled || !s) return;
-    const name = $("suRenameName").value.trim();
-    if (!name) {
-      $("suRenameError").textContent = `Give the ${K.one} a name`;
-      $("suRenameName").focus();
-      return;
-    }
-    if (name === s.name) {
-      $("suRenameDlg").close();
-      return;
-    }
-    ok.disabled = true;
-    $("suRenameError").textContent = "";
+  async function openMonthly() {
+    $("suMonthlyError").textContent = "";
     try {
-      const updated = await call("PATCH", `${K.api}/${s.id}`, { name });
-      $("suRenameDlg").close();
-      toast(`Renamed ${s.name} to ${updated.name}.`);
-      await afterSupplierChange();
-      const b = $("suSupplierList").querySelector(`.su-sitem[data-id="${s.id}"] button`);
-      if (b) b.focus();
-    } catch (err) {
-      $("suRenameError").textContent = err.message;
-      ok.disabled = false;
-      $("suRenameName").focus();
+      mdata = await call("GET", `${K.api}/monthly`);
+    } catch (e) {
+      toast(`Couldn't load Monthly suppliers: ${e.message}`);
+      return;
     }
+    mpend = { remove: new Set(), addBack: new Set(), add: [], rename: new Map(), editing: null };
+    const cur = mdata.label;
+    const before = P.longLabel(P.addMonths(mdata.current, -1));
+    $("suMonthlyNote").textContent = `Every month starts with these suppliers, A to Z. Saving changes ${cur} (this month) and later months. ${before} and earlier stay as they are.`;
+    $("suMonthlyNew").value = "";
+    $("suMonthlySave").disabled = false;
+    renderMonthly();
+    $("suMonthlyDlg").showModal();
+    $("suMonthlyNew").focus();
+  }
+
+  function mName(s) {
+    return mpend.rename.has(s.id) ? mpend.rename.get(s.id) : s.name;
+  }
+
+  function mButton(text, label, fn, stop) {
+    const b = el("button", { type: "button", class: `hs-btn su-mini${stop ? " hs-btn-stop" : ""}`, text, "aria-label": label });
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function renderMonthly() {
+    const cur = monthName(mdata.current);
+    const on = [];
+    for (const s of mdata.listed) on.push({ kind: "listed", s, name: mName(s) });
+    for (const s of mdata.notListed) if (mpend.addBack.has(s.id)) on.push({ kind: "back", s, name: mName(s) });
+    mpend.add.forEach((name, i) => on.push({ kind: "new", i, name }));
+    on.sort((a, b) => a.name.localeCompare(b.name, "en-AU", { sensitivity: "base" }));
+    const list = $("suMonthlyList");
+    list.replaceChildren();
+    if (!on.length) list.append(el("li", { class: "su-mnone", text: "No suppliers on the list yet. Add the first below." }));
+    for (const it of on) {
+      const li = el("li");
+      const nameBox = el("span", { class: "su-mname" });
+      const tools = el("span", { class: "su-mtools" });
+      if (it.kind === "listed" && mpend.remove.has(it.s.id)) {
+        li.className = "su-mgone";
+        nameBox.append(el("span", { class: "su-mstrike", text: it.name }), el("span", {
+          class: "su-mgonenote",
+          text: it.s.savedThisMonth
+            ? `Leaves ${cur} and later. Its ${cur} line has details saved, so that line stays.`
+            : `Leaves ${cur} and later. Nothing is saved on its ${cur} line, so that line goes too.`,
+        }));
+        tools.append(mButton("Undo", `Undo removing ${it.name}`, () => { mpend.remove.delete(it.s.id); renderMonthly(); }));
+      } else if (it.kind === "listed" && mpend.editing === it.s.id) {
+        const input = el("input", { class: "hs-input su-mrename", type: "text", maxlength: "100", value: it.name, "aria-label": `New name for ${it.s.name}` });
+        const done = () => {
+          const v = input.value.trim();
+          if (!v) return;
+          if (v === it.s.name) mpend.rename.delete(it.s.id);
+          else mpend.rename.set(it.s.id, v);
+          mpend.editing = null;
+          renderMonthly();
+        };
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") { e.preventDefault(); done(); }
+          if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); mpend.editing = null; renderMonthly(); }
+        });
+        nameBox.append(input);
+        tools.append(mButton("OK", `Keep the new name for ${it.s.name}`, done));
+        setTimeout(() => { input.focus(); input.select(); }, 0);
+      } else {
+        nameBox.append(el("span", { text: it.name }));
+        let meta = "";
+        if (it.kind === "new") meta = `New: listed from ${cur} on Save`;
+        else if (it.kind === "back") meta = `Back on the list from ${cur} on Save`;
+        else if (mpend.rename.has(it.s.id)) meta = `Renamed from ${it.s.name} on Save`;
+        else if (it.s.fromPeriod > mdata.current) meta = `Listed from ${P.longLabel(it.s.fromPeriod)}`;
+        if (meta) nameBox.append(el("span", { class: "su-mmeta", text: meta }));
+        if (it.kind === "listed") {
+          tools.append(
+            mButton("Rename", `Rename ${it.name}`, () => { mpend.editing = it.s.id; renderMonthly(); }),
+            mButton("Remove", `Remove ${it.name} from the monthly list`, () => { mpend.remove.add(it.s.id); renderMonthly(); }, true));
+        } else if (it.kind === "back") {
+          tools.append(mButton("Undo", `Undo adding ${it.name} back`, () => { mpend.addBack.delete(it.s.id); renderMonthly(); }));
+        } else {
+          tools.append(mButton("Undo", `Undo adding ${it.name}`, () => { mpend.add.splice(it.i, 1); renderMonthly(); }));
+        }
+      }
+      li.append(nameBox, tools);
+      list.append(li);
+    }
+    const off = $("suMonthlyOff");
+    off.replaceChildren();
+    const rest = mdata.notListed.filter((s) => !mpend.addBack.has(s.id));
+    if (!rest.length) off.append(el("li", { class: "su-mnone", text: "None." }));
+    for (const s of rest) {
+      const meta = !s.lastPeriod ? "Never listed"
+        : s.oneOffOnly ? `One-off in ${P.longLabel(s.lastPeriod)}`
+        : `Last listed ${P.longLabel(s.lastPeriod)}`;
+      off.append(el("li", null,
+        el("span", { class: "su-mname" }, el("span", { text: s.name }), el("span", { class: "su-mmeta", text: meta })),
+        el("span", { class: "su-mtools" }, mButton("Add to list", `Add ${s.name} to the monthly list`, () => { mpend.addBack.add(s.id); renderMonthly(); }))));
+    }
+  }
+
+  // Adds the typed name: one not on the list goes back on; a new one is added on Save.
+  function monthlyAddTyped() {
+    const input = $("suMonthlyNew");
+    const name = input.value.trim();
+    $("suMonthlyError").textContent = "";
+    if (!name) {
+      $("suMonthlyError").textContent = `Give the ${K.one} a name`;
+      input.focus();
+      return;
+    }
+    const f = fold(name);
+    const listed = mdata.listed.find((s) => fold(mName(s)) === f && !mpend.remove.has(s.id));
+    if (listed || mpend.add.some((n) => fold(n) === f)) {
+      $("suMonthlyError").textContent = `${listed ? mName(listed) : name} is already on the list`;
+      input.focus();
+      return;
+    }
+    const gone = mdata.listed.find((s) => fold(mName(s)) === f);
+    const off = mdata.notListed.find((s) => fold(s.name) === f);
+    if (gone) mpend.remove.delete(gone.id);
+    else if (off) mpend.addBack.add(off.id);
+    else mpend.add.push(name);
+    input.value = "";
+    renderMonthly();
+    input.focus();
+  }
+
+  async function saveMonthly(e) {
+    e.preventDefault();
+    const btn = $("suMonthlySave");
+    if (btn.disabled || !mpend) return;
+    if (mpend.editing != null) {
+      const i = $("suMonthlyList").querySelector(".su-mrename");
+      const v = i ? i.value.trim() : "";
+      const s = mdata.listed.find((x) => x.id === mpend.editing);
+      if (s && v && v !== s.name) mpend.rename.set(s.id, v);
+      mpend.editing = null;
+    }
+    if (!mDirty()) {
+      $("suMonthlyDlg").close();
+      return;
+    }
+    const body = {
+      add: mpend.add,
+      addBack: [...mpend.addBack],
+      remove: [...mpend.remove],
+      rename: [...mpend.rename].map(([id, name]) => ({ id, name })),
+    };
+    btn.disabled = true;
+    $("suMonthlyError").textContent = "";
+    try {
+      await call("POST", `${K.api}/monthly`, body);
+      mpend = null;
+      $("suMonthlyDlg").close();
+      toast(`Monthly suppliers saved, from ${mdata.label} on.`);
+      await afterSupplierChange();
+      $("suMonthly").focus();
+    } catch (err) {
+      $("suMonthlyError").textContent = `Not saved. ${err.message}`;
+      btn.disabled = false;
+    }
+  }
+
+  function closeMonthly() {
+    if (mDirty() && !confirm("Leave Monthly suppliers without saving your changes?")) return;
+    mpend = null;
+    $("suMonthlyDlg").close();
   }
 
   // ------------------------------------------------------------- the prints ---
@@ -1693,19 +1898,25 @@
       }
     });
     $("suPick").addEventListener("change", onPicked);
-    $("suAdd").addEventListener("click", openAdd);
     $("suAddForm").addEventListener("submit", submitAdd);
     $("suAddCancel").addEventListener("click", () => $("suAddDlg").close());
-    $("suRenameForm").addEventListener("submit", submitRename);
-    $("suRenameCancel").addEventListener("click", () => $("suRenameDlg").close());
-    for (const id of ["suAddDlg", "suRenameDlg"]) {
-      $(id).addEventListener("mousedown", (e) => {
-        if (e.target === $(id)) $(id).close();
-      });
-    }
-    $("suShowArchived").addEventListener("change", () => {
-      showArchived = $("suShowArchived").checked;
-      loadSuppliers();
+    $("suAddDlg").addEventListener("mousedown", (e) => {
+      if (e.target === $("suAddDlg")) $("suAddDlg").close();
+    });
+    $("suMonthly").addEventListener("click", openMonthly);
+    $("suMonthlyForm").addEventListener("submit", saveMonthly);
+    $("suMonthlyCancel").addEventListener("click", closeMonthly);
+    $("suMonthlyAdd").addEventListener("click", monthlyAddTyped);
+    $("suMonthlyNew").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        monthlyAddTyped();
+      }
+    });
+    // Escape asks first when there are unsaved changes.
+    $("suMonthlyDlg").addEventListener("cancel", (e) => {
+      e.preventDefault();
+      closeMonthly();
     });
     window.addEventListener("beforeprint", beforePrint);
     window.addEventListener("afterprint", afterPrint);
@@ -1732,6 +1943,7 @@
     wire();
     $("suMonthView").hidden = false;
     $("suManage").hidden = !canEdit;
+    $("suMonthly").hidden = !canEdit;
     if (isAdmin()) {
       const a = $("suAudit");
       a.href = `/audit.html?entityType=${encodeURIComponent(K.entity)}`;

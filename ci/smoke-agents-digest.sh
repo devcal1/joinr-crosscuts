@@ -58,9 +58,9 @@ expect_status 200 "login workshop manager"
 own_password "$DG_WM" "Tmp-$DG_WM_PW" "$DG_WM_PW"
 
 echo "--- a job with a to-order line, an overdue line and an undated ordered line (typed text marked) ---"
-req POST /api/jobs/backlog "$ADMIN" "{\"name\":\"DG $DG_TAG kitchen\"}"
+req POST /api/job-records "$ADMIN" "{\"name\":\"DG $DG_TAG kitchen\"}"
 expect_status 201 "a job"
-DG_J=$(jqr '.jobId')
+DG_J=$(jqr '.id')
 for d in "A $DG_DESC" "B $DG_DESC" "C $DG_DESC"; do
   req POST "/api/job-records/$DG_J/orders" "$ADMIN" "$(jq -nc --arg d "$d" --arg n "$DG_NOTE" '{supplier:"Digest Supplies",description:$d,quantity:2,notes:$n}')"
   expect_status 201 "order line $d"

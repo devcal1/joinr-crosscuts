@@ -639,6 +639,20 @@
     return el;
   }
 
+  // The Add job boxes (week panels and To start) only pull in a job already in Crosscuts (Todd,
+  // 2026-12-18). Typed text with no pick counts only when exactly one job on the board's list has that
+  // exact name; otherwise the box stays as typed and a message says to pick from the list. Returns
+  // the job id, or null (message shown). The server checks the same and never makes a job.
+  const PICK_A_JOB = "Pick a job from the list. To add a new job, use New job on Projects > Jobs first.";
+  const NO_JOB_MATCH = "No job matches. New jobs are made with New job on Projects > Jobs.";
+  function typedJobId(name) {
+    const want = name.toLowerCase();
+    const hits = state.jobs.filter((j) => j.name.trim().toLowerCase() === want);
+    if (hits.length === 1) return hits[0].id;
+    toast(hits.length ? "More than one job has that name. Pick the right one from the list." : PICK_A_JOB, 4000);
+    return null;
+  }
+
   // As guarded(), but a second click while the first is still saving is ignored (a double click
   // must not move a row two weeks, or copy it twice). Nothing on screen changes.
   function oneAtATime(fn) {
@@ -843,26 +857,21 @@
     addBtn.type = "button";
     addBtn.className = "btn btn-primary";
     addBtn.textContent = "+ Add";
-    // Board exception 9: the suggestion list (jobpicker.js) offers jobs and open Joinr quotes. A picked
-    // job is reused, a picked quote makes the job from it, "Create new job" or the + Add button with
-    // nothing picked keeps the old rule: an exact name match, else a new job.
+    // Board exception 9: the suggestion list (jobpicker.js) offers jobs already in Crosscuts. The board
+    // never makes a job (Todd, 2026-12-18): a picked job is used; the + Add button or Enter with nothing
+    // picked uses the one job whose name is exactly what was typed, else says to pick from the list.
     const submitAdd = oneAtATime(async (pick) => {
       const name = input.value.trim();
       if (!name && !pick) return;
-      const body = { weekStart: week.start, panel: panelDef.key };
-      if (pick && pick.kind === "job") body.jobId = pick.id;
-      else if (pick && pick.kind === "quote") body.quoteId = pick.id;
-      else {
-        const existing = state.jobs.find((j) => j.name.toLowerCase() === name.toLowerCase());
-        if (existing) body.jobId = existing.id;
-        else body.jobName = name;
-      }
+      const jobId = pick && pick.kind === "job" ? pick.id : typedJobId(name);
+      if (jobId == null) return;
+      const body = { weekStart: week.start, panel: panelDef.key, jobId };
       await api("/api/rows", { method: "POST", body: JSON.stringify(body) });
       input.value = "";
       await refresh();
     });
     addBtn.addEventListener("click", () => submitAdd());
-    window.JobPicker.attach(input, { create: true, onPick: (item) => submitAdd(item) });
+    window.JobPicker.attach(input, { kind: "jobs", empty: NO_JOB_MATCH, onPick: (item) => submitAdd(item) });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") submitAdd();
     });
@@ -994,25 +1003,19 @@
     addBtn.type = "button";
     addBtn.className = "btn btn-primary";
     addBtn.textContent = "+ Add";
-    // Board exception 9: as the week panels. The server reuses a picked job (moving it into To start
-    // if it is not there) and makes a job from a picked Joinr quote; only typed text makes a new one.
+    // Board exception 9: as the week panels. The server puts a picked job into To start (one already
+    // there stays as it is); it never makes a job (2026-12-18).
     const submitAdd = oneAtATime(async (pick) => {
       const name = input.value.trim();
       if (!name && !pick) return;
-      const body = {};
-      if (pick && pick.kind === "job") body.jobId = pick.id;
-      else if (pick && pick.kind === "quote") body.quoteId = pick.id;
-      else {
-        const existing = state.jobs.find((j) => j.name.toLowerCase() === name.toLowerCase());
-        if (existing) body.jobId = existing.id;
-        else body.name = name;
-      }
-      await api("/api/jobs/backlog", { method: "POST", body: JSON.stringify(body) });
+      const jobId = pick && pick.kind === "job" ? pick.id : typedJobId(name);
+      if (jobId == null) return;
+      await api("/api/jobs/backlog", { method: "POST", body: JSON.stringify({ jobId }) });
       input.value = "";
       await refresh();
     });
     addBtn.addEventListener("click", () => submitAdd());
-    window.JobPicker.attach(input, { create: true, onPick: (item) => submitAdd(item) });
+    window.JobPicker.attach(input, { kind: "jobs", empty: NO_JOB_MATCH, onPick: (item) => submitAdd(item) });
     input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") submitAdd();
     });

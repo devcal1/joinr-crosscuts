@@ -1,28 +1,19 @@
 // What the board's Add job pickers send (0.2.33, board exception 9, docs/plans/job-merge-plan.md):
 // an existing job by id, a Joinr quote by id, or a typed name. Shared by POST /api/rows and
-// POST /api/jobs/backlog (routes/schedule.js) and by Link to Joinr quote on the job page.
-const audit = require("./audit");
-const jobstage = require("./jobstage");
+// POST /api/jobs/backlog (routes/schedule.js); jobForQuote is also used by Link to Joinr quote.
+//
+// Todd, 2026-12-18: the board never makes a job. It only pulls in a job that is already in Crosscuts
+// (made with New job on Projects > Jobs, or from Joinr). A quote counts only when a job already holds
+// it; a typed name only when exactly one live job has that name.
 const { HttpError } = require("./httperror");
 
 const str = (v) => (v == null ? "" : String(v).trim());
 
-// The job columns a Joinr quote fills when a job is made from it (or linked to it).
-function quoteFields(q) {
-  return {
-    quote_number: str(q.quote_number) || null,
-    joinr_quote_url: str(q.url) || null,
-    client_name: str(q.client_name) || null,
-    site_address: str(q.site_address) || null,
-  };
-}
+const NO_JOB = "Pick a job from the list. To add a new job, use New job on Projects > Jobs first.";
+const NO_QUOTE_JOB = "That Joinr quote has no job in Crosscuts yet. Make the job on Projects > Jobs first, then pick it here.";
+const TWO_JOBS = "More than one job has that name. Pick the right one from the list.";
 
-function quoteName(q) {
-  return str(q.label) || str(q.site_address) || str(q.client_name) || str(q.quote_number) || "Joinr quote";
-}
-
-// A live job already holding this quote, by Joinr link or quote number (so a second click never
-// makes a second job).
+// A live job already holding this quote, by Joinr link or quote number.
 function jobForQuote(db, q) {
   const n = str(q.quote_number).toLowerCase();
   return (
@@ -32,27 +23,27 @@ function jobForQuote(db, q) {
   );
 }
 
-// The job a pick stands for, made if needed, inside the caller's transaction. `stage` is the stage a
-// NEW job starts at ('on_board' from a week panel, 'ready_to_cut' from To start). Returns
-// {jobId, created}. Throws HttpError (400 nothing to go on, 404 no such job or quote).
-function resolve(db, req, { jobId, quoteId, jobName }, stage) {
+// The existing job a pick stands for. Returns {jobId}. Never creates a job. Throws HttpError
+// (400 nothing to go on, or no job matches; 404 no such job or quote).
+function resolve(db, req, { jobId, quoteId, jobName }) {
   if (Number.isInteger(jobId)) {
     const job = db.prepare("SELECT id FROM jobs WHERE id = ?").get(jobId);
     if (!job) throw new HttpError(404, "Job not found");
-    return { jobId: job.id, created: false };
+    return { jobId: job.id };
   }
   if (typeof quoteId === "string" && quoteId) {
     const q = db.prepare("SELECT * FROM joinr_open_quotes WHERE quote_id = ?").get(quoteId.toLowerCase());
     if (!q) throw new HttpError(404, "That Joinr quote is no longer listed. Refresh and try again");
     const have = jobForQuote(db, q);
-    if (have) return { jobId: have.id, created: false };
-    const id = jobstage.createBoardJob(db, req, { name: quoteName(q), notes: "", stage, fields: quoteFields(q) });
-    audit.log(req, { action: "job.from_quote", entityType: "job", entityId: id, after: { quoteId: q.quote_id, quoteNumber: q.quote_number } });
-    return { jobId: id, created: true };
+    if (!have) throw new HttpError(400, NO_QUOTE_JOB);
+    return { jobId: have.id };
   }
   const name = typeof jobName === "string" ? jobName.trim() : "";
   if (!name) throw new HttpError(400, "jobId or jobName is required");
-  return { jobId: jobstage.createBoardJob(db, req, { name, notes: "", stage }), created: true };
+  // The same jobs the board's own list holds (GET /api/jobs: not archived), by exact name.
+  const hits = db.prepare("SELECT id FROM jobs WHERE archived = 0 AND lower(trim(name)) = lower(?) LIMIT 2").all(name);
+  if (hits.length === 1) return { jobId: hits[0].id };
+  throw new HttpError(400, hits.length ? TWO_JOBS : NO_JOB);
 }
 
-module.exports = { resolve, quoteFields, quoteName, jobForQuote };
+module.exports = { resolve, jobForQuote, NO_JOB, NO_QUOTE_JOB, TWO_JOBS };

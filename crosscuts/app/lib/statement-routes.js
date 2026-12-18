@@ -84,6 +84,16 @@ function build(prefix, suppliers, tag) {
     res.json(out);
   }));
 
+  // The monthly list (Monthly suppliers, Todd 2026-12-18) and its Save: changes apply from the
+  // current month on (lib/suppliers.js saveMonthly).
+  r.get("/monthly", VIEW, handle((req, res) => {
+    res.json(suppliers.monthly(db));
+  }));
+
+  r.post("/monthly", EDIT, handle((req, res) => {
+    res.json(suppliers.saveMonthly(db, req, body(req)));
+  }));
+
   r.get("/months/:period", VIEW, handle((req, res) => {
     res.json(suppliers.month(db, periodOr404(req.params.period)));
   }));
@@ -93,10 +103,19 @@ function build(prefix, suppliers, tag) {
     res.json(suppliers.saveLine(db, req, period, idOr404(req.params.supplierId), body(req)));
   }));
 
-  // Takes the supplier off this month's list (the line is kept, hidden).
+  // Add to <month>: {supplierId} or {name}. A one-off line for this month only, or puts back a
+  // supplier taken off this month (the Undo of the DELETE below). 201 with the line.
+  r.post("/months/:period", EDIT, handle((req, res) => {
+    const period = periodOr404(req.params.period);
+    res.status(201).json(suppliers.addToMonth(db, req, period, body(req)));
+  }));
+
+  // Takes the supplier off this month's list (the line is kept, hidden). A line ticked Paid needs
+  // ?confirm=paid, else 409 {paid: true}, and users.admin, else 403.
   r.delete("/months/:period/:supplierId", EDIT, handle((req, res) => {
     const period = periodOr404(req.params.period);
-    res.json(suppliers.removeLine(db, req, period, idOr404(req.params.supplierId)));
+    const confirmPaid = req.query.confirm === "paid";
+    res.json(suppliers.removeLine(db, req, period, idOr404(req.params.supplierId), { confirmPaid }));
   }));
 
   // files.single has stored the upload as <uuid>.part; every way out of the handler either

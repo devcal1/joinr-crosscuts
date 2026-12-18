@@ -8,6 +8,13 @@
 // supplier with from_period <= P and (archived_from null or P < archived_from). A listed supplier
 // with no row is Waiting with blanks (saved: false). Restoring skips the gap (Todd, 2026-10-13):
 // see update().
+//
+// Monthly suppliers (docs/plans/supplier-monthly-plan.md, Todd 2026-12-18): "on the monthly list"
+// is a supplier that isn't archived; the list is changed from the current month on only (add =
+// from_period this month, remove = archived_from this month), so earlier months keep what they
+// listed. A one-off is a line added to one month with Add to <month> (supplier_statements.one_off,
+// migration 087) for a supplier not on the list that month; a new one-off supplier is made archived
+// from its own month (from_period = archived_from), so its line is all that lists it.
 const { HttpError, bad, notFound, conflict, forbidden, can } = require("./httperror");
 const { sydneyToday } = require("./time");
 const audit = require("./audit");
@@ -125,7 +132,7 @@ const LISTED_SQL = `
   SELECT s.id, s.name, s.from_period, s.archived_from,
          st.period AS st_period, st.state AS st_state, st.total_cents AS st_total_cents, st.note AS st_note,
          st.reconciled AS st_reconciled, st.paid AS st_paid, st.myob AS st_myob, st.file_id AS st_file_id,
-         st.updated_by AS st_updated_by, st.updated_at AS st_updated_at,
+         st.one_off AS st_one_off, st.updated_by AS st_updated_by, st.updated_at AS st_updated_at,
          uu.display_name AS st_updated_by_name,
          f.id AS f_id, f.original_name AS f_original_name, f.size AS f_size, f.mime AS f_mime,
          f.uploaded_at AS f_uploaded_at, f.uploaded_by AS f_uploaded_by, fu.display_name AS f_uploaded_by_name
@@ -147,7 +154,13 @@ function listedRow(db, period, supplierId) {
   return db.prepare(`${LISTED_SQL} AND s.id = @id`).get({ period, id: supplierId, kind: KIND }) || null;
 }
 
-// A joined row (LISTED_SQL) -> line (section 7.3).
+// True when the supplier row is on the monthly list in `period` (from_period <= P < archived_from).
+function onListIn(r, period) {
+  return r.from_period <= period && (r.archived_from == null || period < r.archived_from);
+}
+
+// A joined row (LISTED_SQL) -> line (section 7.3). oneOff: added to this month only and its
+// supplier isn't on the monthly list this month (the ONE-OFF tag).
 function toLine(r, period) {
   const saved = r.st_period != null;
   const file =
@@ -171,6 +184,7 @@ function toLine(r, period) {
     reconciled: saved ? bool(r.st_reconciled) : false,
     paid: saved ? bool(r.st_paid) : false,
     myob: saved ? bool(r.st_myob) : false,
+    oneOff: saved && bool(r.st_one_off) && !onListIn(r, period),
     file,
     saved,
     updatedAt: saved ? r.st_updated_at : null,
@@ -405,6 +419,9 @@ function month(db, period, today = sydneyToday()) {
   return {
     period,
     label: Periods.longLabel(period),
+    // A month after the current one hasn't started: the page shows "Not started" and counts nothing
+    // as missing (Todd 2026-12-18). Its list is the monthly list as it is now.
+    started: period <= Periods.currentPeriod(today),
     prev: period > Periods.HISTORY_START ? Periods.addMonths(period, -1) : null,
     next: period < last ? Periods.addMonths(period, 1) : null,
     lines,
@@ -525,12 +542,18 @@ function detach(db, req, period, supplierId, fileId) {
 
 // Takes the supplier off one month's list (Todd 2026-10-30). Nothing is deleted: the line and its
 // file stay in supplier_statements and a supplier_month_removed row hides them. 404 when the
-// supplier isn't listed in that month.
-function removeLine(db, req, period, supplierId) {
+// supplier isn't listed in that month. A line ticked Paid needs confirmPaid (Todd 2026-12-18: its
+// payment leaves that month's total too); without it, 409 {paid: true}. Only users.admin may remove a
+// Paid line, as only they tick Paid (Todd 2026-12-18); anyone else gets 403. addToMonth() undoes it.
+function removeLine(db, req, period, supplierId, { confirmPaid = false } = {}) {
   const userId = req && req.user ? req.user.id : null;
   db.transaction(() => {
     periodOr404(period, sydneyToday());
     const line = lineOr404(db, period, supplierId);
+    if (line.paid && !can(req, "users.admin")) throw new HttpError(403, "Only an admin can remove a line marked Paid.");
+    if (line.paid && !confirmPaid) {
+      throw conflict(`${line.supplier.name} is marked Paid in ${Periods.longLabel(period)}. Removing it takes its payment out of that month's total too.`, { paid: true });
+    }
     db.prepare("INSERT INTO supplier_month_removed (supplier_id, period, removed_by, removed_at) VALUES (?, ?, ?, ?)").run(
       supplierId,
       period,
@@ -546,6 +569,214 @@ function removeLine(db, req, period, supplierId) {
     });
   })();
   return { ok: true };
+}
+
+// Fills a never-saved line from an individual invoice being made a supplier account (Todd
+// 2026-12-18: "it should move all the details of that invoice, and the attached file"). Runs inside
+// the caller's transaction (lib/payables.js convert), which has already unlinked the file from the
+// invoice (file_id is UNIQUE on both tables). `fields` are the line's editable fields; 409 if the
+// line was saved already. A month before the supplier joined the monthly list (an invoice from an
+// earlier month) gets the line as a one-off.
+function moveIn(db, req, period, supplierId, fields, fileId, fromPayable) {
+  return db.transaction(() => {
+    const listed = listedRow(db, period, supplierId);
+    const sup = supplierOr404(db, supplierId);
+    const line = listed ? toLine(listed, period) : blankLine(sup, period);
+    if (line.saved) throw conflict(STALE, { line });
+    const next = { ...fieldsOf(line), ...fields };
+    upsertLine(db, req, period, supplierId, line, next, fileId == null ? null : fileId);
+    if (!onListIn(sup, period)) markOneOff(db, supplierId, period);
+    audit.log(req, {
+      action: `${cfg.statement}.update`,
+      entityType: cfg.statement,
+      entityId: `${supplierId}:${period}`,
+      before: null,
+      after: { ...next, fileId: fileId == null ? null : fileId, fromPayable },
+    });
+    return lineOr404(db, period, supplierId);
+  })();
+}
+
+// A never-saved line for a supplier row that isn't listed in `period`.
+function blankLine(sup, period) {
+  return toLine({ id: sup.id, name: sup.name, from_period: sup.from_period, archived_from: sup.archived_from }, period);
+}
+
+function markOneOff(db, supplierId, period) {
+  db.prepare("UPDATE supplier_statements SET one_off = 1 WHERE supplier_id = ? AND period = ?").run(supplierId, period);
+}
+
+// Add to <month> (Todd 2026-12-18): body {supplierId} or {name}. A name that matches a supplier
+// (case-blind) is that supplier; a new name makes a supplier that is a one-off in this month only
+// (archived from this month, so it is not on the monthly list). For a supplier:
+// - taken off this month (Remove from <month>): put back, with its line as it was (the Undo);
+// - otherwise not listed this month: a Waiting line marked one-off is saved for this month only.
+// 409 when it is already listed. Returns the line. One transaction, audited.
+function addToMonth(db, req, period, body) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  let supplierId = null;
+  let newName = null;
+  if (b.supplierId !== undefined && b.supplierId !== null) {
+    if (!Number.isSafeInteger(b.supplierId) || b.supplierId < 1) throw bad("supplierId must be a positive whole number");
+    supplierId = b.supplierId;
+  } else {
+    newName = supplierName(b.name);
+  }
+  try {
+    return db.transaction(() => {
+      periodOr404(period, sydneyToday());
+      const label = Periods.longLabel(period);
+      let created = false;
+      if (newName != null) {
+        const folded = foldName(newName);
+        const match = db
+          .prepare("SELECT id, name FROM suppliers WHERE kind = ?")
+          .all(KIND)
+          .find((r) => foldName(r.name) === folded);
+        if (match) {
+          supplierId = match.id;
+        } else {
+          assertNoClash(db, newName, null);
+          const now = nowIso();
+          const info = db
+            .prepare("INSERT INTO suppliers (name, from_period, archived_from, kind, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+            .run(newName, period, period, KIND, now, now);
+          supplierId = Number(info.lastInsertRowid);
+          created = true;
+          audit.log(req, {
+            action: `${cfg.entity}.create`,
+            entityType: cfg.entity,
+            entityId: supplierId,
+            after: { name: newName, fromPeriod: period, archivedFrom: period, oneOffIn: period },
+          });
+        }
+      }
+      const sup = supplierOr404(db, supplierId);
+      const removed = db.prepare("SELECT 1 AS x FROM supplier_month_removed WHERE supplier_id = ? AND period = ?").get(supplierId, period);
+      if (!removed && listedRow(db, period, supplierId)) throw conflict(`${sup.name} is already listed in ${label}`);
+      let restored = false;
+      if (removed) {
+        db.prepare("DELETE FROM supplier_month_removed WHERE supplier_id = ? AND period = ?").run(supplierId, period);
+        restored = true;
+      }
+      let oneOff = false;
+      if (!listedRow(db, period, supplierId)) {
+        const userId = req && req.user ? req.user.id : null;
+        const now = nowIso();
+        db.prepare(
+          `INSERT INTO supplier_statements (supplier_id, period, state, one_off, updated_by, updated_at, created_at)
+           VALUES (?, ?, 'waiting', 1, ?, ?, ?)`
+        ).run(supplierId, period, userId, now, now);
+        oneOff = true;
+      }
+      audit.log(req, {
+        action: `${cfg.statement}.add`,
+        entityType: cfg.statement,
+        entityId: `${supplierId}:${period}`,
+        before: null,
+        after: { name: sup.name, oneOff, putBack: restored, newSupplier: created },
+      });
+      return lineOr404(db, period, supplierId);
+    })();
+  } catch (e) {
+    if (!(e instanceof HttpError) && isUniqueError(e)) throw conflict(CLASH);
+    throw e;
+  }
+}
+
+// ------------------------------------------------------- monthly suppliers ---
+
+// The monthly list (Todd 2026-12-18): every supplier on it (not archived), A to Z, and the ones not
+// on it (archived, one-offs) with the last month they were listed in, latest first.
+// savedThisMonth: the supplier has a saved line in the current month (it stays there if removed).
+function monthly(db, today = sydneyToday()) {
+  const current = Periods.currentPeriod(today);
+  const rows = db.prepare("SELECT * FROM suppliers WHERE kind = ? ORDER BY name, id").all(KIND);
+  const lastLine = db.prepare(
+    `SELECT MAX(st.period) AS p FROM supplier_statements st
+      WHERE st.supplier_id = ?
+        AND NOT EXISTS (SELECT 1 FROM supplier_month_removed rm WHERE rm.supplier_id = st.supplier_id AND rm.period = st.period)`
+  );
+  const oneOffLine = db.prepare("SELECT MAX(period) AS p FROM supplier_statements WHERE supplier_id = ? AND one_off = 1");
+  const savedNow = db.prepare(
+    `SELECT 1 AS x FROM supplier_statements st
+      WHERE st.supplier_id = ? AND st.period = ?
+        AND NOT EXISTS (SELECT 1 FROM supplier_month_removed rm WHERE rm.supplier_id = st.supplier_id AND rm.period = st.period)`
+  );
+  const listed = [];
+  const notListed = [];
+  for (const r of rows) {
+    if (r.archived_from == null) {
+      listed.push({ id: r.id, name: r.name, fromPeriod: r.from_period, savedThisMonth: !!savedNow.get(r.id, current) });
+      continue;
+    }
+    const rangeEnd = r.from_period < r.archived_from ? Periods.addMonths(r.archived_from, -1) : null;
+    const line = lastLine.get(r.id).p || null;
+    let last = rangeEnd;
+    if (line && (!last || line > last)) last = line;
+    const oneOff = oneOffLine.get(r.id).p || null;
+    notListed.push({
+      id: r.id,
+      name: r.name,
+      lastPeriod: last,
+      // Only ever a one-off (never on the list): the month of its latest one-off line.
+      oneOffOnly: rangeEnd == null && oneOff != null,
+      archivedFrom: r.archived_from,
+    });
+  }
+  notListed.sort((a, b) => ((b.lastPeriod || "") < (a.lastPeriod || "") ? -1 : (b.lastPeriod || "") > (a.lastPeriod || "") ? 1 : a.name < b.name ? -1 : 1));
+  return { current, label: Periods.longLabel(current), listed, notListed };
+}
+
+// Saves changes to the monthly list, all in one transaction (the dialog's Save). Body:
+// {add: [name...], addBack: [id...], remove: [id...], rename: [{id, name}...]}. Every change applies
+// from the current month on; earlier months keep what they listed:
+// - add: a new supplier, listed from this month (as Add supplier); a name that matches one not on
+//   the list puts that one back instead.
+// - addBack: an archived (or one-off) supplier, listed again from this month (the old Restore).
+// - remove: archived from this month (the old Archive); a month with a saved line keeps it.
+// - rename: everywhere, past months included.
+// Each change is audited by create()/update(). Returns monthly().
+function saveMonthly(db, req, body) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
+  const arr = (k) => {
+    if (b[k] === undefined || b[k] === null) return [];
+    if (!Array.isArray(b[k])) throw bad(`${k} must be a list`);
+    return b[k];
+  };
+  const idOf = (v) => {
+    if (!Number.isSafeInteger(v) || v < 1) throw bad("Supplier ids must be positive whole numbers");
+    return v;
+  };
+  const adds = arr("add").map(supplierName);
+  const addBack = arr("addBack").map(idOf);
+  const remove = arr("remove").map(idOf);
+  const rename = arr("rename").map((x) => {
+    if (!x || typeof x !== "object") throw bad("Each rename needs an id and a name");
+    return { id: idOf(x.id), name: supplierName(x.name) };
+  });
+  if (!adds.length && !addBack.length && !remove.length && !rename.length) return monthly(db);
+  db.transaction(() => {
+    for (const r of rename) update(db, req, r.id, { name: r.name });
+    for (const id of remove) {
+      const row = supplierOr404(db, id);
+      if (row.archived_from != null) throw conflict(`${row.name} isn't on the monthly list; reload it`);
+      update(db, req, id, { archived: true });
+    }
+    for (const id of addBack) {
+      const row = supplierOr404(db, id);
+      if (row.archived_from == null) throw conflict(`${row.name} is already on the monthly list; reload it`);
+      update(db, req, id, { archived: false });
+    }
+    for (const name of adds) {
+      const folded = foldName(name);
+      const match = db.prepare("SELECT id, name, archived_from FROM suppliers WHERE kind = ?").all(KIND).find((r) => foldName(r.name) === folded);
+      if (match && match.archived_from != null) update(db, req, match.id, { archived: false });
+      else if (match) throw conflict(`${match.name} is already on the monthly list`);
+      else create(db, req, { name });
+    }
+  })();
+  return monthly(db);
 }
 
 // How many suppliers listed in `period` are still Waiting (a listed supplier with no row is
@@ -567,7 +798,10 @@ function waitingCount(db, period) {
   return Number(row.n);
 }
 
-return { list, create, update, month, outstanding, saveLine, removeLine, attach, detach, waitingCount };
+return {
+  list, create, update, month, outstanding, saveLine, removeLine, addToMonth, attach, detach, moveIn, waitingCount,
+  monthly, saveMonthly,
+};
 }
 
 // The suppliers. Admin accounts were folded into Supplier accounts by migration 054 (2026-10-31).

@@ -124,7 +124,9 @@ expect_status 200 "possible duplicates"
 expect_jq "[.duplicates[] | select(.a.id == $EM_DP and .b.id == $EM_KP)] | length == 1" "the pair is a possible duplicate, the board-only one suggested as the duplicate"
 
 echo "--- merge: records on the duplicate ---"
-req POST /api/rows "$ADMIN" "{\"weekStart\":\"$EM_WEEK\",\"panel\":\"manufacturing\",\"jobName\":\"Qz job $EM\"}"
+req POST /api/job-records "$ADMIN" "{\"name\":\"Qz job $EM\"}"
+expect_status 201 "a job (the board only pulls in jobs already made)"
+req POST /api/rows "$ADMIN" "{\"weekStart\":\"$EM_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$(jqr '.id')}"
 expect_status 201 "a board row"
 EM_ROW=$(jqr '.rowId')
 req POST "/api/rows/$EM_ROW/assignments" "$ADMIN" "{\"day\":\"mon\",\"workerId\":$EM_DW}"

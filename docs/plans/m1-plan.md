@@ -102,7 +102,7 @@ Rules are checked in that order, so a job in both backlog and a future week beco
 **Ongoing stage hooks** (server-side only; nothing changes on screen):
 - Placing a job on a week → `on_board`.
 - Finish week "complete" → `complete` plus `completed_date`. Today that outcome records nothing.
-- Board quick-add creates `ready_to_cut` with `source=board_quick_add`. That covers both the backlog "add" and typing a new name into a panel.
+- Board quick-add creates `ready_to_cut` with `source=board_quick_add`. That covers both the backlog "add" and typing a new name into a panel. *(Removed by Todd 2026-12-18: the board only pulls in jobs already in Crosscuts; see `crosscuts-brief.md` D14.)*
 - Design/PM setting `ready_to_cut` adds the job to the backlog.
 
 ## 3. Auth design

@@ -21,7 +21,8 @@
         <div class="su-nav" role="group" aria-label="Months">
           <button id="suToday" class="hs-btn" type="button">This month</button>
         </div>
-        <div class="su-actions" role="group" aria-label="Print">
+        <div class="su-actions" role="group" aria-label="The list and prints">
+          <button id="suMonthly" class="hs-btn" type="button" hidden>Monthly suppliers</button>
           <button id="suPrint" class="hs-btn" type="button">Print</button>
           <a id="suBlank" class="hs-btn" href="/suppliers.html?print=blank">Print blank form</a>
         </div>
@@ -38,17 +39,12 @@
       </div>
       <p id="suLive" class="su-sr" role="status" aria-live="polite"></p>
 
+      <!-- Monthly suppliers (Todd 2026-12-18) replaced the old Suppliers list here: this is a pointer. -->
       <section id="suManage" class="su-manage" aria-labelledby="suManageTitle" hidden>
         <div class="hs-sectionbar">
           <h2 id="suManageTitle">Suppliers</h2>
-          <button id="suAdd" class="hs-btn hs-btn-primary" type="button">Add supplier</button>
         </div>
-        <div class="su-manage-tools">
-          <label class="su-check"><input id="suShowArchived" type="checkbox"> Show archived</label>
-          <p class="su-manage-note">Archived suppliers stay on the months they already have lines in.</p>
-        </div>
-        <p id="suManageStatus" class="su-status" role="status" aria-live="polite"></p>
-        <ul id="suSupplierList" class="su-slist"></ul>
+        <p class="su-pointer">The list every month starts with is kept under <b>Monthly suppliers</b> (top right): add, rename and remove suppliers there. To add someone for one month only, use <b>Add to &lt;month&gt;</b> under that month; to take a line off one month, open its name and choose <b>Remove from &lt;month&gt;</b>.</p>
       </section>
 
       <p id="suAuditBox" class="su-audit" hidden><a id="suAudit" href="/audit.html">Audit log: supplier accounts changes</a> <span class="su-audit-note">(admins only)</span></p>
@@ -74,34 +70,41 @@
 
   <input id="suPick" type="file" class="su-pick" accept=".pdf,.jpg,.jpeg,.png" tabindex="-1" aria-hidden="true">
 
+  <!-- Add to <month>: a one-off for that month only, or a supplier used before -->
   <dialog id="suAddDlg" class="cc-dialog su-dialog" aria-labelledby="suAddTitle">
     <form id="suAddForm" class="cc-dialog-form" method="dialog">
-      <h2 id="suAddTitle" class="cc-dialog-title">Add supplier</h2>
+      <h2 id="suAddTitle" class="cc-dialog-title">Add to month</h2>
       <p id="suAddNote" class="cc-dialog-note"></p>
       <div class="cc-field">
-        <label class="cc-field-label" for="suAddName">Name</label>
-        <input id="suAddName" class="hs-input" type="text" maxlength="100" autocomplete="off" required>
+        <label class="cc-field-label" for="suAddName">Supplier</label>
+        <input id="suAddName" class="hs-input" type="text" maxlength="100" autocomplete="off" list="suAddList" required>
+        <datalist id="suAddList"></datalist>
       </div>
       <p id="suAddError" class="cc-dialog-error" role="alert"></p>
       <div class="cc-dialog-actions">
         <button id="suAddCancel" class="hs-btn" type="button">Cancel</button>
-        <button id="suAddOk" class="hs-btn hs-btn-primary" type="submit">Add supplier</button>
+        <button id="suAddOk" class="hs-btn hs-btn-primary" type="submit">Add</button>
       </div>
     </form>
   </dialog>
 
-  <dialog id="suRenameDlg" class="cc-dialog su-dialog" aria-labelledby="suRenameTitle">
-    <form id="suRenameForm" class="cc-dialog-form" method="dialog">
-      <h2 id="suRenameTitle" class="cc-dialog-title">Rename supplier</h2>
-      <p class="cc-dialog-note">The new name shows on every month, past ones included.</p>
-      <div class="cc-field">
-        <label class="cc-field-label" for="suRenameName">Name</label>
-        <input id="suRenameName" class="hs-input" type="text" maxlength="100" autocomplete="off" required>
+  <!-- Monthly suppliers: the list every month starts with, A to Z. Changes apply on Save. -->
+  <dialog id="suMonthlyDlg" class="cc-dialog su-dialog su-mdlg" aria-labelledby="suMonthlyTitle">
+    <form id="suMonthlyForm" class="cc-dialog-form" method="dialog">
+      <h2 id="suMonthlyTitle" class="cc-dialog-title">Monthly suppliers</h2>
+      <p id="suMonthlyNote" class="cc-dialog-note"></p>
+      <ul id="suMonthlyList" class="su-mlist" aria-label="On the monthly list"></ul>
+      <div class="su-maddrow">
+        <label class="su-sr" for="suMonthlyNew">New supplier's name</label>
+        <input id="suMonthlyNew" class="hs-input" type="text" maxlength="100" autocomplete="off" placeholder="New supplier's name">
+        <button id="suMonthlyAdd" class="hs-btn" type="button">Add</button>
       </div>
-      <p id="suRenameError" class="cc-dialog-error" role="alert"></p>
+      <h3 class="su-msub" id="suMonthlyOffTitle">Not on the list</h3>
+      <ul id="suMonthlyOff" class="su-mlist" aria-labelledby="suMonthlyOffTitle"></ul>
+      <p id="suMonthlyError" class="cc-dialog-error" role="alert"></p>
       <div class="cc-dialog-actions">
-        <button id="suRenameCancel" class="hs-btn" type="button">Cancel</button>
-        <button id="suRenameOk" class="hs-btn hs-btn-primary" type="submit">Rename</button>
+        <button id="suMonthlyCancel" class="hs-btn" type="button">Cancel</button>
+        <button id="suMonthlySave" class="hs-btn hs-btn-primary" type="submit">Save</button>
       </div>
     </form>
   </dialog>
