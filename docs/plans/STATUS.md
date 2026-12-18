@@ -5,7 +5,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-18)
 
 - **Released: 0.2.53**: app `b63f0b6`, store `52dcf1f`, installed 2026-12-18.
-- **0.2.54 built, not pushed:** the board never makes a job, money to the cent, Monthly suppliers (migration 087), supplier account fixes. Next migration **088**.
+- **0.2.54 committed locally (`609b8c9`), NOT pushed:** Todd said "Not yet" (2026-12-18). The board never makes a job, money to the cent, Monthly suppliers (migration 087), supplier account fixes. On his yes: push app, CI green, then store. Details: `history/2026-12.md`. Next migration **088**.
 - **Next action:** Todd sets up Resend (`how-to-send-invoices-by-email.md`; DNS at GoDaddy, mail on Google), then the MYOB catch-up and the checks in `invoice-lanes-plan.md` section 3. Then a test invoice, a manual test reminder, and reminders to Ready for approval. Also: switch off unwanted Admin > Catalogue filter items. Leftovers: `review-2026-12-18.md`. Never push a pre-rewrite branch.
 - **Check:** the NAS copy due Sat 2026-12-19 01:30.
 - CLAUDE.md is near its 14,000 byte cap: a new rule needs something shortened first.
