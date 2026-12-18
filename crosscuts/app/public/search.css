@@ -65,6 +65,47 @@ body {
   caret-color: var(--teal);
 }
 
+/* — Finished / All / WIP slider — */
+.pw-slider {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  margin: 0 auto var(--space-6);
+  padding: 3px;
+  border: 1px solid var(--na);
+  border-radius: 999px;
+}
+.pw-slider button {
+  position: relative;
+  padding: 9px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--label);
+  font: 700 11.5px var(--font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.pw-slider button[aria-pressed="true"] { color: var(--white); }
+.pw-slider button:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: 2px; }
+.pw-n { font-weight: 400; letter-spacing: 0; }
+.pw-thumb {
+  position: absolute;
+  top: 3px; bottom: 3px; left: 3px;
+  box-sizing: border-box;
+  width: calc((100% - 6px) / 3);
+  border: 1px solid var(--teal);
+  border-radius: 999px;
+  background: var(--teal-16);
+  transition: transform 0.18s;
+}
+.pw-slider[data-show="all"] .pw-thumb { transform: translateX(100%); }
+.pw-slider[data-show="wip"] .pw-thumb { transform: translateX(200%); }
+@media (prefers-reduced-motion: reduce) { .pw-thumb { transition: none; } }
+
 /* — tag chips — */
 [hidden] { display: none !important; }
 .tg-chips {
@@ -111,13 +152,9 @@ body {
   margin-bottom: var(--space-3);
   font-size: 13px;
 }
-.grid {
-  column-count: 4;
-  column-gap: var(--space-6);
-}
-@media (max-width: 1100px) { .grid { column-count: 3; } }
-@media (max-width: 760px) { .grid { column-count: 2; } }
-@media (max-width: 480px) { .grid { column-count: 1; } }
+/* search.js fills 4, 3, 2 or 1 columns, adding photos as you scroll without moving the ones shown. */
+.grid { display: flex; align-items: flex-start; gap: var(--space-6); }
+.grid-col { flex: 1 1 0; min-width: 0; }
 
 /* A tile is a real button, so Tab, Enter and Space open the photo. */
 .tile {
@@ -131,7 +168,6 @@ body {
   border: 1px solid var(--hairline);
   border-radius: var(--r-card);
   overflow: hidden;
-  break-inside: avoid;
   margin-bottom: var(--space-4);
   cursor: pointer;
   background: var(--raised);
@@ -140,6 +176,17 @@ body {
 .tile:focus-visible { border-color: var(--teal); }
 .tile:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: 2px; }
 .tile img { display: block; width: 100%; height: auto; }
+.tile-wip {
+  position: absolute;
+  top: 8px; left: 8px;
+  padding: 4px 5px 4px 6px;
+  border: 1px solid var(--na);
+  border-radius: 3px;
+  background: var(--ink);
+  color: var(--body);
+  font: 700 10px/1 var(--font);
+  letter-spacing: 0.12em;
+}
 .tile-cap {
   position: absolute;
   display: block;

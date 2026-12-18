@@ -21,6 +21,12 @@
     <div class="search-wrap">
       <input class="hs-input" id="search-input" type="text" placeholder="Dream in oak, ask in words..." autocomplete="off" aria-label="Search photos">
     </div>
+    <div class="pw-slider" id="pw-slider" role="group" aria-label="Which photos to show" data-show="finished">
+      <span class="pw-thumb" aria-hidden="true"></span>
+      <button type="button" data-show="finished" aria-pressed="true">Finished <span class="pw-n"></span></button>
+      <button type="button" data-show="all" aria-pressed="false">All <span class="pw-n"></span></button>
+      <button type="button" data-show="wip" aria-pressed="false">WIP <span class="pw-n"></span></button>
+    </div>
     <div class="tg-chips" id="tg-chips" role="group" aria-label="Filter by tag" hidden></div>
   </div>
 
@@ -29,6 +35,7 @@
       <span class="text-muted" id="result-count" role="status">Loading…</span>
     </div>
     <div class="grid" id="grid"></div>
+    <div id="grid-more" aria-hidden="true"></div>
     <div class="empty-state" id="empty-state" style="display:none">
       No photos match those filters.
     </div>

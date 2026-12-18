@@ -96,6 +96,7 @@ if [ "$M25_DOW" -le 5 ]; then
   expect_jq 'all(.created[]; .tags == "install")' "tagged install"
 fi
 expect_eq "$(m25_q "SELECT COUNT(*) AS n FROM photos WHERE job_id = ?" "$M25_J" | jq -r '.[0].n')" "2" "stored against the job"
+expect_eq "$(m25_q "SELECT COUNT(*) AS n FROM photos WHERE job_id = ? AND wip = 1" "$M25_J" | jq -r '.[0].n')" "2" "shift photos are WIP (0.2.56)"
 req GET "/api/shift/today?add=$M25_ADD" "$WSHOP"
 expect_jq "([.jobs[] | select(.id == $M25_J)][0].photosToday | length) == 2" "today's photos on the card"
 

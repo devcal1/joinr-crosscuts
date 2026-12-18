@@ -35,6 +35,7 @@ function toPhoto(req, row) {
     width: row.width,
     height: row.height,
     tags: row.tags,
+    wip: row.wip === 1,
     createdAt: row.created_at,
   };
   if (can(req, "jobs.view")) {
@@ -111,8 +112,10 @@ r.post("/photos", "photos.admin", (req, res) => {
         if (jobId === null || !jobExists(jobId)) throw bad("No such job");
       }
       const tags = normaliseTags(req.body.tags);
+      const rawWip = req.body.wip === undefined ? "0" : req.body.wip;
+      if (rawWip !== "0" && rawWip !== "1") throw bad("wip must be 0 or 1");
 
-      const stored = await photostore.store(db, req, files, { tags, jobId });
+      const stored = await photostore.store(db, req, files, { tags, jobId, wip: rawWip === "1" });
       const created = stored.created.map((id) => toPhoto(req, selectPhoto(id)));
       const failed = stored.failed;
       res.status(created.length > 0 ? 201 : 500).json({ created, failed });
@@ -172,11 +175,18 @@ r.patch("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
     }
   }
 
+  let wip = row.wip;
+  if (body.wip !== undefined) {
+    if (typeof body.wip !== "boolean") throw bad("wip must be true or false");
+    wip = body.wip ? 1 : 0;
+  }
+
   const tagsChanged = tags !== row.tags;
   const jobChanged = jobId !== row.job_id;
-  if (tagsChanged || jobChanged) {
+  const wipChanged = wip !== row.wip;
+  if (tagsChanged || jobChanged || wipChanged) {
     db.transaction(() => {
-      db.prepare("UPDATE photos SET tags = ?, job_id = ? WHERE id = ?").run(tags, jobId, id);
+      db.prepare("UPDATE photos SET tags = ?, job_id = ?, wip = ? WHERE id = ?").run(tags, jobId, wip, id);
       if (tagsChanged) {
         audit.log(req, {
           action: "photo.tags",
@@ -193,6 +203,15 @@ r.patch("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
           entityId: id,
           before: { jobId: row.job_id },
           after: { jobId },
+        });
+      }
+      if (wipChanged) {
+        audit.log(req, {
+          action: "photo.wip",
+          entityType: "photo",
+          entityId: id,
+          before: { wip: row.wip === 1 },
+          after: { wip: wip === 1 },
         });
       }
     })();
@@ -212,7 +231,7 @@ r.delete("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
       action: "photo.delete",
       entityType: "photo",
       entityId: id,
-      before: { filename: row.filename, thumbFilename: row.thumb_filename, tags: row.tags, jobId: row.job_id },
+      before: { filename: row.filename, thumbFilename: row.thumb_filename, tags: row.tags, jobId: row.job_id, wip: row.wip === 1 },
     });
     db.prepare("DELETE FROM photos WHERE id = ?").run(id);
   })();

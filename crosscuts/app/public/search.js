@@ -18,6 +18,8 @@
   const grid = document.getElementById("grid");
   const resultCount = document.getElementById("result-count");
   const emptyState = document.getElementById("empty-state");
+  const gridMore = document.getElementById("grid-more");
+  const slider = document.getElementById("pw-slider");
   const chipBar = document.getElementById("tg-chips");
   const lightbox = document.getElementById("lightbox");
   const lightboxDialog = document.getElementById("lightbox-dialog");
@@ -26,7 +28,8 @@
 
   let allPhotos = [];
   let fuse = null;
-  let tagCounts = []; // [{tag, count}] from /api/photos/tags, most used first
+  let tagCounts = []; // [{tag, count}] over the photos the slider shows, most used first
+  let show = "finished"; // the slider: "finished", "all" or "wip". Always starts on finished.
   const selected = new Set(); // chosen tags (all must match)
   let showAllTags = false;
   let lastFocus = null; // the tile that opened the lightbox
@@ -46,7 +49,7 @@
   }
 
   function renderCount(n) {
-    resultCount.textContent = `${n} ${n === 1 ? "photo" : "photos"}`;
+    resultCount.textContent = `${n.toLocaleString("en-AU")} ${n === 1 ? "photo" : "photos"}`;
   }
 
   // — tag chips —
@@ -119,36 +122,113 @@
     }
   }
 
-  // — photo tiles —
-  function render(photos) {
-    grid.innerHTML = "";
-    for (const photo of photos) {
-      // A real button, so Tab, Enter and Space open the photo.
-      const tile = document.createElement("button");
-      tile.type = "button";
-      tile.className = "tile";
-      tile.setAttribute("aria-label", photo.tags || "Job photo");
-      tile.addEventListener("click", () => openLightbox(photo, tile));
+  // — the Finished / All / WIP slider —
+  const inShow = (p, which) => which === "all" || !!p.wip === (which === "wip");
 
-      const img = document.createElement("img");
-      img.src = photo.thumbUrl;
-      img.alt = "";
-      img.loading = "lazy";
-      if (photo.width && photo.height) {
-        img.style.aspectRatio = `${photo.width} / ${photo.height}`;
-      }
-      tile.appendChild(img);
-
-      if (photo.tags) {
-        const cap = document.createElement("span");
-        cap.className = "tile-cap";
-        cap.textContent = photo.tags;
-        tile.appendChild(cap);
-      }
-
-      grid.appendChild(tile);
+  // The tag chips count only the photos the slider shows, most used first (as lib/tags.js countTags).
+  function countTags() {
+    const counts = new Map();
+    for (const p of allPhotos) {
+      if (inShow(p, show)) for (const t of splitTags(p.tags)) counts.set(t, (counts.get(t) || 0) + 1);
     }
+    tagCounts = [...counts].map(([tag, count]) => ({ tag, count }));
+    tagCounts.sort((a, b) => b.count - a.count || (a.tag < b.tag ? -1 : 1));
+    for (const t of [...selected]) if (!counts.has(t)) selected.delete(t);
+  }
 
+  function renderSlider() {
+    slider.dataset.show = show;
+    for (const b of slider.querySelectorAll("button")) {
+      b.setAttribute("aria-pressed", b.dataset.show === show ? "true" : "false");
+      b.querySelector(".pw-n").textContent = fuse ? allPhotos.filter((p) => inShow(p, b.dataset.show)).length.toLocaleString("en-AU") : "";
+    }
+  }
+
+  slider.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b || b.dataset.show === show) return;
+    show = b.dataset.show;
+    countTags();
+    renderSlider();
+    renderChips();
+    applyFilter();
+  });
+
+  // — photo tiles —
+  function makeTile(photo) {
+    // A real button, so Tab, Enter and Space open the photo.
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "tile";
+    const marked = show === "all" && photo.wip;
+    tile.setAttribute("aria-label", (marked ? "WIP: " : "") + (photo.tags || "Job photo"));
+    tile.addEventListener("click", () => openLightbox(photo, tile));
+
+    const img = document.createElement("img");
+    img.loading = "lazy";
+    img.src = photo.thumbUrl;
+    img.alt = "";
+    if (photo.width && photo.height) {
+      img.style.aspectRatio = `${photo.width} / ${photo.height}`;
+    }
+    tile.appendChild(img);
+
+    if (marked) {
+      const mark = document.createElement("span");
+      mark.className = "tile-wip";
+      mark.textContent = "WIP";
+      tile.appendChild(mark);
+    }
+    if (photo.tags) {
+      const cap = document.createElement("span");
+      cap.className = "tile-cap";
+      cap.textContent = photo.tags;
+      tile.appendChild(cap);
+    }
+    return tile;
+  }
+
+  // Photos go in a batch at a time, each into the shortest column, so thousands never load at once.
+  const BATCH = 60;
+  let shown = []; // the photos that match
+  let placed = 0; // how many of them are on the page
+  let cols = []; // [{el, height}]
+  const columnCount = () => (innerWidth <= 480 ? 1 : innerWidth <= 760 ? 2 : innerWidth <= 1100 ? 3 : 4);
+
+  function addBatch(n) {
+    for (const photo of shown.slice(placed, placed + n)) {
+      const col = cols.reduce((a, b) => (b.height < a.height ? b : a));
+      col.el.appendChild(makeTile(photo));
+      col.height += (photo.width && photo.height ? photo.height / photo.width : 1) + 0.04; // + the gap
+      placed++;
+    }
+    more.unobserve(gridMore); // observing again reports whether the end is still in view
+    if (placed < shown.length) more.observe(gridMore);
+  }
+
+  function layout(n) {
+    grid.innerHTML = "";
+    placed = 0;
+    cols = Array.from({ length: columnCount() }, () => {
+      const el = document.createElement("div");
+      el.className = "grid-col";
+      grid.appendChild(el);
+      return { el, height: 0 };
+    });
+    addBatch(n);
+  }
+
+  const more = new IntersectionObserver((entries) => {
+    if (entries[entries.length - 1].isIntersecting) addBatch(BATCH);
+  }, { rootMargin: "1200px" });
+
+  addEventListener("resize", () => {
+    if (cols.length && cols.length !== columnCount()) layout(Math.max(placed, BATCH));
+  });
+
+  function render(photos) {
+    shown = photos;
+    layout(BATCH);
     renderCount(photos.length);
     grid.style.display = photos.length ? "" : "none";
     emptyState.style.display = photos.length ? "none" : "block";
@@ -156,10 +236,10 @@
 
   function applyFilter() {
     if (!fuse) return; // photos still loading (or failed to) — nothing to search yet
-    // The chosen tags narrow the set first (every one must match)...
-    let pool = allPhotos;
+    // The slider and the chosen tags narrow the set first (every one must match)...
+    let pool = allPhotos.filter((p) => inShow(p, show));
     if (selected.size > 0) {
-      pool = allPhotos.filter((p) => {
+      pool = pool.filter((p) => {
         const own = splitTags(p.tags);
         for (const t of selected) if (!own.includes(t)) return false;
         return true;
@@ -221,26 +301,17 @@
 
   input.addEventListener("input", applyFilter);
 
-  // The tag counts are a nicety: if they fail, the search still works.
-  const tagsReady = authFetch("/api/photos/tags")
-    .then((res) => (res.ok ? res.json() : []))
-    .then((rows) => {
-      tagCounts = Array.isArray(rows) ? rows : [];
-    })
-    .catch(() => {
-      tagCounts = [];
-    });
-
   authFetch("/api/photos")
     .then((res) => res.json())
-    .then(async (photos) => {
+    .then((photos) => {
       allPhotos = photos;
       fuse = new Fuse(allPhotos, {
         keys: ["tags"],
         threshold: 0.35,
         ignoreLocation: true,
       });
-      await tagsReady;
+      countTags();
+      renderSlider();
       renderChips();
       // applyFilter, not render(allPhotos): honours anything typed while the
       // photos were still loading.

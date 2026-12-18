@@ -27,6 +27,13 @@
           <input class="hs-input" type="text" id="tags" name="tags" placeholder="kitchen, farmhouse, oak, matte black hardware">
           <div class="tag-chips" id="suggest-chips"></div>
         </div>
+        <div class="field">
+          <label for="wip">Finished or WIP</label>
+          <select class="hs-input" id="wip">
+            <option value="0">Finished</option>
+            <option value="1">WIP</option>
+          </select>
+        </div>
         <div class="field" id="job-field" hidden>
           <label for="job-id">Job</label>
           <select class="hs-input" id="job-id" name="jobId">
@@ -63,6 +70,13 @@
         </div>
         <div id="bulk-skipped" class="text-muted" style="font-size:13px;margin-top:8px"></div>
         <div class="upload-row" style="margin-top:12px">
+          <div class="field">
+            <label for="bulk-wip">Finished or WIP</label>
+            <select class="hs-input" id="bulk-wip">
+              <option value="0">Finished</option>
+              <option value="1">WIP</option>
+            </select>
+          </div>
           <button class="hs-btn hs-btn-primary" type="button" id="bulk-import-btn">Import selected</button>
           <button class="hs-btn hs-btn-quiet" type="button" id="bulk-cancel-btn">Cancel</button>
         </div>
@@ -78,6 +92,14 @@
           <option value="none">Unlinked</option>
         </select>
       </div>
+      <div class="field">
+        <label for="wip-filter">Show</label>
+        <select class="hs-input" id="wip-filter">
+          <option value="all">Finished and WIP</option>
+          <option value="0">Finished only</option>
+          <option value="1">WIP only</option>
+        </select>
+      </div>
       <div class="field tg-filter-tags">
         <span class="tg-label" id="tg-label">Tags</span>
         <div class="tg-chips" id="tg-chips" role="group" aria-label="Filter by tag"></div>
@@ -91,16 +113,18 @@
           <tr>
             <th>Photo</th>
             <th>Tags</th>
+            <th>Finished or WIP</th>
             <th id="job-th" hidden>Job</th>
             <th>Uploaded</th>
             <th></th>
           </tr>
         </thead>
         <tbody id="photo-tbody">
-          <tr><td colspan="4" class="text-muted">Loading…</td></tr>
+          <tr><td colspan="5" class="text-muted">Loading…</td></tr>
         </tbody>
       </table>
     </div>
+    <div id="photo-more" aria-hidden="true"></div>
   </div>
 
   <script src="/shell/shell.js"></script>

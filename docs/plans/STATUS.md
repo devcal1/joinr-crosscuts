@@ -2,9 +2,10 @@
 
 Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-18)
+## Start here (2026-12-19)
 
-- **Released: 0.2.55** (with 0.2.54): app `b119dbb`, store `a746910`, 2026-12-18. Todd still to click Update (installed: 0.2.53). Then check it live: compressed pages, migration 087, the first nightly backup with any employee merge copies. Next migration **088**.
+- **Released: 0.2.55** (with 0.2.54): app `b119dbb`, store `a746910`, 2026-12-18. Todd clicked Update on 2026-12-19; still to check live: compressed pages, migration 087, the first nightly backup with any employee merge copies.
+- **Built, not pushed: 0.2.56** (Finished / All / WIP slider on photo search, migration 088). It must be live before the Discord photos go up, or they would all show as Finished. Next migration **089**.
 - **Next action:** Todd sets up Resend (`how-to-send-invoices-by-email.md`; DNS at GoDaddy, mail on Google), then the MYOB catch-up and the checks in `invoice-lanes-plan.md` section 3. Then a test invoice, a manual test reminder, and reminders to Ready for approval. Also: switch off unwanted Catalogue filter items. Leftovers: `review-2026-12-18.md`. Never push a pre-rewrite branch.
 - **Check:** the NAS copy due Sat 2026-12-19 01:30.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.

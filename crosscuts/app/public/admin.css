@@ -121,6 +121,7 @@ input[type="checkbox"] { accent-color: var(--teal); }
 [hidden] { display: none !important; }
 
 select.hs-input { min-width: 160px; }
+select.wip-select { min-width: 110px; padding: 5px 8px; font-size: 13px; }
 .job-link { margin-bottom: 6px; font-size: 14px; }
 .job-link a { color: var(--teal-tint); }
 .job-select { max-width: 220px; padding: 5px 8px; font-size: 13px; }

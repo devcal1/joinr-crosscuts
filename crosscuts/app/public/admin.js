@@ -40,6 +40,10 @@
   let tagCounts = []; // [{tag, count}] from /api/photos/tags
   const selected = new Set(); // chosen tag chips (every one must match)
   let showAllTags = false;
+  const wipSelect = document.getElementById("wip");
+  const bulkWipSelect = document.getElementById("bulk-wip");
+  const wipFilter = document.getElementById("wip-filter");
+  const photoMore = document.getElementById("photo-more");
   let jobFilter = "all"; // "all", "none" or a job id as a string
   let countSeq = 0; // newest tag-count request wins, so a slow old one can't show stale counts
 
@@ -204,7 +208,7 @@
   // first chunk fails outright, before anything has been recorded; a failure
   // after earlier chunks landed becomes failed[] entries instead, so the
   // caller never mistakes a partial import for a clean miss.
-  async function uploadPhotos(files, tags, jobId) {
+  async function uploadPhotos(files, tags, wip, jobId) {
     const created = [];
     const failed = [];
     for (let i = 0; i < files.length; i += MAX_FILES_PER_REQUEST) {
@@ -213,6 +217,7 @@
         const formData = new FormData();
         for (const file of chunk) formData.append("photos", file);
         formData.append("tags", tags);
+        formData.append("wip", wip);
         if (jobId) formData.append("jobId", jobId);
         const res = await authFetch("/api/photos", { method: "POST", body: formData });
         const body = await res.json().catch(() => ({}));
@@ -284,6 +289,7 @@
         const own = splitTags(p.tags);
         for (const t of selected) if (!own.includes(t)) return false;
       }
+      if (wipFilter.value !== "all" && p.wip !== (wipFilter.value === "1")) return false;
       if (canJobs && jobFilter !== "all") {
         if (jobFilter === "none") {
           if (p.jobId != null) return false;
@@ -398,6 +404,8 @@
     renderTable();
   });
 
+  wipFilter.addEventListener("change", renderTable);
+
   // Applies fresh tag counts. A tag nobody has any more can't stay chosen.
   function applyCounts(rows) {
     tagCounts = Array.isArray(rows) ? rows : [];
@@ -434,7 +442,7 @@
 
     const photoTd = document.createElement("td");
     const img = document.createElement("img");
-    img.loading = "lazy"; // the table holds every photo
+    img.loading = "lazy"; // the table can hold every photo
     img.src = photo.thumbUrl;
     img.alt = photo.tags || "Job photo";
     photoTd.appendChild(img);
@@ -542,6 +550,32 @@
 
     tr.appendChild(tagsTd);
 
+    const wipTd = document.createElement("td");
+    const wipField = document.createElement("select");
+    wipField.className = "hs-input wip-select";
+    wipField.setAttribute("aria-label", "Finished or WIP");
+    for (const [value, label] of [["0", "Finished"], ["1", "WIP"]]) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      wipField.appendChild(opt);
+    }
+    wipField.value = photo.wip ? "1" : "0";
+    wipField.addEventListener("change", async () => {
+      wipField.disabled = true;
+      try {
+        photo.wip = (await patchPhoto(photo.id, { wip: wipField.value === "1" })).wip;
+        updateSummary();
+      } catch (err) {
+        setStatus(err.message || "Failed to change Finished or WIP.", "error");
+      } finally {
+        wipField.value = photo.wip ? "1" : "0";
+        wipField.disabled = false;
+      }
+    });
+    wipTd.appendChild(wipField);
+    tr.appendChild(wipTd);
+
     if (canJobs) {
       const jobTd = document.createElement("td");
       const link = document.createElement("div");
@@ -617,21 +651,37 @@
     return tr;
   }
 
+  // Rows go in a batch at a time as you scroll: each one holds a job list, so thousands are slow.
+  const ROW_BATCH = 40;
+  let waitingRows = [];
+  const moreRows = new IntersectionObserver((entries) => {
+    if (entries[entries.length - 1].isIntersecting) addRows();
+  }, { rootMargin: "1200px" });
+
+  function addRows() {
+    for (const photo of waitingRows.splice(0, ROW_BATCH)) {
+      if (photos.includes(photo)) tbody.appendChild(renderRow(photo));
+    }
+    moreRows.unobserve(photoMore); // observing again reports whether the end is still in view
+    if (waitingRows.length) moreRows.observe(photoMore);
+  }
+
   function renderTable() {
-    const cols = canJobs ? 5 : 4;
+    const cols = canJobs ? 6 : 5;
     const rows = visiblePhotos();
     tbody.innerHTML = "";
+    waitingRows = rows;
     if (rows.length === 0) {
       const msg = photos.length === 0 ? "No photos yet." : "No photos match those filters.";
       tbody.innerHTML = '<tr><td colspan="' + cols + '" class="text-muted">' + msg + "</td></tr>";
     } else {
-      for (const photo of rows) tbody.appendChild(renderRow(photo));
+      addRows();
     }
     updateSummary();
   }
 
   async function loadPhotos() {
-    const cols = canJobs ? 5 : 4;
+    const cols = canJobs ? 6 : 5;
     tbody.innerHTML = '<tr><td colspan="' + cols + '" class="text-muted">Loading…</td></tr>';
     const mine = ++countSeq;
     try {
@@ -655,17 +705,19 @@
     uploadBtn.disabled = true;
     setStatus(`Uploading ${filesInput.files.length} photo(s)…`);
     try {
-      const { created, failed } = await uploadPhotos([...filesInput.files], tagsInput.value, canJobs ? jobSelect.value : "");
+      const { created, failed } = await uploadPhotos([...filesInput.files], tagsInput.value, wipSelect.value, canJobs ? jobSelect.value : "");
       if (failed.length === 0) {
         setStatus("Upload complete.", "ok");
         form.reset();
       } else {
         setStatus(`Uploaded ${created.length} of ${created.length + failed.length} — failed: ${formatUploadFailures(failed)}`, "error");
-        // Keep the typed tags for the retry, but clear the file selection so
+        // Keep the typed tags and Finished or WIP for the retry, but clear the file selection so
         // re-submitting can't duplicate the photos that already made it in.
         const tags = tagsInput.value;
+        const wip = wipSelect.value;
         form.reset();
         tagsInput.value = tags;
+        wipSelect.value = wip;
       }
       clearFilePreview();
       clearSuggestions();
@@ -866,7 +918,7 @@
       done += 1;
       setBulkStatus(`Importing ${done}/${selected.length}: ${group.folder} (${group.files.length} photos)…`);
       try {
-        const { created, failed } = await uploadPhotos(group.files, group.tagInput.value);
+        const { created, failed } = await uploadPhotos(group.files, group.tagInput.value, bulkWipSelect.value);
         if (failed.length > 0) {
           const duplicateNote = created.length > 0
             ? ` (re-importing this folder would duplicate the ${created.length} that succeeded)`

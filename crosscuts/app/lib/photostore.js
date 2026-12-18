@@ -49,9 +49,9 @@ function discard(files) {
 
 // Makes the thumbnail and the photos row (audited photo.upload) for each file multer wrote.
 // Returns {created: [ids], failed: [{filename, error}]}; a failed file is removed.
-async function store(db, req, files, { tags, jobId }) {
+async function store(db, req, files, { tags, jobId, wip }) {
   const insert = db.prepare(
-    "INSERT INTO photos (filename, thumb_filename, width, height, tags, job_id) VALUES (?, ?, ?, ?, ?, ?)"
+    "INSERT INTO photos (filename, thumb_filename, width, height, tags, job_id, wip) VALUES (?, ?, ?, ?, ?, ?, ?)"
   );
   const created = [];
   const failed = [];
@@ -77,14 +77,15 @@ async function store(db, req, files, { tags, jobId }) {
           transposed ? metadata.height : metadata.width,
           transposed ? metadata.width : metadata.height,
           tags,
-          jobId
+          jobId,
+          wip ? 1 : 0
         );
         const newId = Number(info.lastInsertRowid);
         audit.log(req, {
           action: "photo.upload",
           entityType: "photo",
           entityId: newId,
-          after: { filename: file.filename, tags, jobId },
+          after: { filename: file.filename, tags, jobId, wip: !!wip },
         });
         return newId;
       })();

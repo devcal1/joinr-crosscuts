@@ -88,7 +88,7 @@ req GET /api/photos "$SHOW"
 expect_status 200 "show GET /api/photos"
 expect_jq 'length >= 2' "show lists the photos"
 expect_jq 'all(.[]; (has("jobId") or has("jobName")) | not)' "show sees no jobId or jobName"
-expect_jq 'all(.[]; keys == ["createdAt","height","id","tags","thumbUrl","url","width"])' "show sees exactly the old photo shape"
+expect_jq 'all(.[]; keys == ["createdAt","height","id","tags","thumbUrl","url","width","wip"])' "show sees exactly the photo shape, with wip (0.2.56)"
 req GET /api/photos "$DPM"
 expect_status 200 "dpm GET /api/photos"
 expect_jq "map(select(.id == $M3C_P1)) | .[0] | .jobId == $M3C_JOB and .jobName == \"CI M3 Photo Job\"" "dpm sees the linked photo's job"
@@ -121,6 +121,40 @@ req PATCH "/api/photos/$M3C_P1" "$SCHED" '{"tags":"m3 sched"}'
 expect_status 403 "sched PATCH /api/photos/:id"
 req PATCH "/api/photos/999999" "$DPM" '{"tags":"x"}'
 expect_status 404 "dpm PATCH a photo that does not exist"
+
+echo "--- finished or WIP (0.2.56) ---"
+req GET /api/photos "$SHOW"
+expect_jq "map(select(.id == $M3C_P1 or .id == $M3C_P2)) | length == 2 and all(.[]; .wip == false)" "a photo uploaded without wip is finished"
+req PATCH "/api/photos/$M3C_P2" "$DPM" '{"wip":true}'
+expect_status 200 "dpm marks a photo WIP"
+expect_jq '.wip == true and .tags == "m3kitchen"' "it is WIP and its tags are kept"
+req PATCH "/api/photos/$M3C_P2" "$DPM" '{"tags":"m3kitchen, m3 wip"}'
+expect_jq '.wip == true' "a tag edit keeps it WIP"
+req PATCH "/api/photos/$M3C_P2" "$DPM" '{"wip":1}'
+expect_status 400 "wip must be true or false"
+req PATCH "/api/photos/$M3C_P2" "$SHOW" '{"wip":false}'
+expect_status 403 "show can't change wip"
+audit_total photo.wip
+expect_eq "$AUDIT_TOTAL" "1" "one photo.wip audit row"
+m3c_files
+M3C_FILES_BEFORE=$M3C_FILES
+for m3c_wip in 1 yes; do
+  STATUS=$(curl -s -o "$BODY_FILE" -w '%{http_code}' -H "Origin: $REQ_ORIGIN" -b "$ADMIN" \
+    -F "photos=@$WORK/test.png;type=image/png" -F "tags=m3 wip" -F "wip=$m3c_wip" "$BASE/api/photos")
+  BODY=$(cat "$BODY_FILE")
+  LAST_REQ="POST /api/photos wip=$m3c_wip"
+  if [ "$m3c_wip" = 1 ]; then
+    expect_status 201 "upload as WIP"
+    expect_jq '.created[0].wip == true' "the upload is WIP"
+    req DELETE "/api/photos/$(jqr '.created[0].id')" "$ADMIN"
+    expect_status 204 "delete the WIP upload"
+    sleep 1
+  else
+    expect_status 400 "upload with a bad wip"
+  fi
+done
+m3c_files
+expect_eq "$M3C_FILES" "$M3C_FILES_BEFORE" "the refused upload left no files behind"
 
 echo "--- photos.admin without jobs.view cannot touch jobs ---"
 create_user m3cphoto "CI M3 Photo Admin" 'M3c-Passw0rd-1' showroom

@@ -120,3 +120,8 @@ Todd answered each of these one at a time:
 - **Old drawers:** only the uncalled code goes. The read routes, the how-to and all data stay.
 - **CLAUDE.md:** the full wording of the twelve style exceptions lives in `style-exceptions.md`; CLAUDE.md keeps one line each.
 - **Docs commits:** STATUS and history updates go in the same commit as the work, with one docs-only commit after each release.
+
+## 2026-12-19: Finished and WIP photos
+
+- The Discord #site-photos pictures go in as **WIP**; everything already in Crosscuts is **Finished**.
+- Photo search gets a three-way slider, Finished / All / WIP (mockup A, `review/photos-wip/`). It always starts on Finished.
