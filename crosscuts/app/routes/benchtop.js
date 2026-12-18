@@ -4,21 +4,13 @@
 // only (users.admin). Every rule lives in lib/benchtop.js.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const benchtop = require("../lib/benchtop");
 const settings = require("../lib/settings");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[benchtop]");
-    }
-  };
-}
+const handle = handler("[benchtop]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d{0,14}$/.test(v)) throw notFound();

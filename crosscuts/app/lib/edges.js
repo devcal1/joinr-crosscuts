@@ -7,7 +7,7 @@
 // each edge's on hand. Unlike edges, edges have no job reservations (reserved is always 0).
 // Every function takes db first; every write runs in one db.transaction with its audit row.
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 const audit = require("./audit");
 const Periods = require("../public/periods");
 
@@ -22,10 +22,6 @@ const COLOUR_MAX = 100;
 const REORDER_MAX = 5000;
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

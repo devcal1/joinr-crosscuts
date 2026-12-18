@@ -8,7 +8,7 @@
 const audit = require("./audit");
 const invoices = require("./invoices");
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday, sydneyMonday } = require("./time");
+const { sydneyToday, sydneyMonday, nowIso } = require("./time");
 
 const STAGES = [
   "lead", "quoted", "won", "design_ordering", "ready_to_cut",
@@ -31,10 +31,6 @@ const DONE_MSG = "Complete and invoiced jobs can only be archived";
 // finished job put back on the board (a return visit) is live again; invoiced,
 // lost and archived are left alone.
 const PRE_BOARD = new Set(["lead", "quoted", "won", "design_ordering", "ready_to_cut", "complete"]);
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 // Set the stage if it actually changes. Writes stage_changed_at and updated_at
 // (plus any extra columns, e.g. completed_date) and audits job.stage.

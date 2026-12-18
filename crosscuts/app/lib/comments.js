@@ -8,14 +8,11 @@ const audit = require("./audit");
 const notify = require("./notify");
 const teamTasks = require("./team-tasks");
 const { bad, notFound, forbidden, conflict } = require("./httperror");
+const { nowIso } = require("./time");
 
 const BODY_MAX = 4000;
 const PREVIEW_CHARS = 140;
 const TYPES = ["task", "job"];
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function has(user, key) {
   return !!(user && user.perms && user.perms.has(key));

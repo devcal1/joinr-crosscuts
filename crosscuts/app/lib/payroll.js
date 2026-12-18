@@ -9,7 +9,7 @@ const audit = require("./audit");
 const settings = require("./settings");
 const PayMaths = require("../public/paymaths");
 const { bad, notFound, conflict } = require("./httperror");
-const { DATE_RE, parseDateUTC, formatDateUTC, addDays, mondayOf, sydneyToday } = require("./time");
+const { DATE_RE, parseDateUTC, formatDateUTC, addDays, mondayOf, sydneyToday, nowIso } = require("./time");
 const { parseDaysOff } = require("./availability");
 
 const PERSON_NAME_MAX = 100;
@@ -45,10 +45,6 @@ const RULE_LABELS = {
 const SUMMARY_FIELDS = ["normalMin", "otMin", "dtMin", "pholMin", "arlMin", "sickMin", "onsiteMin", "workedMin"];
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 // A timestamp strictly after `prev` (an ISO string or null), so a save in the same millisecond
 // still moves updated_at and the stale-sheet check keeps working.

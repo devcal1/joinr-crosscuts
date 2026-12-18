@@ -26,7 +26,7 @@ Who can do it: the Employees edit permission (`users.admin`), the same as editin
 ## 2. Merge into another file
 
 - On an employee file: "Merge into another file". Pick the file to keep (searchable list of current and archived files). A confirm dialog shows both names and the counts of what moves, and says the merge can't be undone.
-- One transaction, after a `VACUUM INTO` backup in `data/db/backups/`. These move from the duplicate to the kept person:
+- One transaction, after a `VACUUM INTO` backup in `data/db/backups/`. The next nightly backup archives that copy (encrypted), then removes the loose one. These move from the duplicate to the kept person:
   - Pay people: `pay_timesheets`, `pay_day_notes`, `bonus_holders`, `bonus_shares`, `bonuses.ran_by` and `checked_by`, `alarm_slots`, `employee_details`, `employee_bank_accounts`, `employee_quals`, `employee_log`, `employee_documents` (qualification alert records follow their qualification).
   - Board, when both are on the board: `assignments` and `leave` move to the kept worker, and a login linked to the duplicate worker moves to the kept worker. The kept worker keeps its name and colour; the duplicate worker is archived.
   - When only the duplicate is on the board, its worker link moves to the kept file.

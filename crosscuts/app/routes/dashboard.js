@@ -2,7 +2,7 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const { sydneyMonday, sydneyToday } = require("../lib/time");
-const { sendError } = require("../lib/httperror");
+const { handler } = require("../lib/httperror");
 const done = require("../lib/dashboarddone");
 
 const r = defineRoutes("/api/dashboard");
@@ -40,15 +40,7 @@ r.get("/routines", "login", (req, res) => {
 
 // 0.2.46 (docs/plans/dashboard-actions-plan.md): the lines this person pressed today, each kept with
 // its Undo. Any login, own rows only; the actions themselves go through their own routes.
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[dashboard]");
-    }
-  };
-}
+const handle = handler("[dashboard]");
 r.get("/done", "login", handle((req, res) => {
   res.json({ rows: done.list(db, req.user.id) });
 }));

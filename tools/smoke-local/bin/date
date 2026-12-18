@@ -1,0 +1,4 @@
+#!/bin/sh
+# Git Bash has no zoneinfo, so TZ=Australia/Sydney silently means UTC. run.js works out today's offset.
+if [ "${TZ:-}" = "Australia/Sydney" ]; then TZ=$SMOKE_LOCAL_SYDNEY; export TZ; fi
+exec /usr/bin/date "$@"

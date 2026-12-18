@@ -5,7 +5,7 @@
 // none. A count is finished once it is counted (the value step was removed 2026-10-17).
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, forbidden, sendError, can } = require("../lib/httperror");
+const { bad, notFound, forbidden, handler, can } = require("../lib/httperror");
 const Periods = require("../public/periods");
 const boards = require("../lib/boards");
 
@@ -13,15 +13,7 @@ const r = defineRoutes("/api");
 
 const SEE = ["stock.count", "stock.order"];
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[boards]");
-    }
-  };
-}
+const handle = handler("[boards]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

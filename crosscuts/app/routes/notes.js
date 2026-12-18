@@ -4,20 +4,12 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const notes = require("../lib/notes");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/notes");
 const ANY_DEPT = notes.DEPT_KEYS;
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[notes]");
-    }
-  };
-}
+const handle = handler("[notes]");
 
 function idOr404(v) {
   const id = Number(v);

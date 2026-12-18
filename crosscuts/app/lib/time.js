@@ -11,6 +11,11 @@ const SYDNEY_FMT = new Intl.DateTimeFormat("en-CA", {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// This instant as a UTC ISO string, for the stored *_at stamps.
+function nowIso() {
+  return new Date().toISOString();
+}
+
 // Today's date in Sydney, YYYY-MM-DD. `now` is injectable for tests.
 function sydneyToday(now = new Date()) {
   const p = {};
@@ -133,6 +138,7 @@ module.exports = {
   sydneyInstant,
   sydneyParts,
   latestFridayNoon,
+  nowIso,
   sydneyToday,
   sydneyMonday,
   parseDateUTC,

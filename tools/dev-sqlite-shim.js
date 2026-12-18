@@ -1,5 +1,6 @@
-// Local-dev only. better-sqlite3 won't build on the Windows dev box, so this
-// maps the slice of its API the app uses onto node:sqlite (Node >= 22.5).
+// Local-dev only: the fallback for a PC where the real better-sqlite3 won't load
+// (tools/dev-env.js tries that first and loads this when it must). It maps the slice
+// of its API the app uses onto node:sqlite (Node >= 22.5).
 // It lives outside crosscuts/app so it never enters the Docker build context.
 //
 //   cd crosscuts/app
@@ -110,6 +111,12 @@ class Database {
   }
 }
 
+// better-sqlite3 also allows Database(path) without new; a class doesn't.
+function Callable(file, opts) {
+  return new Database(file, opts);
+}
+Callable.prototype = Database.prototype;
+
 let stubSharp = null;
 if (process.env.DEV_STUB_SHARP === "1") {
   stubSharp = function sharp() {
@@ -119,7 +126,7 @@ if (process.env.DEV_STUB_SHARP === "1") {
 
 const originalLoad = Module._load;
 Module._load = function (request, parent, isMain) {
-  if (request === "better-sqlite3") return Database;
+  if (request === "better-sqlite3") return Callable;
   if (request === "sharp" && stubSharp) return stubSharp;
   return originalLoad.call(this, request, parent, isMain);
 };
@@ -132,4 +139,4 @@ Module._resolveFilename = function (request, ...rest) {
   return originalResolve.call(this, request, ...rest);
 };
 
-module.exports = Database;
+module.exports = Callable;

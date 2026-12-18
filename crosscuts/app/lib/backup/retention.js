@@ -8,6 +8,7 @@
 //                nightly dated in that month
 //   manual       the newest 10
 //   premigrate   all kept
+//   premerge     all kept
 //   future       a name dated more than 24 h after now is never removed and never counts towards
 //                the rules above (a clock that once ran fast can't push real archives out)
 //   anything else (a name that breaks the rules, a .unverified file) is not an input to retain()
@@ -39,7 +40,7 @@ function monthsBack(month, count) {
 }
 
 // names: every file name in ARCHIVES_DIR.
-// {keep: Map<name, 'daily'|'monthly'|'manual'|'premigrate'>, remove: [names, oldest first],
+// {keep: Map<name, 'daily'|'monthly'|'manual'|'premigrate'|'premerge'>, remove: [names, oldest first],
 //  future: [names dated more than 24 h after now: never removed]}
 function retain(names, now = new Date()) {
   const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
@@ -75,8 +76,8 @@ function retain(names, now = new Date()) {
   // Manual: the newest 10.
   for (const p of manual.slice(0, RETAIN.manual)) keep.set(p.name, "manual");
 
-  // Pre-migration wraps: all kept.
-  for (const p of current) if (p.kind === "premigrate") keep.set(p.name, "premigrate");
+  // Pre-migration and employee merge wraps: all kept.
+  for (const p of current) if (p.kind === "premigrate" || p.kind === "premerge") keep.set(p.name, p.kind);
 
   const remove = current
     .filter((p) => !keep.has(p.name))

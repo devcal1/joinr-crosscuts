@@ -16,12 +16,12 @@
 // Owner only (catalogue.admin, an owner-only key): the routes (routes/catalogue.js) carry the key.
 const audit = require("./audit");
 const { bad, notFound } = require("./httperror");
+const { nowIso } = require("./time");
 
 const SECTION_MAX = 100;
 const NAME_MAX = 300;
 const BULK_MAX = 500;
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 const nameKey = (s) => String(s).trim().replace(/\s+/g, " ").toLowerCase();
 

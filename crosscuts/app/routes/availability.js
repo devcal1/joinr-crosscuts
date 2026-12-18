@@ -4,19 +4,11 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const availability = require("../lib/availability");
 const { addDays, sydneyToday, DATE_RE, parseDateUTC, formatDateUTC } = require("../lib/time");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/availability");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[availability]");
-    }
-  };
-}
+const handle = handler("[availability]");
 
 function idOr404(req) {
   const id = Number(req.params.id);

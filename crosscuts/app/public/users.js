@@ -1084,6 +1084,7 @@
 
   function bkKindLabel(a) {
     if (a.kind === "manual") return "Back up now";
+    if (a.kind === "premerge") return "Before an employee merge";
     if (a.kind === "premigrate") {
       const m = a.migration != null ? a.migration : Number((/premigrate-(\d+)-/.exec(a.name) || [])[1]);
       return Number.isFinite(m) ? `Before migration ${String(m).padStart(3, "0")}` : "Before migration";

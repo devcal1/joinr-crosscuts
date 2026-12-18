@@ -16,6 +16,7 @@
 // call it); Use revision's helpers are required inside the functions.
 const audit = require("./audit");
 const { HttpError, bad, conflict, notFound, can } = require("./httperror");
+const { nowIso } = require("./time");
 
 const REASON_MAX = 300;
 
@@ -25,10 +26,6 @@ const JOB_SQL = `SELECT j.id, j.name, j.value_cents, j.joinr_quote_id, j.joinr_r
     j.joinr_override_quote_id, j.joinr_override_status, j.joinr_override_by, j.joinr_override_at, j.joinr_override_reason,
     u.display_name AS override_name
   FROM jobs j LEFT JOIN users u ON u.id = j.joinr_override_by WHERE j.id = ?`;
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function parse(payload) {
   try {

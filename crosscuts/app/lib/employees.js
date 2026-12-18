@@ -8,7 +8,7 @@
 // only as {set, last3}, or in full through reveal and print, both audited before they answer. An audit
 // row never holds a sensitive value (AUDIT_QUIET records "<changed>").
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday, parseDateUTC, formatDateUTC, addDays } = require("./time");
+const { sydneyToday, parseDateUTC, formatDateUTC, addDays, nowIso } = require("./time");
 const audit = require("./audit");
 const notify = require("./notify");
 const payroll = require("./payroll");
@@ -42,7 +42,6 @@ const files = () => require("./files"); // lazy: the file store makes its folder
 
 // ---------------------------------------------------------------- small helpers ---
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user ? req.user.id : null);
 const camel = (k) => String(k).replace(/_([a-z])/g, (m, c) => c.toUpperCase());
 

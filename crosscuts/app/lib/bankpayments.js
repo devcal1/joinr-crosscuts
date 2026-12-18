@@ -5,13 +5,12 @@
 // Synchronous; every write is one transaction and audited. Throws HttpError (400, 404, 409).
 const audit = require("./audit");
 const invoices = require("./invoices");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 
 const { HttpError } = invoices;
 const bad = (msg) => new HttpError(400, msg);
 const conflict = (msg) => new HttpError(409, msg);
 const money = invoices.money;
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id) || null;
 
 const STATES = ["open", "matched", "not_client"];

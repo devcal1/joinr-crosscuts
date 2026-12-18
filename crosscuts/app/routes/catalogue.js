@@ -5,19 +5,11 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const catalogue = require("../lib/catalogue");
-const { sendError } = require("../lib/httperror");
+const { handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[catalogue]");
-    }
-  };
-}
+const handle = handler("[catalogue]");
 
 r.get("/catalogue-items", "catalogue.admin", handle((req, res) => {
   res.json(catalogue.list(db));

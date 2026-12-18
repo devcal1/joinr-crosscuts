@@ -184,6 +184,9 @@ echo "--- merge: what moved ---"
 EM_BK=$(docker exec "$CONTAINER" node -e 'const fs = require("fs"); console.log(fs.readdirSync(process.argv[1]).filter((f) => f.startsWith("photos-pre-employee-merge-")).length);' /data/db/backups | tr -d '\r')
 [ "${EM_BK:-0}" -ge 1 ] || fail "no backup was written before the merge"
 ok
+# The nightly snapshot archives these by name (lib/backup/names.js), so every one must fit its rule.
+EM_BAD=$(docker exec "$CONTAINER" node -e 'const fs = require("fs"); const N = require("/app/lib/backup/names"); console.log(fs.readdirSync(process.argv[1]).filter((f) => f.startsWith("photos-pre-employee-merge-") && !N.premergeArchiveName(f)).length);' /data/db/backups | tr -d '\r')
+expect_eq "$EM_BAD" "0" "the backup's name is one the nightly snapshot archives, and no .partial is left"
 req GET "/api/payruns/$EM_RUN" "$ACCT"
 expect_jq "[.timesheets[] | select(.person.id == $EM_KP)] | length == 1" "the timesheet moved to the kept file"
 expect_jq "[.timesheets[] | select(.person.id == $EM_DP)] | length == 0" "none left on the duplicate"

@@ -3,7 +3,8 @@
 //
 // An archive holds:
 //   photos.db            the verified copy (journal_mode DELETE); a pre-migration wrap holds
-//                        photos-pre-NNN-<stamp>.db instead
+//                        photos-pre-NNN-<stamp>.db instead, and an employee merge wrap
+//                        photos-pre-employee-merge-<stamp>.db
 //   MANIFEST.txt         key: value lines, never a secret (parsed back by tools/restore.js)
 //   README-restore.txt   fixed text: how to open it
 //   config/              every regular file in CONFIG_DIR except any name holding "passphrase",
@@ -15,14 +16,14 @@
 const fs = require("fs");
 const crypto = require("crypto");
 const { CONFIG_FILES, CONFIG_MAX_BYTES } = require("./constants");
-const { PREMIGRATE_SOURCE_RE, FILE_NAME_RE } = require("./names");
+const { PREMIGRATE_SOURCE_RE, PREMERGE_SOURCE_RE, FILE_NAME_RE } = require("./names");
 
 const TITLE = "Crosscuts database archive";
 const MANIFEST_NAME = "MANIFEST.txt";
 const README_NAME = "README-restore.txt";
 const DB_FILE = "photos.db";
 const CONFIG_FOLDER = "config";
-const KINDS = ["nightly", "manual", "premigrate"];
+const KINDS = ["nightly", "manual", "premigrate", "premerge"];
 
 // The tables counted, in this order, when they exist (an old-app file has no users or files).
 const COUNT_TABLES = ["users", "jobs", "week_rows", "photos", "files"];
@@ -57,9 +58,10 @@ function configFileOk(name, lstat) {
   return configNameOk(name) && !!lstat && lstat.isFile() && lstat.size <= CONFIG_MAX_BYTES;
 }
 
-// The database file an archive may hold: photos.db, or a migrate.js pre-migration file.
+// The database file an archive may hold: photos.db, a migrate.js pre-migration file, or an
+// employeemerge.js pre-merge file.
 function databaseFileOk(name) {
-  return name === DB_FILE || (typeof name === "string" && PREMIGRATE_SOURCE_RE.test(name));
+  return name === DB_FILE || (typeof name === "string" && (PREMIGRATE_SOURCE_RE.test(name) || PREMERGE_SOURCE_RE.test(name)));
 }
 
 // ---- facts from a database ----------------------------------------------------------------------

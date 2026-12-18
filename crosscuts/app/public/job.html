@@ -9,7 +9,6 @@
 <link rel="stylesheet" href="orderui.css">
 <link rel="stylesheet" href="jobs.css">
 <link rel="stylesheet" href="tasks.css">
-<link rel="stylesheet" href="drawerspage.css">
 <link rel="stylesheet" href="jobstone.css">
 <link rel="stylesheet" href="jobpeople.css">
 <link rel="stylesheet" href="jobmaterials.css">
@@ -192,51 +191,9 @@
       <datalist id="jmSuppliers"></datalist>
     </section>
 
-    <!-- Before 0.2.43 the order lines had their own section. It stays in the page, always hidden, so job.js
-         (which still keeps the job's Materials ordered / in state) finds its elements; the lanes above show
-         every order line. -->
-    <section id="orders" class="jo-sec" aria-labelledby="orders-h" hidden>
-      <div class="hs-sectionbar">
-        <h2 id="orders-h">Orders</h2>
-        <button id="showCancelled" class="hs-btn hs-btn-quiet" type="button" aria-pressed="false">Show cancelled</button>
-      </div>
-      <div id="ordersBody"></div>
-      <div id="drawersBlock" class="dw-jblock" hidden>
-        <div class="dw-jhead">
-          <h3 id="drawers-h" tabindex="-1">Drawers</h3>
-          <button id="addDrawers" class="hs-btn hs-btn-primary" type="button" hidden>Add drawers</button>
-        </div>
-        <p id="drawersStatus" class="jo-status muted" role="status"></p>
-        <div id="drawersBody"></div>
-      </div>
-      <form id="orderForm" class="jo-form" novalidate hidden>
-        <h3 class="jo-formh">Add a line</h3>
-        <div class="jo-grid">
-          <div class="jo-field">
-            <label for="oSupplier">Supplier *</label>
-            <input id="oSupplier" class="hs-input" type="text" list="oSuppliers" maxlength="200" autocomplete="off">
-            <datalist id="oSuppliers"></datalist>
-          </div>
-          <div class="jo-field">
-            <label for="oExpected">Expected</label>
-            <input id="oExpected" class="hs-input" type="date">
-          </div>
-          <div class="jo-field jo-wide">
-            <label for="oDesc">Description</label>
-            <input id="oDesc" class="hs-input" type="text" maxlength="500" autocomplete="off">
-          </div>
-          <div class="jo-field">
-            <label for="oQty">Qty (optional)</label>
-            <input id="oQty" class="hs-input" type="number" step="0.01" min="0.01" max="99999" inputmode="decimal" autocomplete="off">
-          </div>
-          <div class="jo-field jo-wide">
-            <label for="oNotes">Notes</label>
-            <input id="oNotes" class="hs-input" type="text" autocomplete="off">
-          </div>
-        </div>
-        <div class="jo-actions"><button id="oAdd" class="hs-btn hs-btn-primary" type="submit">Add line</button></div>
-      </form>
-    </section>
+    <!-- Empty and always hidden: the target of the #orders links (notifications, Orders, Deliveries, the
+         planner), which jobtabs.js answers by opening the tab this sits in. -->
+    <section id="orders" hidden></section>
 
     <!-- 0.2.6 (docs/plans/m27-contracts.md section 5): boards and edging reserved from stock, and cut 100%. -->
     <section id="reservations" class="jo-sec" aria-labelledby="reservations-h" hidden>
@@ -364,7 +321,6 @@
   <script src="comments.js"></script>
   <script src="taskui.js"></script>
   <script src="orderui.js"></script>
-  <script src="drawers.js"></script>
   <script src="ordercard.js"></script>
   <script src="jobmaterials.js"></script>
   <script src="jobquote.js"></script>

@@ -283,7 +283,7 @@ function resolveArchive(arg, allowUnverified) {
     if (base.endsWith(UNVERIFIED)) {
       throw new CliError("That archive failed its test when it was made. Add --unverified to use it anyway.", EXIT.usage);
     }
-    throw new CliError("That is not a Crosscuts archive name (crosscuts-db-... or crosscuts-premigrate-...).", EXIT.usage);
+    throw new CliError("That is not a Crosscuts archive name (crosscuts-db-..., crosscuts-premigrate-... or crosscuts-premerge-...).", EXIT.usage);
   }
   const st = lstatOrNull(file);
   if (!st || !st.isFile()) throw new CliError("That archive was not found.");

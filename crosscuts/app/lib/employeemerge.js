@@ -14,7 +14,7 @@ const { bad, notFound, conflict } = require("./httperror");
 const audit = require("./audit");
 const payroll = require("./payroll");
 const employees = require("./employees");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 
 // Tables that point at pay_people, and those that point at workers, by column. The merge handles each.
 const HANDLED = {
@@ -47,7 +47,6 @@ const norm = (v) => String(v == null ? "" : v).trim().toLowerCase();
 const blank = (v) => v == null || v === "";
 const one = (db, sql, ...a) => db.prepare(sql).get(...a);
 const n = (db, sql, ...a) => (one(db, sql, ...a) || { n: 0 }).n;
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user ? req.user.id : null);
 
 // The words used for a details field in the merge's log entry.
@@ -77,12 +76,21 @@ function shown(col, v) {
 // ---------------------------------------------------------------- the backup ---
 
 // A restorable copy of the whole database before a merge (VACUUM INTO, as the migration runner does).
+// The next snapshot puts it in an encrypted archive and then removes it (lib/backup/snapshot.js), so
+// it gets its name, which lib/backup/names.js reads, only once whole.
 function backup(db, dbDir = require("./config").DB_DIR) {
   const dir = path.join(dbDir, "backups");
   fs.mkdirSync(dir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.(\d+)Z$/, "$1Z");
   const dest = path.join(dir, `photos-pre-employee-merge-${stamp}.db`);
-  db.exec(`VACUUM INTO '${dest.replace(/'/g, "''")}'`);
+  const part = `${dest}.partial`;
+  try {
+    db.exec(`VACUUM INTO '${part.replace(/'/g, "''")}'`);
+    fs.renameSync(part, dest);
+  } catch (e) {
+    fs.rmSync(part, { force: true });
+    throw e;
+  }
   return dest;
 }
 

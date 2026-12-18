@@ -1,16 +1,15 @@
-// Drawers (docs/plans/m11-contracts.md sections 4 and 6.1): a job's drawer lines and their grids,
-// filling them from Joinr, the Drawer order page (totals, stock row, placing and undoing), the
-// drawer name list and the two supplier settings.
+// Drawers (docs/plans/m11-contracts.md sections 4 and 6.1): a job's drawer lines and their grids, the
+// drawer orders already placed, the drawer name list and the two supplier settings. Read only since
+// 0.2.43, when drawers became ordinary material lines, except receiving the stock row of a placed
+// drawer order. The functions that made, filled, changed and placed grids were removed in 0.2.55;
+// the tables and their data stay.
 //
 // Every function takes db first and nothing here requires ../db. Sizes come from ../public/drawers.
-// Order line statuses change only through lib/orders.js with {via: "drawers"} (section 5.2). Every
-// write runs in one db.transaction with its audit row. The routes declare only the coarse access
-// value; the rules about who may do what are checked here (checking a grid needs jobs.edit;
-// placing and undoing also need orders.mark_ordered, because they mark job lines ordered).
+// The write runs in one db.transaction with its audit row. The routes declare only the coarse access
+// value; the write checks its own access here too.
 //
 // The Joinr payload is read straight from joinr_intake (the latest record tied to the job, as
-// intake.forJob picks it), because intake's normalised quote leaves the drawer lines out and
-// lib/intake.js calls fillFromJoinr (so this file must not require it back).
+// intake.forJob picks it), because intake's normalised quote leaves the drawer lines out.
 const crypto = require("crypto");
 const audit = require("./audit");
 const invoices = require("./invoices");
@@ -22,20 +21,13 @@ const { bad, notFound, conflict, forbidden, can } = require("./httperror");
 const { sydneyToday } = require("./time");
 
 const NAME_MAX = 200;
-const COUNTS_MAX = 100; // entries in one counts list (a brand has 28 cells)
-const SUPPLIER_MAX = 200;
 const DELIVERY_NOTE_MAX = 500;
-const UNMAPPED_BODY_CUT = 300;
 const PLACED_LIMIT = 50;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const SUPPLIER_KEY = { edge: "drawers.supplier.edge", dtc: "drawers.supplier.dtc" };
 
 // A job the Drawer order page counts (as intake's Link: not archived, not lost).
 const LIVE_JOB = "j.archived = 0 AND j.stage NOT IN ('lost','archived')";
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;
@@ -71,43 +63,9 @@ function brandOr400(id) {
   return b;
 }
 
-// [{height, length, qty}] in, the same out in brand order. A qty of 0 is dropped (a zero count is
-// simply absent); a size that isn't the brand's, a bad qty or a cell sent twice is 400.
-function parseCounts(brand, counts) {
-  if (!Array.isArray(counts)) throw bad("counts must be a list of {height, length, qty}");
-  if (counts.length > COUNTS_MAX) throw bad("counts has too many entries");
-  const seen = new Set();
-  const out = [];
-  counts.forEach((c, i) => {
-    if (!c || typeof c !== "object" || Array.isArray(c)) throw bad(`counts[${i}] must be {height, length, qty}`);
-    const { height, length, qty } = c;
-    if (!Number.isInteger(height) || !Number.isInteger(length) || !Drawers.validSize(brand.id, height, length)) {
-      throw bad(`counts[${i}] isn't an ${brand.label} drawer size`);
-    }
-    if (!Number.isInteger(qty) || qty < 0 || qty > Drawers.QTY_MAX) {
-      throw bad(`counts[${i}].qty must be a whole number from 1 to ${Drawers.QTY_MAX}`);
-    }
-    const key = `${height}x${length}`;
-    if (seen.has(key)) throw bad(`counts has ${height}/${length} twice`);
-    seen.add(key);
-    if (qty > 0) out.push({ height, length, qty });
-  });
-  return Drawers.sorted(brand.id, out);
-}
-
 function countsOf(db, orderId, brandId) {
   const rows = db.prepare("SELECT height, length, qty FROM order_drawer_counts WHERE order_id = ?").all(orderId);
   return Drawers.sorted(brandId, rows.map((r) => ({ height: r.height, length: r.length, qty: r.qty })));
-}
-
-function writeCounts(db, orderId, counts) {
-  db.prepare("DELETE FROM order_drawer_counts WHERE order_id = ?").run(orderId);
-  const ins = db.prepare("INSERT INTO order_drawer_counts (order_id, height, length, qty) VALUES (?, ?, ?, ?)");
-  for (const c of counts) ins.run(orderId, c.height, c.length, c.qty);
-}
-
-function sameCounts(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
 }
 
 function stockDraft(db, brandId) {
@@ -183,14 +141,6 @@ function mapEntries(db, entries) {
   return { mapped, byBrand };
 }
 
-// The joinr_lines kept on a line (contracts section 4.5, review A-m5): every entry of the quote's
-// drawer lines as Joinr sent it (section, name, qty), with the mapping it had at the time. All of
-// them, not only the line's brand, so "Changed in Joinr" compares Joinr's own lines and a later
-// change to our name list never shows as a change.
-function linesForLine(mapped) {
-  return mapped.map((e) => ({ section: e.section, name: e.name, qty: e.qty, map: e.map }));
-}
-
 // --- reading lines -----------------------------------------------------------------------------
 
 function drawerRow(db, orderId) {
@@ -204,22 +154,11 @@ function drawerRow(db, orderId) {
   return row;
 }
 
-function toOrderRow(db, orderId) {
-  const row = drawerRow(db, orderId);
-  if (row.status !== "to_order") throw conflict("Only a drawer line still to order can be changed");
-  return row;
-}
-
 // The order object (orders.present, with kind and drawers) plus counts and joinrLines.
 function presentLine(db, orderId) {
   const row = drawerRow(db, orderId);
   const order = orders.listForJob(db, row.job_id, { includeCancelled: true }).find((o) => o.id === orderId);
   return { ...order, counts: countsOf(db, orderId, row.brand), joinrLines: parseJson(row.joinr_lines) };
-}
-
-function result(db, orderId) {
-  const order = presentLine(db, orderId);
-  return { order, job: orders.jobState(db, order.jobId) };
 }
 
 function requireJob(db, jobId) {
@@ -228,17 +167,8 @@ function requireJob(db, jobId) {
   return job;
 }
 
-function openLineOf(db, jobId, brandId) {
-  return db
-    .prepare(
-      `SELECT o.id FROM orders o JOIN order_drawers od ON od.order_id = o.id
-       WHERE o.job_id = ? AND od.brand = ? AND o.status = 'to_order' AND o.deleted_at IS NULL LIMIT 1`
-    )
-    .get(jobId, brandId);
-}
-
 // Any live (not cancelled) drawer line of the brand on the job, ordered or received too
-// (contracts section 15.18: filling from Joinr skips such a brand).
+// (contracts section 15.18).
 function liveLineOf(db, jobId, brandId) {
   return db
     .prepare(
@@ -246,121 +176,6 @@ function liveLineOf(db, jobId, brandId) {
        WHERE o.job_id = ? AND od.brand = ? AND o.status <> 'cancelled' AND o.deleted_at IS NULL LIMIT 1`
     )
     .get(jobId, brandId);
-}
-
-// Creates a drawer line (an orders row through orders.createLine, then its link row and counts),
-// inside the caller's transaction. Returns the order id.
-function insertLine(db, req, jobId, brand, counts, { source, joinrLines, notes, expectedDate, checked }) {
-  const { order } = orders.createLine(
-    db,
-    jobId,
-    { supplier: settings.get(db, SUPPLIER_KEY[brand.id]), description: Drawers.describe(brand.id, counts), notes, expectedDate },
-    req,
-    { via: "drawers" }
-  );
-  const at = checked ? nowIso() : null;
-  db.prepare(
-    `INSERT INTO order_drawers (order_id, brand, source, joinr_lines, checked_at, checked_by)
-     VALUES (?, ?, ?, ?, ?, ?)`
-  ).run(order.id, brand.id, source, joinrLines ? JSON.stringify(joinrLines) : null, at, at ? userId(req) : null);
-  writeCounts(db, order.id, counts);
-  audit.log(req, {
-    action: "order.drawers",
-    entityType: "order",
-    entityId: order.id,
-    after: { brand: brand.id, source, counts, checked: !!checked },
-  });
-  return order.id;
-}
-
-// --- filling from Joinr (section 4.5) ----------------------------------------------------------
-
-// Called by lib/intake.js accept() and link() inside their transactions, after the job is written,
-// only when the payload's drawers is an array (section 4.5). Returns {created: [orderId], unmapped: [name]}.
-function fillFromJoinr(db, jobId, payloadDrawers, req, { quoteNumber, noUnmappedNotice } = {}) {
-  const entries = normaliseJoinr(payloadDrawers);
-  if (!entries) return { created: [], unmapped: [] };
-  return db.transaction(() => {
-    const job = requireJob(db, jobId);
-    const { mapped, byBrand } = mapEntries(db, entries);
-    const created = [];
-    for (const brand of Drawers.BRANDS) {
-      const counts = byBrand[brand.id];
-      if (!counts || !counts.length) continue;
-      if (liveLineOf(db, jobId, brand.id)) continue; // while it is still to order, the job page offers Refill
-      created.push(
-        insertLine(db, req, jobId, brand, counts, {
-          source: "joinr",
-          joinrLines: linesForLine(mapped),
-          notes: `From Joinr${quoteNumber ? ` ${quoteNumber}` : ""}.`,
-        })
-      );
-    }
-    const unmapped = [];
-    const keys = new Set();
-    for (const e of mapped) {
-      if (e.map !== null || keys.has(nameKey(e.name))) continue;
-      keys.add(nameKey(e.name));
-      unmapped.push(e.name);
-    }
-    if (unmapped.length && !noUnmappedNotice) {
-      const body = unmapped.join(", ");
-      notify.toUsers(
-        db,
-        notify.usersWithKey(db, "stock.order"),
-        {
-          kind: "drawers.unmapped",
-          title: `Drawer names to add: ${job.name}`,
-          body: body.length > UNMAPPED_BODY_CUT ? `${body.slice(0, UNMAPPED_BODY_CUT - 1)}…` : body,
-          link: `/job.html?id=${jobId}#orders`, // 0.2.32: was /drawers.html#names (page removed)
-          entityType: "job",
-          entityId: jobId,
-        },
-        { exceptUserId: userId(req) }
-      );
-    }
-    if (created.length) {
-      notify.toUsers(
-        db,
-        notify.usersWithKey(db, "jobs.edit"),
-        {
-          kind: "drawers.check",
-          title: `Drawers to check: ${job.name}`,
-          link: `/job.html?id=${jobId}#orders`,
-          entityType: "job",
-          entityId: jobId,
-        },
-        { exceptUserId: userId(req) }
-      );
-    }
-    return { created, unmapped };
-  })();
-}
-
-// 0.2.42 (joinr-revision-guard-plan section 5): Use revision N refreshes the drawers "the same way" as
-// the Materials list. A brand with no live line gets one (as Accept and Link fill); a line still to
-// order that was made from Joinr is refilled with the revision's counts (unchecked, as Refill does)
-// when they differ. Lines a person made, ordered lines and brands the revision dropped are left alone:
-// nothing is deleted. Inside the caller's transaction. Returns {created: [orderId], refilled: [orderId]}.
-function refreshFromJoinr(db, req, jobId) {
-  const p = payloadFor(db, jobId);
-  if (!p.drawers) return { created: [], refilled: [] };
-  return db.transaction(() => {
-    const { created } = fillFromJoinr(db, jobId, p.drawers, req, { quoteNumber: p.quoteNumber, noUnmappedNotice: true });
-    const { mapped, byBrand } = mapEntries(db, p.drawers);
-    const refilled = [];
-    for (const brand of Drawers.BRANDS) {
-      const open = openLineOf(db, jobId, brand.id);
-      if (!open || created.includes(open.id)) continue;
-      const row = toOrderRow(db, open.id);
-      const counts = byBrand[brand.id];
-      if (row.source !== "joinr" || !counts || !counts.length) continue;
-      if (sameCounts(countsOf(db, row.id, row.brand), counts)) continue;
-      rewrite(db, req, row, counts, { checked: false, source: "joinr", joinrLines: linesForLine(mapped), action: "order.drawers_refill" });
-      refilled.push(row.id);
-    }
-    return { created, refilled };
-  })();
 }
 
 // --- a job's drawer lines (section 6.1) --------------------------------------------------------
@@ -420,140 +235,6 @@ function forJob(db, user, jobId) {
   // canFill: Fill from Joinr (POST .../drawers/fill) would create at least one line, and the user may.
   const canFill = can({ user }, "orders.edit") && fillable(db, jobId).brands.length > 0;
   return { lines, joinr, canFill };
-}
-
-// POST /api/job-records/:id/drawers/fill -> {lines, joinr, canFill, created: [orderId]} (section 15.18).
-function fillForJob(db, req, jobId) {
-  need(req, "orders.edit");
-  return db.transaction(() => {
-    requireJob(db, jobId);
-    const { payload, brands } = fillable(db, jobId);
-    if (!brands.length) throw conflict("Nothing to fill from Joinr");
-    const { created } = fillFromJoinr(db, jobId, payload.drawers, req, {
-      quoteNumber: payload.quoteNumber,
-      noUnmappedNotice: true,
-    });
-    if (!created.length) throw conflict("Nothing to fill from Joinr");
-    return { ...forJob(db, req.user, jobId), created };
-  })();
-}
-
-function checkedFlag(v) {
-  if (v === undefined || v === null) return undefined;
-  if (typeof v !== "boolean") throw bad("checked must be true or false");
-  return v;
-}
-
-// POST /api/job-records/:id/drawers: {brand, counts, notes?, expectedDate?, checked?} -> {order, job}.
-function createForJob(db, req, jobId, body) {
-  need(req, "orders.edit");
-  requireJob(db, jobId);
-  const brand = brandOr400(body.brand);
-  const counts = parseCounts(brand, body.counts);
-  if (!counts.length) throw bad("Add at least one drawer");
-  const checked = checkedFlag(body.checked);
-  if (checked && !can(req, "jobs.edit")) throw forbidden();
-  return db.transaction(() => {
-    if (openLineOf(db, jobId, brand.id)) {
-      throw conflict(`This job already has an ${brand.label} drawer line waiting to be ordered`);
-    }
-    const id = insertLine(db, req, jobId, brand, counts, {
-      source: "manual",
-      joinrLines: null,
-      notes: body.notes,
-      expectedDate: body.expectedDate,
-      checked,
-    });
-    return result(db, id);
-  })();
-}
-
-// Replaces a to_order line's counts (and joinr_lines/source when given), rewriting the
-// description; the check follows section 4.2. Inside the caller's transaction.
-function rewrite(db, req, row, counts, { notes, checked, source, joinrLines, action }) {
-  const before = countsOf(db, row.id, row.brand);
-  const changed = !sameCounts(before, counts);
-  let checkedAt = row.checked_at;
-  let checkedBy = row.checked_by;
-  if (checked === true) {
-    checkedAt = nowIso();
-    checkedBy = userId(req);
-  } else if (checked === false || changed || source === "joinr") {
-    checkedAt = null;
-    checkedBy = null;
-  }
-  const patch = { description: Drawers.describe(row.brand, counts) };
-  if (notes !== undefined) patch.notes = notes;
-  orders.updateLine(db, row.id, patch, req, { via: "drawers" });
-  writeCounts(db, row.id, counts);
-  const src = source || row.source;
-  db.prepare(
-    "UPDATE order_drawers SET source = ?, joinr_lines = ?, checked_at = ?, checked_by = ? WHERE order_id = ?"
-  ).run(src, joinrLines !== undefined ? JSON.stringify(joinrLines) : row.joinr_lines, checkedAt, checkedBy, row.id);
-  audit.log(req, {
-    action,
-    entityType: "order",
-    entityId: row.id,
-    before: { counts: before, source: row.source, checked: !!row.checked_at },
-    after: { counts, source: src, checked: !!checkedAt },
-  });
-  return result(db, row.id);
-}
-
-// PUT /api/orders/:id/drawers: {counts, notes?, checked?} -> {order, job}.
-function updateGrid(db, req, orderId, body) {
-  need(req, "orders.edit");
-  const checked = checkedFlag(body.checked);
-  if (checked && !can(req, "jobs.edit")) throw forbidden();
-  return db.transaction(() => {
-    const row = toOrderRow(db, orderId);
-    const counts = parseCounts(Drawers.brand(row.brand) || brandOr400(row.brand), body.counts);
-    if (!counts.length) throw bad("Add at least one drawer, or cancel the line");
-    return rewrite(db, req, row, counts, { notes: body.notes, checked, action: "order.drawers" });
-  })();
-}
-
-// POST /api/orders/:id/drawers/check: {checked} -> {order, job}.
-function setChecked(db, req, orderId, checked) {
-  need(req, "jobs.edit");
-  if (typeof checked !== "boolean") throw bad("checked must be true or false");
-  return db.transaction(() => {
-    const row = toOrderRow(db, orderId);
-    const at = checked ? nowIso() : null;
-    db.prepare("UPDATE order_drawers SET checked_at = ?, checked_by = ? WHERE order_id = ?").run(
-      at,
-      at ? userId(req) : null,
-      orderId
-    );
-    if (!!row.checked_at !== checked) {
-      audit.log(req, {
-        action: "order.drawers_check",
-        entityType: "order",
-        entityId: orderId,
-        before: { checked: !!row.checked_at },
-        after: { checked },
-      });
-    }
-    return result(db, orderId);
-  })();
-}
-
-// POST /api/orders/:id/drawers/refill -> {order, job}.
-function refill(db, req, orderId) {
-  need(req, "orders.edit");
-  return db.transaction(() => {
-    const row = toOrderRow(db, orderId);
-    const p = payloadFor(db, row.job_id);
-    const { mapped, byBrand } = mapEntries(db, p.drawers || []);
-    const counts = byBrand[row.brand];
-    if (!p.drawers || !counts || !counts.length) throw conflict("No drawers from Joinr for this job");
-    return rewrite(db, req, row, counts, {
-      checked: false,
-      source: "joinr",
-      joinrLines: linesForLine(mapped),
-      action: "order.drawers_refill",
-    });
-  })();
 }
 
 // --- the Drawer order page ---------------------------------------------------------------------
@@ -619,28 +300,6 @@ function board(db, brand) {
   };
 }
 
-// PUT /api/drawers/stock: {brand, counts} -> the board.
-function saveStock(db, req, brand, counts) {
-  need(req, "stock.order");
-  const b = brandOr400(brand);
-  const next = parseCounts(b, counts);
-  db.transaction(() => {
-    const before = stockDraft(db, b.id);
-    if (sameCounts(before, next)) return;
-    db.prepare("DELETE FROM drawer_stock_draft WHERE brand = ?").run(b.id);
-    const ins = db.prepare("INSERT INTO drawer_stock_draft (brand, height, length, qty) VALUES (?, ?, ?, ?)");
-    for (const c of next) ins.run(b.id, c.height, c.length, c.qty);
-    audit.log(req, {
-      action: "drawer_stock.update",
-      entityType: "drawer_stock",
-      entityId: b.id,
-      before: { counts: before },
-      after: { counts: next },
-    });
-  })();
-  return board(db, b.id);
-}
-
 function dateOrNull(label, v) {
   if (v === undefined || v === null || v === "") return null;
   if (!invoices.validDate(v)) throw bad(`${label} must be a valid YYYY-MM-DD date`);
@@ -690,84 +349,6 @@ function placedRow(db, id) {
   return row;
 }
 
-// POST /api/drawers/place: {brand, orderedDate?, expectedDate?, orderIds, sheetKey} -> {drawerOrder}.
-function place(db, req, body) {
-  need(req, "stock.order");
-  need(req, "orders.mark_ordered");
-  const b = brandOr400(body.brand);
-  if (!Array.isArray(body.orderIds) || !body.orderIds.every((id) => Number.isSafeInteger(id) && id > 0)) {
-    throw bad("orderIds must be a list of order line ids");
-  }
-  if (typeof body.sheetKey !== "string" || !body.sheetKey) throw bad("sheetKey is required");
-  const today = sydneyToday();
-  const orderedDate = dateOrNull("orderedDate", body.orderedDate) || today;
-  if (orderedDate > today) throw bad("The ordered date can't be in the future");
-  const expectedDate = dateOrNull("expectedDate", body.expectedDate);
-  if (expectedDate && expectedDate < orderedDate) {
-    throw bad(`The expected date can't be before it was ordered (${dayLabel(orderedDate)})`);
-  }
-  const id = db.transaction(() => {
-    const current = board(db, b.id);
-    if (body.sheetKey !== current.sheetKey) {
-      throw conflict("The drawer order changed while you were looking; reload it");
-    }
-    const want = [...new Set(body.orderIds)].sort((x, y) => x - y);
-    const have = current.rows.map((r) => r.orderId).sort((x, y) => x - y);
-    if (want.length !== body.orderIds.length || JSON.stringify(want) !== JSON.stringify(have)) {
-      throw conflict("The drawer order changed while you were looking; reload it");
-    }
-    if (!current.rows.length && !current.stock.length) throw bad("Nothing to order");
-    const grid = {
-      brand: b.id,
-      supplier: current.supplier,
-      orderedDate,
-      expectedDate,
-      // A job's note goes into the frozen grid when it has one, so a reprint matches what was sent
-      // (contracts section 4.3, 15.15). Orders placed before this have none.
-      rows: current.rows.map((r) => {
-        const row = { orderId: r.orderId, jobId: r.jobId, jobName: r.jobName, counts: r.counts };
-        const note = typeof r.notes === "string" ? r.notes.trim() : "";
-        if (note) row.notes = note;
-        return row;
-      }),
-      stock: current.stock,
-      totals: current.totals,
-      total: current.total,
-    };
-    const info = db
-      .prepare(
-        `INSERT INTO drawer_orders (brand, supplier, ordered_date, expected_date, grid_json, created_at, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(b.id, current.supplier, orderedDate, expectedDate, JSON.stringify(grid), nowIso(), userId(req));
-    const placedId = Number(info.lastInsertRowid);
-    const link = db.prepare("UPDATE order_drawers SET drawer_order_id = ? WHERE order_id = ?");
-    for (const r of current.rows) {
-      const patch = { status: "ordered", orderedDate };
-      if (expectedDate) patch.expectedDate = expectedDate;
-      orders.updateLine(db, r.orderId, patch, req, { via: "drawers" });
-      link.run(placedId, r.orderId);
-    }
-    db.prepare("DELETE FROM drawer_stock_draft WHERE brand = ?").run(b.id);
-    audit.log(req, {
-      action: "drawer_order.place",
-      entityType: "drawer_order",
-      entityId: placedId,
-      after: {
-        brand: b.id,
-        supplier: current.supplier,
-        orderedDate,
-        expectedDate,
-        orderIds: have,
-        stock: current.stock,
-        total: current.total,
-      },
-    });
-    return placedId;
-  })();
-  return { drawerOrder: placedGet(db, id) };
-}
-
 // GET /api/drawers/placed?brand=: newest first, 50. An empty brand lists both.
 function placedList(db, brand) {
   const where = brand ? "WHERE d.brand = ?" : "";
@@ -780,53 +361,6 @@ function placedList(db, brand) {
 
 function placedGet(db, id) {
   return presentPlaced(db, placedRow(db, id), true);
-}
-
-// POST /api/drawers/placed/:id/undo (section 6.2).
-function undoPlaced(db, req, id) {
-  need(req, "stock.order");
-  need(req, "orders.mark_ordered");
-  db.transaction(() => {
-    const row = placedRow(db, id);
-    const linked = db
-      .prepare(
-        `SELECT o.id, o.status FROM order_drawers od JOIN orders o ON o.id = od.order_id
-         WHERE od.drawer_order_id = ? ORDER BY o.id`
-      )
-      .all(id);
-    if (row.stock_received_date || linked.some((l) => l.status === "received")) {
-      throw conflict("Something on this order has already been received");
-    }
-    // Back to To order through lib/orders.js, which also unlinks each line (section 5.2).
-    for (const l of linked) {
-      if (l.status === "ordered") orders.updateLine(db, l.id, { status: "to_order" }, req, { via: "drawers" });
-    }
-    db.prepare("UPDATE order_drawers SET drawer_order_id = NULL WHERE drawer_order_id = ?").run(id);
-    const grid = parseJson(row.grid_json) || {};
-    // A stock cell already typed on the page is added to; one that would pass the 999 cap is held at it.
-    const up = db.prepare(
-      `INSERT INTO drawer_stock_draft (brand, height, length, qty) VALUES (?, ?, ?, ?)
-       ON CONFLICT (brand, height, length) DO UPDATE SET qty = MIN(qty + excluded.qty, ${Drawers.QTY_MAX})`
-    );
-    for (const c of grid.stock || []) {
-      if (Number.isInteger(c.qty) && c.qty > 0) up.run(row.brand, c.height, c.length, c.qty);
-    }
-    db.prepare("DELETE FROM drawer_orders WHERE id = ?").run(id);
-    audit.log(req, {
-      action: "drawer_order.undo",
-      entityType: "drawer_order",
-      entityId: id,
-      before: {
-        brand: row.brand,
-        supplier: row.supplier,
-        orderedDate: row.ordered_date,
-        expectedDate: row.expected_date,
-        grid,
-      },
-      after: { orderIds: linked.filter((l) => l.status === "ordered").map((l) => l.id) },
-    });
-  })();
-  return { undone: true };
 }
 
 // POST /api/drawers/placed/:id/stock-received: {receivedDate?, deliveryNote?} or {undo: true}.
@@ -913,96 +447,8 @@ function presentName(r) {
 const SELECT_NAME = `SELECT n.*, u.display_name AS updated_by_name FROM drawer_names n
   LEFT JOIN users u ON u.id = n.updated_by`;
 
-function nameRow(db, id) {
-  const r = db.prepare(`${SELECT_NAME} WHERE n.id = ?`).get(id);
-  if (!r) throw notFound();
-  return r;
-}
-
 function names(db) {
   return db.prepare(`${SELECT_NAME} ORDER BY n.name COLLATE NOCASE, n.id`).all().map(presentName);
-}
-
-// {name, brand, height, length} or {name, ignored: true} -> the row's values.
-function nameFields(v) {
-  if (typeof v.name !== "string") throw bad("name is required");
-  const name = v.name.trim();
-  if (!name) throw bad("name is required");
-  if (name.length > NAME_MAX) throw bad(`name must be ${NAME_MAX} characters or fewer`);
-  if (v.ignored !== undefined && v.ignored !== null && typeof v.ignored !== "boolean") {
-    throw bad("ignored must be true or false");
-  }
-  if (v.ignored === true) return { name, name_key: nameKey(name), brand: null, height: null, length: null, ignored: 1 };
-  const b = brandOr400(v.brand);
-  if (!Number.isInteger(v.height) || !Number.isInteger(v.length) || !Drawers.validSize(b.id, v.height, v.length)) {
-    throw bad(`That isn't an ${b.label} drawer size`);
-  }
-  return { name, name_key: nameKey(name), brand: b.id, height: v.height, length: v.length, ignored: 0 };
-}
-
-function nameTaken(db, key, exceptId) {
-  const r = db.prepare("SELECT id FROM drawer_names WHERE name_key = ?").get(key);
-  return !!r && r.id !== exceptId;
-}
-
-function addName(db, req, body) {
-  need(req, "stock.order");
-  const f = nameFields(body);
-  const id = db.transaction(() => {
-    if (nameTaken(db, f.name_key, null)) throw conflict("That name is already on the list");
-    const now = nowIso();
-    const info = db
-      .prepare(
-        `INSERT INTO drawer_names (name, name_key, brand, height, length, ignored, created_at, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(f.name, f.name_key, f.brand, f.height, f.length, f.ignored, now, now, userId(req));
-    const newId = Number(info.lastInsertRowid);
-    audit.log(req, { action: "drawer_name.create", entityType: "drawer_name", entityId: newId, after: f });
-    return newId;
-  })();
-  return presentName(nameRow(db, id));
-}
-
-// PATCH: any of name, brand, height, length, ignored; the result is checked as a whole.
-function updateName(db, req, id, body) {
-  need(req, "stock.order");
-  db.transaction(() => {
-    const r = nameRow(db, id);
-    const has = (k) => Object.prototype.hasOwnProperty.call(body, k) && body[k] !== undefined;
-    const sizeSent = has("brand") || has("height") || has("length");
-    const merged = {
-      name: has("name") ? body.name : r.name,
-      ignored: has("ignored") ? body.ignored : sizeSent ? false : !!r.ignored,
-      brand: has("brand") ? body.brand : r.brand,
-      height: has("height") ? body.height : r.height,
-      length: has("length") ? body.length : r.length,
-    };
-    const f = nameFields(merged);
-    if (nameTaken(db, f.name_key, id)) throw conflict("That name is already on the list");
-    const before = { name: r.name, brand: r.brand, height: r.height, length: r.length, ignored: r.ignored };
-    db.prepare(
-      `UPDATE drawer_names SET name = ?, name_key = ?, brand = ?, height = ?, length = ?, ignored = ?,
-         updated_at = ?, updated_by = ? WHERE id = ?`
-    ).run(f.name, f.name_key, f.brand, f.height, f.length, f.ignored, nowIso(), userId(req), id);
-    audit.log(req, { action: "drawer_name.update", entityType: "drawer_name", entityId: id, before, after: f });
-  })();
-  return presentName(nameRow(db, id));
-}
-
-function removeName(db, req, id) {
-  need(req, "stock.order");
-  db.transaction(() => {
-    const r = nameRow(db, id);
-    db.prepare("DELETE FROM drawer_names WHERE id = ?").run(id);
-    audit.log(req, {
-      action: "drawer_name.delete",
-      entityType: "drawer_name",
-      entityId: id,
-      before: { name: r.name, brand: r.brand, height: r.height, length: r.length, ignored: r.ignored },
-    });
-  })();
-  return { removed: true };
 }
 
 // Distinct unmapped names from the intake payloads of accepted or linked records whose job is
@@ -1047,25 +493,6 @@ function getSettings(db) {
   return { supplierEdge: settings.get(db, SUPPLIER_KEY.edge), supplierDtc: settings.get(db, SUPPLIER_KEY.dtc) };
 }
 
-// {supplierEdge?, supplierDtc?}: each sent one is text, 1 to 200 characters (settings.set audits).
-function saveSettings(db, req, body) {
-  need(req, "stock.order");
-  const out = {};
-  for (const [field, key] of [["supplierEdge", SUPPLIER_KEY.edge], ["supplierDtc", SUPPLIER_KEY.dtc]]) {
-    const v = body[field];
-    if (v === undefined) continue;
-    if (typeof v !== "string" || !v.trim() || v.trim().length > SUPPLIER_MAX) {
-      throw bad(`${field} must be 1 to ${SUPPLIER_MAX} characters`);
-    }
-    out[key] = v.trim();
-  }
-  if (!Object.keys(out).length) throw bad("Send supplierEdge or supplierDtc");
-  db.transaction(() => {
-    for (const [key, v] of Object.entries(out)) settings.set(db, key, v, req);
-  })();
-  return getSettings(db);
-}
-
 // For the dashboard (section 11.8): drawer lines to order (checked) and waiting for a check, both
 // brands, on live jobs.
 function summary(db) {
@@ -1082,27 +509,13 @@ function summary(db) {
 }
 
 module.exports = {
-  fillFromJoinr,
-  refreshFromJoinr,
-  fillForJob,
   forJob,
-  createForJob,
-  updateGrid,
-  setChecked,
-  refill,
   board,
-  saveStock,
-  place,
   placedList,
   placedGet,
-  undoPlaced,
   stockReceived,
   names,
-  addName,
-  updateName,
-  removeName,
   unmapped,
   getSettings,
-  saveSettings,
   summary,
 };

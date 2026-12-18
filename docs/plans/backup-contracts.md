@@ -224,20 +224,24 @@ Any non-zero code is a failure (7-Zip's 1, "warning", included). `-mhe=on` is ma
 | nightly (timer: `schedule` or `startup`) | `crosscuts-db-YYYYMMDD-HHmmss±HHMM.7z` | `crosscuts-db-20261012-013004+1100.7z` |
 | manual (Back up now) | `crosscuts-db-YYYYMMDD-HHmmss±HHMM-manual.7z` | `crosscuts-db-20261012-141502+1100-manual.7z` |
 | pre-migration wrap | `crosscuts-premigrate-NNN-<source stamp>.7z` | `crosscuts-premigrate-016-20261013T034512.7z` |
+| employee merge wrap | `crosscuts-premerge-<source stamp>.7z` | `crosscuts-premerge-20261204T030405678Z.7z` |
 | failed verification | `<any of the above>.unverified` | |
 
-The date, time and offset are Sydney wall-clock at the start of the run. The time carries **seconds** (a refinement of the plan's `HHmm`, so two runs in one minute can never collide). The pre-migration stamp is copied verbatim from the `migrate.js` file name `photos-pre-NNN-<YYYYMMDDTHHMMSS>.db` (UTC, as `migrate.js` writes it).
+The date, time and offset are Sydney wall-clock at the start of the run. The time carries **seconds** (a refinement of the plan's `HHmm`, so two runs in one minute can never collide). The pre-migration stamp is copied verbatim from the `migrate.js` file name `photos-pre-NNN-<YYYYMMDDTHHMMSS>.db` (UTC, as `migrate.js` writes it). The employee merge stamp is copied verbatim from `photos-pre-employee-merge-<YYYYMMDDTHHMMSSmmmZ>.db` (UTC with milliseconds, as `lib/employeemerge.js` has written it since 0.2.34), so two copies in one second get two archives.
 
 ```js
 const DB_ARCHIVE_RE = /^crosscuts-db-(\d{8})-(\d{6})([+-]\d{4})(-manual)?\.7z$/;
 const PREMIGRATE_ARCHIVE_RE = /^crosscuts-premigrate-(\d{3,})-(\d{8}T\d{6})\.7z$/;
 const PREMIGRATE_SOURCE_RE = /^photos-pre-(\d{3,})-(\d{8}T\d{6})\.db$/;
+const PREMERGE_ARCHIVE_RE = /^crosscuts-premerge-(\d{8}T\d{6})(\d{3})Z\.7z$/;
+const PREMERGE_SOURCE_RE = /^photos-pre-employee-merge-(\d{8}T\d{9}Z)\.db$/;
 const PHOTO_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp|gif)$/i;   // the same rule as server.js PHOTO_PATH
 const FILE_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;                           // and not ending in .part
 function sydneyStamp(now);              // {date: 'YYYYMMDD', time: 'HHmmss', offset: '+1100', iso: '2026-10-12T01:30:04+11:00'}
 function dbArchiveName(now, manual);
 function premigrateArchiveName(sourceName);   // or null if the source name breaks the rule
-function parseArchiveName(name);        // {name, kind: 'nightly'|'manual'|'premigrate', localDate: 'YYYYMMDD',
+function premergeArchiveName(sourceName);     // the same, and null if its stamp is no real time
+function parseArchiveName(name);        // {name, kind: 'nightly'|'manual'|'premigrate'|'premerge', localDate: 'YYYYMMDD',
                                         //  localMonth: 'YYYYMM', instant: Date} | null (.unverified → null)
 function compareArchiveNames(a, b);     // by instant, then name
 function isUploadName(name, kind);      // 'photo' | 'file': the regex, no leading dot, not *.part
@@ -254,12 +258,12 @@ config/              every regular file in CONFIG_DIR except any name containing
                      and every copy of it, e.g. backup-passphrase.bak), dotfiles, names ending ~ .bak .old .orig .new,
                      and files over 64 KB (4.3). restore.js applies the same rule to an archive's config/.
 ```
-A pre-migration wrap holds `photos-pre-NNN-<stamp>.db` in place of `photos.db`, plus the same three.
+A pre-migration wrap holds `photos-pre-NNN-<stamp>.db` in place of `photos.db`, and an employee merge wrap `photos-pre-employee-merge-<stamp>.db`, plus the same three.
 
 `MANIFEST.txt` (parsed back by the restore CLI; one `key: value` per line, values never secret):
 ```
 Crosscuts database archive
-kind: nightly | manual | premigrate
+kind: nightly | manual | premigrate | premerge
 made: 2026-10-12T01:30:04+11:00
 app version: 0.1.7
 database file: photos.db
@@ -304,32 +308,40 @@ Steps, in order (each failure stops the run with the reason in brackets):
 10. `archive.test` with the passphrase (`test_failed`: the archive is renamed to `ARCHIVES_DIR/<name>.unverified`).
 11. fsync the archive, rename it into `ARCHIVES_DIR/<name>`, fsync the folder (fsync errors on Windows ignored).
 12. Retention (§5.6); `detail.pruned` = files removed.
-13. Pre-migration wraps (§5.5).
+13. Pre-migration and employee merge wraps (§5.5).
 14. `finally`: remove the snapshot's own staging entries (the plaintext copy and the config copies never outlive the run). The service's start-up wipe (§7.4) clears all of `STAGING_DIR`.
 
 A deadline or `ToolAbortError` → `timeout`. Any unexpected error → `other`, logged as `[backup] snapshot: unexpected error (<safe code>)`.
 
-`detail` on success: `{archive, archiveBytes, dbBytes, counts: {users, jobs, weekRows, photos, files}, migrations, vacuumMs, checkMs, archiveMs, durationMs, pruned, premigrateWrapped, premigrateFailed}`.
+`detail` on success: `{archive, archiveBytes, dbBytes, counts: {users, jobs, weekRows, photos, files}, migrations, vacuumMs, checkMs, archiveMs, durationMs, pruned, premigrateWrapped, premigrateFailed, premergeWrapped, premergeFailed}`.
 
 ### 5.4 `.unverified`
 
 A file that fails step 10 is kept as `<name>.unverified` in `ARCHIVES_DIR` for inspection. It is never counted, listed as an archive, sent, or restored by the CLI without `--unverified`. Retention keeps the newest 3 and removes older ones. The plaintext staging copy is always removed (step 14).
 
-### 5.5 Pre-migration wraps
+### 5.5 Pre-migration and employee merge wraps
 
 After every successful snapshot, each `BACKUPS_DIR/photos-pre-NNN-<stamp>.db` (written by `migrate.js`) that has no `crosscuts-premigrate-NNN-<stamp>.7z` in `ARCHIVES_DIR` is wrapped once: `integrity_check` on a read-only connection to the source, a staging folder with the source file (copied, not moved), `MANIFEST.txt` (`kind: premigrate`), `README-restore.txt` and `config/`, then create, test and rename as steps 9–11. **The source `.db` is never moved, changed or deleted.** A wrap failure doesn't fail the snapshot: it counts in `detail.premigrateFailed`, is retried by the next snapshot, and raises a bell (§11.1). Wraps are never pruned locally. This also puts the cutover's `photos-pre-002-…` file offsite automatically.
+
+**Employee merge copies (0.2.55).** Each `BACKUPS_DIR/photos-pre-employee-merge-<stamp>.db` (written by `lib/employeemerge.js` before every merge) is wrapped the same way into `crosscuts-premerge-<stamp>.7z` (`kind: premerge`; a copy with no migrations in it is refused as `check_failed`). **Unlike a pre-migration source, the loose copy is then removed**, and only when all of these hold:
+1. its name passes `PREMERGE_SOURCE_RE` with a real time, and it is a regular file;
+2. the nightly or Back up now snapshot of the same run succeeded;
+3. its archive is in `ARCHIVES_DIR` under its final name, which an archive only gets after `7z t` passes;
+4. that archive, extracted to staging with the passphrase, holds the database with the same sha256 as the loose copy at that moment.
+
+Otherwise the loose copy stays, the failure counts in `detail.premergeFailed` and raises a bell (§11.1), and the next snapshot tries again. If the archive is already there (the removal was cut short), only step 4 and the removal are repeated; the archive is never written twice.
 
 ### 5.6 Local retention (`retention.js`, pure; Finance `retention.ts` ported)
 
 ```js
 // names: every file name in ARCHIVES_DIR. Returns which verified archives to keep and remove.
-function retain(names, now);   // {keep: Map<name, 'daily'|'monthly'|'manual'|'premigrate'>, remove: [names, oldest first],
+function retain(names, now);   // {keep: Map<name, 'daily'|'monthly'|'manual'|'premigrate'|'premerge'>, remove: [names, oldest first],
                                //  future: [names dated more than 24 h after now: never removed]}
 function pruneUnverified(names);  // the .unverified names to remove (all but the newest RETAIN.unverified by name)
 ```
 - **Nightly:** the newest archive of each Sydney date in the name; the archives of the **14 newest dates that have one** (not the last 14 calendar days, so an outage never eats them); plus, for each calendar month from `now`'s Sydney month back 11 months, the newest nightly dated in that month.
 - **Manual:** the newest 10.
-- **Pre-migration:** all kept.
+- **Pre-migration and employee merge:** all kept.
 - A name that breaks the rules is not an input and is never removed.
 
 Removal is `fs.unlink` on the listed names only, after a successful snapshot only. **Nothing on the NAS is ever pruned** (decision 8).
@@ -598,7 +610,7 @@ Logged out: 401 (the auth layer). Any other role: 403. The scaffold registers bo
     locked: bool, last: Run|null, lastSuccess: Run|null,
     nextAt: ISO|null, retryAt: ISO|null, overdue: bool
   },
-  archives: [{ name, kind: 'nightly'|'manual'|'premigrate', bytes, made }],   // newest 10 verified
+  archives: [{ name, kind: 'nightly'|'manual'|'premigrate'|'premerge', bytes, made }],   // newest 10 verified
   totals: { archives: n, archiveBytes: n, unverified: n, blobsTracked: n, blobsProven: n },
   recent: [Run]                                          // the newest 10 runs of both kinds
 }
@@ -614,7 +626,7 @@ Logged out: 401 (the auth layer). Any other role: 403. The scaffold registers bo
 - Intro: "Every night at 1:30 am an encrypted copy of the database is kept on this server. Every Saturday at 1:30 am everything the NAS doesn't have yet is copied to it. The passphrase and the NAS password are placed with the backup helper and are never shown here."
 - **Snapshots** (sub-bar): the state ("On", "Off: the backup passphrase is not on the server", "Not usable: …", "7-Zip is missing"); the last snapshot's sentence and time; the next run ("Next: tonight at 1:30 am" / "Next try: 3:45 pm" / "Not scheduled on this server" when `scheduleOn` is false); "Overdue: no good snapshot since …" when `overdue`.
 - **Copy to the NAS** (sub-bar): the state ("Not set up", or once a copy has succeeded "Off: the NAS address and password files are not on the server", "Half set up: nas-password is missing", "Not usable: …", "Locked: " + the fix-first sentence, "Set up"); the last copy's sentence and time; the next run; overdue as above.
-- **Archives on this server**: an `hs-table` (Made, Kind: "Nightly" / "Back up now" / "Before migration NNN", Size), newest 10, and a line with the totals ("14 archives, 31 MB; 2 unverified set aside").
+- **Archives on this server**: an `hs-table` (Made, Kind: "Nightly" / "Back up now" / "Before migration NNN" / "Before an employee merge", Size), newest 10, and a line with the totals ("14 archives, 31 MB; 2 unverified set aside").
 - **Back up now** (`hs-btn-primary`, `id="backupRun"`): first `GET /api/backup/status` and note the newest finished run id, then `POST /api/backup/run`; disabled while `running`; 202 shows "Backing up…" and polls `GET /api/backup/status` every 3 s until `running` is null, then shows the sentences of the runs with an id above the noted one (4.3: never matched by the browser's clock); 409/429 show `{error}` in orange in `role="status"`. A failed poll stops polling, re-enables the button and shows one short orange line (4.3).
 - Hint: "Back up now takes a snapshot and, when the NAS is set up, copies to it. It can't run again within 10 minutes of a good snapshot."
 - Times in Sydney time with the page's existing `fmtDate`. The section loads with the page; it doesn't poll unless a run is in progress.
@@ -630,6 +642,7 @@ Logged out: 401 (the auth layer). Any other role: 403. The scaffold registers bo
 | `backup.failed` | `snapshot` | The database snapshot failed | every failed snapshot (any trigger) |
 | `backup.failed` | `copy` | The copy to the NAS failed | a copy failure that is a refusal (the lock engages), non-retryable, or a slot's 4th attempt; not a manual copy's passing failure (the page shows it) |
 | `backup.failed` | `premigrate` | A pre-migration backup could not be archived | `premigrateFailed > 0` |
+| `backup.failed` | `premerge` | An employee merge backup could not be archived | `premergeFailed > 0` |
 | `backup.overdue` | `snapshot` | No good database snapshot for 2 days | snapshot `state ≠ off` and more than 48 h since the newest succeeded snapshot's `finished_at` (none yet: since `backup.seeded_at`) |
 | `backup.overdue` | `copy` | No proven copy on the NAS for 8 days | NAS `state ≠ off` and more than 192 h since the newest succeeded copy (none yet: since the oldest attempted copy; none attempted: never) |
 | `backup.overdue` | `snapshot` | The nightly backup is off | snapshot `state = off` (the passphrase file is missing) and a snapshot has ever succeeded: at once (0.2.53) |

@@ -4,20 +4,12 @@
 // Literal paths are registered before /:id.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const stocklines = require("../lib/stocklines");
 
 const r = defineRoutes("/api/stock-lines");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[stocklines]");
-    }
-  };
-}
+const handle = handler("[stocklines]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

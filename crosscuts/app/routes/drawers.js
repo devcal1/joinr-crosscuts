@@ -5,24 +5,16 @@
 // 0.2.43 (Todd 2026-12-09; docs/plans/orders-materials-plan.md): drawers are ordinary material lines on
 // new quotes, and an old grid line is ordered like any plain line, so the write routes are retired:
 // making, filling, editing, checking and refilling a grid, placing and undoing a drawer order, and
-// changing the name list, the settings and the stock row. Their tables and lib/drawers.js stay (no data
+// changing the name list, the settings and the stock row. Their tables and the reads in lib/drawers.js stay (no data
 // is dropped). Receiving the stock row of a drawer order placed before 0.2.43 stays (Deliveries uses it).
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const drawers = require("../lib/drawers");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[drawers]");
-    }
-  };
-}
+const handle = handler("[drawers]");
 
 // Positive integer path ids only; anything else is a 404.
 function idOr404(v) {

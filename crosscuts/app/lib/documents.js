@@ -8,14 +8,12 @@ const audit = require("./audit");
 const files = require("./files");
 const notify = require("./notify");
 const { bad, notFound } = require("./httperror");
-const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 const FOLDER_MAX = 100;
 const TITLE_MAX = 200;
 const NOTES_MAX = 2000;
 const SOON_DAYS = 30;
-
-const nowIso = () => new Date().toISOString();
 
 function validDate(s) {
   return typeof s === "string" && DATE_RE.test(s) && formatDateUTC(parseDateUTC(s)) === s;

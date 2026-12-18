@@ -18,7 +18,7 @@
 // free (on hand - reserved), and the workshop manager (stock.count) may edit the list (prices stay
 // stock.order's, checked in routes/boards.js).
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 const audit = require("./audit");
 const Periods = require("../public/periods");
 
@@ -35,10 +35,6 @@ const LIVE = "('reserved', 'confirmed')";
 const REORDER_MAX = 5000;
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

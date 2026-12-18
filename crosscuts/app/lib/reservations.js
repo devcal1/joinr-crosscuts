@@ -14,14 +14,13 @@ const audit = require("./audit");
 const notify = require("./notify");
 const boards = require("./boards");
 const { bad, notFound, conflict, can } = require("./httperror");
-const { sydneyToday, sydneyMonday } = require("./time");
+const { sydneyToday, sydneyMonday, nowIso } = require("./time");
 
 const SECTIONS = ["boards", "edging"];
 const LIVE = ["reserved", "confirmed"];
 const QTY_MAX = 9999;
 const IDS_MAX = 100;
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 
 function boardName(b) {

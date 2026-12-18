@@ -29,6 +29,18 @@ function sendError(res, e, label) {
   return res.status(500).json({ error: "Server error" });
 }
 
+// The plain route wrapper: const handle = handler("[orders]"), then r.get(path, access, handle(fn)).
+// Synchronous handlers only; a throw is answered by sendError under that label.
+function handler(label) {
+  return (fn) => (req, res) => {
+    try {
+      fn(req, res);
+    } catch (e) {
+      sendError(res, e, label);
+    }
+  };
+}
+
 // True when the logged-in user's effective permissions (a Set or an array)
 // include `key`. No user: false.
 function can(req, key) {
@@ -39,4 +51,4 @@ function can(req, key) {
   return false;
 }
 
-module.exports = { HttpError, bad, forbidden, notFound, conflict, sendError, can };
+module.exports = { HttpError, bad, forbidden, notFound, conflict, sendError, handler, can };

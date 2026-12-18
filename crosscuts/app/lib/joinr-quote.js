@@ -14,6 +14,8 @@
 //
 // The quote is never used to detect edits (Joinr prices it when it builds the item; GST or an unfrozen
 // rate card can change it with no `changed` event), so it is kept out of joinr_intake.payload.
+const { nowIso } = require("./time");
+
 const MAX_STORED_BYTES = 1.5 * 1024 * 1024;
 const MAX_ROOMS = 200;
 const MAX_LINES = 600; // per room
@@ -237,10 +239,6 @@ const attach = (validated, state) => states.set(validated, state);
 const stateOf = (validated) => states.get(validated) || { kind: "absent", quote: null, problem: null };
 
 // ---- the snapshot table -------------------------------------------------------------------------
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function snapshotRow(db, intakeId) {
   return db.prepare("SELECT * FROM joinr_quote_snapshots WHERE intake_id = ?").get(intakeId) || null;

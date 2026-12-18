@@ -56,7 +56,7 @@ const CONFIG_FILES = Object.freeze({
 });
 const CONFIG_MAX_BYTES = 64 * 1024; // a config file larger than this is not put in an archive
 
-const BACKUPS_DIR = path.join(DB_DIR, "backups"); // migrate.js already writes photos-pre-NNN-*.db here
+const BACKUPS_DIR = path.join(DB_DIR, "backups"); // migrate.js already writes photos-pre-NNN-*.db here; employeemerge.js photos-pre-employee-merge-*.db
 const ARCHIVES_DIR = path.join(BACKUPS_DIR, "archives");
 const STAGING_DIR = path.join(BACKUPS_DIR, ".staging"); // mode 700; wiped at start and after every run
 

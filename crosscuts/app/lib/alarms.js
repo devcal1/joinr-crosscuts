@@ -11,7 +11,7 @@ const audit = require("./audit");
 const payroll = require("./payroll");
 const alarmcode = require("./alarmcode");
 const { bad, notFound, conflict } = require("./httperror");
-const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_LABELS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -36,10 +36,6 @@ const MSG_CODE = "The code must be 1 to 12 digits";
 const MSG_SEVEN = "Give all seven days, Monday to Sunday";
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

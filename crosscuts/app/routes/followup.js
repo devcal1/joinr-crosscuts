@@ -5,20 +5,12 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const followup = require("../lib/followup");
 const sweep = require("../lib/accountsweep");
-const { bad, sendError } = require("../lib/httperror");
+const { bad, handler } = require("../lib/httperror");
 const { sydneyToday } = require("../lib/time");
 
 const r = defineRoutes("/api/followup");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[followup]");
-    }
-  };
-}
+const handle = handler("[followup]");
 function body(req) {
   const b = req.body;
   if (!b || typeof b !== "object" || Array.isArray(b)) throw bad("JSON body required");

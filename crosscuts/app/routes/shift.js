@@ -8,19 +8,11 @@ const shift = require("../lib/shift");
 const issues = require("../lib/issues");
 const photostore = require("../lib/photostore");
 const { normaliseTags } = require("../lib/tags");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[shift]");
-    }
-  };
-}
+const handle = handler("[shift]");
 
 function idParam(v) {
   const n = Number(v);

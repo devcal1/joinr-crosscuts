@@ -18,7 +18,7 @@ This repo is public. **The NAS's address, the rsync account and module names, th
 
 | What | On the Umbrel | On the NAS |
 |---|---|---|
-| Database archives (nightly, Back up now, and one per migration) | `data/db/backups/archives/crosscuts-db-….7z` and `crosscuts-premigrate-….7z` | `db/`, the same names |
+| Database archives (nightly, Back up now, one per migration and one per employee merge) | `data/db/backups/archives/crosscuts-db-….7z`, `crosscuts-premigrate-….7z` and `crosscuts-premerge-….7z` | `db/`, the same names |
 | Photos and their thumbnails | `data/uploads/` | `photos/`, the same names, **not encrypted** |
 | Private files (report library, task attachments) | `data/uploads/files/` | `files/<name>.7z`, one encrypted archive per file |
 | The passphrase, NAS address and NAS password | `data/config/backup-passphrase`, `nas-url`, `nas-password` | never |
@@ -26,7 +26,9 @@ This repo is public. **The NAS's address, the rsync account and module names, th
 
 `data/` is `/home/umbrel/umbrel/app-data/tenon-joinr-crosscuts/data`. Archive names carry the Sydney date and time they were made, for example `crosscuts-db-20261012-013004+1100.7z`, so sorting by name sorts by date. A Back up now archive ends in `-manual.7z`.
 
-**The Umbrel keeps** the newest archive of each of the 14 newest days, one a month for 12 months, and the newest 10 Back up now archives. **The NAS keeps everything** until you prune it by hand.
+**Before an employee merge** Crosscuts saves a plain copy of the whole database in `data/db/backups/`. The next snapshot puts it in an encrypted `crosscuts-premerge-….7z` archive, opens that archive to prove the copy is inside, and then removes the plain one. If any of that fails, the plain copy stays, the bell says so and the next snapshot tries again. Its name carries UTC time, not Sydney time. To go back to before a merge, restore that archive as in case A.
+
+**The Umbrel keeps** the newest archive of each of the 14 newest days, one a month for 12 months, and the newest 10 Back up now archives. Archives from before a migration or an employee merge are all kept. **The NAS keeps everything** until you prune it by hand.
 
 ## Before you start any restore
 
@@ -285,7 +287,7 @@ The Users page shows **Locked**, Back up now explains why, and admins get a bell
 Crosscuts never deletes on the NAS. If a client asks for their photos or files to be removed, do it **with your own NAS user** in ADM's file manager:
 - Photos: `photos/<file name>` and its `-thumb.webp`.
 - A private file: `files/<stored name>.7z`. Claude can find the stored name (case C).
-- **Their details are also inside the database archives in `db/`.** Each archive holds the whole database as it was that night. Old archives can be pruned by hand. Keep at least the newest few months, and every `crosscuts-premigrate-…` archive.
+- **Their details are also inside the database archives in `db/`.** Each archive holds the whole database as it was that night. Old archives can be pruned by hand. Keep at least the newest few months, and every `crosscuts-premigrate-…` and `crosscuts-premerge-…` archive.
 - Btrfs snapshots keep deleted files until the snapshots expire.
 
 ## If something looks wrong

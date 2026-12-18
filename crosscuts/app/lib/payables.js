@@ -5,7 +5,7 @@
 // Every function takes db first; nothing here requires ../db. Every write runs in one transaction
 // with its audit row.
 const { HttpError, bad, notFound, conflict, forbidden, can } = require("./httperror");
-const { sydneyToday, parseDateUTC, formatDateUTC, addDays } = require("./time");
+const { sydneyToday, parseDateUTC, formatDateUTC, addDays, nowIso } = require("./time");
 const audit = require("./audit");
 const files = require("./files");
 const Periods = require("../public/periods");
@@ -16,9 +16,6 @@ const TOTAL_LIMIT = 1000000000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const PAY_KEY = "users.admin";
 
-function nowIso() {
-  return new Date().toISOString();
-}
 function userId(req) {
   return req && req.user ? req.user.id : null;
 }

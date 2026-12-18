@@ -4,19 +4,11 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const inspections = require("../lib/inspections");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[inspections]");
-    }
-  };
-}
+const handle = handler("[inspections]");
 
 function idOr404(req) {
   const id = Number(req.params.id);

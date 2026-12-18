@@ -23,7 +23,7 @@
 //   nothing has been paid this month yet, otherwise from next month, up to 120 months.
 const audit = require("./audit");
 const { bad, notFound, conflict } = require("./httperror");
-const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DIRECTIONS = ["lent_to_business", "lent_by_business"];
@@ -31,10 +31,6 @@ const MAX_CENTS = 10000000000; // $100,000,000
 const MAX_RATE_BP = 5000; // 50%
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

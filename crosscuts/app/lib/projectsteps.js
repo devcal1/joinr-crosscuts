@@ -16,6 +16,7 @@ const invoices = require("./invoices");
 const jobstage = require("./jobstage");
 const { computeEffective } = require("./permissions");
 const { bad, notFound, conflict, can } = require("./httperror");
+const { nowIso } = require("./time");
 
 const STEPS = ["drawn", "check_measured", "nested"];
 const STEP_LABEL = { drawn: "Drawn", check_measured: "Check measured", nested: "Nested" };
@@ -35,7 +36,6 @@ const LIVE_SHOWN = ["won", "projects", "ordering", "ready_to_cut", "on_board"];
 const OWNER_NEEDED = "project.owner_needed";
 const SENT_KIND = "project.sent";
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 
 function dMon(date) {

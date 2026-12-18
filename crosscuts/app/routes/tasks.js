@@ -5,19 +5,11 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const tasks = require("../lib/tasks");
 const files = require("../lib/files");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/tasks");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[tasks]");
-    }
-  };
-}
+const handle = handler("[tasks]");
 
 function parseId(v) {
   const id = Number(v);

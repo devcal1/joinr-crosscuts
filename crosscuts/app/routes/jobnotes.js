@@ -4,19 +4,11 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const jobnotes = require("../lib/jobnotes");
 const files = require("../lib/files");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/job-records");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[job-notes]");
-    }
-  };
-}
+const handle = handler("[job-notes]");
 
 function idParam(v) {
   const id = Number(v);

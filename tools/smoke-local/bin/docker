@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# docker for the smoke suites: the helper in tools/smoke-local/run.js plays the container.
+source "$SMOKE_LOCAL_TOOLS/client.sh"
+docker "$@"

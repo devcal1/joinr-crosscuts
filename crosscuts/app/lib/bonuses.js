@@ -9,7 +9,7 @@
 const audit = require("./audit");
 const payroll = require("./payroll");
 const { bad, notFound, conflict, can } = require("./httperror");
-const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const PRICE_MAX = 10000000000; // $100,000,000
@@ -49,10 +49,6 @@ const PEOPLE = [
 ];
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

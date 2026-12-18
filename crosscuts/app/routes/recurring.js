@@ -3,20 +3,12 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const recurring = require("../lib/recurring");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const { sydneyToday } = require("../lib/time");
 
 const r = defineRoutes("/api/recurring");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[recurring]");
-    }
-  };
-}
+const handle = handler("[recurring]");
 
 function idOr404(req) {
   const v = req.params.id;

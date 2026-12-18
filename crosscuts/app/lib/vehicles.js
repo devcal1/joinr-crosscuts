@@ -5,7 +5,7 @@
 // Every function takes db first; nothing here requires ../db. Every write runs in one transaction
 // with its audit row.
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday, parseDateUTC, formatDateUTC, addDays } = require("./time");
+const { sydneyToday, parseDateUTC, formatDateUTC, addDays, nowIso } = require("./time");
 const audit = require("./audit");
 const notify = require("./notify");
 
@@ -35,9 +35,6 @@ const BOOKING_FIELDS = {
   notes: { col: "notes", kind: "text", max: 1000 },
 };
 
-function nowIso() {
-  return new Date().toISOString();
-}
 // Always later than the row's last stamp, so the stale check can't miss a change in the same millisecond.
 function nextStamp(prev) {
   const p = Date.parse(prev);

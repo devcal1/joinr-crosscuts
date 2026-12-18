@@ -56,4 +56,4 @@ req GET "/api/job-records/$M3P_Q" "$ADMIN"
 expect_jq '.percentComplete == 5' "back to 5% after the reset"
 
 req GET /job.html "$DPM"
-case "$BODY" in *'src="jobprogress.js"'*) expect_eq yes yes "job.html loads jobprogress.js" ;; *) expect_eq no yes "job.html loads jobprogress.js" ;; esac
+case "$BODY" in *'src="jobprogress.js"'* | *'src="jobprogress.js?v='*) expect_eq yes yes "job.html loads jobprogress.js" ;; *) expect_eq no yes "job.html loads jobprogress.js" ;; esac

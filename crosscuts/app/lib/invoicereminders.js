@@ -21,7 +21,7 @@ const resend = require("./resend");
 const invoicepdf = require("./invoicepdf");
 const invoiceemail = require("./invoiceemail");
 const { bad, conflict, notFound, HttpError } = require("./httperror");
-const { sydneyParts, sydneyToday, parseDateUTC, addDays } = require("./time");
+const { sydneyParts, sydneyToday, parseDateUTC, addDays, nowIso } = require("./time");
 
 const K = {
   mode: "invoices.reminders_mode",
@@ -54,9 +54,6 @@ const CHECK_FIRST = "Check with the client before sending it again.";
 const isUnsure = (row) => !!row && String(row.note || "").startsWith(UNSURE);
 const manualRepeat = new Set(); // invoice ids with an extra (row-less) manual reminder under way
 
-function nowIso() {
-  return new Date().toISOString();
-}
 function userId(req) {
   return req && req.user ? req.user.id : null;
 }
@@ -474,6 +471,18 @@ function evaluate(db, inv, ctx, job) {
   };
 }
 
+// Why a person can't send a reminder by hand, as a sentence; null when they can.
+function manualReason(inv, ev) {
+  return (
+    {
+      notIssued: inv.origin === "myob" ? "This invoice was made in MYOB, so Crosscuts doesn't send its reminders" : `Only an issued invoice can be reminded (this one is ${inv.status})`,
+      notOverdue: "This invoice isn't overdue",
+      notSent: "This invoice hasn't been sent yet. Send it first.",
+      bounced: "The last email to this client bounced. Fix the address and send the invoice again first.",
+    }[ev.manualWhy] || null
+  );
+}
+
 // The words the dialog and the email use for each invoice's step.
 function messageFor(db, inv, ev, step, cfg) {
   const job = ev.job || {};
@@ -821,12 +830,7 @@ async function sendManual(db, req, invoiceId, body, { today = sydneyToday() } = 
   if (!inv) throw notFound();
   const cfg = getSettings(db);
   const ev = evaluate(db, inv, makeCtx(db, today, cfg));
-  const why = {
-    notIssued: inv.origin === "myob" ? "This invoice was made in MYOB, so Crosscuts doesn't send its reminders" : `Only an issued invoice can be reminded (this one is ${inv.status})`,
-    notOverdue: "This invoice isn't overdue",
-    notSent: "This invoice hasn't been sent yet. Send it first.",
-    bounced: "The last email to this client bounced. Fix the address and send the invoice again first.",
-  }[ev.manualWhy];
+  const why = manualReason(inv, ev);
   if (why) throw conflict(why);
   const m = invoiceemail.parseBody(body);
   if (!isDry()) {
@@ -1018,7 +1022,8 @@ function emailStatusOf(db, emailId) {
 }
 
 // GET /api/invoices/:id/reminders. `eligible` says whether the automatic reminders apply to this invoice
-// (why: the reason code when not); manualAllowed / manualWhy say whether a person can send one now.
+// (why: the reason code when not); manualAllowed / manualWhy say whether a person can send one now, and
+// manualReason is manualWhy as a sentence.
 function overviewFor(db, inv, { today = sydneyToday() } = {}) {
   const ctx = makeCtx(db, today);
   const ev = evaluate(db, inv, ctx);
@@ -1072,6 +1077,7 @@ function overviewFor(db, inv, { today = sydneyToday() } = {}) {
     onSince: cfg.onSince,
     manualAllowed: ev.manualWhy === null,
     manualWhy: ev.manualWhy,
+    manualReason: manualReason(inv, ev),
     steps,
     draft,
   };

@@ -181,7 +181,7 @@ r.get("/queue", "accounts.view", handle((req, res) => {
 const lanes = require("../lib/invoicelanes");
 
 r.get("/lanes", "accounts.view", handle((req, res) => {
-  res.json(lanes.lanes(db));
+  res.json(lanes.lanes(db, { remind: req.user.perms.has("invoices.edit") }));
 }));
 
 r.post("/raise", "invoices.edit", handle((req, res) => {

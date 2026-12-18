@@ -113,3 +113,10 @@ Todd answered each of these one at a time:
 - **Supplier accounts: option A** (`review/supplier-defaults/`): a Default suppliers list that every month starts from, in Todd's order, with Add to <month> for one-offs. A change to the list applies from the current month on; earlier months stay as they were. Called **Monthly suppliers** (not "default", which the Users page uses for ordering). Months stay **A to Z**. A line marked Paid **can** be removed from a month by an admin only, after a warning that its payment leaves that month's total (undoable).
 - **Make a supplier account** on an individual invoice moves the invoice into that month's supplier line: amount, ticks and the same file; description, due and paid dates go into the line's note.
 - **After a save, a supplier line's status note** clears after 4 seconds and never squeezes the name.
+
+## 2026-12-18: efficiency review (`efficiency-2026-12-18.md`)
+
+- **Employee merge copies:** archive, then tidy up. The nightly backup puts each in an encrypted archive, then removes the loose copy.
+- **Old drawers:** only the uncalled code goes. The read routes, the how-to and all data stay.
+- **CLAUDE.md:** the full wording of the twelve style exceptions lives in `style-exceptions.md`; CLAUDE.md keeps one line each.
+- **Docs commits:** STATUS and history updates go in the same commit as the work, with one docs-only commit after each release.

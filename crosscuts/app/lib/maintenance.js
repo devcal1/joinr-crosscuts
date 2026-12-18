@@ -10,14 +10,12 @@ const audit = require("./audit");
 const notify = require("./notify");
 const recurring = require("./recurring");
 const { HttpError, bad, notFound, conflict, can } = require("./httperror");
-const { sydneyToday, addDays } = require("./time");
+const { sydneyToday, addDays, nowIso } = require("./time");
 
 const KIND = { kind: "maintenance" };
 const NOTE_MAX = 1000;
 const OVERDUE_DAYS = 7;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-const nowIso = () => new Date().toISOString();
 
 function dMon(date) {
   const [y, m, d] = String(date).split("-").map(Number);

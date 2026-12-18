@@ -1,5 +1,5 @@
-const path = require("path");
 const express = require("express");
+const compression = require("compression");
 const { UPLOADS_DIR } = require("./lib/config");
 const auth = require("./lib/auth");
 const { assertAllRoutesGuarded } = require("./lib/routes");
@@ -18,6 +18,15 @@ app.set("trust proxy", 1);
 app.set("env", "production");
 
 // Middleware order is part of the contract (docs/plans/m1-contracts.md).
+// 0.2.55: text answers go out compressed. The filter runs as the headers are sent, so it sees what the
+// route set: nothing marked no-store (alarms, loans, bonuses, private files) or partial (a byte range)
+// is touched, and compression itself skips no-transform (the helper's event stream), images and PDFs.
+app.use(
+  compression({
+    filter: (req, res) =>
+      res.statusCode !== 206 && !/no-store/i.test(String(res.getHeader("Cache-Control") || "")) && compression.filter(req, res),
+  })
+);
 app.use(express.json());
 // A body express.json can't parse answers as the routes do, and is never logged: Express's
 // default handler would log part of the body, which may hold an alarm code (M13 contracts §1).
@@ -59,7 +68,7 @@ app.get("/intake.html", (req, res) => {
   const item = /^\d{1,9}$/.test(String(req.query.item || "")) ? "?item=" + req.query.item : "";
   res.redirect(302, "/projects.html" + item + "#intake");
 });
-app.use(express.static(path.join(__dirname, "public")));
+app.use(require("./lib/statics"));
 
 // Each router module is a defineRoutes() router and carries its own prefix.
 // Order matters within /api: photos first, then schedule (as in the old

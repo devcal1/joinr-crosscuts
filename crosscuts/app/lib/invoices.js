@@ -11,7 +11,7 @@ const audit = require("./audit");
 const notify = require("./notify");
 const settings = require("./settings");
 const split = require("./invoicesplit");
-const { DATE_RE, sydneyToday, addDays, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, addDays, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 // jobstage.js requires this file at load time, and issue() needs jobstage's
 // setStage, so jobstage is required lazily inside issue() to avoid the cycle.
@@ -41,10 +41,6 @@ const TRIGGER_BODY = {
 };
 
 // --- small helpers ---------------------------------------------------------
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function validDate(s) {
   if (typeof s !== "string" || !DATE_RE.test(s)) return false;

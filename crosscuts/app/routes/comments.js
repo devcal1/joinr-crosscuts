@@ -5,20 +5,12 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const comments = require("../lib/comments");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/comments");
 const ACCESS = ["tasks.use", "jobs.view"];
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[comments]");
-    }
-  };
-}
+const handle = handler("[comments]");
 
 function body(req) {
   const b = req.body;

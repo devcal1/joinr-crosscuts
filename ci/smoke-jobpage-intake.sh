@@ -5,7 +5,7 @@
 # req, expect_status, expect_jq, expect_eq, jqr, fail, ok) and the cookie jars ($ADMIN $DPM $ACCT
 # $SCHED $SHOW $ORDR), the ids ($ORDR_ID ...), $BASE, $WORK and $CONTAINER. No shebang and no `set`:
 # the caller owns both. Made-up names only; it counts relative to what earlier suites left behind.
-# It waits 62 seconds once, for the 60 second Undo window.
+# The 60 second Undo window is checked by jobpage_intake_late, which ci/smoke.sh calls at the end.
 
 # ============================================================================
 step "jobpage A. Intake: needs a project manager, assign, Undo"
@@ -145,13 +145,26 @@ req PUT "/api/job-records/$JPA_J2/owner" "$DPM" '{"ownerId":null,"undo":true}'
 expect_status 200 "dpm undoes the owner"
 expect_jq '.job.owner == null and .job.pipelineStage == "ordering" and .undone.stageRestored == false' "the owner goes; the stage stays where it was moved"
 
-echo "--- Undo after 60 seconds is refused ---"
+echo "--- assigned again: Undo after 60 seconds is checked at the end of the run ---"
 req PUT "/api/job-records/$JPA_J1/owner" "$DPM" "{\"ownerId\":$ORDR_ID}"
 expect_status 200 "dpm assigns J1 again"
-sleep 62
-req PUT "/api/job-records/$JPA_J1/owner" "$DPM" '{"ownerId":null,"undo":true}'
-expect_status 409 "too late to undo"
-req GET "/api/job-records/$JPA_J1" "$DPM"
-expect_jq ".projectOwnerId == $ORDR_ID and .pipelineStage == \"projects\"" "the assignment stands"
-req PUT "/api/job-records/$JPA_J1/owner" "$DPM" '{"ownerId":null}'
-expect_status 200 "clearing it by hand still works"
+JPA_LATE_FROM=$SECONDS
+
+# ci/smoke.sh calls this after the last suite, before the main container goes. By then the 60 second
+# Undo window has normally passed; it sleeps only for what is left of 62 seconds. J1 is this suite's
+# own job: no other suite may change its owner, and the first check proves that none did.
+jobpage_intake_late() {
+  local left=$((62 - (SECONDS - JPA_LATE_FROM)))
+  step "jobpage A. Undo after 60 seconds is refused"
+  if [ "$left" -gt 0 ]; then sleep "$left"; fi
+  # A later owner change or undo would also answer 409, so the newest one must still be dpm's.
+  req GET "/api/audit?action=job.owner&entityId=$JPA_J1&limit=1" "$ADMIN"
+  printf '%s' "$BODY" | jq -e ".rows[0].after.ownerId == $ORDR_ID and (.rows[0].after.undo | not)" >/dev/null \
+    || fail "another suite changed J1's owner, so the late Undo check proves nothing: ${BODY:0:400}"
+  req PUT "/api/job-records/$JPA_J1/owner" "$DPM" '{"ownerId":null,"undo":true}'
+  expect_status 409 "too late to undo"
+  req GET "/api/job-records/$JPA_J1" "$DPM"
+  expect_jq ".projectOwnerId == $ORDR_ID and .pipelineStage == \"projects\"" "the assignment stands"
+  req PUT "/api/job-records/$JPA_J1/owner" "$DPM" '{"ownerId":null}'
+  expect_status 200 "clearing it by hand still works"
+}

@@ -1,4 +1,20 @@
-FROM node:24-alpine
+FROM node:24-alpine AS base
+
+# The manifests with the app's own version blanked, so a release that changes no dependency reuses the
+# npm ci layer below (every release bumps the version). Fixed file times keep the output identical.
+FROM base AS manifests
+WORKDIR /manifests
+COPY package.json package-lock.json ./
+RUN node -e 'const fs = require("fs"); \
+  for (const f of ["package.json", "package-lock.json"]) { \
+    const j = JSON.parse(fs.readFileSync(f, "utf8")); \
+    j.version = "0.0.0"; \
+    if (j.packages) j.packages[""].version = "0.0.0"; \
+    fs.writeFileSync(f, JSON.stringify(j, null, 2) + "\n"); \
+    fs.utimesSync(f, 0, 0); \
+  }'
+
+FROM base
 
 WORKDIR /app
 
@@ -15,7 +31,7 @@ RUN apk add --no-cache rsync 7zip \
 RUN apk add --no-cache chromium font-liberation \
  && chromium --version
 
-COPY package.json package-lock.json ./
+COPY --from=manifests /manifests/package.json /manifests/package-lock.json ./
 RUN npm ci --omit=dev
 
 # Whole-context copy (filtered by .dockerignore) instead of enumerating files —

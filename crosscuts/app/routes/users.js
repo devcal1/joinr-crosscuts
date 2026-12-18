@@ -8,6 +8,7 @@ const { hashSecret, verifySecret } = require("../lib/password");
 const audit = require("../lib/audit");
 const auth = require("../lib/auth");
 const { cleanUsername, MESSAGE: USERNAME_MESSAGE } = require("../lib/username");
+const { nowIso } = require("../lib/time");
 
 const r = defineRoutes("/api/users");
 
@@ -52,10 +53,6 @@ function parseId(req) {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(404, "Not found");
   return id;
-}
-
-function nowIso() {
-  return new Date().toISOString();
 }
 
 // --- Shaping ---

@@ -8,7 +8,7 @@
 #
 # Covered: access; GET /lanes (states, lanes, totals, lost and archived jobs, ordering); raising a part (idempotent);
 # No invoice needed and its undo; the MYOB catch-up (paid, sent, not sent, numbers, no CC- series, no PDF or email,
-# no reminders, undo); bank payments (create, edit, remove, not a client payment, reconcile rules, part payments,
+# no reminders, undo); canRemind (agrees with manualAllowed, invoices.edit only); bank payments (create, edit, remove, not a client payment, reconcile rules, part payments,
 # paid dates, undo exactness, cent-exact sums, suggestions); the refusals while payments exist; balances in the
 # table, the overdue list, the queue and the reminder; job merge; the client PO and the frozen quote description;
 # the invoice's payment schedule; the accounts contact settings; the link fix and migration 086 (ci/invoice-lanes-check.js).
@@ -368,6 +368,31 @@ expect_status 409 "no reminder for a MYOB invoice"
 expect_eq "$(ivl_v "SELECT COUNT(*) AS v FROM invoice_reminders WHERE invoice_id = ?" "$IVL_C2")" "0" "no reminder was queued"
 req GET "/api/invoices/$IVL_C2/reminders" "$ACCT"
 expect_jq '.eligible == false' "never eligible for the automatic reminders"
+
+echo "--- Remind: canRemind on the lanes (0.2.55) ---"
+# ivl_remind INVOICE true|false MESSAGE: the flag on the lanes, and manualAllowed on the invoice's own reminders, agree
+ivl_remind() {
+  req GET /api/invoices/lanes "$ACCT"
+  expect_status 200 "GET /api/invoices/lanes"
+  expect_jq "[.jobs[] | (.parts + .extras)[] | select(.invoiceId == $1)][0] | .state == \"overdue\" and .canRemind == $2" "$3"
+  req GET "/api/invoices/$1/reminders" "$ACCT"
+  expect_jq ".manualAllowed == $2 and (.manualReason == null) == $2" "$3: the reminders endpoint agrees"
+}
+ivl_remind "$IVL_II" true "India's sent, overdue deposit can be reminded"
+ivl_remind "$IVL_C2" false "a MYOB invoice can't"
+IVL_BOUNCE=$(ivl_x "INSERT INTO invoice_emails (invoice_id, to_addrs, subject, body, sent_at, status) VALUES (?, 'bounce@example.test', 's', 'b', '2026-01-01T00:00:00.000Z', 'bounced')" "$IVL_II")
+ivl_remind "$IVL_II" false "nor one whose last email bounced"
+expect_jq '.manualWhy == "bounced" and (.manualReason | test("bounced"))' "and the reason is a sentence"
+ivl_x "DELETE FROM invoice_emails WHERE id = ?" "$IVL_BOUNCE" >/dev/null
+ivl_x "UPDATE invoices SET reminders_paused = 1 WHERE id = ?" "$IVL_II" >/dev/null
+ivl_remind "$IVL_II" true "a pause stops only the automatic reminders"
+ivl_x "UPDATE invoices SET reminders_paused = 0 WHERE id = ?" "$IVL_II" >/dev/null
+req GET /api/invoices/lanes "$ACCT"
+expect_jq '[.jobs[] | (.parts + .extras)[] | has("canRemind") == (.state == "overdue")] | all' "every overdue part carries the flag and no other part does"
+req GET /api/invoices/lanes "$IVLV"
+expect_status 200 "a view-only user still reads the lanes"
+expect_jq '([.jobs[] | (.parts + .extras)[] | select(.state == "overdue")] | length) >= 2 and ([.jobs[] | (.parts + .extras)[] | has("canRemind")] | any | not)' "without invoices.edit the flag is absent"
+
 req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JD,\"partNo\":1,\"as\":\"paid\",\"issueDate\":\"$IVL_P40\",\"paidDate\":\"$IVL_P20\",\"amountCents\":50000}"
 expect_status 201 "a paid record needs no number (and Delta's pending row is converted)"
 expect_jq '.invoice.number == null and .invoice.status == "paid"' "no number is stored as none"

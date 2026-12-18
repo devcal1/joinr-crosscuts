@@ -14,7 +14,7 @@ const people = require("./people");
 const teamTasks = require("./team-tasks");
 const events = require("./planner/events");
 const { bad, notFound, conflict } = require("./httperror");
-const { DATE_RE, parseDateUTC, formatDateUTC, addDays, sydneyToday } = require("./time");
+const { DATE_RE, parseDateUTC, formatDateUTC, addDays, sydneyToday, nowIso } = require("./time");
 
 const TITLE_MAX = 200;
 const NOTES_MAX = 4000;
@@ -37,9 +37,6 @@ const PER_RULE_MAX = 400; // occurrences one run may make for one rule
 const RUN_EVERY_MS = 60 * 60 * 1000;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function nowIso() {
-  return new Date().toISOString();
-}
 function nextStamp(prev) {
   const now = Date.now();
   const p = Date.parse(prev);

@@ -11,7 +11,7 @@
 //
 // Every function takes db first; nothing here requires ../db.
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday, parseDateUTC, formatDateUTC, addDays } = require("./time");
+const { sydneyToday, parseDateUTC, formatDateUTC, addDays, nowIso } = require("./time");
 const audit = require("./audit");
 const settings = require("./settings");
 
@@ -19,9 +19,6 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NOTE_MAX = 1000;
 const DEFAULT_KEY = "invoices.followup_days_default";
 
-function nowIso() {
-  return new Date().toISOString();
-}
 function userId(req) {
   return req && req.user ? req.user.id : null;
 }

@@ -5,6 +5,7 @@ const { hashSecret, verifySecret } = require("../lib/password");
 const audit = require("../lib/audit");
 const auth = require("../lib/auth");
 const { cleanUsername, MESSAGE: USERNAME_MESSAGE } = require("../lib/username");
+const { nowIso } = require("../lib/time");
 
 const r = defineRoutes("/api/auth");
 
@@ -17,8 +18,6 @@ const MAX_SECRET_LEN = 200; // keeps scrypt input bounded
 function wrap(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
-
-const nowIso = () => new Date().toISOString();
 
 function userCount() {
   return db().prepare("SELECT COUNT(*) AS n FROM users").get().n;

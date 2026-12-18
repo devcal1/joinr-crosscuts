@@ -10,17 +10,13 @@
 const audit = require("./audit");
 const Periods = require("../public/periods");
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 
 const AMOUNT_MAX = 1000000000;
 const NOTE_MAX = 500;
 const CSV_HEADER = ["Month", "Sales inc GST", "GST", "Ex GST", "Note"];
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return (req && req.user && req.user.id) || null;

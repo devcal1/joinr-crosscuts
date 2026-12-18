@@ -291,8 +291,9 @@
         rb.hidden = !rshow;
         if (rshow) {
           rb.textContent = "Send reminder";
+          // Returns a promise, so a page that presses it (invoices.js) knows when the dialog is open.
           rb.onclick = function () {
-            both()
+            return both()
               .then(function (p) {
                 if (!p[1] || !p[1].manualAllowed) {
                   toast("A reminder can't be sent for this invoice right now");

@@ -14,8 +14,14 @@
 #   i  audit log                  j  default week is the Sydney Monday
 #   k  cutover rehearsal: old public image -> this image on the same volume
 #
+# Between j and k run the suites, ci/smoke-*.sh, in the order of the SUITES array below.
+#
 # Env: OLD_IMAGE (default ghcr.io/devcal1/thcabinets-web:latest) is the
 # pre-Crosscuts image used by the rehearsal.
+#   SMOKE_ONLY="name name"  steps 0 to j and the set-up, then only these suites (file names without
+#                           smoke- and .sh) and the ones they need (SUITE_NEEDS); step k is left out
+#   SMOKE_SKIP="name name"  everything but these suites
+# Both are for local runs, are reported in the output, and are ignored in CI.
 #
 # On any failure the container logs are printed and the script exits non-zero.
 # Containers and temp dirs are always cleaned up.
@@ -45,6 +51,122 @@ STATUS=""
 BODY=""
 LAST_REQ=""
 PASS=0
+
+# ----------------------------------------------------------------- suites ---
+
+# Every ci/smoke-*.sh, in the order they run. They are sourced, so they share this shell (helpers,
+# jars, $CONTAINER) and the main container, and must not assume a pristine database. @name is a
+# set-up function below; set-up always runs. A new suite file needs a line here: the check after the
+# array fails when a file is not listed or a listed file is missing.
+SUITES=(
+  @setup_m2
+  m2-invoices m2-invoicesplit m2-notify
+  m3-jobprogress m3-orders m3-photos m3-pipeline
+  @setup_m4
+  m4-messages m4-reports m4-tasks
+  m5-availability m5-stages
+  m6-inbox m6-intake
+  @setup_m7
+  m7-access m7-auto m7-events
+  m8-payruns
+  m9-bas m9-suppliers
+  @setup_m10
+  m10-orders
+  m11-drawers m11-paint m11-stock
+  m12-battens m12-stone
+  m13-alarms m13-bonuses m13-loans m13-owner
+  m15-notes
+  m16-openquotes
+  m17-jobpeople
+  m18-materials
+  m19-busycursor m19-fullquote
+  m20-recurring
+  m21-benchtop-designer
+  m22-project-jobs
+  m23-project-steps
+  m24-board-money
+  m25-shift
+  m26-morning-complete
+  m27-workshop-manager
+  m28-accounts-vehicles
+  jobs-tradify
+  jobmerge
+  projects-closeout
+  amex
+  invoice-send
+  invoice-reminders # after invoice-send, which stops its stand-in Resend, so port 4987 is free again
+  weekend
+  payrun-notes
+  jobcards
+  purchase-orders
+  stock-orders
+  employees
+  documents
+  employee-merge
+  dashboard
+  theme
+  order-delete
+  jobpage-intake # its last checks run at the end (jobpage_intake_late)
+  jobpage-quotepdf jobpage-materials jobpage-lanes jobpage-ordercard
+  agents
+  agents-digest
+  joinr-guard
+  invoice-lanes
+  backup
+  statics
+)
+
+# What a suite needs from earlier ones, for SMOKE_ONLY (found by running each suite alone after the
+# set-up, 2026-12-18). A suite that isn't here passed on its own; backup needs the image, so it was
+# only read for what it uses (nothing of another suite's).
+declare -A SUITE_NEEDS=(
+  [m2-invoicesplit]="m2-invoices"          # the business details, without which nothing is issued
+  [m23-project-steps]="m22-project-jobs"   # board lead 0
+  [m24-board-money]="m22-project-jobs"     # board lead 0
+  [m27-workshop-manager]="m11-stock"       # its m11_st_free helper
+  [m28-accounts-vehicles]="m2-invoices"    # the business details
+  [jobs-tradify]="m6-intake"               # the stand-in Joinr's key
+  [employees]="m8-payruns"                 # timesheet rows in the audit log
+  [joinr-guard]="m2-invoices"              # the business details
+  [invoice-lanes]="m2-invoices"            # the business details
+)
+SUITE_DIR=$(dirname "$0")
+
+suite_listed() { # name
+  local s
+  for s in "${SUITES[@]}"; do [ "$s" != "$1" ] || return 0; done
+  return 1
+}
+
+# Both ways: no listed suite without a file, no file that isn't listed, so nothing is skipped
+# silently. Leaves what is wrong in SUITES_WRONG.
+suites_check() {
+  local s f
+  local -A seen=()
+  SUITES_WRONG=""
+  for s in "${SUITES[@]}"; do
+    case $s in @*) continue ;; esac
+    [ -z "${seen[$s]:-}" ] || SUITES_WRONG+="$s is listed twice; "
+    seen[$s]=1
+    [ -f "$SUITE_DIR/smoke-$s.sh" ] || SUITES_WRONG+="$s is listed but has no file; "
+  done
+  for f in "$SUITE_DIR"/smoke-*.sh; do
+    s=${f##*/smoke-}
+    s=${s%.sh}
+    [ -n "${seen[$s]:-}" ] || SUITES_WRONG+="smoke-$s.sh is not listed; "
+  done
+  [ -z "$SUITES_WRONG" ]
+}
+
+declare -A SUITE_WANTED=() SUITE_RAN=()
+
+# Marks a suite and everything it needs.
+suite_want() { # name
+  local n
+  [ -z "${SUITE_WANTED[$1]:-}" ] || return 0
+  SUITE_WANTED[$1]=1
+  for n in ${SUITE_NEEDS[$1]:-}; do suite_want "$n"; done
+}
 
 # ---------------------------------------------------------------- cleanup ---
 
@@ -117,7 +239,7 @@ req() {
   if [ -n "$data" ]; then args+=(-H 'Content-Type: application/json' --data "$data"); fi
   LAST_REQ="$method $path"
   STATUS=$(curl "${args[@]}" "$BASE$path")
-  BODY=$(cat "$BODY_FILE")
+  BODY=$(<"$BODY_FILE")
 }
 
 # Prints a response header from the last req (case-insensitive name).
@@ -272,6 +394,38 @@ sydney_monday() {
 }
 
 # ============================================================================
+# Which suites run
+# ============================================================================
+
+suites_check || fail "the SUITES array of ci/smoke.sh and the ci/smoke-*.sh files do not match: $SUITES_WRONG"
+
+if [ -n "${CI:-}${GITHUB_ACTIONS:-}" ] && [ -n "${SMOKE_ONLY:-}${SMOKE_SKIP:-}" ]; then
+  echo "SMOKE_ONLY and SMOKE_SKIP are ignored in CI: every suite runs."
+  SMOKE_ONLY=""
+  SMOKE_SKIP=""
+fi
+SMOKE_ONLY=${SMOKE_ONLY:-}
+SMOKE_SKIP=${SMOKE_SKIP:-}
+for SUITE in $SMOKE_ONLY $SMOKE_SKIP ${!SUITE_NEEDS[*]} ${SUITE_NEEDS[*]}; do
+  suite_listed "$SUITE" || fail "no suite called $SUITE (SMOKE_ONLY, SMOKE_SKIP or SUITE_NEEDS)"
+done
+for SUITE in "${SUITES[@]}"; do
+  case $SUITE in @*) continue ;; esac
+  if [ -z "$SMOKE_ONLY" ] || [[ " $SMOKE_ONLY " == *" $SUITE "* ]]; then suite_want "$SUITE"; fi
+done
+for SUITE in $SMOKE_SKIP; do unset "SUITE_WANTED[$SUITE]"; done
+if [ -n "$SMOKE_ONLY$SMOKE_SKIP" ]; then
+  echo "=== PARTIAL RUN (SMOKE_ONLY='$SMOKE_ONLY' SMOKE_SKIP='$SMOKE_SKIP') ==="
+  SUITE_LIST=("" "")
+  for SUITE in "${SUITES[@]}"; do
+    case $SUITE in @*) continue ;; esac
+    if [ -n "${SUITE_WANTED[$SUITE]:-}" ]; then SUITE_LIST[0]+=" $SUITE"; else SUITE_LIST[1]+=" $SUITE"; fi
+  done
+  echo "Suites that run:${SUITE_LIST[0]}"
+  echo "Suites NOT run:${SUITE_LIST[1]}"
+fi
+
+# ============================================================================
 # Start the image under test
 # ============================================================================
 
@@ -351,7 +505,8 @@ ROUTES_JSON=$BODY
 swept=0
 while IFS=$'\t' read -r r_method r_path; do
   # :id, :day, :key ... -> 1
-  p=$(printf '%s' "$r_path" | sed -E 's/:[A-Za-z_][A-Za-z0-9_]*/1/g')
+  p=$r_path
+  while [[ $p =~ :[A-Za-z_][A-Za-z0-9_]* ]]; do p=${p/"${BASH_REMATCH[0]}"/1}; done
   data=''
   case $r_method in POST | PUT | PATCH) data='{}' ;; esac
   req "$r_method" "$p" "" "$data"
@@ -492,12 +647,12 @@ jobs_before=$(ci_job_count)
 status=$(ccurl -s -o "$CI_BODY" -w "%{http_code}" -X POST -H "Content-Type: application/json" \
   -d "{\"weekStart\":\"$week1_start\",\"panel\":\"manufacturing\",\"jobName\":\"CI No Such Job\"}" \
   "$BASE"/api/rows)
-[ "$status" = "400" ] || { echo "Expected 400 adding an unknown job name to a week, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "400" ] || { echo "Expected 400 adding an unknown job name to a week, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 jq -e '.error == "Pick a job from the list. To add a new job, use New job on Projects > Jobs first."' "$CI_BODY" > /dev/null \
-  || { echo "Unexpected message for an unknown job name: $(cat "$CI_BODY")" >&2; exit 1; }
+  || { echo "Unexpected message for an unknown job name: $(<"$CI_BODY")" >&2; exit 1; }
 status=$(ccurl -s -o "$CI_BODY" -w "%{http_code}" -X POST -H "Content-Type: application/json" \
   -d '{"name":"CI No Such Job"}' "$BASE"/api/jobs/backlog)
-[ "$status" = "400" ] || { echo "Expected 400 adding an unknown job name to To start, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "400" ] || { echo "Expected 400 adding an unknown job name to To start, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 [ "$(ci_job_count)" = "$jobs_before" ] || { echo "A refused board add still made a job" >&2; exit 1; }
 ccurl -sf "$BASE"/api/jobs | jq -e '[.[] | select(.name == "CI No Such Job")] | length == 0' > /dev/null \
   || { echo "A job named CI No Such Job exists after the refusals" >&2; exit 1; }
@@ -666,9 +821,9 @@ echo "Adding a backlog item..."
 ci_backlog_job=$(ci_job "CI Backlog")
 status=$(ci_req -X POST -H "Content-Type: application/json" -d "{\"jobId\":$ci_backlog_job}" \
   "$BASE"/api/jobs/backlog)
-[ "$status" = "201" ] || { echo "Expected 201 adding backlog item, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "201" ] || { echo "Expected 201 adding backlog item, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 backlog_id=$(jq -r '.id' "$CI_BODY")
-[ "$backlog_id" != "null" ] || { echo "No backlog id returned: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$backlog_id" != "null" ] || { echo "No backlog id returned: $(<"$CI_BODY")" >&2; exit 1; }
 
 echo "Confirming it shows up in the backlog on the schedule response..."
 ccurl -sf "$BASE/api/schedule?week=$week1_start" \
@@ -696,7 +851,7 @@ echo "Placing a backlog item into a week's installing panel..."
 place_week="2031-03-24"
 status=$(ci_req -X POST -H "Content-Type: application/json" -d "{\"jobId\":$(ci_job "CI Placed")}" \
   "$BASE"/api/jobs/backlog)
-[ "$status" = "201" ] || { echo "Expected 201 adding backlog item, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "201" ] || { echo "Expected 201 adding backlog item, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 placed_backlog_id=$(jq -r '.id' "$CI_BODY")
 
 echo "A bad panel must be rejected, and the backlog item must survive it..."
@@ -711,9 +866,9 @@ echo "Placing it into the installing panel..."
 status=$(ci_req -X POST -H "Content-Type: application/json" \
   -d "{\"weekStart\":\"$place_week\",\"panel\":\"installing\"}" \
   "$BASE/api/jobs/backlog/$placed_backlog_id/place")
-[ "$status" = "201" ] || { echo "Expected 201 placing backlog item, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "201" ] || { echo "Expected 201 placing backlog item, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 placed_row_id=$(jq -r '.rowId' "$CI_BODY")
-[ "$placed_row_id" != "null" ] || { echo "No rowId returned: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$placed_row_id" != "null" ] || { echo "No rowId returned: $(<"$CI_BODY")" >&2; exit 1; }
 
 echo "Confirming the row shows up in that week's installing panel..."
 ccurl -sf "$BASE/api/schedule?week=$place_week" \
@@ -776,7 +931,7 @@ src_before=$(fw_src_state)
 echo "Calling finish-week for the source week..."
 status=$(ci_req -X POST -H "Content-Type: application/json" -d "$fw_body" \
   "$BASE"/api/rows/finish-week)
-[ "$status" = "200" ] || { echo "Expected 200 from finish-week, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "200" ] || { echo "Expected 200 from finish-week, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 counts_first=$(fw_counts)
 
 echo "Manufacturing job should land in next week's manufacturing panel..."
@@ -805,9 +960,9 @@ echo "Source week must be unchanged..."
 echo "Repeating the identical finish-week call should create nothing new..."
 status=$(ci_req -X POST -H "Content-Type: application/json" -d "$fw_body" \
   "$BASE"/api/rows/finish-week)
-[ "$status" = "200" ] || { echo "Expected 200 from repeat finish-week, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "200" ] || { echo "Expected 200 from repeat finish-week, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 jq -e '(.created | length) == 0 and (.skipped | length) > 0' "$CI_BODY" > /dev/null \
-  || { echo "Repeat finish-week should create nothing and skip everything: $(cat "$CI_BODY")" >&2; exit 1; }
+  || { echo "Repeat finish-week should create nothing and skip everything: $(<"$CI_BODY")" >&2; exit 1; }
 [ "$(fw_counts)" = "$counts_first" ] || { echo "Repeat finish-week changed row or backlog counts" >&2; exit 1; }
 
 echo "Bad finish-week bodies must be rejected and write nothing..."
@@ -853,9 +1008,9 @@ sb_job=$(echo "$sb_body" | jq -r '.jobId')
 echo "Sending the row back to the To start list..."
 status=$(ci_req -X PATCH -H "Content-Type: application/json" -d '{"backlog":true}' \
   "$BASE/api/rows/$sb_row/move")
-[ "$status" = "200" ] || { echo "Expected 200 sending row back, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "200" ] || { echo "Expected 200 sending row back, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 sb_backlog_id=$(jq -r '.backlogId' "$CI_BODY")
-[ "$sb_backlog_id" != "null" ] || { echo "No backlogId returned: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$sb_backlog_id" != "null" ] || { echo "No backlogId returned: $(<"$CI_BODY")" >&2; exit 1; }
 
 echo "Confirming the row is gone from the week and the job is in the backlog..."
 ccurl -sf "$BASE/api/schedule?week=$sb_week" \
@@ -886,12 +1041,12 @@ ccurl -sf "$BASE/api/schedule?week=$sb_week" \
 echo "Sending both rows back should make one To start entry, not two..."
 status=$(ci_req -X PATCH -H "Content-Type: application/json" -d '{"backlog":true}' \
   "$BASE/api/rows/$sb_row2/move")
-[ "$status" = "200" ] || { echo "Expected 200 on second send-back, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "200" ] || { echo "Expected 200 on second send-back, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 sb_backlog_id=$(jq -r '.backlogId' "$CI_BODY")
-[ "$sb_backlog_id" != "null" ] || { echo "No backlogId returned: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$sb_backlog_id" != "null" ] || { echo "No backlogId returned: $(<"$CI_BODY")" >&2; exit 1; }
 status=$(ci_req -X PATCH -H "Content-Type: application/json" -d '{"backlog":true}' \
   "$BASE/api/rows/$sb_row3/move")
-[ "$status" = "200" ] || { echo "Expected 200 on the repeat send-back, got $status: $(cat "$CI_BODY")" >&2; exit 1; }
+[ "$status" = "200" ] || { echo "Expected 200 on the repeat send-back, got $status: $(<"$CI_BODY")" >&2; exit 1; }
 [ "$(jq -r '.backlogId' "$CI_BODY")" = "$sb_backlog_id" ] || { echo "The repeat send-back created a different backlog id" >&2; exit 1; }
 echo "Confirming the job still has exactly one backlog entry..."
 ccurl -sf "$BASE/api/schedule?week=$sb_week" \
@@ -1298,163 +1453,97 @@ req GET /api/schedule "$ADMIN"
 expect_status 200 "GET /api/schedule with no week"
 expect_eq "$(jqr '.weeks[0].start')" "$expected_monday" "weeks[0].start is this week's Sydney Monday"
 
-# M2 suites (ci/smoke-m2-*.sh) share this shell: helpers, jars, $CONTAINER.
-# Step g revoked every sched session, so sign the $SCHED jar in again first.
-new_jar "$SCHED"
-login "$SCHED" sched "$SCHED_PW"
-expect_status 200 "sched signs in again for the M2 suites"
-for f in "$(dirname "$0")"/smoke-m2-*.sh; do [ -f "$f" ] && source "$f"; done
-# M3 suites (ci/smoke-m3-*.sh): same rules; they must not assume a pristine DB.
-for f in "$(dirname "$0")"/smoke-m3-*.sh; do [ -f "$f" ] && source "$f"; done
+# ---------------------------------------------------- the suites' set-up ---
+
+# Step g revoked every sched session, so sign the $SCHED jar in again before the M2 suites.
+setup_m2() {
+  new_jar "$SCHED"
+  login "$SCHED" sched "$SCHED_PW"
+  expect_status 200 "sched signs in again for the M2 suites"
+}
 
 # M4 scaffold checks (docs/plans/m4-contracts.md section 9): the people picker and the
 # menu bar counts.
-req GET /api/people "$SCHED"
-expect_status 200 "sched GET /api/people"
-[ "$(jqr '[.rows[] | keys | sort == ["displayName","id"]] | all')" = "true" ]   || fail "/api/people rows must carry only id and displayName: ${BODY:0:300}"
-req GET /api/people "$SHOW"
-expect_status 403 "show GET /api/people"
-req GET /api/notifications/unread-count "$SCHED"
-expect_status 200 "sched GET /api/notifications/unread-count"
-[ "$(jqr '[.unread, .tasks, .tasksOverdue, .messages] | map(type == "number") | all')" = "true" ]   || fail "unread-count must have four number fields: ${BODY:0:300}"
-# M4 suites (ci/smoke-m4-*.sh): same rules; they must not assume a pristine DB.
-for f in "$(dirname "$0")"/smoke-m4-*.sh; do [ -f "$f" ] && source "$f"; done
-# M5 suites (ci/smoke-m5-*.sh): same rules; they must not assume a pristine DB.
-for f in "$(dirname "$0")"/smoke-m5-*.sh; do [ -f "$f" ] && source "$f"; done
-# M6 suites (ci/smoke-m6-*.sh): same rules; they must not assume a pristine DB.
-for f in "$(dirname "$0")"/smoke-m6-*.sh; do [ -f "$f" ] && source "$f"; done
-# M7 (docs/plans/m7-contracts.md section 15.1): three more users, then the M7 suites.
+setup_m4() {
+  req GET /api/people "$SCHED"
+  expect_status 200 "sched GET /api/people"
+  [ "$(jqr '[.rows[] | keys | sort == ["displayName","id"]] | all')" = "true" ]   || fail "/api/people rows must carry only id and displayName: ${BODY:0:300}"
+  req GET /api/people "$SHOW"
+  expect_status 403 "show GET /api/people"
+  req GET /api/notifications/unread-count "$SCHED"
+  expect_status 200 "sched GET /api/notifications/unread-count"
+  [ "$(jqr '[.unread, .tasks, .tasksOverdue, .messages] | map(type == "number") | all')" = "true" ]   || fail "unread-count must have four number fields: ${BODY:0:300}"
+}
+
+# M7 (docs/plans/m7-contracts.md section 15.1): three more users.
 # $WORK is the temp directory, so the workshop jar is $WSHOP.
-create_user wshop "CI Workshop" "Tmp-Wshop-Passw0rd-1" workshop
-WSHOP_ID=$CREATED_ID
-create_user acct2 "CI Accounts Two" "Tmp-Acct2-Passw0rd-1" accounts
-ACCT2_ID=$CREATED_ID
-create_user multi "CI Accounts and Design" "Tmp-Multi-Passw0rd-1" accounts
-MULTI_ID=$CREATED_ID
-req PATCH "/api/users/$MULTI_ID" "$ADMIN" '{"roles":["accounts","design_pm"]}'
-expect_status 200 "multi gets two roles"
-WSHOP="$WORK/jar-wshop"; ACCT2="$WORK/jar-acct2"; MULTI="$WORK/jar-multi"
-for j in "$WSHOP" "$ACCT2" "$MULTI"; do new_jar "$j"; done
-login "$WSHOP" wshop "Tmp-Wshop-Passw0rd-1"; expect_status 200 "login wshop"
-own_password "$WSHOP" "Tmp-Wshop-Passw0rd-1" "Wshop-Passw0rd-1"
-login "$ACCT2" acct2 "Tmp-Acct2-Passw0rd-1"; expect_status 200 "login acct2"
-own_password "$ACCT2" "Tmp-Acct2-Passw0rd-1" "Acct2-Passw0rd-1"
-login "$MULTI" multi "Tmp-Multi-Passw0rd-1"; expect_status 200 "login multi"
-own_password "$MULTI" "Tmp-Multi-Passw0rd-1" "Multi-Passw0rd-1"
-req GET /api/auth/me "$WSHOP"
-expect_status 200 "me as wshop"
-expect_jq '.user.roles == ["workshop"]' "wshop holds the workshop role (migration 017 allows it)"
-for f in "$(dirname "$0")"/smoke-m7-*.sh; do [ -f "$f" ] && source "$f"; done
-# M8 suites (ci/smoke-m8-*.sh, docs/plans/m8-contracts.md section 9): same rules.
-for f in "$(dirname "$0")"/smoke-m8-*.sh; do [ -f "$f" ] && source "$f"; done
-# M9 suites (ci/smoke-m9-*.sh, docs/plans/m9-contracts.md section 10): same rules.
-for f in "$(dirname "$0")"/smoke-m9-*.sh; do [ -f "$f" ] && source "$f"; done
-# M10 (docs/plans/m10-contracts.md section 10.1): an Ordering user and a Workshop Manager, then the
-# M10 suites (same rules).
-create_user ordr "CI Ordering" "Tmp-Ordr-Passw0rd-1" ordering
-ORDR_ID=$CREATED_ID
-create_user wsmgr "CI Workshop Manager" "Tmp-Wsmgr-Passw0rd-1" workshop_manager
-WSMGR_ID=$CREATED_ID
-ORDR="$WORK/jar-ordr"; WSMGR="$WORK/jar-wsmgr"
-for j in "$ORDR" "$WSMGR"; do new_jar "$j"; done
-login "$ORDR" ordr "Tmp-Ordr-Passw0rd-1"; expect_status 200 "login ordr"
-own_password "$ORDR" "Tmp-Ordr-Passw0rd-1" "Ordr-Passw0rd-1"
-login "$WSMGR" wsmgr "Tmp-Wsmgr-Passw0rd-1"; expect_status 200 "login wsmgr"
-own_password "$WSMGR" "Tmp-Wsmgr-Passw0rd-1" "Wsmgr-Passw0rd-1"
-req GET /api/auth/me "$ORDR"
-expect_jq '.user.roles == ["ordering"]' "ordr holds the ordering role (migration 021 allows it)"
-req GET /api/auth/me "$WSMGR"
-expect_jq '.user.roles == ["workshop_manager"]' "wsmgr holds the workshop_manager role (migration 021 allows it)"
-for f in "$(dirname "$0")"/smoke-m10-*.sh; do [ -f "$f" ] && source "$f"; done
-# M11 suites (ci/smoke-m11-*.sh, docs/plans/m11-contracts.md section 12): same rules.
-for f in "$(dirname "$0")"/smoke-m11-*.sh; do [ -f "$f" ] && source "$f"; done
-# M12 suites (ci/smoke-m12-*.sh, docs/plans/m12-contracts.md section 10): same rules.
-for f in "$(dirname "$0")"/smoke-m12-*.sh; do [ -f "$f" ] && source "$f"; done
-# M13 suites (ci/smoke-m13-*.sh, docs/plans/m13-contracts.md section 11): same rules.
-for f in "$(dirname "$0")"/smoke-m13-*.sh; do [ -f "$f" ] && source "$f"; done
-# M14 suites (ci/smoke-m14-*.sh, docs/plans/m9-contracts.md section 13): same rules.
-for f in "$(dirname "$0")"/smoke-m14-*.sh; do [ -f "$f" ] && source "$f"; done
-# M15 suites (ci/smoke-m15-*.sh, docs/plans/notes-contracts.md): same rules.
-for f in "$(dirname "$0")"/smoke-m15-*.sh; do [ -f "$f" ] && source "$f"; done
-# M16 suites (ci/smoke-m16-*.sh, docs/plans/m3-contracts.md section 13, J3): same rules.
-for f in "$(dirname "$0")"/smoke-m16-*.sh; do [ -f "$f" ] && source "$f"; done
-# M17 suites (ci/smoke-m17-*.sh, docs/plans/m3-contracts.md section 14, names on job tiles): same rules.
-for f in "$(dirname "$0")"/smoke-m17-*.sh; do [ -f "$f" ] && source "$f"; done
-# M18 suites (ci/smoke-m18-*.sh, docs/plans/materials-contracts.md, a job's Materials list): same rules.
-for f in "$(dirname "$0")"/smoke-m18-*.sh; do [ -f "$f" ] && source "$f"; done
-# M19 suites (ci/smoke-m19-*.sh, task J4, the whole Joinr quote: snapshot, money for jobs.value only): same rules.
-for f in "$(dirname "$0")"/smoke-m19-*.sh; do [ -f "$f" ] && source "$f"; done
-# M20 suites (ci/smoke-m20-*.sh, docs/plans/m20-recurring-tasks.md, recurring tasks and the 0.2.0 renames): same rules.
-for f in "$(dirname "$0")"/smoke-m20-*.sh; do [ -f "$f" ] && source "$f"; done
-# M21 suites (ci/smoke-m21-*.sh, docs/plans/m21-benchtop-designer.md, the Benchtop designer): same rules.
-for f in "$(dirname "$0")"/smoke-m21-*.sh; do [ -f "$f" ] && source "$f"; done
-# M22 suites (ci/smoke-m22-*.sh, docs/plans/m22-project-jobs.md, project jobs): same rules.
-for f in "$(dirname "$0")"/smoke-m22-*.sh; do [ -f "$f" ] && source "$f"; done
-# M23 suites (ci/smoke-m23-*.sh, docs/plans/m23-contracts.md, Projects steps and hand-offs): same rules.
-for f in "$(dirname "$0")"/smoke-m23-*.sh; do [ -f "$f" ] && source "$f"; done
-# M24 suites (ci/smoke-m24-*.sh, docs/plans/m24-contracts.md, board placement and money triggers): same rules.
-for f in "$(dirname "$0")"/smoke-m24-*.sh; do [ -f "$f" ] && source "$f"; done
-# M25 suites (ci/smoke-m25-*.sh, docs/plans/m25-contracts.md, the workshop end-of-shift report): same rules.
-for f in "$(dirname "$0")"/smoke-m25-*.sh; do [ -f "$f" ] && source "$f"; done
-# M26 suites (ci/smoke-m26-*.sh, docs/plans/m26-contracts.md, morning check and completion): same rules.
-for f in "$(dirname "$0")"/smoke-m26-*.sh; do [ -f "$f" ] && source "$f"; done
-# M27 suites (ci/smoke-m27-*.sh, docs/plans/m27-contracts.md, the workshop manager): same rules.
-for f in "$(dirname "$0")"/smoke-m27-*.sh; do [ -f "$f" ] && source "$f"; done
-# M28 suites (ci/smoke-m28-*.sh, docs/plans/m28-contracts.md, accounts and vehicles): same rules.
-for f in "$(dirname "$0")"/smoke-m28-*.sh; do [ -f "$f" ] && source "$f"; done
-# Jobs as containers (ci/smoke-jobs-tradify.sh, docs/plans/jobs-tradify-contracts.md section 6.1): same rules.
-[ -f "$(dirname "$0")/smoke-jobs-tradify.sh" ] && source "$(dirname "$0")/smoke-jobs-tradify.sh"
-# Job merge suite (ci/smoke-jobmerge.sh, 0.2.33, search, board picker, merge, link to quote, possible duplicates): same rules.
-[ -f "$(dirname "$0")/smoke-jobmerge.sh" ] && source "$(dirname "$0")/smoke-jobmerge.sh"
-# Projects close-out suite (ci/smoke-projects-closeout.sh, 0.2.47, Cancel job / Complete / Archive and Undo): same rules.
-[ -f "$(dirname "$0")/smoke-projects-closeout.sh" ] && source "$(dirname "$0")/smoke-projects-closeout.sh"
-# AMEX suite (ci/smoke-amex.sh, 0.2.12, the company card ledger): same rules.
-[ -f "$(dirname "$0")/smoke-amex.sh" ] && source "$(dirname "$0")/smoke-amex.sh"
-# Invoice email suite (ci/smoke-invoice-send.sh, 0.2.13, sending invoices through Resend): same rules.
-[ -f "$(dirname "$0")/smoke-invoice-send.sh" ] && source "$(dirname "$0")/smoke-invoice-send.sh"
+setup_m7() {
+  local j
+  create_user wshop "CI Workshop" "Tmp-Wshop-Passw0rd-1" workshop
+  WSHOP_ID=$CREATED_ID
+  create_user acct2 "CI Accounts Two" "Tmp-Acct2-Passw0rd-1" accounts
+  ACCT2_ID=$CREATED_ID
+  create_user multi "CI Accounts and Design" "Tmp-Multi-Passw0rd-1" accounts
+  MULTI_ID=$CREATED_ID
+  req PATCH "/api/users/$MULTI_ID" "$ADMIN" '{"roles":["accounts","design_pm"]}'
+  expect_status 200 "multi gets two roles"
+  WSHOP="$WORK/jar-wshop"; ACCT2="$WORK/jar-acct2"; MULTI="$WORK/jar-multi"
+  for j in "$WSHOP" "$ACCT2" "$MULTI"; do new_jar "$j"; done
+  login "$WSHOP" wshop "Tmp-Wshop-Passw0rd-1"; expect_status 200 "login wshop"
+  own_password "$WSHOP" "Tmp-Wshop-Passw0rd-1" "Wshop-Passw0rd-1"
+  login "$ACCT2" acct2 "Tmp-Acct2-Passw0rd-1"; expect_status 200 "login acct2"
+  own_password "$ACCT2" "Tmp-Acct2-Passw0rd-1" "Acct2-Passw0rd-1"
+  login "$MULTI" multi "Tmp-Multi-Passw0rd-1"; expect_status 200 "login multi"
+  own_password "$MULTI" "Tmp-Multi-Passw0rd-1" "Multi-Passw0rd-1"
+  req GET /api/auth/me "$WSHOP"
+  expect_status 200 "me as wshop"
+  expect_jq '.user.roles == ["workshop"]' "wshop holds the workshop role (migration 017 allows it)"
+}
 
-# Overdue invoice reminder suite (ci/smoke-invoice-reminders.sh, 0.2.19): after the invoice email suite
-# (it stops its stand-in Resend, so port 4987 is free again).
-[ -f "$(dirname "$0")/smoke-invoice-reminders.sh" ] && source "$(dirname "$0")/smoke-invoice-reminders.sh"
-# Weekend column suite (ci/smoke-weekend.sh, 0.2.16, the board's sixth day cell): same rules.
-[ -f "$(dirname "$0")/smoke-weekend.sh" ] && source "$(dirname "$0")/smoke-weekend.sh"
-# Pay run day notes suite (ci/smoke-payrun-notes.sh, 0.2.17, admin notes on a person's day): same rules.
-[ -f "$(dirname "$0")/smoke-payrun-notes.sh" ] && source "$(dirname "$0")/smoke-payrun-notes.sh"
-# Job cards suite (ci/smoke-jobcards.sh, 0.2.22, order quantity, batch add, cards, bulk mark ordered): same rules.
-[ -f "$(dirname "$0")/smoke-jobcards.sh" ] && source "$(dirname "$0")/smoke-jobcards.sh"
-# Purchase orders suite (ci/smoke-purchase-orders.sh, 0.2.23, saved supplier orders with a frozen PDF): same rules.
-[ -f "$(dirname "$0")/smoke-purchase-orders.sh" ] && source "$(dirname "$0")/smoke-purchase-orders.sh"
-# Monthly stock orders suite (ci/smoke-stock-orders.sh, 0.2.27, stock lines on the Orders page, rule A, combined PO): same rules.
-[ -f "$(dirname "$0")/smoke-stock-orders.sh" ] && source "$(dirname "$0")/smoke-stock-orders.sh"
-# Employees page suite (ci/smoke-employees.sh, 0.2.28, details, qualifications, admin log, documents, bells): same rules.
-[ -f "$(dirname "$0")/smoke-employees.sh" ] && source "$(dirname "$0")/smoke-employees.sh"
+# M10 (docs/plans/m10-contracts.md section 10.1): an Ordering user and a Workshop Manager.
+setup_m10() {
+  local j
+  create_user ordr "CI Ordering" "Tmp-Ordr-Passw0rd-1" ordering
+  ORDR_ID=$CREATED_ID
+  create_user wsmgr "CI Workshop Manager" "Tmp-Wsmgr-Passw0rd-1" workshop_manager
+  WSMGR_ID=$CREATED_ID
+  ORDR="$WORK/jar-ordr"; WSMGR="$WORK/jar-wsmgr"
+  for j in "$ORDR" "$WSMGR"; do new_jar "$j"; done
+  login "$ORDR" ordr "Tmp-Ordr-Passw0rd-1"; expect_status 200 "login ordr"
+  own_password "$ORDR" "Tmp-Ordr-Passw0rd-1" "Ordr-Passw0rd-1"
+  login "$WSMGR" wsmgr "Tmp-Wsmgr-Passw0rd-1"; expect_status 200 "login wsmgr"
+  own_password "$WSMGR" "Tmp-Wsmgr-Passw0rd-1" "Wsmgr-Passw0rd-1"
+  req GET /api/auth/me "$ORDR"
+  expect_jq '.user.roles == ["ordering"]' "ordr holds the ordering role (migration 021 allows it)"
+  req GET /api/auth/me "$WSMGR"
+  expect_jq '.user.roles == ["workshop_manager"]' "wsmgr holds the workshop_manager role (migration 021 allows it)"
+}
 
-# Admin > Documents suite (ci/smoke-documents.sh, 0.2.48, folders, documents, files, expiry bell): same rules.
-[ -f "$(dirname "$0")/smoke-documents.sh" ] && source "$(dirname "$0")/smoke-documents.sh"
-# Employee merge suite (ci/smoke-employee-merge.sh, 0.2.34, one way in, merge, archive, possible duplicates): same rules.
-[ -f "$(dirname "$0")/smoke-employee-merge.sh" ] && source "$(dirname "$0")/smoke-employee-merge.sh"
-# Dashboard suite (ci/smoke-dashboard.sh, 0.2.35, the routine rail: access, slots by keys, states): same rules.
-[ -f "$(dirname "$0")/smoke-dashboard.sh" ] && source "$(dirname "$0")/smoke-dashboard.sh"
-# Light / dark mode suite (ci/smoke-theme.sh, 0.2.30, the per-user theme and its boot script): same rules.
-[ -f "$(dirname "$0")/smoke-theme.sh" ] && source "$(dirname "$0")/smoke-theme.sh"
-# Delete order lines and cards suite (ci/smoke-order-delete.sh, 0.2.23, soft delete and restore): same rules.
-[ -f "$(dirname "$0")/smoke-order-delete.sh" ] && source "$(dirname "$0")/smoke-order-delete.sh"
-# Job page suites (0.2.26, docs/plans/jobpage-contracts.md: Intake and Undo, Quote PDF, Orders & materials): same rules.
-# 0.2.43 adds lanes (docs/plans/orders-materials-plan.md: the catalogue filter, drawers as ordinary lines, the lanes' order actions).
-# 0.2.44 adds ordercard (the Send to order card popup: one save, the colour rule, resends).
-for f in intake quotepdf materials lanes ordercard; do
-  [ -f "$(dirname "$0")/smoke-jobpage-$f.sh" ] && source "$(dirname "$0")/smoke-jobpage-$f.sh"
+# ------------------------------------------------------- run the suites ---
+
+# At the top level, not in a function: the suites declare their variables as globals.
+for SUITE in "${SUITES[@]}"; do
+  case $SUITE in
+    @*) "${SUITE#@}"; continue ;;
+  esac
+  [ -n "${SUITE_WANTED[$SUITE]:-}" ] || continue # listed above as not run
+  SUITE_PASS=$PASS
+  SUITE_START=$SECONDS
+  source "$SUITE_DIR/smoke-$SUITE.sh"
+  SUITE_RAN[$SUITE]=1
+  echo "--- suite $SUITE: $((PASS - SUITE_PASS)) assertions, $((SECONDS - SUITE_START)) s ---"
 done
-# Department helpers suite (ci/smoke-agents.sh, 0.2.38, the Ordering helper against a stand-in Claude): same rules.
-[ -f "$(dirname "$0")/smoke-agents.sh" ] && source "$(dirname "$0")/smoke-agents.sh"
-# Monday Ordering digest suite (ci/smoke-agents-digest.sh, 0.2.41, against the same stand-in Claude): same rules.
-[ -f "$(dirname "$0")/smoke-agents-digest.sh" ] && source "$(dirname "$0")/smoke-agents-digest.sh"
-# Joinr revision guard suite (ci/smoke-joinr-guard.sh, 0.2.42, out of step with Joinr: blocks, Use revision, override): same rules.
-[ -f "$(dirname "$0")/smoke-joinr-guard.sh" ] && source "$(dirname "$0")/smoke-joinr-guard.sh"
-# Invoice lanes, bank feeds and MYOB catch-up suite (ci/smoke-invoice-lanes.sh, 0.2.49, migration 086): same rules.
-[ -f "$(dirname "$0")/smoke-invoice-lanes.sh" ] && source "$(dirname "$0")/smoke-invoice-lanes.sh"
-# Backup suite (ci/smoke-backup.sh, docs/plans/backup-contracts.md section 16.3): same rules.
-[ -f "$(dirname "$0")/smoke-backup.sh" ] && source "$(dirname "$0")/smoke-backup.sh"
+
+# The checks that need time to pass, while the main container is still up.
+if [ -n "${SUITE_RAN[jobpage-intake]:-}" ]; then
+  jobpage_intake_late
+fi
+
+if [ -n "$SMOKE_ONLY" ]; then
+  echo
+  echo "PARTIAL smoke test passed ($PASS helper assertions; suites: ${!SUITE_RAN[*]}; step k not run)."
+  exit 0
+fi
 
 # ============================================================================
 step "k. cutover rehearsal: old public image, then this image on the same volume"
@@ -1641,4 +1730,4 @@ req GET /api/auth/status
 expect_jq '.setupNeeded == false' "rehearsal: users survived the restart"
 
 echo
-echo "Smoke test passed ($PASS helper assertions, plus the ported photo/schedule suite)."
+echo "Smoke test passed ($PASS helper assertions, plus the ported photo/schedule suite)${SMOKE_SKIP:+, PARTIAL: without $SMOKE_SKIP}."

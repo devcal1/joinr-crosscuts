@@ -30,6 +30,7 @@ const audit = require("./audit");
 const catalogue = require("./catalogue");
 const joinrQuote = require("./joinr-quote");
 const { HttpError, bad, notFound, conflict } = require("./httperror");
+const { nowIso } = require("./time");
 
 // The sections a typed line may use, in the order the page lists them.
 const SECTIONS = [
@@ -65,7 +66,6 @@ const DETAILS = [["colour", DETAIL_MAX], ["finish", DETAIL_MAX], ["brand", DETAI
 // The fields prefill may fill, in the order the page joins them ("Brand, code, colour, finish").
 const PREFILL_FIELDS = ["supplier", "brand", "code", "colour", "finish"];
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 
 // ---- reading ---------------------------------------------------------------------------------

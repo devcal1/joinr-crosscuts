@@ -383,7 +383,13 @@ m6_check_failure() { # MODE-JSON WHAT [ERROR-SUBSTRING]
   fi
   expect_jq '.ok == false and (.error | type) == "string" and (.error | length) > 0' "the sync reports $2"
   if [ -n "${3:-}" ]; then expect_jq ".error | contains(\"$3\")" "the error for $2 says \"$3\""; fi
-  req GET /api/joinr/status "$DPM"
+  # The app's own timer (30 s after boot, then every 5 minutes) may be running a sync at this moment.
+  local i
+  for i in $(seq 1 40); do
+    req GET /api/joinr/status "$DPM"
+    [ "$(jqr .running)" = true ] || break
+    sleep 0.5
+  done
   expect_status 200 "status after $2"
   expect_jq '.lastError != null and .lastErrorAt != null and .running == false' "status shows the error after $2"
   req GET /api/schedule "$ADMIN"

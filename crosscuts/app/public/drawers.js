@@ -1,6 +1,6 @@
 // Drawer sizes (docs/plans/m11-contracts.md section 4.1): the one home of the drawer brands, their
-// heights and the runner lengths, shared by the server (lib/drawers.js requires it) and the pages
-// (<script src="/drawers.js"> sets window.Drawers). No dependencies, no DOM. A new brand or size
+// heights and the runner lengths. Only the server uses it now (lib/drawers.js requires it): no page
+// has loaded it since 0.2.55, when the job page's drawer grid went. No dependencies, no DOM. A new brand or size
 // takes a release (m11-plan lead's default 2); nothing in the database checks these values.
 //
 // Counts everywhere are [{height, length, qty}]: height and length in mm, qty a whole number from

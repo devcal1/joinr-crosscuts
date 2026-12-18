@@ -18,7 +18,7 @@
 const audit = require("./audit");
 const notify = require("./notify");
 const { bad, notFound, forbidden, conflict } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 
 const TEAM_BASE = 1000000000;
 const DEPT_BASE = 2000000000;
@@ -37,10 +37,6 @@ const ALL = `(SELECT ${COLS} FROM team_tasks UNION ALL SELECT ${COLS} FROM dept_
 const tableOf = (id) => (Number(id) >= DEPT_BASE ? "dept_tasks" : "team_tasks");
 const TEAM_KEYS = ["tasks.use", "notes.design"];
 const SYSTEM_LABEL = "Joinr (automatic)";
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function nextStamp(prev) {
   const now = Date.now();

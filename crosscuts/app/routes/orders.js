@@ -6,19 +6,11 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const orders = require("../lib/orders");
 const purchaseorders = require("../lib/purchaseorders");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[orders]");
-    }
-  };
-}
+const handle = handler("[orders]");
 
 function handleAsync(fn) {
   return async (req, res) => {

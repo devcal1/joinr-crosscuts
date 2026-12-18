@@ -60,6 +60,8 @@ const NUMBER_KEYS = {
     "pruned",
     "premigrateWrapped",
     "premigrateFailed",
+    "premergeWrapped",
+    "premergeFailed",
     "needBytes",
     "freeBytes",
   ],
@@ -74,7 +76,7 @@ function num(v) {
 }
 
 function isArchiveName(v) {
-  return typeof v === "string" && (names.DB_ARCHIVE_RE.test(v) || names.PREMIGRATE_ARCHIVE_RE.test(v));
+  return typeof v === "string" && (names.DB_ARCHIVE_RE.test(v) || names.PREMIGRATE_ARCHIVE_RE.test(v) || names.PREMERGE_ARCHIVE_RE.test(v));
 }
 
 function pickNumbers(src, keys) {
@@ -293,13 +295,24 @@ function bellsAfter(db, run, { manual }) {
   if (run.kind === "snapshot") {
     if (run.status === "failed") {
       bell(db, { kind: "backup.failed", entityId: "snapshot", title: "The database snapshot failed", body: sentenceOf(run) });
-    } else if (num(run.detail.premigrateFailed) > 0) {
+      return;
+    }
+    if (num(run.detail.premigrateFailed) > 0) {
       const n = run.detail.premigrateFailed;
       bell(db, {
         kind: "backup.failed",
         entityId: "premigrate",
         title: "A pre-migration backup could not be archived",
         body: `${plural(n, "pre-migration backup", "pre-migration backups")} could not be archived. The next snapshot tries again. ${sentences.SNAPSHOT_TAIL}`,
+      });
+    }
+    if (num(run.detail.premergeFailed) > 0) {
+      const n = run.detail.premergeFailed;
+      bell(db, {
+        kind: "backup.failed",
+        entityId: "premerge",
+        title: "An employee merge backup could not be archived",
+        body: `${plural(n, "employee merge backup", "employee merge backups")} could not be archived and tidied away. The next snapshot tries again. ${sentences.SNAPSHOT_TAIL}`,
       });
     }
     return;
@@ -379,7 +392,9 @@ function logRun(run) {
         }, ${seconds(d.durationMs)}` +
           (num(d.pruned) ? `, ${d.pruned} pruned` : "") +
           (num(d.premigrateWrapped) ? `, ${d.premigrateWrapped} pre-migration wrapped` : "") +
-          (num(d.premigrateFailed) ? `, ${d.premigrateFailed} pre-migration failed` : "")
+          (num(d.premigrateFailed) ? `, ${d.premigrateFailed} pre-migration failed` : "") +
+          (num(d.premergeWrapped) ? `, ${d.premergeWrapped} employee merge wrapped` : "") +
+          (num(d.premergeFailed) ? `, ${d.premergeFailed} employee merge failed` : "")
       );
     } else {
       console.log(

@@ -45,7 +45,7 @@
   let stageOrder = [];
   let search = "";
   let catchCount = null;
-  let remindBtns = new Map(); // invoiceId -> its Remind button, set up once per load, not on every redraw
+  let reminding = false; // a Remind click is opening its dialog
   // Where sending this part moves the job: only forward (as lib/invoices.js onSent does), else null.
   const movesTo = (j, p) => (p.next && stageOrder.indexOf(j.job.stage) >= 0 && stageOrder.indexOf(j.job.stage) < stageOrder.indexOf(p.next) ? p.next : null);
   const lbl = (s) => (s ? stageLabel[s] || String(s).replace(/_/g, " ") : "");
@@ -69,7 +69,6 @@
       return;
     }
     $("msg").textContent = "";
-    remindBtns = new Map();
     if (can("invoices.edit")) {
       api("/api/invoices/catch-up")
         .then((c) => { catchCount = c.parts.length; drawCatch(); })
@@ -258,16 +257,7 @@
     } else if (p.state === "sent" || p.state === "overdue") {
       if (p.invoiceId) row.append(link("Match payment", "/bankfeeds.html?invoice=" + p.invoiceId));
       if (p.invoiceId && !(p.paidCents > 0)) row.append(btn("Mark paid", "", () => openPaid(j, p)));
-      if (p.state === "overdue" && p.origin !== "myob" && p.invoiceId) {
-        let rem = remindBtns.get(p.invoiceId);
-        if (!rem) {
-          rem = btn("Remind", "", () => {});
-          rem.hidden = true;
-          remindBtns.set(p.invoiceId, rem);
-          setupRemind(j, p, rem);
-        }
-        row.append(rem);
-      }
+      if (p.canRemind) row.append(btn("Remind", "", () => openRemind(j, p)));
     } else if (p.state === "needs_value") {
       if (can("jobs.edit") && can("jobs.value")) row.append(btn("Set value", "hs-btn-check", () => valueForm(j, p, row, err)));
       else row.append(link("Set value on the job", "/job.html?id=" + j.job.id, "hs-btn-check"));
@@ -410,12 +400,28 @@
     else b.click();
   }
 
-  // Remind: shown only when the reminder module allows a manual reminder for this invoice right now.
-  function setupRemind(j, p, rem) {
-    api("/api/invoices/" + p.invoiceId)
-      .then((d) => window.ccInvoiceSend.mount(d.invoice, { reminderButton: rem, clientName: j.job.clientName, onChange: load }))
-      .then(() => { if (!rem.hidden) rem.textContent = "Remind"; })
-      .catch(() => {});
+  // Remind: shown when the server says a manual reminder is allowed (canRemind). The click loads the invoice and
+  // opens the existing reminder dialog (invoicesend.js), mounted on a hidden button as openEmail does.
+  async function openRemind(j, p) {
+    if (reminding) return;
+    reminding = true;
+    try {
+      const d = await api("/api/invoices/" + p.invoiceId);
+      const b = el("button", { type: "button", hidden: true });
+      await window.ccInvoiceSend.mount(d.invoice, { reminderButton: b, clientName: j.job.clientName, onChange: load });
+      if (!b.hidden) {
+        await b.onclick(); // resolves once the dialog is open, or has said no and hidden the button
+        if (b.hidden) await load();
+        return;
+      }
+      const rem = await api(`/api/invoices/${p.invoiceId}/reminders`);
+      toast(rem.manualReason || "The reminder could not be opened. Try again.");
+      await load();
+    } catch (e) {
+      toast("Error: " + e.message);
+    } finally {
+      reminding = false;
+    }
   }
 
   // Mark paid by hand: says what it does, with the date the money came in.

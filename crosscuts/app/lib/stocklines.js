@@ -13,14 +13,10 @@ const orders = require("./orders");
 const purchaseorders = require("./purchaseorders");
 const Periods = require("../public/periods");
 const { bad, notFound, conflict, forbidden, can } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 
 const STATUSES = ["to_order", "ordered", "received"];
 const F = orders.fields;
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

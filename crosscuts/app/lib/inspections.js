@@ -5,6 +5,7 @@ const audit = require("./audit");
 const invoices = require("./invoices");
 const notify = require("./notify");
 const { bad, notFound, conflict } = require("./httperror");
+const { nowIso } = require("./time");
 
 const STATUSES = ["booked", "done", "cancelled"];
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -17,10 +18,6 @@ const SELECT_BASE = `SELECT i.*, j.name AS job_name, u.display_name AS created_b
   FROM inspections i
   JOIN jobs j ON j.id = i.job_id
   LEFT JOIN users u ON u.id = i.created_by`;
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 // "2034-11-14" -> "14 Nov". Pure string work: no timezone involved.
 function dMon(date) {

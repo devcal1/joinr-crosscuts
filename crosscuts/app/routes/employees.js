@@ -9,21 +9,13 @@ const employees = require("../lib/employees");
 const employeemerge = require("../lib/employeemerge");
 const { rowToWorker } = require("../lib/schedule");
 const files = require("../lib/files");
-const { bad, sendError } = require("../lib/httperror");
+const { bad, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/employees");
 const VIEW = "accounts.view";
 const EDIT = "users.admin";
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[employees]");
-    }
-  };
-}
+const handle = handler("[employees]");
 
 // A route that may carry one uploaded file: fn(req, res, accepted|null) -> the JSON answer (and status).
 function withUpload(required, check, fn) {

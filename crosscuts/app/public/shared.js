@@ -1,23 +1,68 @@
 // Shared helpers for the schedule/workers pages (plain global functions, no
 // build step — load this before the page's own script).
 
+// Identical plain GETs in progress share one request; each caller parses its own copy of the answer.
+// A request over 10 s old is not joined, so one that has stalled can't hold up a later reload.
+const apiGets = new Map(); // path -> { at, answer }
+
+// Nothing is shared across a write: any request but a GET or HEAD, from api() or a page's own fetch(),
+// empties the list when it starts and when it is answered. Otherwise fetch is passed straight through
+// (here to shell/busy.js's wrapper, which every page loads first).
+(function () {
+  const inner = window.fetch;
+  const clear = () => apiGets.clear();
+  window.fetch = function (input, init) {
+    const method = (init && init.method) || (input && input.method) || "GET";
+    if (/^(GET|HEAD)$/i.test(method)) return inner.apply(this, arguments);
+    clear();
+    const answer = inner.apply(this, arguments);
+    answer.then(clear, clear); // registered first, so it runs before the caller sees the answer
+    return answer;
+  };
+})();
+
 async function api(path, options) {
-  const res = await fetch(path, {
-    ...options,
-    headers: { "Content-Type": "application/json", ...(options && options.headers) },
-  });
+  const send = async () => {
+    const r = await fetch(path, {
+      ...options,
+      headers: { "Content-Type": "application/json", ...(options && options.headers) },
+    });
+    return { status: r.status, ok: r.ok, text: r.status === 204 ? "" : await r.text() };
+  };
+  let res;
+  if (options) {
+    res = await send();
+  } else {
+    let get = apiGets.get(path);
+    if (!get || Date.now() - get.at > 10000) {
+      get = { at: Date.now(), answer: send() };
+      apiGets.set(path, get);
+    }
+    try {
+      res = await get.answer;
+    } finally {
+      if (apiGets.get(path) === get) apiGets.delete(path);
+    }
+  }
+  const errorBody = () => {
+    try {
+      return JSON.parse(res.text);
+    } catch {
+      return {};
+    }
+  };
   if (res.status === 401 && !location.pathname.startsWith("/login.html")) {
-    const body = await res.json().catch(() => ({}));
+    const body = errorBody();
     const next = encodeURIComponent(location.pathname + location.search);
     location.href = (body.locked ? "/login.html?locked=1&next=" : "/login.html?next=") + next;
     return new Promise(() => {}); // never resolves: the page is navigating away, so callers must not toast
   }
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
+    const body = errorBody();
     throw Object.assign(new Error(body.error || `Request failed (${res.status})`), { status: res.status, body });
   }
   if (res.status === 204) return null;
-  return res.json();
+  return JSON.parse(res.text);
 }
 
 // Issue an invoice. One whose due date has already passed is issued only once the person says so (null: they said no).

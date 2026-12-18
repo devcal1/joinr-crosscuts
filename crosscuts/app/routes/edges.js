@@ -4,7 +4,7 @@
 // (stock.count) keeps the list too.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, forbidden, sendError, can } = require("../lib/httperror");
+const { bad, notFound, forbidden, handler, can } = require("../lib/httperror");
 const Periods = require("../public/periods");
 const edges = require("../lib/edges");
 
@@ -12,15 +12,7 @@ const r = defineRoutes("/api");
 
 const SEE = ["stock.count", "stock.order"];
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[edges]");
-    }
-  };
-}
+const handle = handler("[edges]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

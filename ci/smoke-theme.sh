@@ -50,5 +50,5 @@ ok
 
 req GET /login.html
 expect_status 200 "logged out GET /login.html"
-printf '%s' "$BODY" | grep -q '<script src="/shell/theme.js"></script>' || fail "login.html does not load /shell/theme.js"
+printf '%s' "$BODY" | grep -qE '<script src="/shell/theme\.js(\?v=[0-9a-f]+)?"></script>' || fail "login.html does not load /shell/theme.js"
 ok

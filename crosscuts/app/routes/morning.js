@@ -7,19 +7,11 @@ const { defineRoutes } = require("../lib/routes");
 const morning = require("../lib/morning");
 const completion = require("../lib/completion");
 const mywork = require("../lib/mywork");
-const { notFound, sendError } = require("../lib/httperror");
+const { notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[morning]");
-    }
-  };
-}
+const handle = handler("[morning]");
 
 function idParam(v) {
   const n = Number(v);

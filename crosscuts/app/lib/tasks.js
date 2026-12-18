@@ -11,7 +11,7 @@ const people = require("./people");
 const settings = require("./settings");
 const teamTasks = require("./team-tasks");
 const { bad, notFound, forbidden, conflict } = require("./httperror");
-const { DATE_RE, parseDateUTC, formatDateUTC, sydneyParts, sydneyToday } = require("./time");
+const { DATE_RE, parseDateUTC, formatDateUTC, sydneyParts, sydneyToday, nowIso } = require("./time");
 
 const TITLE_MAX = 200;
 const NOTES_MAX = 10000;
@@ -44,10 +44,6 @@ function countsFor(db, userId, today, opts) {
 }
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function isAdmin(user) {
   return !!(user && Array.isArray(user.roles) && user.roles.includes("admin"));

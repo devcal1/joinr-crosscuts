@@ -4,7 +4,7 @@
 // the Deliveries list). markMaterialsOrdered is the scaffold's (the Materials ordered button calls
 // it) and keeps its signature and return values. M11 (docs/plans/m11-contracts.md section 5): lines
 // that are a job's drawers or a paint order's job line carry kind/drawers/paintOrderId, and plain
-// calls (no opts.via) are refused the changes that belong to the Drawer order or paint order pages.
+// calls (no opts.via) are refused the changes that belong to the paint order pages. (The Drawer order page is gone.)
 const audit = require("./audit");
 const invoices = require("./invoices");
 const notify = require("./notify");
@@ -12,7 +12,7 @@ const links = require("./orderlinks");
 const purchaseorders = require("./purchaseorders");
 const joinrguard = require("./joinrguard");
 const { bad, notFound, conflict, forbidden, can } = require("./httperror");
-const { sydneyToday, addDays } = require("./time");
+const { sydneyToday, addDays, nowIso } = require("./time");
 
 const STATUSES = ["to_order", "ordered", "received", "cancelled"];
 
@@ -67,10 +67,6 @@ const LINE_USERS = `LEFT JOIN users u ON u.id = o.created_by
   LEFT JOIN users ud ON ud.id = o.deleted_by
   ${links.JOIN_SQL}`;
 const SELECT_LINE = `SELECT ${LINE_COLUMNS} FROM orders o ${LINE_USERS}`;
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 // "2026-10-03" -> "3 Oct 2026".
 function dayLabel(s) {
@@ -395,7 +391,7 @@ function refreshMaterialsIn(db, jobId, req) {
 // --- writes -----------------------------------------------------------------
 
 // opts is accepted for symmetry with updateLine/cancelLine (M11 section 5.2); a plain call and a
-// call from lib/drawers.js or lib/paint.js behave the same (they write their link row afterwards).
+// call from lib/paint.js behave the same (it writes its link row afterwards).
 // opts.blankSupplier (the job's Materials list, docs/plans/materials-contracts.md): the supplier may
 // be left blank, to be chosen later; the routes never pass it.
 function createLine(db, jobId, { supplier, description, quantity, expectedDate, notes } = {}, req, opts = {}) {
@@ -440,8 +436,8 @@ function insertLine(db, jobId, { sup, desc, qty, expected, note }, req) {
   return id;
 }
 
-// opts.via: "drawers" | "paint" | undefined (M11 section 5.2). Only lib/drawers.js and lib/paint.js
-// pass it; the routes never do.
+// opts.via: "paint" | undefined (M11 section 5.2). Only lib/paint.js passes it; the routes never do.
+// (lib/drawers.js passed "drawers" until the Drawer order page was retired.)
 function updateLine(db, orderId, patch, req, opts = {}) {
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw bad("JSON body required");
   const has = (k) => Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined;
@@ -484,7 +480,7 @@ function updateLine(db, orderId, patch, req, opts = {}) {
   for (const [col, v] of Object.entries(text)) {
     if (v !== line[col]) changes[col] = v;
   }
-  // A call from lib/drawers.js or lib/paint.js has had its own access checked (M11 section 5.2).
+  // A call from lib/paint.js has had its own access checked (M11 section 5.2).
   if (Object.keys(changes).length && !opts.via && !can(req, "orders.edit")) throw forbidden();
 
   // Marking a line ordered or received a second time is refused, not turned into a date edit (a

@@ -4,7 +4,7 @@ Read this before changing anything in this repo. The binding interface details a
 
 **Start every session by reading `docs/plans/STATUS.md`** (where things stand and the next action), and work in the stages and clear points of `docs/plans/roadmap.md`.
 
-**Where facts live.** CLAUDE.md: lasting rules and commands only, no history. `docs/plans/STATUS.md`: the current state only, under 4 KB, rewritten in place, never appended to. `docs/plans/history/YYYY-MM.md`: what happened and when (releases, checks, approvals). `docs/plans/decisions.md`: Todd's standing decisions. Memory: Todd's preferences and lessons, never a copy of CLAUDE.md or a changelog.
+**Where facts live.** CLAUDE.md: lasting rules and commands only, no history. `docs/plans/STATUS.md`: the current state only, under 4 KB, rewritten in place, never appended to. `docs/plans/history/YYYY-MM.md`: what happened and when (releases, checks, approvals). `docs/plans/decisions.md`: Todd's standing decisions. Memory: Todd's preferences and lessons, never a copy of CLAUDE.md or a changelog. STATUS and history updates go in the same commit as the work they describe, with one docs-only commit after each release (Todd, 2026-12-18).
 
 ## What Crosscuts is
 
@@ -23,7 +23,7 @@ Crosscuts runs alongside the old app until cutover. The old app is the schedule 
   - `routes/`: one router per API area.
   - `public/`: HTML, CSS and JS. `public/shell/` holds the shared shell.
   - `server.js`.
-- `tools/dev-sqlite-shim.js`: local dev only. Outside the Docker context.
+- `tools/`: local dev only, outside the Docker context. `dev-env.js` (local runs), `dev-sqlite-shim.js` (its fallback), `smoke-local/` (the local smoke runner).
 - `ci/smoke.sh`: the smoke test script. `.github/workflows/publish.yml` runs it against the built image.
 - `docs/`: the brief, plans, and the how-to and reference docs.
 
@@ -57,30 +57,30 @@ New UI follows the company house style: the TH Cabinets Brand & Document Style G
   - The four-colour spectrum (teal, violet, fuchsia, orange) appears only as thin rules.
 - **Type and components:** Arial or Helvetica, bold and regular only, with uppercase always letterspaced. No icons, emoji or shadows. Buttons are outlined uppercase text. (The browser's clock and calendar glyphs on time and date inputs are its controls, not icons; allowed.)
 - **Shell CSS:** uses these through `cc-` prefixed custom properties (non-negotiable 8). The re-theme of the whole app is M1.2 (`docs/plans/style-plan.md`).
-- **Twelve named exceptions, each approved by Todd (dates in `docs/plans/decisions.md`). There are no others.**
-  - **Worker colours:** each worker keeps their own colour (the `hue` per worker, computed in `lib/schedule.js` and `public/shared.js`), wherever workers appear.
-  - **Board icons:** the board keeps its small Phosphor icon buttons (`schedule.html`, `schedule.js`). The menu bar and every other page use text labels.
-  - **Planner layer markers:** on the Planner page only (`planner.html`, `planner.css`, `planner.js`), each layer's events carry a small marker (a 3 px left edge on chips and bars, a 6 px dot in compact cells) in its layer colour: teal, violet, fuchsia, orange, two greys, and a hollow outline for Personal, from the `--layer-*` tokens. Event text stays white or body on the surface. Print shows the layer name in words, black on white.
-  - **Menu department rules:** in the shell menu bar only (`public/shell/shell.css`), the Scheduling, Projects (was Design/PM), Ordering and Accounts department menus carry a thin 2 px rule in their Planner layer colour (`--layer-scheduling` fuchsia, `--layer-design` violet, `--layer-install` orange for Ordering, `--layer-accounts` light grey) under the department name and down the edge of its open menu. Photos and Admin stay plain. Text stays white or grey; nothing else in the bar uses these colours (`docs/plans/menu-plan.md`).
-  - **Notes paper:** on the department Notes page only (`notes.html`, `notes.css`, `notes.js`), each note is a cream paper sticky note (`#E9E4C9`) with ink (`#101019`) text, laid out as five week columns (two weeks back, this week in the centre with a teal outline, two weeks ahead), each note carrying an optional day tag (MON to FRI) in small type. Everything else on the page (ground, headings, buttons) follows the house style. Author and reactor names sit on a small pill in the person's board worker colour (their linked worker's `hue`, else a stable hue from their user id), under the Worker colours exception.
-  - **Notes reacts:** on the same Notes page only, each note carries four small drawn marks (thumbs-up, thumbs-down, laughing, sad: ink line drawings, built in `notes.js` only) with the count and the names of who reacted. No other icon appears on the page. Full rule: `decisions.md`.
-  - **Loading cursor:** while a page is loading or an action you started is in progress (over 0.3 s), the mouse cursor becomes the Joinr dot, gently pulsing. Only the shared shell sets it. Full rule: `decisions.md`.
-  - **Benchtop designer shape diagrams:** on the Benchtop designer page only (`benchtop.html`, `benchtop.css`), each Add piece button (Straight, L shape (left), L shape (right), U) shows its text label and a small thin white line diagram of the shape (inline SVG, no fill; the two Ls mirrored). The red "×" that deletes the selected piece is a text glyph, not an icon. No other icon appears on the page; the to-scale drawing itself is content, not an icon.
-  - **Red new badges:** a solid red (`--stop`, `#EF4444`) disc with a white bold count (`9+` above 9), 16 px high, set only by the shared shell (`cc-new` in `public/shell/shell.css`, drawn by `shell/shell.js`), on the menu bar (department and page), the Alerts bell, section headings (`data-cc-badge`), list rows (`data-cc-badge-link`) and job tabs. It is a count, not an icon, and means "new for you here". Pages never set the colour or class themselves. Red otherwise stays for overdue and destructive; the Tasks and Messages counts keep their teal (`docs/plans/badges-plan.md`).
-  - **Order card note icon:** in the Send to order card popup only (`ordercard.js`), each line's Notes button is one small line drawing of a note (inline SVG, no fill): teal with a note, grey without. No other icon appears there.
-  - **Invoice font:** the client invoice (`invoice.css` only) is set in Inter, like the Joinr quotes; all else stays Arial.
-  - **Light mode:** each login may switch to Light mode (Light B: cool grey ground, white surfaces, dark text) from the account menu; Dark stays the default. Teal mode (lavender ground, teal accent) is a third choice, behaving like Light. Only the light and teal token blocks in `tokens.css` (screen only, so print never changes) and scoped `:root:is([data-theme="light"], [data-theme="teal"])` overrides that use tokens. Colours on solid fills, Notes paper and on-screen paper sheets use the fixed tokens (`--on-accent`, `--on-stop`, `--paper-ink`, `--fixed-ink`, `--fixed-white`). Dark must render exactly as before (`theme-plan.md`, `theme-teal-plan.md`).
+- **Twelve named exceptions, each approved by Todd. There are no others.** Binding wording: `docs/plans/style-exceptions.md`. **Read it before changing the look of anything named here**, or adding a colour, icon or font anywhere.
+  - **Worker colours:** each worker's own `hue`, wherever workers appear.
+  - **Board icons:** the board's Phosphor icon buttons only.
+  - **Planner layer markers:** small layer-colour markers, Planner page only.
+  - **Menu department rules:** thin 2 px rules in the menu bar only.
+  - **Notes paper:** cream sticky notes, Notes page only.
+  - **Notes reacts:** four drawn marks, Notes page only.
+  - **Loading cursor:** the pulsing Joinr dot, set by the shared shell only.
+  - **Benchtop designer shape diagrams:** on the Add piece buttons only.
+  - **Red new badges:** drawn by the shared shell only; pages never set the colour or class.
+  - **Order card note icon:** the Send to order card popup only.
+  - **Invoice font:** Inter, `invoice.css` only.
+  - **Light mode:** Light and Teal themes through tokens only; Dark must render exactly as before.
 - **The style check:** `ci/style-check.js` enforces this in CI. If it fails, fix the page, not the check.
 
 ## Local development
 
-`better-sqlite3` does not build on the Windows dev box, so local runs use `node:sqlite` through a shim. From the repo root, in Git Bash:
+Local runs use the real `better-sqlite3`, or `node:sqlite` through a shim where it won't load (`tools/dev-env.js` decides, and stops reminder emails). From the repo root, in Git Bash:
 
 ```
-cd crosscuts/app && DB_DIR=../../.dev/db UPLOADS_DIR=../../.dev/uploads CONFIG_DIR=../../.dev/config node -r ../../tools/dev-sqlite-shim.js server.js
+cd crosscuts/app && DB_DIR=../../.dev/db UPLOADS_DIR=../../.dev/uploads CONFIG_DIR=../../.dev/config node -r ../../tools/dev-env.js server.js
 ```
 
-`.dev/` is git-ignored. A local run is a quick check only. **CI smoke tests are the real verification.** A local pass does not prove the image works.
+Smoke suites: `node tools/smoke-local/run.js` (about 6 minutes; `--only "amex theme"` for some; one run at a time). A new suite file needs a line in the `SUITES` array of `ci/smoke.sh`. `.dev/` is git-ignored. **CI smoke tests are the real verification**: a local pass does not prove the image works.
 
 ## Release flow
 

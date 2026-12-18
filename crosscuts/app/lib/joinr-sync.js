@@ -15,6 +15,7 @@ const notify = require("./notify");
 const joinrQuote = require("./joinr-quote");
 const intake = require("./intake");
 const joinrguard = require("./joinrguard");
+const { nowIso } = require("./time");
 
 const PATH = "/api/integrations/crosscuts/won-quotes";
 const TIMEOUT_MS = 15 * 1000;
@@ -56,10 +57,6 @@ const WHOLE = /^\d{1,30}$/;
 function isOlder(cursor, after) {
   if (typeof after !== "string" || !WHOLE.test(cursor) || !WHOLE.test(after)) return false;
   return BigInt(cursor) < BigInt(after);
-}
-
-function nowIso() {
-  return new Date().toISOString();
 }
 
 // Belt and braces: whatever produced a message, the key is never stored or shown.

@@ -12,7 +12,7 @@
 // (linked in paint_order_jobs); a job that leaves the lines has its order line cancelled and its
 // link removed. Litres are worked out when read (kg lines only), never stored.
 const { bad, notFound, conflict, forbidden, can } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 const audit = require("./audit");
 const notify = require("./notify");
 const orders = require("./orders");
@@ -36,10 +36,6 @@ const SETTING = "paint.litres_per_kg";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

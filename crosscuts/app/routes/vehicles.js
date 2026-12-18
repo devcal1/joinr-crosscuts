@@ -4,22 +4,14 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const vehicles = require("../lib/vehicles");
-const { bad, notFound, sendError, can } = require("../lib/httperror");
+const { bad, notFound, handler, can } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 const VIEW = ["accounts.view", "maintenance.manage"];
 const EDIT = "invoices.edit";
 const BOOK = "maintenance.manage";
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[vehicles]");
-    }
-  };
-}
+const handle = handler("[vehicles]");
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v) || !Number.isSafeInteger(Number(v))) throw notFound();
   return Number(v);

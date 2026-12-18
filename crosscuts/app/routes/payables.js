@@ -6,21 +6,13 @@ const { defineRoutes } = require("../lib/routes");
 const payables = require("../lib/payables");
 const suppliers = require("../lib/suppliers");
 const files = require("../lib/files");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api/payables");
 const VIEW = "accounts.view";
 const EDIT = "invoices.edit";
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[payables]");
-    }
-  };
-}
+const handle = handler("[payables]");
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v) || !Number.isSafeInteger(Number(v))) throw notFound();
   return Number(v);

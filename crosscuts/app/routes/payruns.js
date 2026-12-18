@@ -7,7 +7,7 @@
 // pay run. Logged out: 401 and without the key: 403 {"error":"Forbidden"}, both from the auth layer.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { notFound, sendError } = require("../lib/httperror");
+const { notFound, handler } = require("../lib/httperror");
 const payroll = require("../lib/payroll");
 const PayMaths = require("../public/paymaths");
 
@@ -17,15 +17,7 @@ const VIEW = "accounts.view";
 const EDIT = "invoices.edit";
 const ADMIN = "users.admin";
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[payruns]");
-    }
-  };
-}
+const handle = handler("[payruns]");
 
 // Positive integer path ids only; anything else is a 404.
 function idOr404(v) {

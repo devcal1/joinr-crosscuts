@@ -1,8 +1,8 @@
 // The snapshot (docs/plans/backup-contracts.md section 5).
 //
-// takeSnapshot runs one snapshot, then retention, then the pre-migration wraps, and returns an
-// outcome {status, reason, exitCode, detail}. It never throws, never writes backup_runs, raises
-// no bell and decides nothing about when to run: the service (index.js) does all of that.
+// takeSnapshot runs one snapshot, then retention, then the pre-migration and employee merge wraps,
+// and returns an outcome {status, reason, exitCode, detail}. It never throws, never writes
+// backup_runs, raises no bell and decides nothing about when to run: the service (index.js) does all of that.
 // `db` is passed in; nothing here requires the database at load.
 //
 // Steps (each failure stops the run with the reason in brackets):
@@ -19,18 +19,19 @@
 //   9. 7z create into STAGING_DIR/<name>, level 5 (archive_failed).
 //  10. 7z test with the passphrase (test_failed: kept as ARCHIVES_DIR/<name>.unverified).
 //  11. fsync, rename into ARCHIVES_DIR/<name>, fsync the folder.
-//  12. Retention (retention.js): detail.pruned.  13. Pre-migration wraps (section 5.5).
+//  12. Retention (retention.js): detail.pruned.  13. Pre-migration and employee merge
+//      wraps (section 5.5); a merge's loose copy is removed once its archive is proved to hold it.
 //  14. finally: the snapshot's own staging entries removed (no plaintext copy or config copy
 //      outlives the run).
 // The signal (or a ToolAbortError) gives 'timeout'; anything unexpected gives 'other', logged
 // with a safe code only.
 //
-// A deadline that falls during the pre-migration wraps (step 13) doesn't undo the snapshot,
-// which is already kept: the wrap in progress counts in premigrateFailed (retried next time),
-// the rest wait for the next snapshot, and the outcome is still 'succeeded'.
+// A deadline that falls during the wraps (step 13) doesn't undo the snapshot, which is already
+// kept: the wrap in progress counts in premigrateFailed or premergeFailed (retried next time), the
+// rest wait for the next snapshot, and the outcome is still 'succeeded'.
 //
 // listArchives() (for the service's status, section 9) returns:
-//   { archives: [{ name, kind: 'nightly'|'manual'|'premigrate', bytes, made, migration }],
+//   { archives: [{ name, kind: 'nightly'|'manual'|'premigrate'|'premerge', bytes, made, migration }],
 //     archiveBytes, unverified }
 // - archives: every verified archive in ARCHIVES_DIR (a regular file whose name passes
 //   names.parseArchiveName), newest first by compareArchiveNames, NOT truncated (the status
@@ -278,7 +279,7 @@ function prune(now) {
   return pruned;
 }
 
-// ---- pre-migration wraps (step 13, section 5.5) -------------------------------------------------
+// ---- pre-migration and employee merge wraps (step 13, section 5.5) ------------------------------
 function pendingWraps() {
   let list;
   try {
@@ -288,20 +289,23 @@ function pendingWraps() {
   }
   const out = [];
   for (const source of list.sort()) {
-    const wrap = names.premigrateArchiveName(source);
+    const merge = names.premergeArchiveName(source);
+    const wrap = merge || names.premigrateArchiveName(source);
     if (!wrap) continue;
     try {
       if (!fs.lstatSync(path.join(BACKUPS_DIR, source)).isFile()) continue;
     } catch {
       continue;
     }
-    if (fs.existsSync(path.join(ARCHIVES_DIR, wrap))) continue;
-    out.push({ source, wrap });
+    const kept = fs.existsSync(path.join(ARCHIVES_DIR, wrap));
+    // A merge's loose copy still beside its archive has yet to be removed (removeMergeCopy).
+    if (kept && !merge) continue;
+    out.push({ source, wrap, kind: merge ? "premerge" : "premigrate", kept });
   }
   return out;
 }
 
-async function wrapOne({ source, wrap }, passphrase, signal) {
+async function wrapOne({ source, wrap, kind }, passphrase, signal) {
   const sourcePath = path.join(BACKUPS_DIR, source);
   const folder = path.join(STAGING_DIR, `wrap-${wrap.replace(/\.7z$/, "")}`);
   emptyDir(folder);
@@ -315,6 +319,8 @@ async function wrapOne({ source, wrap }, passphrase, signal) {
       const ok = conn.pragma("integrity_check", { simple: true });
       if (ok !== "ok") throw new Stop("check_failed");
       facts = manifest.dbFacts(conn);
+      // An empty file passes integrity_check; a merge's copy always has its migrations.
+      if (kind === "premerge" && facts.migrationCount === 0) throw new Stop("check_failed");
     } finally {
       closeQuietly(conn);
     }
@@ -326,7 +332,7 @@ async function wrapOne({ source, wrap }, passphrase, signal) {
     const configFiles = copyConfig(folder);
     const instant = names.parseArchiveName(wrap).instant;
     writeTexts(folder, {
-      kind: "premigrate",
+      kind,
       made: names.sydneyStamp(instant).iso,
       appVersion: appVersion(),
       databaseFile: source,
@@ -348,25 +354,63 @@ async function wrapOne({ source, wrap }, passphrase, signal) {
   }
 }
 
+// Removes an employee merge's loose copy, and only that kind (a pre-migration source is never
+// removed). Its archive, in place in ARCHIVES_DIR, is opened with the passphrase, and the database
+// inside must have the loose copy's own sha256; anything else throws and the loose copy stays.
+async function removeMergeCopy({ source, wrap }, passphrase, signal) {
+  if (names.premergeArchiveName(source) !== wrap) throw new Stop("other");
+  const sourcePath = path.join(BACKUPS_DIR, source);
+  const folder = path.join(STAGING_DIR, `wrap-prove-${wrap.replace(/\.7z$/, "")}`);
+  emptyDir(folder);
+  fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+  try {
+    let opened;
+    try {
+      opened = await archive.extract({ archive: path.join(ARCHIVES_DIR, wrap), passphrase, outDir: folder, signal });
+    } catch (e) {
+      throw toolStop(e);
+    }
+    if (opened.code !== 0) throw new Stop("test_failed", opened.code);
+    const inside = await manifest.sha256File(path.join(folder, source));
+    const loose = await manifest.sha256File(sourcePath);
+    if (inside !== loose) throw new Stop("test_failed");
+    checkAbort(signal);
+    fs.unlinkSync(sourcePath);
+  } finally {
+    try {
+      emptyDir(folder);
+    } catch {
+      // the finally of takeSnapshot empties the staging folder again
+    }
+  }
+}
+
 async function wrapAll(passphrase, signal) {
-  let wrapped = 0;
-  let failed = 0;
+  const wrapped = { premigrate: 0, premerge: 0 };
+  const failed = { premigrate: 0, premerge: 0 };
   const todo = pendingWraps();
   for (let i = 0; i < todo.length; i++) {
     if (signal && signal.aborted) {
-      failed += todo.length - i;
+      for (const left of todo.slice(i)) failed[left.kind] += 1;
       break;
     }
+    const { kind, kept } = todo[i];
     try {
-      await wrapOne(todo[i], passphrase, signal);
-      wrapped += 1;
+      if (!kept) await wrapOne(todo[i], passphrase, signal);
+      if (kind === "premerge") await removeMergeCopy(todo[i], passphrase, signal);
+      wrapped[kind] += 1;
     } catch (e) {
-      failed += 1;
+      failed[kind] += 1;
       const why = e instanceof Stop ? e.reason : safeErrorCode(e);
-      console.error(`[backup] snapshot: pre-migration wrap failed (${why})`);
+      console.error(`[backup] snapshot: ${kind === "premerge" ? "employee merge" : "pre-migration"} wrap failed (${why})`);
     }
   }
-  return { premigrateWrapped: wrapped, premigrateFailed: failed };
+  return {
+    premigrateWrapped: wrapped.premigrate,
+    premigrateFailed: failed.premigrate,
+    premergeWrapped: wrapped.premerge,
+    premergeFailed: failed.premerge,
+  };
 }
 
 // ---- the snapshot ---------------------------------------------------------------------------
@@ -488,7 +532,7 @@ async function run(db, { trigger, signal, now }, detail) {
   Object.assign(detail, await wrapAll(passphrase, signal));
 }
 
-// One snapshot, then retention, then the pre-migration wraps. Never throws. `signal` is the
+// One snapshot, then retention, then the wraps. Never throws. `signal` is the
 // service's deadline signal (SNAPSHOT_DEADLINE_MS). Returns an outcome (section 1).
 async function takeSnapshot(db, { trigger, signal, now = new Date() } = {}) {
   const started = Date.now();
@@ -514,6 +558,8 @@ async function takeSnapshot(db, { trigger, signal, now = new Date() } = {}) {
         pruned: detail.pruned,
         premigrateWrapped: detail.premigrateWrapped,
         premigrateFailed: detail.premigrateFailed,
+        premergeWrapped: detail.premergeWrapped,
+        premergeFailed: detail.premergeFailed,
       },
     };
   } catch (e) {

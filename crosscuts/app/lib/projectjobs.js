@@ -14,7 +14,7 @@ const materials = require("./materials");
 const jobstage = require("./jobstage");
 const { computeEffective } = require("./permissions");
 const { HttpError, bad, notFound, conflict } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 
 const HARDWARE_SECTIONS = new Set(["hardware", "handles"]);
 const NOTES_MAX = 5000;
@@ -23,7 +23,6 @@ const DAY_IDX = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, wknd: 5 }; // Weekend 
 // The stages a job can be sent to Ordering from (send() and the send preview).
 const SENDABLE_STAGES = ["won", "projects", "ordering", "on_board", "ready_to_cut"];
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 
 function requireJob(db, jobId) {

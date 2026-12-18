@@ -6,21 +6,13 @@
 // the summary and the calculator page. Every other rule lives in lib/stone.js.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, sendError, can } = require("../lib/httperror");
+const { bad, notFound, handler, can } = require("../lib/httperror");
 const stone = require("../lib/stone");
 const settings = require("../lib/settings");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[stone]");
-    }
-  };
-}
+const handle = handler("[stone]");
 
 // Positive integer path ids only; anything else is a 404.
 function idOr404(v) {

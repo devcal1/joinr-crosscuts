@@ -5,21 +5,13 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const maintenance = require("../lib/maintenance");
 const recurring = require("../lib/recurring");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const { sydneyToday } = require("../lib/time");
 
 const r = defineRoutes("/api/maintenance");
 const KEY = "maintenance.manage";
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[maintenance]");
-    }
-  };
-}
+const handle = handler("[maintenance]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

@@ -4,19 +4,11 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const handoffs = require("../lib/handoffs");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[handoffs]");
-    }
-  };
-}
+const handle = handler("[handoffs]");
 
 r.get("/install-dates/needed", "board.edit", handle((req, res) => {
   res.json({ jobs: handoffs.needsInstall(db) });

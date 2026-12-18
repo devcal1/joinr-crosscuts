@@ -7,7 +7,7 @@
 // month. Logged out: 401 and without the key: 403 {"error":"Forbidden"}, both from the auth layer.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { notFound, sendError } = require("../lib/httperror");
+const { notFound, handler } = require("../lib/httperror");
 const Periods = require("../public/periods");
 const bas = require("../lib/bas");
 
@@ -17,15 +17,7 @@ const VIEW = "accounts.view";
 const EDIT = "invoices.edit";
 const ADMIN = "users.admin";
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[bas]");
-    }
-  };
-}
+const handle = handler("[bas]");
 
 // A :period that isn't 'YYYY-MM' is a 404. (Range checks are lib/bas.js's, section 6.1.)
 function periodOr404(v) {

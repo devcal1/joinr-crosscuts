@@ -18,7 +18,7 @@ const jobstage = require("./jobstage");
 const invoices = require("./invoices");
 const completion = require("./completion");
 const { bad, notFound, forbidden, conflict, can } = require("./httperror");
-const { sydneyToday, sydneyMonday, addDays } = require("./time");
+const { sydneyToday, sydneyMonday, addDays, nowIso } = require("./time");
 
 const ACTIONS = ["cancel", "complete", "archive"];
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "wknd"]; // wknd: the Weekend cell, Saturday and Sunday
@@ -27,7 +27,6 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const LIVE = ["lead", "quoted", "won", "design_ordering", "ready_to_cut", "on_board"];
 const KIND = { deposit: "Deposit", progress: "Progress payment", final: "Final payment", extra: "Extra" };
 
-const nowIso = () => new Date().toISOString();
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 

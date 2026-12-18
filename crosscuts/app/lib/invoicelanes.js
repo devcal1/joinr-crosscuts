@@ -8,13 +8,13 @@ const audit = require("./audit");
 const split = require("./invoicesplit");
 const invoices = require("./invoices");
 const jobstage = require("./jobstage");
-const { sydneyToday } = require("./time");
+const reminders = require("./invoicereminders");
+const { sydneyToday, nowIso } = require("./time");
 
 const { HttpError } = invoices;
 const bad = (msg) => new HttpError(400, msg);
 const conflict = (msg) => new HttpError(409, msg);
 const notFound = (msg) => new HttpError(404, msg || "Not found");
-const nowIso = () => new Date().toISOString();
 
 const LANES = ["not_raised", "to_send", "sent", "overdue", "none", "paid"];
 const LANE_STATES = { not_raised: ["not_raised", "needs_value"], to_send: ["ready"], sent: ["sent"], overdue: ["overdue"], paid: ["paid"], none: [] };
@@ -42,9 +42,11 @@ function laneOf(states) {
   return "none";
 }
 
-// GET /api/invoices/lanes
-function lanes(db) {
+// GET /api/invoices/lanes. With `remind` (the caller holds invoices.edit) each overdue part also carries canRemind:
+// may a person send its reminder by hand now, by the same rule as manualAllowed on GET /:id/reminders.
+function lanes(db, { remind = false } = {}) {
   const today = sydneyToday();
+  const ctx = remind ? reminders.makeCtx(db, today) : null; // settings and paused clients read once for the whole list
   const alloc = invoices.allocatedMap(db);
   const storedBy = new Map();
   for (const l of db.prepare("SELECT id, invoice_id, description, amount_cents FROM invoice_lines ORDER BY invoice_id, sort_order, id").all()) {
@@ -71,11 +73,12 @@ function lanes(db) {
 
     const item = (inv) => {
       const total = inv.total_cents != null ? inv.total_cents : invoices.sumLines(invoices.linesOf(db, inv, job, storedBy.get(inv.id)));
+      const state = stateOf(inv, today);
       const unknown = inv.status === "pending" && !inv.lines_custom && job.value_cents == null; // waiting for a value
       return {
         invoiceId: inv.id,
         origin: inv.origin,
-        state: stateOf(inv, today),
+        state,
         cents: unknown ? null : total,
         ...(unknown ? { paidCents: 0, balanceCents: null } : invoices.paidFields(inv, total, alloc.get(inv.id))),
         number: inv.number || null,
@@ -83,6 +86,7 @@ function lanes(db) {
         sentDate: inv.sent_date || null,
         dueDate: inv.due_date || null,
         paidDate: inv.paid_date || null,
+        ...(ctx && state === "overdue" ? { canRemind: reminders.evaluate(db, inv, ctx, job).manualWhy === null } : {}),
       };
     };
     const none = { invoiceId: null, origin: null, number: null, issueDate: null, sentDate: null, dueDate: null, paidDate: null, paidCents: 0, balanceCents: null };

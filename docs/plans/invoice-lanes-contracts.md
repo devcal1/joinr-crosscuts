@@ -70,6 +70,8 @@ Part `state`:
 
 - `lane` is the most urgent part (extras count too): **overdue, then to_send (any `ready`), then not_raised (any `not_raised` or `needs_value`), then sent**; a job whose parts are all `paid` or `waived` (at least one paid) is `paid`; anything else `none`. `laneCents` adds up the parts that put it there (the balance for sent and overdue). `totals[lane].cents` adds the `laneCents`.
 - An extra that is still waiting for the job to complete has state `later`.
+- `canRemind` (0.2.55): each `overdue` part and extra carries `canRemind`, true when a person may send its reminder by hand now. It is the same rule as `manualAllowed` on `GET /api/invoices/:id/reminders` (issued here, not in MYOB, sent, overdue, last email not bounced; a pause, the mode and whether email is set up don't change it). **Only for callers with `invoices.edit`**; for anyone else, and on parts that aren't overdue, the key is absent. The page shows Remind from it and loads the invoice only on the click; the server checks again on send.
+- `GET /api/invoices/:id/reminders` also returns `manualReason` (0.2.55): why it can't be sent by hand, as a sentence, or null.
 - One entry per job. Lost and archived jobs appear only while a part is `sent` or `overdue`. Jobs are sorted lane by lane in the order above, overdue oldest due date first, then by name. Show `paidCents`/`balanceCents` on part-paid cards.
 - `GET /api/invoices/queue` still works (other pages use it); its `awaiting` items now also carry `paidCents`, `balanceCents`, `origin`, and `totals.awaiting.cents` is what is owing.
 

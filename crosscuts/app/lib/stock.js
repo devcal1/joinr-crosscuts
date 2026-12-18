@@ -12,7 +12,7 @@
 // the lines that are still empty. Each line copies its item's supplier, code and item text when it
 // is first written, and its supplier group is that copied supplier (exact text).
 const { bad, notFound, conflict } = require("./httperror");
-const { sydneyToday, DATE_RE, parseDateUTC, formatDateUTC } = require("./time");
+const { sydneyToday, DATE_RE, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 const audit = require("./audit");
 const notify = require("./notify");
 const { cutNote } = require("./orders");
@@ -34,10 +34,6 @@ const COUNT_DONE = "The count is finished; ask Ordering to reopen it";
 const ORDERED_ELSEWHERE = "Stock is ordered on the Orders page now";
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

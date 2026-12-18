@@ -6,7 +6,7 @@
 // orders.receive marks a supplier group received.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const Periods = require("../public/periods");
 const stock = require("../lib/stock");
 
@@ -14,15 +14,7 @@ const r = defineRoutes("/api/stock");
 
 const SEE = ["stock.count", "stock.order"];
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[stock]");
-    }
-  };
-}
+const handle = handler("[stock]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

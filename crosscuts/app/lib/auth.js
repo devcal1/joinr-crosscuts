@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const path = require("path");
 const { computeEffective } = require("./permissions");
 const { pageAccess, isPagePath } = require("./pages");
+const { nowIso } = require("./time");
 
 const SID_COOKIE = "crosscuts_sid";
 const DEV_COOKIE = "crosscuts_dev";
@@ -27,10 +28,6 @@ let _db = null;
 function db() {
   if (!_db) _db = require("../db");
   return _db;
-}
-
-function nowIso() {
-  return new Date().toISOString();
 }
 
 // ---------------------------------------------------------------- tokens

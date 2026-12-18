@@ -13,7 +13,7 @@
 const audit = require("./audit");
 const settings = require("./settings");
 const { bad, notFound, conflict, HttpError } = require("./httperror");
-const { DATE_RE, sydneyToday, addDays, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, addDays, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LIST_STATUSES = ["open", "cancelled", "all"];
@@ -44,10 +44,6 @@ const FORM = [
 const FIELD = new Map(FORM.map((f) => [f.key, f]));
 
 // ---------------------------------------------------------------- helpers ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

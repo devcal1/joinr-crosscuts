@@ -163,9 +163,27 @@ changing one.
    routes, e.g. `PATCH /api/rows/:id/move`. Conversely, owner-only features
    should sit on paths *outside* the whitelist.
 
-Working style: the owner leans on CI smoke tests rather than local mock rigs.
-Development happens on a Windows box where `better-sqlite3` won't build and
-Docker isn't installed. Never push without being told to.
+Working style: CI smoke tests are the real verification. Development happens on
+a Windows box without Docker. Never push without being told to.
+
+**Running Crosscuts locally** (this part is about the Crosscuts repo, updated
+2026-12-18):
+
+- **The app:** the command in [`CLAUDE.md`](../CLAUDE.md) preloads
+  `tools/dev-env.js`. It uses the real `better-sqlite3`, which now loads on the
+  Windows box, and falls back to `tools/dev-sqlite-shim.js` (`node:sqlite`) where
+  it doesn't. Overdue reminders go to the log only, so a local run never sends
+  them.
+- **The smoke suites, before a push:** `node tools/smoke-local/run.js` from the
+  repo root. It runs `ci/smoke.sh` without Docker on a copy of the working tree,
+  and exits non-zero if anything fails or the script stops early. `--only "amex
+  theme"` runs the set-up, those suites and the ones they need; `--slow` uses the
+  real `curl` and one process per `jq`. One run at a time. The log and data are in
+  `.dev/smoke-local/run`.
+- **What it can't check:** the Backup suite, the image's runtime versions and the
+  cutover rehearsal need the image, so only CI runs those.
+- **A new `ci/smoke-*.sh`** needs a line in the `SUITES` array of `ci/smoke.sh`.
+  If it uses what an earlier suite leaves behind, add that to `SUITE_NEEDS`.
 
 ## 5. Release history (brief)
 

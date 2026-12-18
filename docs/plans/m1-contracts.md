@@ -185,16 +185,17 @@ These are the exports, with their exact names:
 
 ## Server composition (`server.js`, Wave 0 writes it; the integrator owns it afterwards)
 Middleware order:
-1. `express.json()`
-2. `GET /healthz` (open)
-3. `auth.originCheck`
-4. `auth.authenticate`
-5. `auth.pageGate`
-6. `/photos` static, behind `auth.requireLogin`, with `Cache-Control: private, max-age=2592000, immutable`
-7. `express.static(public)`
-8. Routers
-9. `assertAllRoutesGuarded(app)`
-10. `listen`
+1. `compression()` (0.2.55): skips `no-store`, `no-transform` and partial answers
+2. `express.json()`
+3. `GET /healthz` (open)
+4. `auth.originCheck`
+5. `auth.authenticate`
+6. `auth.pageGate`
+7. `/photos` static, behind `auth.requireLogin`, with `Cache-Control: private, max-age=2592000, immutable`
+8. `lib/statics` (0.2.55): the public folder, with versioned links in pages and long caching for the current version of an asset
+9. Routers
+10. `assertAllRoutesGuarded(app)`
+11. `listen`
 
 Routers are each a `defineRoutes` module, mounted by `server.js`:
 

@@ -24,6 +24,7 @@ const crypto = require("crypto");
 const config = require("./joinr-config");
 const sync = require("./joinr-sync");
 const { UPLOADS_DIR } = require("./config");
+const { nowIso } = require("./time");
 
 // Absolute, as res.sendFile needs. The same folder as lib/files.js (never served statically).
 const FILES_DIR = path.resolve(UPLOADS_DIR, "files");
@@ -50,8 +51,6 @@ class PdfError extends Error {
     this.retryAfterSeconds = retryAfterSeconds || 0;
   }
 }
-
-const nowIso = () => new Date().toISOString();
 
 function retryAfterOf(res) {
   const n = Number(res.headers.get("retry-after"));

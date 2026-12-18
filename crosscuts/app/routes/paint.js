@@ -6,21 +6,13 @@
 // orders.mark_ordered, checked in lib/paint.js; orders.receive receives it, and may read one order.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
-const { bad, notFound, sendError } = require("../lib/httperror");
+const { bad, notFound, handler } = require("../lib/httperror");
 const paint = require("../lib/paint");
 const settings = require("../lib/settings");
 
 const r = defineRoutes("/api/paint");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[paint]");
-    }
-  };
-}
+const handle = handler("[paint]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

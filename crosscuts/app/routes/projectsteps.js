@@ -6,19 +6,11 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const projectsteps = require("../lib/projectsteps");
 const projectjobs = require("../lib/projectjobs");
-const { HttpError, bad, notFound, sendError } = require("../lib/httperror");
+const { HttpError, bad, notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[projectsteps]");
-    }
-  };
-}
+const handle = handler("[projectsteps]");
 
 function idOf(req) {
   const id = Number(req.params.id);

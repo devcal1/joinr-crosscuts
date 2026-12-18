@@ -5,19 +5,11 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const reservations = require("../lib/reservations");
-const { notFound, sendError } = require("../lib/httperror");
+const { notFound, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
 
-function handle(fn) {
-  return (req, res) => {
-    try {
-      fn(req, res);
-    } catch (e) {
-      sendError(res, e, "[reservations]");
-    }
-  };
-}
+const handle = handler("[reservations]");
 
 function idOr404(v) {
   if (typeof v !== "string" || !/^[1-9]\d*$/.test(v)) throw notFound();

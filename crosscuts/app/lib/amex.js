@@ -12,14 +12,10 @@
 // everything before its window (the opening balance).
 const audit = require("./audit");
 const { bad, notFound, conflict } = require("./httperror");
-const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC } = require("./time");
+const { DATE_RE, sydneyToday, parseDateUTC, formatDateUTC, nowIso } = require("./time");
 
 const MAX_CENTS = 10000000000; // $100,000,000
 const RANGES = ["year", "12m", "all"];
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 function userId(req) {
   return req && req.user && req.user.id != null ? req.user.id : null;

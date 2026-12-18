@@ -16,7 +16,7 @@
 // migration 087) for a supplier not on the list that month; a new one-off supplier is made archived
 // from its own month (from_period = archived_from), so its line is all that lists it.
 const { HttpError, bad, notFound, conflict, forbidden, can } = require("./httperror");
-const { sydneyToday } = require("./time");
+const { sydneyToday, nowIso } = require("./time");
 const audit = require("./audit");
 const files = require("./files");
 const Periods = require("../public/periods");
@@ -47,10 +47,6 @@ function nextStamp(prev) {
   const now = Date.now();
   const p = prev ? Date.parse(prev) : NaN;
   return new Date(Number.isFinite(p) && now <= p ? p + 1 : now).toISOString();
-}
-
-function nowIso() {
-  return new Date().toISOString();
 }
 
 function bool(v) {

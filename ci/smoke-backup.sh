@@ -261,6 +261,19 @@ bk_put backup-passphrase "$BK_PP"
 # A hand-made copy of the passphrase beside it (Backup 4.3): no copy of the passphrase may ever
 # go in an archive, whatever its suffix. Removed again after this step's checks.
 bk_put backup-passphrase.bak "$BK_PP"
+# Employee merge copies (contracts section 5.5): two good ones in the same second (the name the app
+# has written since 0.2.34), a damaged one, one whose name breaks the rule, and a pre-migration copy.
+docker exec "$CONTAINER" node -e '
+const fs = require("fs");
+const D = require("better-sqlite3");
+const dir = "/data/db/backups/";
+fs.mkdirSync(dir, { recursive: true });
+const db = new D("/data/db/photos.db", { readonly: true });
+for (const n of ["employee-merge-20261204T030405678Z", "employee-merge-20261204T030405679Z", "employee-merge-keep", "001-20261204T030405"]) {
+  db.exec("VACUUM INTO \x27" + dir + "photos-pre-" + n + ".db\x27");
+}
+db.close();
+fs.writeFileSync(dir + "photos-pre-employee-merge-20261204T030405680Z.db", "not a database");' || fail "could not plant the merge copies"
 bk_status
 expect_jq '.snapshot.state == "ready" and .snapshot.passphrase == "set" and .copy.state == "off"' "snapshots ready, the copy still off"
 bk_run
@@ -342,6 +355,18 @@ printf '%s' "$bk_facts" | jq -e '.passphraseFile == false and .passphraseCopies 
 ok
 docker exec "$CONTAINER" rm -rf /tmp/bk-x
 docker exec "$CONTAINER" rm -f /data/config/backup-passphrase.bak
+
+echo "Employee merge copies: archived, then the loose copy removed; anything doubtful stays..."
+expect_jq '.snapshot.last.detail.premergeWrapped >= 2 and .snapshot.last.detail.premergeFailed == 1' "the good merge copies archived, the damaged one failed"
+expect_jq '[.archives[] | select(.kind == "premerge")] | length >= 1 and all(.name | startswith("crosscuts-premerge-"))' "the merge archives are listed"
+bk_loose=$(docker exec "$CONTAINER" sh -c 'cd /data/db/backups && ls | grep "^photos-pre-employee-merge-"' | tr -d '\r' | tr '\n' ' ')
+expect_eq "$bk_loose" "photos-pre-employee-merge-20261204T030405680Z.db photos-pre-employee-merge-keep.db " "only the damaged and the oddly named merge copies are left loose"
+docker exec "$CONTAINER" sh -c 'cd /data/db/backups && test -f photos-pre-001-20261204T030405.db && test -f archives/crosscuts-premigrate-001-20261204T030405.7z && test -f archives/crosscuts-premerge-20261204T030405678Z.7z && test -f archives/crosscuts-premerge-20261204T030405679Z.7z && test ! -e archives/crosscuts-premerge-20261204T030405680Z.7z' \
+  || fail "the pre-migration copy, its archive or the two merge archives are not as expected"
+ok
+bk_check=$(printf '%s\n' "$BK_PP" | docker exec -i "$CONTAINER" node tools/restore.js check crosscuts-premerge-20261204T030405678Z.7z 2>&1) || fail "restore.js check of a merge archive failed: ${bk_check:0:600}"
+case $bk_check in *"kind: premerge"*"database file: photos-pre-employee-merge-20261204T030405678Z.db"*) ok ;; *) fail "restore.js check of a merge archive: ${bk_check:0:600}" ;; esac
+docker exec "$CONTAINER" sh -c 'cd /data/db/backups && rm -f photos-pre-employee-merge-20261204T030405680Z.db photos-pre-employee-merge-keep.db photos-pre-001-20261204T030405.db'
 
 echo "An immediate second Back up now is too soon..."
 bk_run

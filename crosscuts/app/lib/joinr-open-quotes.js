@@ -22,6 +22,7 @@
 const config = require("./joinr-config");
 const sync = require("./joinr-sync");
 const intake = require("./intake");
+const { nowIso } = require("./time");
 
 const PATH = "/api/integrations/crosscuts/open-quotes";
 const MIN_GAP_MS = 60 * 1000;
@@ -43,10 +44,6 @@ class OpenQuotesError extends Error {
     this.kind = kind; // 'unavailable' | 'limited' | 'failed'
     this.retryAfterSeconds = retryAfterSeconds || 0;
   }
-}
-
-function nowIso() {
-  return new Date().toISOString();
 }
 
 // ---------------------------------------------------------------- validation ---

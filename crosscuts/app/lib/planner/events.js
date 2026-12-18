@@ -12,7 +12,7 @@
 const audit = require("../audit");
 const layers = require("./layers");
 const { bad, notFound, forbidden, conflict, HttpError } = require("../httperror");
-const { DATE_RE, parseDateUTC, formatDateUTC, addDays } = require("../time");
+const { DATE_RE, parseDateUTC, formatDateUTC, addDays, nowIso } = require("../time");
 
 const TITLE_MAX = 200;
 const NOTES_MAX = 4000;
@@ -790,10 +790,6 @@ function logEvent(req, action, id, { personal, fields, before, after, extra }) {
 }
 
 // ------------------------------------------------------------------ writes ---
-
-function nowIso() {
-  return new Date().toISOString();
-}
 
 // A later timestamp than `prev`, even inside the same millisecond (the lib/tasks.js rule).
 function nextStamp(prev) {
