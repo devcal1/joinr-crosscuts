@@ -125,3 +125,4 @@ Todd answered each of these one at a time:
 
 - The Discord #site-photos pictures go in as **WIP**; everything already in Crosscuts is **Finished**.
 - Photo search gets a three-way slider, Finished / All / WIP (mockup A, `review/photos-wip/`). It always starts on Finished.
+- End of shift photos go in as WIP. Photos added on a job's page will too, and both wait for approval before photo search (`photo-approval-plan.md`).

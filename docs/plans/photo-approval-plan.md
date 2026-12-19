@@ -18,13 +18,13 @@ Todd asked for it on 2026-12-19: photos from End of shift and from final invoice
 
 - **Pending photos still show on the job page, the shift page and their issue at once.** Only photo search waits.
 - The server leaves pending and kept-off photos out of `GET /api/photos` and `GET /api/photos/tags` for everyone, unless the call is for one job (`?jobId=`, jobs.view) or from the approval page. Hiding them in the page alone would still send them to the showroom login.
-- Start as pending: End of shift photos and invoice photos. Straight to search, as now: Photo admin uploads and the Discord import (Todd picks those by hand). Photos added on a job's page: **open question 1**.
+- Start as pending: End of shift photos, photos added on a job's page (both WIP) and invoice photos (Finished). Straight to search, as now: Photo admin uploads and the Discord import (Todd picks those by hand).
 - Every photo already in Crosscuts stays approved.
 
 ## Data (migration 089, additive)
 
 - `photos.review TEXT NOT NULL DEFAULT 'approved'` CHECK in (`pending`, `approved`, `off_search`)
-- `photos.source TEXT` (`shift`, `invoice`, null for the rest), `photos.uploaded_by`, `photos.reviewed_by`, `photos.reviewed_at`
+- `photos.source TEXT` (`shift`, `job`, `invoice`, null for the rest), `photos.uploaded_by`, `photos.reviewed_by`, `photos.reviewed_at`
 - `photos.tag_state TEXT` (null, `waiting`, `done`, `failed`), `photos.tag_tries`, `photos.tag_next_at`
 
 Audit: `photo.review` (before and after) for each photo, also in a group approval.
@@ -53,7 +53,10 @@ Audit: `photo.review` (before and after) for each photo, also in a group approva
 2. Tagger, its settings and a stand-in Ollama in the smoke tests (off, slow, bad answer, off then back).
 3. Invoice photos.
 
-## Open questions for Todd (one at a time)
+## Answered
 
-1. Should photos added on a job's page also wait for approval? Recommended: yes, as WIP.
-2. Who approves: anyone with Photo admin (today admin and project managers), or only Todd? Recommended: anyone with Photo admin.
+- Photos added on a job's page also wait for approval, starting as WIP (Todd, 2026-12-19).
+
+## Open question for Todd
+
+- Who approves: anyone with Photo admin (today admin and project managers), or only Todd? Recommended: anyone with Photo admin.
