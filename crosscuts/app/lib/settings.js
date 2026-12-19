@@ -104,6 +104,10 @@ const DEFAULTS = {
   // 0.2.41 (docs/plans/agents-digest-plan.md): the Monday the Ordering digest last ran for (the timer
   // only, {audit: false}; seeded on first start so an upgrade never sends a stale digest).
   "agents.digest_last_run": null,
+  // 0.2.57 (docs/plans/photo-approval-plan.md): the local LLM that tags photos. No address is off.
+  // PUT /api/photo-approval/settings only.
+  "photos.llm_url": null,
+  "photos.llm_model": "qwen3.5:9b",
 };
 const KEYS = Object.keys(DEFAULTS);
 

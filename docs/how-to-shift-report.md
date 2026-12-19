@@ -11,7 +11,7 @@ For workshop staff, and for whoever sets up their logins. From 0.2.4. The detail
 ## At the end of the shift
 
 1. Open **End of shift**. Today's jobs from the board are listed, with **Install** or **Manufacturing** on each.
-2. On each job, tap **Add photos**. The phone offers the camera or the photo library; pick several at once if you like. Install photos are tagged *install*, others *shift*.
+2. On each job, tap **Add photos**. The phone offers the camera or the photo library; pick several at once if you like. Install photos are tagged *install*, others *shift*. They show on the job straight away, and join photo search once approved ([how-to-approve-photos.md](how-to-approve-photos.md)).
 3. If something is wrong, tap **Raise an issue**, say what it is, tick **Attach today's photos** if they show it, and tap **Send issue**. The job's project manager and scheduling get an alert, and it goes to the Workshop channel.
 4. Worked on a job that isn't listed? Use **Another job** to search for it.
 5. Add a note if you want, then tap **Send report**. You can send it again later the same day to update it.

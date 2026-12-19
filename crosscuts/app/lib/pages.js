@@ -10,6 +10,7 @@ const PAGE_ACCESS = {
   "/workers.html": "workers.edit",
   "/search.html": "photos.search",
   "/admin.html": "photos.admin",
+  "/photoapprove.html": "photos.admin",
   "/jobs.html": "jobs.view",
   "/job.html": "jobs.view",
   "/pipeline.html": "jobs.view",

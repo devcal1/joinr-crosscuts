@@ -1,4 +1,4 @@
-# Photo approval and local tagging (plan, 2026-12-19, not built)
+# Photo approval and local tagging (stages 1 and 2 built 2026-12-19 as 0.2.57; stage 3 not built)
 
 Todd asked for it on 2026-12-19: photos from End of shift and from final invoices are tagged by his local LLM, then approved or deleted by him on an admin page before they reach photo search. Target: 0.2.57 (stages 1 and 2) and 0.2.58 (stage 3). Needs 0.2.56 (`photos.wip`) live first.
 
@@ -25,7 +25,7 @@ Todd asked for it on 2026-12-19: photos from End of shift and from final invoice
 
 - `photos.review TEXT NOT NULL DEFAULT 'approved'` CHECK in (`pending`, `approved`, `off_search`)
 - `photos.source TEXT` (`shift`, `job`, `invoice`, null for the rest), `photos.uploaded_by`, `photos.reviewed_by`, `photos.reviewed_at`
-- `photos.tag_state TEXT` (null, `waiting`, `done`, `failed`), `photos.tag_tries`, `photos.tag_next_at`
+- `photos.tag_state TEXT` (null, `waiting`, `done`, `failed`), `photos.tag_tries`
 
 Audit: `photo.review` (before and after) for each photo, also in a group approval.
 
@@ -34,7 +34,7 @@ Audit: `photo.review` (before and after) for each photo, also in a group approva
 - A timer in the server takes one waiting photo at a time, sends a 1280 px copy to Ollama (`/api/chat`, `qwen3.5:9b`), and saves the tags. Two steps as in the J: import (describe, then tags), with the same tidy rules.
 - **The LLM machine may be off** (it was on 2026-12-19). A failed connection is not a failed photo: the queue waits and tries again every few minutes. A photo that fails three times while the LLM is up is marked `failed` and shows **Try again**.
 - Tags Todd has typed are never overwritten. `install` and `shift` stay as they are.
-- The address and model are in Settings (admin). Only a private network address is accepted, and redirects are not followed, so photos can't be sent outside. Model output is treated as plain text: at most 25 tags of 40 characters, shown with `textContent`.
+- The address and model are at the foot of the approval page (admin). No address means off, which is how it starts. Only a private network address is accepted, and redirects are not followed, so photos can't be sent outside. Model output is treated as plain text: at most 25 tags of 40 characters, shown with `textContent`.
 - The photo's job, client and address are not sent to the LLM.
 - Photo admin's **Suggest tags** keeps using Gemini until Todd says otherwise.
 
@@ -56,7 +56,5 @@ Audit: `photo.review` (before and after) for each photo, also in a group approva
 ## Answered
 
 - Photos added on a job's page also wait for approval, starting as WIP (Todd, 2026-12-19).
+- Anyone with Photo admin can approve (Todd, 2026-12-19).
 
-## Open question for Todd
-
-- Who approves: anyone with Photo admin (today admin and project managers), or only Todd? Recommended: anyone with Photo admin.

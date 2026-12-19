@@ -41,6 +41,7 @@ function toPhoto(req, row) {
   if (can(req, "jobs.view")) {
     out.jobId = row.job_id == null ? null : row.job_id;
     out.jobName = row.job_name == null ? null : row.job_name;
+    out.review = row.review;
   }
   return out;
 }
@@ -67,6 +68,7 @@ function parseId(value) {
   return n > 0 ? n : null;
 }
 
+// Without jobId this is the photo library: approved photos only, for everyone. A job lists all of its own.
 r.get("/photos", ["photos.search", "photos.admin"], handle("[photos]", (req, res) => {
   let jobId = null;
   if (req.query.jobId !== undefined) {
@@ -76,14 +78,14 @@ r.get("/photos", ["photos.search", "photos.admin"], handle("[photos]", (req, res
   }
   const rows =
     jobId === null
-      ? db.prepare(`${SELECT_PHOTO} ORDER BY p.created_at DESC, p.id DESC`).all()
+      ? db.prepare(`${SELECT_PHOTO} WHERE p.review = 'approved' ORDER BY p.created_at DESC, p.id DESC`).all()
       : db.prepare(`${SELECT_PHOTO} WHERE p.job_id = ? ORDER BY p.created_at DESC, p.id DESC`).all(jobId);
   res.json(rows.map((row) => toPhoto(req, row)));
 }));
 
-// Counted over every photo on every call, so the numbers are never stale.
+// Counted over every approved photo on every call, so the numbers are never stale.
 r.get("/photos/tags", ["photos.search", "photos.admin"], handle("[photos]", (req, res) => {
-  res.json(countTags(db.prepare("SELECT tags FROM photos").all()));
+  res.json(countTags(db.prepare("SELECT tags FROM photos WHERE review = 'approved'").all()));
 }));
 
 r.post("/photos", "photos.admin", (req, res) => {
@@ -115,7 +117,11 @@ r.post("/photos", "photos.admin", (req, res) => {
       const rawWip = req.body.wip === undefined ? "0" : req.body.wip;
       if (rawWip !== "0" && rawWip !== "1") throw bad("wip must be 0 or 1");
 
-      const stored = await photostore.store(db, req, files, { tags, jobId, wip: rawWip === "1" });
+      // From the job page: a WIP photo that waits for approval (Todd, 2026-12-19).
+      const source = req.body.source === undefined ? null : req.body.source;
+      if (source !== null && (source !== "job" || jobId === null)) throw bad("source must be job, with a jobId");
+
+      const stored = await photostore.store(db, req, files, { tags, jobId, wip: source === "job" || rawWip === "1", source });
       const created = stored.created.map((id) => toPhoto(req, selectPhoto(id)));
       const failed = stored.failed;
       res.status(created.length > 0 ? 201 : 500).json({ created, failed });
@@ -188,6 +194,8 @@ r.patch("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
     db.transaction(() => {
       db.prepare("UPDATE photos SET tags = ?, job_id = ?, wip = ? WHERE id = ?").run(tags, jobId, wip, id);
       if (tagsChanged) {
+        // Typed tags win: the tagging machine isn't asked for this photo any more.
+        db.prepare("UPDATE photos SET tag_state = 'done' WHERE id = ? AND tag_state IS NOT NULL").run(id);
         audit.log(req, {
           action: "photo.tags",
           entityType: "photo",

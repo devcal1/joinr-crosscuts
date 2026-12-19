@@ -119,6 +119,8 @@
       items: [
         { label: "Photos", href: "/search.html", key: "photos.search" },
         { label: "Photo admin", href: "/admin.html", key: "photos.admin" },
+        // 0.2.57: its count is added by photoCount().
+        { label: "To approve", href: "/photoapprove.html", key: "photos.admin" },
       ],
     },
     {
@@ -1234,6 +1236,22 @@
   // 0.2.39 (Todd, 2026-12-07): on every shell page except the Board and Workers (and never in TV mode
   // or on login/setup), for people with the helper's key, the panel's script and styles load. The panel
   // checks availability itself and adds the HELPER edge tab. If the script fails, the page is unaffected.
+  // 0.2.57: how many photos wait on Photos > To approve, beside its menu link. The page itself sends
+  // cc:photo-count after each decision.
+  function photoCount() {
+    if (onAuthPage || !cc.can("photos.admin")) return;
+    var show = function (n) {
+      Array.prototype.forEach.call(document.querySelectorAll('#cc-shell a[href="/photoapprove.html"]'), function (a) {
+        a.textContent = "To approve" + (n > 0 ? " (" + n + ")" : "");
+      });
+    };
+    document.addEventListener("cc:photo-count", function (e) { show(Number(e.detail) || 0); });
+    if (path === "/photoapprove.html") return;
+    getJson("/api/photo-approval/count", true)
+      .then(function (r) { if (r.ok) show(Number(r.body.pending) || 0); })
+      .catch(function () { /* offline: the link still works */ });
+  }
+
   function loadAgentPanel() {
     if (window.ccAgentPanel || onAuthPage) return;
     if (/^\/(schedule|workers)\.html$/.test(path)) return;
@@ -1273,6 +1291,7 @@
       resolveReady(cc);
       document.dispatchEvent(new Event("cc:ready"));
       if (user && !devMode) loadAgentPanel();
+      if (user && !devMode) photoCount();
       if (user && user.mustChangePassword && !devMode) {
         openPasswordDialog(
           user.passwordReason === "expired"

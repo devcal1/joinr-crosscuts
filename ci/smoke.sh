@@ -86,6 +86,7 @@ SUITES=(
   m23-project-steps
   m24-board-money
   m25-shift
+  photo-approval # after m25-shift, whose photos it finds waiting
   m26-morning-complete
   m27-workshop-manager
   m28-accounts-vehicles
@@ -125,6 +126,7 @@ declare -A SUITE_NEEDS=(
   [m24-board-money]="m22-project-jobs"     # board lead 0
   [m27-workshop-manager]="m11-stock"       # its m11_st_free helper
   [m28-accounts-vehicles]="m2-invoices"    # the business details
+  [photo-approval]="m25-shift"             # the shift photos
   [jobs-tradify]="m6-intake"               # the stand-in Joinr's key
   [employees]="m8-payruns"                 # timesheet rows in the audit log
   [joinr-guard]="m2-invoices"              # the business details

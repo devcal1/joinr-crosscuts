@@ -50,7 +50,7 @@ r.post("/shift/jobs/:id/photos", "shift.report", (req, res) => {
       shift.liveJob(db, jobId);
       if (!files.length) throw bad("No photos uploaded");
       const tags = normaliseTags(shift.photoTag(db, req, jobId));
-      const stored = await photostore.store(db, req, files, { tags, jobId, wip: true });
+      const stored = await photostore.store(db, req, files, { tags, jobId, wip: true, source: "shift" });
       const created = stored.created.map((id) => {
         const p = db.prepare("SELECT id, filename, thumb_filename, tags FROM photos WHERE id = ?").get(id);
         return { id: p.id, url: `/photos/${p.filename}`, thumbUrl: `/photos/${p.thumb_filename}`, tags: p.tags };

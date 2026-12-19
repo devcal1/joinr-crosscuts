@@ -75,6 +75,7 @@ app.use(require("./lib/statics"));
 // single-file server).
 const routers = [
   require("./routes/photos"),
+  require("./routes/photoapproval"),
   require("./routes/schedule"),
   require("./routes/auth"),
   require("./routes/users"),
@@ -238,6 +239,12 @@ app.listen(PORT, () => {
     require("./lib/agents/digest").start(require("./db"));
   } catch (e) {
     console.error(`[agents] digest failed to start (${safeCode(e)})`);
+  }
+  // 0.2.57: tags waiting photos with the local LLM, once its address is set (PHOTO_TAGGER_DISABLED=1 turns it off).
+  try {
+    require("./lib/phototagger").start(require("./db"));
+  } catch (e) {
+    console.error(`[photo-tags] failed to start (${safeCode(e)})`);
   }
   // The planner reminder sweep, every 60 s (PLANNER_REMINDER_DISABLED=1 turns it off). Wrapped so a
   // fault at start can never stop the board (docs/plans/m7-contracts.md section 10).

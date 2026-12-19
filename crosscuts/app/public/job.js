@@ -1306,7 +1306,8 @@
         img.setAttribute("height", String(p.height));
       }
       const a = el("a", { class: "jo-thumb", href: p.url, target: "_blank", rel: "noopener", title: p.tags || "Open the full photo" }, img);
-      grid.append(el("figure", { class: "jo-photo" }, a, p.tags ? el("figcaption", { text: p.tags }) : null));
+      const note = p.review === "pending" ? "Waiting for approval" : p.review === "off_search" ? "Not in photo search" : "";
+      grid.append(el("figure", { class: "jo-photo" }, a, p.tags ? el("figcaption", { text: p.tags }) : null, note ? el("figcaption", { class: "muted", text: note }) : null));
     }
     body.replaceChildren(grid);
   }
@@ -1335,6 +1336,7 @@
     try {
       const fd = new FormData();
       fd.append("jobId", String(jobId));
+      fd.append("source", "job"); // WIP, and waits on Photos > To approve before photo search
       fd.append("tags", $("pTags").value);
       for (const f of files) fd.append("photos", f);
       const res = await authFetch("/api/photos", { method: "POST", body: fd });

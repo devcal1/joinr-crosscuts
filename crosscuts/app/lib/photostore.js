@@ -48,10 +48,11 @@ function discard(files) {
 }
 
 // Makes the thumbnail and the photos row (audited photo.upload) for each file multer wrote.
+// source (shift or job): the photo waits for approval and for its tags (lib/phototagger.js).
 // Returns {created: [ids], failed: [{filename, error}]}; a failed file is removed.
-async function store(db, req, files, { tags, jobId, wip }) {
+async function store(db, req, files, { tags, jobId, wip, source = null }) {
   const insert = db.prepare(
-    "INSERT INTO photos (filename, thumb_filename, width, height, tags, job_id, wip) VALUES (?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO photos (filename, thumb_filename, width, height, tags, job_id, wip, source, review, tag_state, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   );
   const created = [];
   const failed = [];
@@ -78,14 +79,18 @@ async function store(db, req, files, { tags, jobId, wip }) {
           transposed ? metadata.width : metadata.height,
           tags,
           jobId,
-          wip ? 1 : 0
+          wip ? 1 : 0,
+          source,
+          source ? "pending" : "approved",
+          source ? "waiting" : null,
+          (req && req.user && req.user.id) || null
         );
         const newId = Number(info.lastInsertRowid);
         audit.log(req, {
           action: "photo.upload",
           entityType: "photo",
           entityId: newId,
-          after: { filename: file.filename, tags, jobId, wip: !!wip },
+          after: { filename: file.filename, tags, jobId, wip: !!wip, ...(source ? { source, review: "pending" } : {}) },
         });
         return newId;
       })();
