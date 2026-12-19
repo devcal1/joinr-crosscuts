@@ -4,7 +4,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-19)
 
-- **Released: 0.2.56** (migration 088): app `9a74026`, store `98ea6e4`, 2026-12-19. Todd still to click Update (installed: 0.2.55). Then check live: the slider, migrations 087 and 088, compressed pages, the first nightly backup with any employee merge copies. Next migration **090**.
+- **Released: 0.2.56** (migration 088): app `9a74026`, store `98ea6e4`, 2026-12-19. Installed. Still to check, signed in: the slider, migrations 087 and 088, compressed pages, the first nightly backup with any employee merge copies. Next migration **090**.
 - **Discord photos:** 3,100 in `.dev/discord-photos` (git-ignored). `tag.js 50` waits for the LLM machine (off; Todd will say). Show Todd samples, run the rest, write the upload: `wip=1`, skip repeats, "not joinery" aside for Todd.
 - **Built, not pushed: 0.2.57** (Photos > To approve, tagging by the local LLM, migration 089). After Update: type the LLM address on that page and Save and test (shows if the Umbrel reaches it). Then stage 3, photos on invoices.
 - **Next action:** Todd sets up Resend (`how-to-send-invoices-by-email.md`; DNS at GoDaddy, mail on Google), then the MYOB catch-up and the checks in `invoice-lanes-plan.md` section 3. Then a test invoice, a manual test reminder, and reminders to Ready for approval. Also: switch off unwanted Catalogue filter items. Leftovers: `review-2026-12-18.md`. Never push a pre-rewrite branch.
