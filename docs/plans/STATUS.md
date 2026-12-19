@@ -4,8 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-19)
 
-- **Released: 0.2.55** (with 0.2.54): app `b119dbb`, store `a746910`, 2026-12-18. Todd clicked Update on 2026-12-19; still to check live: compressed pages, migration 087, the first nightly backup with any employee merge copies.
-- **Built, not pushed: 0.2.56** (Finished / All / WIP slider on photo search, migration 088). It must be live before the Discord photos go up, or they would all show as Finished. Next migration **089**.
+- **Released: 0.2.56** (Finished / All / WIP slider, migration 088): app `9a74026`, store `98ea6e4`, 2026-12-19. Todd still to click Update (installed: 0.2.55). Then check live: the slider, migrations 087 and 088, compressed pages, the first nightly backup with any employee merge copies. Next migration **089**.
+- **Discord photos:** 3,100 in `.dev/discord-photos` (git-ignored). `tag.js 50` waits in a terminal tab for the LLM machine (down 2026-12-19; Todd will say when it is up). Show Todd samples, then run the rest, then write the upload: `wip=1`, skip repeats, set "not joinery" aside for Todd.
+- **Planned, not built:** `photo-approval-plan.md`. Todd to answer: do job page photos wait for approval too?
 - **Next action:** Todd sets up Resend (`how-to-send-invoices-by-email.md`; DNS at GoDaddy, mail on Google), then the MYOB catch-up and the checks in `invoice-lanes-plan.md` section 3. Then a test invoice, a manual test reminder, and reminders to Ready for approval. Also: switch off unwanted Catalogue filter items. Leftovers: `review-2026-12-18.md`. Never push a pre-rewrite branch.
 - **Check:** the NAS copy due Sat 2026-12-19 01:30.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
