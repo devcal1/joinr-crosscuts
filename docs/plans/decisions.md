@@ -141,3 +141,9 @@ Todd answered each of these one at a time:
 - **Every before/after on `review/simplify/index.html` is approved**: view-only board (board exception 11), the job page with the project page folded in (reverses 2026-10-25 and the Overview of 2026-11-23), Orders opening on To order by supplier (reverses 2026-11-18 and the stock month cards of 2026-11-25), Deliveries by supplier order, the dashboard (one Alerts line, empty halves folded), Tasks with stacked repeats, Settings with Automatic messages.
 - **Automatic messages:** only the owner switches one. Task reminders and recurring tasks coming due start Off; every other staff message keeps working as before until he switches it. Client reminders keep their own setting.
 - Job summary and Project notes stay two texts; one edge tape list, office logins linked to a file and the other proposal-only ideas wait (`simplify-plan.md`, "Not in this release").
+
+## Workshop clock (Todd, 2026-12-21; `clock-plan.md`, mockups `review/clock/`)
+
+- Staff clock in and out on the two workshop tablets: **name tiles (mockup A), then their own 4-digit PIN**. Everyone on the pay run shows. Lunch is chosen at clock-out (None, 30, 45, 60 min).
+- Times are **rounded to the nearest 15 minutes**, and the exact press is kept too. Clock times **pre-fill** Start, Finish and Lunch on the pay run; Accounts checks and corrects. A forgotten clock-out is flagged (Check) and the person is asked next morning; a pay run can't be finalised while a day says Check. On-site days stay typed by Accounts.
+- The tablets use their own "Workshop clock" login, under the six-month password rule (no exemption, as the TV).
