@@ -116,7 +116,7 @@ for path in /api/invoices/lanes /api/invoices/catch-up /api/bank-payments; do
   req GET "$path" "$ACCT"
   expect_status 200 "accounts reads $path"
 done
-for path in /bankfeeds.html /invoicecatchup.html; do
+for path in /invoicecatchup.html; do
   req GET "$path" "$ACCT"
   expect_status 200 "accounts opens $path"
   req GET "$path" "$IVLV"
@@ -392,6 +392,12 @@ expect_jq '[.jobs[] | (.parts + .extras)[] | has("canRemind") == (.state == "ove
 req GET /api/invoices/lanes "$IVLV"
 expect_status 200 "a view-only user still reads the lanes"
 expect_jq '([.jobs[] | (.parts + .extras)[] | select(.state == "overdue")] | length) >= 2 and ([.jobs[] | (.parts + .extras)[] | has("canRemind")] | any | not)' "without invoices.edit the flag is absent"
+req GET /api/invoices/overdue "$IVLV"
+expect_jq 'length >= 2 and ([.[] | has("canRemind")] | any | not)' "nor on the overdue report"
+req GET /api/invoices/lanes "$ACCT"
+IVL_CANR=$(printf '%s' "$BODY" | jq -c '[.jobs[] | (.parts + .extras)[] | select(.state == "overdue" and .canRemind) | .invoiceId] | sort')
+req GET /api/invoices/overdue "$ACCT"
+expect_jq "([.[] | select(.canRemind and .invoice.sentDate != null) | .invoice.id] | sort) == $IVL_CANR" "the overdue report allows Remind on the same invoices as the lanes"
 
 req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JD,\"partNo\":1,\"as\":\"paid\",\"issueDate\":\"$IVL_P40\",\"paidDate\":\"$IVL_P20\",\"amountCents\":50000}"
 expect_status 201 "a paid record needs no number (and Delta's pending row is converted)"
@@ -529,7 +535,7 @@ req POST "/api/invoices/$IVL_IL/paid" "$ACCT" '{}'
 expect_status 409 "no manual Mark paid on a part-paid invoice"
 req POST "/api/invoices/$IVL_IL/void" "$ACCT" '{"reason":"test"}'
 expect_status 409 "no void while payments exist"
-expect_jq '(.error | test("Undo the payment in Bank feeds first"))' "void says to undo the payment first"
+expect_jq '(.error | test("Undo the payment on Overdue Invoices first"))' "void says to undo the payment first"
 req POST "/api/bank-payments/$IVL_PP1/not-client" "$ACCT" '{"notClient":true}'
 expect_status 409 "a matched payment can't be set aside"
 req DELETE "/api/bank-payments/$IVL_PP1" "$ACCT"
@@ -547,7 +553,7 @@ req GET "/api/invoices/$IVL_IL" "$ACCT"
 expect_jq ".invoice.status == \"paid\" and .invoice.paidDate == \"$IVL_P5\" and .invoice.paidCents == 100000 and .invoice.balanceCents == 0 and (.payments | length) == 2" "paid, with the latest payment's date"
 req POST "/api/invoices/$IVL_IL/unpaid" "$ACCT" '{}'
 expect_status 409 "no manual Mark unpaid on a bank-paid invoice"
-expect_jq '(.error | test("Undo the payment in Bank feeds first"))' "unpaid says to undo the payment first"
+expect_jq '(.error | test("Undo the payment on Overdue Invoices first"))' "unpaid says to undo the payment first"
 req POST "/api/invoices/$IVL_IL/void" "$ACCT" '{"reason":"test"}'
 expect_status 409 "a paid invoice can't be voided"
 # Undo the earlier payment while the later one stays: back to part paid, no paid date.
@@ -776,6 +782,54 @@ req GET "/api/invoices/$IVL_IS" "$ACCT"
 expect_jq '.business.accountsEmail == .business.email and .business.accountsPhone == .business.phone and .business.contactEmail == null' "blank means the business email and phone"
 req PUT /api/settings "$ADMIN" '{"business":{"contactName":null,"payId":null,"website":null,"termsRef":null,"lateWording":null}}'
 expect_status 200 "tidy the settings"
+
+echo "--- 0.2.59: suggestions while typing, and matching in one step ---"
+req POST /api/job-records "$ADMIN" "{\"name\":\"IVL Typed $IVL_TAG\",\"stage\":\"won\",\"valueCents\":7654320,\"clientName\":\"IVL Typist\"}"
+expect_status 201 "a job with an unusual amount"
+IVL_JT=$(jqr '.id')
+ivl_invoice "$IVL_JT" deposit
+IVL_IT=$IVL_I
+req POST /api/bank-payments/suggest "$ACCT" '{"amountCents":765432}'
+expect_status 200 "suggest before it is issued"
+expect_jq "[(.suggestions + .partial)[] | select(.invoiceId == $IVL_IT)] | length == 0" "an invoice not issued yet is never suggested"
+ivl_issue "$IVL_IT"
+req GET "/api/bank-payments?state=all" "$ACCT"
+IVL_NPAY=$(jqr '.payments | length')
+req POST /api/bank-payments/suggest "$ACCT" '{"amountCents":765432}'
+expect_jq ".suggestions[0].invoiceId == $IVL_IT and .suggestions[0].balanceCents == 765432 and .partial == []" "the amount alone finds the invoice, overdue or not"
+req POST /api/bank-payments/suggest "$ACCT" '{"amountCents":765431}'
+expect_jq "([.suggestions[] | select(.invoiceId == $IVL_IT)] | length) == 0 and (.partial | all(.balanceCents > 765431)) and (.partial | length) <= 5" "a cent out is not a match; it lists possible part payments"
+req POST /api/bank-payments/suggest "$ACCT" '{"amountCents":0}'
+expect_status 400 "an amount is needed"
+req POST /api/bank-payments/suggest "$IVLV" '{"amountCents":765432}'
+expect_status 403 "accounts.view alone can't"
+req POST /api/bank-payments "$ACCT" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":765433,\"reference\":\"too much $IVL_TAG\",\"allocations\":[{\"invoiceId\":$IVL_IT,\"cents\":765433}]}"
+expect_status 409 "more than the invoice owes is refused"
+req GET "/api/bank-payments?state=all" "$ACCT"
+expect_jq "(.payments | length) == $IVL_NPAY" "the suggestions and the refused match saved no payment"
+req POST /api/bank-payments "$ACCT" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":765432,\"reference\":\"typed $IVL_TAG\",\"allocations\":[{\"invoiceId\":$IVL_IT,\"cents\":765432}]}"
+expect_status 201 "type and match in one step"
+expect_jq ".state == \"matched\" and .allocations[0].invoiceId == $IVL_IT" "it is matched"
+IVL_PT=$(jqr '.id')
+req GET "/api/invoices/$IVL_IT" "$ACCT"
+expect_jq ".invoice.status == \"paid\" and .invoice.paidDate == \"$IVL_P5\"" "and the invoice is paid"
+req POST "/api/bank-payments/$IVL_PT/undo" "$ACCT" '{}'
+expect_status 200 "undo it"
+req GET "/api/invoices/$IVL_IT" "$ACCT"
+expect_jq '.invoice.status == "issued" and .invoice.balanceCents == 765432' "the invoice owes it again"
+
+echo "--- 0.2.59: old links land where invoices are now ---"
+ivl_moved() { # ivl_moved FROM TO
+  req GET "$1" "$ACCT"
+  expect_status 302 "GET $1 redirects"
+  expect_eq "$(hdr location)" "$2" "$1 goes to $2"
+}
+ivl_moved "/accounts.html?invoice=$IVL_IT" "/invoices.html?invoice=$IVL_IT"
+ivl_moved "/accounts.html?filter=due" "/invoices.html?view=all&filter=due"
+ivl_moved "/bankfeeds.html" "/accounts.html"
+ivl_moved "/bankfeeds.html?invoice=$IVL_IT" "/accounts.html?match=$IVL_IT"
+req GET "/accounts.html?view=overdue" "$IVLV"
+expect_status 200 "the overdue link stays, for accounts.view alone"
 
 echo "--- audit ---"
 for action in bank.payment_create bank.payment_update bank.payment_remove bank.payment_not_client bank.reconcile bank.undo invoice.catchup invoice.catchup_undo invoice.raise job.no_invoice; do

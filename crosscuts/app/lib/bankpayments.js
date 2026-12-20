@@ -2,6 +2,8 @@
 // payment is spread over one or more issued invoices with bank_allocations. An invoice becomes 'paid' when its
 // allocations reach its total (paid date: the latest allocated payment's date) and stays 'issued', part paid,
 // before that. Undo takes the allocations away and recomputes, so the invoice goes back exactly.
+// 0.2.59 (docs/plans/invoice-one-source-plan.md): typed on Overdue Invoices. suggest() ranks invoices for an
+// amount before anything is saved, and create() can match the payment in the same transaction.
 // Synchronous; every write is one transaction and audited. Throws HttpError (400, 404, 409).
 const audit = require("./audit");
 const invoices = require("./invoices");
@@ -88,7 +90,8 @@ function textOf(v, what, max) {
 const sameRef = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
 
 // The same date, amount and reference as a payment already there is a 409 with needsConfirm until
-// b.confirmDuplicate is true.
+// b.confirmDuplicate is true. With b.allocations it is matched at once, all or nothing: a refused match
+// saves no payment.
 function create(db, req, b) {
   const paidDate = paidDateOf(b.paidDate);
   const amount = amountOf(b.amountCents);
@@ -113,6 +116,7 @@ function create(db, req, b) {
         .run(paidDate, amount, reference, note, userId(req)).lastInsertRowid
     );
     audit.log(req, { action: "bank.payment_create", entityType: "bank_payment", entityId: id, after: { paidDate, amountCents: amount, reference, note } });
+    if (b.allocations !== undefined) return reconcile(db, req, id, b);
     return present(db, getPayment(db, id));
   })();
 }
@@ -284,19 +288,57 @@ function namesNumber(reference, number) {
 function suggestions(db, id) {
   const p = getPayment(db, id);
   if (p.state !== "open") throw conflict(`Suggestions are for open payments (this one is ${p.state})`);
+  return { paymentId: p.id, ...rank(db, p) };
+}
+
+// The same, for a payment still being typed: {amountCents, reference}. `partial`: when nothing owes exactly the
+// amount, the invoices owing more than it, oldest due first (it could be a part payment).
+function suggest(db, b) {
+  const amount = amountOf(b.amountCents);
+  const out = rank(db, { amount_cents: amount, reference: textOf(b.reference, "reference", 500) });
+  const exact = out.suggestions.some((s) => s.balanceCents === amount);
+  const listed = new Set(out.suggestions.map((s) => s.invoiceId));
+  const partial = exact
+    ? []
+    : owing(db)
+        .filter((c) => c.balance > amount && !listed.has(c.inv.id))
+        .sort((a, b) => (a.inv.due_date || "9999").localeCompare(b.inv.due_date || "9999") || a.inv.id - b.inv.id)
+        .slice(0, 5)
+        .map((c) => presentCandidate({ ...c, score: 0, reasons: [] }, amount));
+  return { ...out, partial };
+}
+
+// Issued invoices with something still owing: {inv (with job_name and job_client), paid, balance}.
+function owing(db) {
+  const alloc = invoices.allocatedMap(db);
+  return db
+    .prepare(`SELECT i.*, j.name AS job_name, j.client_name AS job_client FROM invoices i JOIN jobs j ON j.id = i.job_id WHERE i.status = 'issued'`)
+    .all()
+    .map((inv) => ({ inv, paid: alloc.get(inv.id) || 0, balance: inv.total_cents - (alloc.get(inv.id) || 0) }))
+    .filter((c) => c.balance > 0);
+}
+
+const presentCandidate = (c, amount) => ({
+  invoiceId: c.inv.id,
+  number: c.inv.number,
+  origin: c.inv.origin,
+  jobId: c.inv.job_id,
+  jobName: c.inv.job_name,
+  clientName: c.inv.bill_to_name || c.inv.job_client,
+  totalCents: c.inv.total_cents,
+  paidCents: c.paid,
+  balanceCents: c.balance,
+  dueDate: c.inv.due_date,
+  score: c.score,
+  reasons: c.reasons,
+  suggestedCents: Math.min(c.balance, amount),
+});
+
+function rank(db, p) {
   const ref = p.reference || "";
   const refWords = new Set(words(ref, 3));
-  const rows = db
-    .prepare(
-      `SELECT i.*, j.name AS job_name, j.client_name AS job_client FROM invoices i JOIN jobs j ON j.id = i.job_id WHERE i.status = 'issued'`
-    )
-    .all();
-  const alloc = invoices.allocatedMap(db);
   const cands = [];
-  for (const i of rows) {
-    const paid = alloc.get(i.id) || 0;
-    const balance = i.total_cents - paid;
-    if (balance <= 0) continue;
+  for (const { inv: i, paid, balance } of owing(db)) {
     const reasons = [];
     let score = 0;
     const named = namesNumber(ref, i.number);
@@ -347,24 +389,9 @@ function suggestions(db, id) {
   }
   cands.sort((a, b) => b.score - a.score || (a.inv.due_date || "").localeCompare(b.inv.due_date || "") || a.inv.id - b.inv.id);
   return {
-    paymentId: p.id,
-    suggestions: cands.slice(0, 20).map((c) => ({
-      invoiceId: c.inv.id,
-      number: c.inv.number,
-      origin: c.inv.origin,
-      jobId: c.inv.job_id,
-      jobName: c.inv.job_name,
-      clientName: c.inv.bill_to_name || c.inv.job_client,
-      totalCents: c.inv.total_cents,
-      paidCents: c.paid,
-      balanceCents: c.balance,
-      dueDate: c.inv.due_date,
-      score: c.score,
-      reasons: c.reasons,
-      suggestedCents: Math.min(c.balance, p.amount_cents),
-    })),
+    suggestions: cands.slice(0, 20).map((c) => presentCandidate(c, p.amount_cents)),
     combinations: combinations.slice(0, 5),
   };
 }
 
-module.exports = { list, create, update, remove, setNotClient, reconcile, undo, suggestions, getPayment, present };
+module.exports = { list, create, update, remove, setNotClient, reconcile, undo, suggestions, suggest, getPayment, present };

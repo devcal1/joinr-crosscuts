@@ -1,6 +1,7 @@
-// Accounts > Bank feeds (0.2.49, docs/plans/invoice-lanes-plan.md tab D; server contract in
-// docs/plans/invoice-lanes-contracts.md section 6). Payments are typed in by hand, then matched to issued
-// invoices. Talks to /api/bank-payments and GET /api/invoices/lanes. Everything is text content, never innerHTML.
+// Overdue Invoices > payments (0.2.59, docs/plans/invoice-one-source-plan.md). This is what Bank feeds was: payments
+// are typed in by hand as they show on the bank statement, then matched to issued invoices. Typing an amount suggests
+// the invoices that match it; picking one asks for a confirmation first. Talks to /api/bank-payments and
+// GET /api/invoices/lanes. Everything is text content, never innerHTML.
 // All money is whole cents; text is turned into cents by string handling, never by floating point.
 (function () {
   "use strict";
@@ -55,9 +56,14 @@
   }
   const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
   const thisYear = () => (state.today || sydneyToday()).slice(0, 4);
+  function daysBetween(a, b) {
+    const t = (s) => Date.UTC(...s.split("-").map((x, i) => (i === 1 ? Number(x) - 1 : Number(x))));
+    return Math.round((t(b) - t(a)) / 86400000);
+  }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
 
   // ---------- server calls ----------
-  // Like api() in shared.js, but the error keeps the status so a 409 can trigger a reload.
+  // Like api() in shared.js, but the error keeps the status and body so a 409 can be told apart.
   async function call(method, path, body) {
     const res = await fetch(path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     if (res.status === 401 && !location.pathname.startsWith("/login.html")) {
@@ -77,21 +83,24 @@
   }
 
   // ---------- state ----------
+  const LIST_STEP = 6;
   const state = {
     tab: "open", // open | matched | not_client
     payments: [],
     counts: { open: 0, matched: 0, notClient: 0 },
-    selId: null,
+    shown: LIST_STEP,
+    selId: null, // the payment open in the matcher dialog
     cands: [], // every issued invoice still owing, from the lanes
     today: null,
-    sug: null, // { suggestions, combinations } for the selected open payment
+    sug: null, // { suggestions, combinations } for the payment open in the matcher
     sugFor: null,
     alloc: new Map(), // invoiceId -> { text }
     allocFor: null,
     search: "",
-    pinId: Number(new URLSearchParams(location.search).get("invoice")) || null,
-    pinInfo: null, // the invoice named in ?invoice= when it is not owing
+    pinId: Number(new URLSearchParams(location.search).get("match")) || null,
+    pinInfo: null, // the invoice named in ?match= when it is not owing
     loadError: null,
+    live: null, // the suggestions for the payment being typed: { amount, seq, data, error }
   };
   const TABS = [
     ["open", "To match", "open"],
@@ -100,9 +109,12 @@
   ];
   const sel = () => state.payments.find((p) => p.id === state.selId) || null;
   const inTab = (p) => p.state === state.tab;
+  const matchOpen = () => $("matchDlg").open;
 
-  function setStatus(text) { $("status").textContent = text || ""; }
-  function setAddMsg(text) { $("addMsg").textContent = text || ""; }
+  function setStatus(text) {
+    for (const id of ["opStatus", "opDlgStatus"]) if ($(id)) $(id).textContent = text || "";
+  }
+  function changed() { document.dispatchEvent(new Event("cc-payments-changed")); }
 
   // ---------- loading ----------
   let loadSeq = 0;
@@ -127,16 +139,16 @@
       try { state.pinInfo = (await call("GET", "/api/invoices/" + state.pinId)).invoice; } catch (e) { state.pinInfo = { missing: true }; }
       if (seq !== loadSeq) return;
     }
-    // Keep the selection if it is still there; otherwise take the first payment in this tab.
-    if (!state.payments.some((p) => p.id === state.selId)) state.selId = null;
-    const cur = sel();
-    if (cur && !inTab(cur)) state.tab = cur.state;
-    if (!state.selId) {
-      const first = state.payments.find(inTab);
-      state.selId = first ? first.id : null;
+    if (matchOpen()) {
+      if (!state.payments.some((p) => p.id === state.selId)) closeMatcher();
+      else {
+        const cur = sel();
+        if (cur && !inTab(cur)) { state.tab = cur.state; state.shown = LIST_STEP; }
+        await syncSelection();
+      }
     }
-    await syncSelection();
-    $("fDate").max = state.today || sydneyToday();
+    const d = $("opDate");
+    if (d) d.max = state.today || sydneyToday();
     render();
   }
 
@@ -210,21 +222,84 @@
       renderBanner();
       renderTabs();
       renderList();
-      renderDetail();
+      if (matchOpen()) renderDetail();
     });
   }
 
+  // ---------- the panel ----------
+  function buildPanel(panel) {
+    const form = el(
+      "form",
+      { id: "opForm", class: "op-form", novalidate: true, autocomplete: "off" },
+      el("label", { class: "op-field", for: "opDate" }, el("span", { class: "hs-label", text: "Date received" }), el("input", { id: "opDate", class: "hs-input", type: "date", required: true })),
+      el("label", { class: "op-field", for: "opAmount" }, el("span", { class: "hs-label", text: "Amount" }), el("input", { id: "opAmount", class: "hs-input", type: "text", inputmode: "decimal", placeholder: "0.00", "aria-describedby": "opMsg" })),
+      el("label", { class: "op-field op-grow", for: "opRef" }, el("span", { class: "hs-label", text: "Bank reference (optional)" }), el("input", { id: "opRef", class: "hs-input", type: "text", maxlength: "200", placeholder: "As it shows on the bank line" })),
+      el(
+        "details",
+        { class: "op-note" },
+        el("summary", { text: "Add a note" }),
+        el("label", { class: "op-field op-grow", for: "opNote" }, el("span", { class: "hs-label", text: "Note (optional)" }), el("input", { id: "opNote", class: "hs-input", type: "text", maxlength: "500" }))
+      )
+    );
+    form.addEventListener("submit", (e) => e.preventDefault());
+    const receive = el(
+      "section",
+      { class: "op-card", "aria-label": "Payment received" },
+      el("h2", { class: "op-h2", text: "Payment received" }),
+      el("div", { id: "opBanner", class: "op-banner", hidden: true }),
+      form,
+      el("p", { id: "opMsg", class: "op-msg", role: "alert" }),
+      el("div", { id: "opSug", class: "op-sug", "aria-live": "polite" }),
+      el(
+        "div",
+        { class: "op-btns op-actions" },
+        el("button", { id: "opSplit", type: "button", class: "hs-btn hs-btn-sm", text: "Split over several invoices", on: { click: () => saveOpen(true) } }),
+        el("button", { id: "opLater", type: "button", class: "hs-btn hs-btn-sm", text: "Save, match later", on: { click: () => saveOpen(false) } })
+      ),
+      el("p", { id: "opStatus", class: "op-status", role: "status", "aria-live": "polite" }),
+      el("p", { class: "op-small", text: "Typed in by hand as it shows on the bank statement. Crosscuts is not connected to the bank." })
+    );
+    const typed = el(
+      "section",
+      { class: "op-card", "aria-label": "Payments typed in" },
+      el("h2", { class: "op-h2", text: "Payments typed in" }),
+      el("div", { id: "opTabs", class: "op-tabs", role: "group", "aria-label": "Show payments" }),
+      el("div", { id: "opList", class: "op-list" }),
+      el("div", { id: "opMore" })
+    );
+    panel.replaceChildren(receive, typed);
+
+    const dlg = $("matchDlg");
+    dlg.replaceChildren(
+      el(
+        "div",
+        { class: "cc-dialog-form" },
+        el("div", { class: "op-dlghead" }, el("h2", { id: "matchTitle", class: "cc-dialog-title", text: "Match a payment" }), el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Close", on: { click: () => closeMatcher() } })),
+        el("p", { id: "opDlgStatus", class: "op-status", role: "status", "aria-live": "polite" }),
+        el("div", { id: "opDetail", class: "op-detail" })
+      )
+    );
+    dlg.addEventListener("close", () => { state.selId = null; state.sug = null; state.sugFor = null; state.alloc = new Map(); state.allocFor = null; });
+  }
+
+  function closeMatcher() {
+    if (matchOpen()) $("matchDlg").close();
+    state.selId = null;
+  }
+
+  // ---------- the banner for ?match= ----------
   function renderBanner() {
-    const box = $("invBanner");
+    const box = $("opBanner");
+    if (!box) return;
     if (!state.pinId) { box.hidden = true; return; }
     box.hidden = false;
     const c = state.cands.find((x) => x.id === state.pinId);
-    box.className = "bf-banner hs-callout" + (c ? "" : " hs-callout-orange");
+    box.className = "op-banner hs-callout" + (c ? "" : " hs-callout-orange");
     let body;
     if (c) {
       body = [
         el("b", { text: c.number }),
-        document.createTextNode(` · ${c.jobName}${c.clientName ? " · " + c.clientName : ""}. It owes ${money(c.balanceCents)}${c.paidCents ? " (" + money(c.paidCents) + " paid already)" : ""}${c.dueDate ? ", due " + day(c.dueDate) : ""}. Pick the payment it was paid by: this invoice is at the top of the list.`),
+        document.createTextNode(` · ${c.jobName}${c.clientName ? " · " + c.clientName : ""}. It owes ${money(c.balanceCents)}${c.paidCents ? " (" + money(c.paidCents) + " paid already)" : ""}${c.dueDate ? ", due " + day(c.dueDate) : ""}. Type the payment's details below: this invoice is first in the suggestions.`),
       ];
     } else if (state.pinInfo && !state.pinInfo.missing) {
       const i = state.pinInfo;
@@ -235,17 +310,271 @@
     } else {
       body = [document.createTextNode("Looking up the invoice...")];
     }
-    box.replaceChildren(el("h3", { text: "From the Invoices page" }), el("div", {}, ...body));
+    box.replaceChildren(el("h3", { text: "Match payment" }), el("div", {}, ...body));
   }
 
+  // ---------- the suggestions for the payment being typed ----------
+  const norm = (s) => ({
+    id: s.invoiceId, number: s.number, origin: s.origin, jobId: s.jobId, jobName: s.jobName, clientName: s.clientName || "",
+    totalCents: s.totalCents, paidCents: s.paidCents || 0, balanceCents: s.balanceCents, dueDate: s.dueDate || "", reasons: s.reasons || [],
+  });
+  let sugTimer = null;
+  let sugSeq = 0;
+  function scheduleSuggest() {
+    clearTimeout(sugTimer);
+    const m = parseMoney($("opAmount").value);
+    if (m.error) { sugSeq++; state.live = { amount: null, error: $("opAmount").value.trim() ? m.error : null }; renderSug(); return; }
+    sugTimer = setTimeout(() => runSuggest(m.cents), 200);
+  }
+  async function runSuggest(amount) {
+    const mine = ++sugSeq;
+    const reference = $("opRef").value.trim();
+    try {
+      const data = await call("POST", "/api/bank-payments/suggest", { amountCents: amount, reference });
+      if (mine !== sugSeq) return; // a later keystroke has its own answer
+      state.live = { amount, data };
+    } catch (e) {
+      if (mine !== sugSeq) return;
+      state.live = { amount, error: e.message };
+    }
+    renderSug();
+  }
+
+  function dueText(c) {
+    if (!c.dueDate) return null;
+    const late = state.today && c.dueDate < state.today ? daysBetween(c.dueDate, state.today) : 0;
+    return { text: (late ? "due " : "due ") + day(c.dueDate), late: late ? plural(late, "day", "days") + " over" : "" };
+  }
+
+  function sugRow(c, amount, exact) {
+    const due = dueText(c);
+    const reasons = c.pinned ? ["From the Invoices page"].concat(c.reasons) : c.reasons;
+    const info = el(
+      "div",
+      { class: "op-sinfo" },
+      el("div", { class: "op-name", text: `${c.number} · ${c.jobName}` }),
+      el(
+        "div",
+        { class: "op-small" },
+        document.createTextNode([c.clientName, c.paidCents ? money(c.paidCents) + " paid already" : "", due ? due.text : "", c.origin === "myob" ? "MYOB invoice" : ""].filter(Boolean).join(" · ")),
+        due && due.late ? el("span", { class: "op-late", text: (c.clientName || c.paidCents || due.text ? ", " : "") + due.late }) : null
+      ),
+      reasons.length ? el("div", { class: "op-why", text: (exact && !reasons.length ? "" : reasons.join(". ")) }) : null
+    );
+    const act = el("div", { class: "op-sact" }, el("b", { text: money(c.balanceCents) }));
+    if (c.balanceCents >= amount) {
+      act.append(el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", "data-focus": "sel-" + c.id, text: "Select", "aria-label": "Select " + c.number, on: { click: () => askConfirm([{ c, cents: amount }]) } }));
+    } else {
+      act.append(el("span", { class: "op-small", text: "Owes less than this payment" }));
+    }
+    return el("div", { class: "op-srow" + (exact ? " is-exact" : "") + (c.pinned ? " is-pinned" : "") }, info, act);
+  }
+
+  function renderSug() {
+    const box = $("opSug");
+    if (!box) return;
+    const live = state.live;
+    if (!live || (live.amount == null && !live.error)) {
+      box.replaceChildren(el("p", { class: "op-small", text: "Type the amount to see which invoices it could pay." }));
+      return;
+    }
+    if (live.amount == null) { box.replaceChildren(el("p", { class: "op-small", text: live.error })); return; }
+    if (live.error) { box.replaceChildren(el("p", { class: "op-msg", text: "Suggestions are not available: " + live.error })); return; }
+    const amount = live.amount;
+    const d = live.data;
+    const all = d.suggestions.map(norm);
+    const pinC = state.pinId ? state.cands.find((x) => x.id === state.pinId) : null;
+    let pinned = null;
+    if (pinC) {
+      const s = all.find((x) => x.id === pinC.id);
+      pinned = { ...(s || pinC), reasons: s ? s.reasons : [], pinned: true };
+    }
+    const rest = all.filter((x) => !pinned || x.id !== pinned.id);
+    const exactList = rest.filter((x) => x.balanceCents === amount);
+    if (pinned && pinned.balanceCents === amount) exactList.unshift(pinned);
+    const others = rest.filter((x) => x.balanceCents !== amount);
+    if (pinned && pinned.balanceCents !== amount) others.unshift(pinned);
+    const parts = [];
+    if (exactList.length) {
+      parts.push(el("h3", { class: "op-h3", text: `${plural(exactList.length, "invoice matches", "invoices match")} ${money(amount)}` }));
+      for (const c of exactList) parts.push(sugRow(c, amount, true));
+    } else {
+      parts.push(el("p", { class: "op-none", text: `No invoice owes exactly ${money(amount)}.` }));
+    }
+    if (others.length) {
+      parts.push(el("h3", { class: "op-h3", text: exactList.length ? "Other possible invoices" : "Possible invoices" }));
+      for (const c of others.slice(0, 6)) parts.push(sugRow(c, amount, false));
+    }
+    if (d.combinations.length) {
+      parts.push(el("h3", { class: "op-h3", text: "Several invoices at once" }));
+      for (const cb of d.combinations) {
+        const rows = cb.invoiceIds.map((id) => all.find((x) => x.id === id) || state.cands.find((x) => x.id === id)).filter(Boolean);
+        parts.push(
+          el(
+            "div",
+            { class: "op-combo" },
+            el("span", {}, el("b", { text: cb.numbers.join(" + ") + " · " + money(cb.totalCents) }), el("br"), document.createTextNode(cb.reason)),
+            el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", text: "Use these", disabled: rows.length !== cb.invoiceIds.length, on: { click: () => askConfirm(rows.map((c) => ({ c, cents: c.balanceCents }))) } })
+          )
+        );
+      }
+    }
+    const partial = (d.partial || []).map(norm).filter((x) => !all.some((y) => y.id === x.id));
+    if (partial.length) {
+      parts.push(el("h3", { class: "op-h3", text: "Could be a part payment" }));
+      for (const c of partial) parts.push(sugRow(c, amount, false));
+    }
+    keepFocus(() => box.replaceChildren(...parts));
+  }
+
+  // ---------- the confirmation ----------
+  // rows: [{ c: invoice (id, number, jobName, clientName, balanceCents, totalCents), cents }]
+  function askConfirm(rows) {
+    const typed = readForm(false);
+    if (!typed) return;
+    const dlg = $("dlg");
+    const err = el("p", { class: "cc-dialog-error", role: "alert" });
+    const form = el("form", { class: "cc-dialog-form", novalidate: true });
+    form.append(el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: "Confirm this match" }));
+    form.append(
+      el(
+        "div",
+        { class: "op-conf" },
+        el("div", { class: "hs-label", text: "Payment received " + day(typed.paidDate) }),
+        el("div", { class: "op-big", text: money(typed.amountCents) }),
+        el("div", { text: typed.reference || "No reference" })
+      )
+    );
+    let n = 0;
+    for (const { c, cents } of rows) {
+      n++;
+      const left = c.balanceCents - cents;
+      form.append(
+        el(
+          "div",
+          { class: "op-conf" },
+          el("div", { class: "hs-label", text: rows.length > 1 ? "Invoice " + n : "Invoice" }),
+          el("div", {}, el("b", { text: c.number }), document.createTextNode(` · ${money(cents)} applied`)),
+          el("div", { text: `Job: ${c.jobName}${c.clientName ? " · Client: " + c.clientName : ""}` }),
+          el("div", { class: left === 0 ? "op-ok" : "op-part", text: left === 0 ? "Paid in full" : `Part paid. ${money(left)} still owing` })
+        )
+      );
+    }
+    const cancel = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
+    cancel.addEventListener("click", () => dlg.close());
+    const go = el("button", { type: "submit", class: "hs-btn hs-btn-primary", id: "confirmMatch", text: "Confirm match" });
+    form.append(err, el("div", { class: "cc-dialog-actions" }, cancel, go));
+    let dup = false;
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      err.textContent = "";
+      go.disabled = true;
+      try {
+        // One request: the payment and its match, all or nothing.
+        await call("POST", "/api/bank-payments", { ...typed, allocations: rows.map(({ c, cents }) => ({ invoiceId: c.id, cents })), ...(dup ? { confirmDuplicate: true } : {}) });
+      } catch (e) {
+        if (e.body && e.body.needsConfirm === "duplicate" && !dup) {
+          dup = true;
+          err.textContent = e.message;
+          go.textContent = "Match anyway";
+          go.disabled = false;
+          return;
+        }
+        err.textContent = e.message;
+        if (e.status === 409) { cancel.textContent = "Close"; loadAll(); changed(); } else go.disabled = false;
+        return;
+      }
+      dlg.close();
+      resetForm();
+      const names = rows.map(({ c }) => c.number).join(", ");
+      const part = rows.filter(({ c, cents }) => cents < c.balanceCents).map(({ c, cents }) => `${c.number} still owes ${money(c.balanceCents - cents)}`);
+      await loadAll();
+      changed();
+      setStatus(`Matched ${money(typed.amountCents)} to ${names}.${part.length ? " " + part.join(". ") + "." : " Paid in full."}`);
+      $("opAmount").focus();
+    });
+    dlg.replaceChildren(form);
+    dlg.showModal();
+    go.focus();
+  }
+
+  // ---------- the entry form ----------
+  // The typed payment, or null with the problem shown.
+  function readForm() {
+    $("opMsg").textContent = "";
+    const m = parseMoney($("opAmount").value);
+    if (m.error) { $("opMsg").textContent = "Amount: " + m.error; $("opAmount").focus(); return null; }
+    const date = $("opDate").value;
+    if (!date) { $("opMsg").textContent = "Date received: pick the day the money arrived."; $("opDate").focus(); return null; }
+    return { paidDate: date, amountCents: m.cents, reference: $("opRef").value.trim(), note: $("opNote").value.trim() };
+  }
+  function resetForm() {
+    $("opAmount").value = "";
+    $("opRef").value = "";
+    $("opNote").value = "";
+    $("opMsg").textContent = "";
+    sugSeq++;
+    clearTimeout(sugTimer);
+    state.live = null;
+    renderSug();
+  }
+
+  // Both buttons save the payment open. "Split" then opens it in the full matcher.
+  async function saveOpen(thenMatch) {
+    const typed = readForm();
+    if (!typed) return;
+    const btns = [$("opSplit"), $("opLater")];
+    btns.forEach((b) => (b.disabled = true));
+    try {
+      let made;
+      try {
+        made = await call("POST", "/api/bank-payments", typed);
+      } catch (e) {
+        if (!e.body || e.body.needsConfirm !== "duplicate") throw e;
+        if (!(await confirmDialog("Same payment again?", e.message, "Add it anyway"))) { $("opMsg").textContent = "Not added."; return; }
+        made = await call("POST", "/api/bank-payments", { ...typed, confirmDuplicate: true });
+      }
+      resetForm();
+      state.tab = "open";
+      state.shown = Math.max(state.shown, LIST_STEP);
+      await loadAll();
+      changed();
+      if (thenMatch) await openMatcher(made.id);
+      else setStatus(`Saved ${money(typed.amountCents)}. It is in To match, ready to match later.`);
+    } catch (e) {
+      $("opMsg").textContent = e.message;
+    } finally {
+      btns.forEach((b) => (b.disabled = false));
+    }
+  }
+
+  // A small yes/no in the shared dialog.
+  function confirmDialog(title, message, yes) {
+    return new Promise((resolve) => {
+      const dlg = $("dlg");
+      const cancel = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
+      const go = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: yes });
+      let answer = false;
+      cancel.addEventListener("click", () => dlg.close());
+      go.addEventListener("click", () => { answer = true; dlg.close(); });
+      dlg.addEventListener("close", () => resolve(answer), { once: true });
+      dlg.replaceChildren(el("div", { class: "cc-dialog-form" }, el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: title }), el("p", { class: "cc-dialog-note", text: message }), el("div", { class: "cc-dialog-actions" }, cancel, go)));
+      dlg.showModal();
+      cancel.focus();
+    });
+  }
+
+  // ---------- the payments list ----------
   function renderTabs() {
-    $("tabs").replaceChildren(
+    const box = $("opTabs");
+    if (!box) return;
+    box.replaceChildren(
       ...TABS.map(([key, label, ck]) =>
         el(
           "button",
-          { type: "button", class: "hs-btn", "aria-pressed": String(state.tab === key), on: { click: () => switchTab(key) } },
+          { type: "button", class: "hs-btn hs-btn-sm", "aria-pressed": String(state.tab === key), on: { click: () => switchTab(key) } },
           label,
-          el("span", { class: "bf-count", text: String(state.counts[ck] || 0) })
+          el("span", { class: "op-count", text: String(state.counts[ck] || 0) })
         )
       )
     );
@@ -253,26 +582,30 @@
 
   async function switchTab(key) {
     state.tab = key;
-    const first = state.payments.find(inTab);
-    state.selId = first ? first.id : null;
+    state.shown = LIST_STEP;
     setStatus("");
-    await syncSelection();
     render();
   }
 
-  async function select(id) {
-    if (state.selId === id) return;
+  async function openMatcher(id) {
     state.selId = id;
-    setStatus("");
     state.sug = null;
+    state.alloc = new Map();
+    state.allocFor = null;
+    state.search = "";
+    setStatus("");
+    $("matchDlg").showModal();
     render();
     await syncSelection();
     render();
   }
 
   function renderList() {
-    const box = $("list");
-    if (state.loadError) { box.replaceChildren(el("p", { class: "bf-empty", text: state.loadError })); return; }
+    const box = $("opList");
+    if (!box) return;
+    const more = $("opMore");
+    more.replaceChildren();
+    if (state.loadError) { box.replaceChildren(el("p", { class: "op-empty", text: state.loadError })); return; }
     const list = state.payments.filter(inTab);
     if (!list.length) {
       const words = {
@@ -280,54 +613,51 @@
         matched: "No matched payments yet.",
         not_client: "No payments have been set aside. Use Not a client payment for money that is not from a client, such as a refund.",
       };
-      box.replaceChildren(el("p", { class: "bf-empty", text: words[state.tab] }));
+      box.replaceChildren(el("p", { class: "op-empty", text: words[state.tab] }));
       return;
     }
     box.replaceChildren(
-      ...list.map((p) =>
+      ...list.slice(0, state.shown).map((p) =>
         el(
           "button",
-          { type: "button", class: "bf-pay" + (p.state === "matched" ? " is-matched" : p.state === "not_client" ? " is-other" : ""), "aria-pressed": String(p.id === state.selId), on: { click: () => select(p.id) } },
-          el("span", { class: "bf-small", text: day(p.paidDate) }),
-          el("span", { class: "bf-ref", text: p.reference || "No reference" }),
+          { type: "button", class: "op-pay" + (p.state === "matched" ? " is-matched" : p.state === "not_client" ? " is-other" : ""), "data-focus": "pay-" + p.id, on: { click: () => openMatcher(p.id) } },
+          el("span", { class: "op-small", text: day(p.paidDate) }),
+          el("span", { class: "op-ref", text: p.reference || "No reference" }),
           el("b", { text: money(p.amountCents) }),
-          p.state === "matched" ? el("span", { class: "bf-sub", text: "Matched to " + sortedNumbers(p.allocations) }) : null,
-          p.note ? el("span", { class: "bf-sub", text: p.note }) : null
+          el("span", { class: "op-sub " + (p.state === "matched" ? "op-ok" : p.state === "open" ? "op-part" : ""), text: p.state === "matched" ? "Matched to " + sortedNumbers(p.allocations) : p.state === "open" ? "Not matched yet" : "Not a client payment" }),
+          p.note ? el("span", { class: "op-sub", text: p.note }) : null
         )
       )
     );
+    if (list.length > state.shown) {
+      more.append(el("button", { type: "button", class: "hs-btn hs-btn-sm op-morebtn", text: `Show more (${list.length - state.shown} more)`, on: { click: () => { state.shown += 10; render(); } } }));
+    }
   }
 
+  // ---------- the matcher (in a wide dialog) ----------
   function paymentHead(p, buttons) {
     return el(
       "div",
-      { class: "bf-dhead" },
+      { class: "op-dhead" },
       el(
         "div",
         {},
         el("div", { class: "hs-label", text: "Payment received " + day(p.paidDate) }),
-        el("div", { class: "bf-big", text: money(p.amountCents) }),
+        el("div", { class: "op-big", text: money(p.amountCents) }),
         el("div", { text: p.reference || "No reference" }),
-        p.note ? el("div", { class: "bf-small", text: "Note: " + p.note }) : null
+        p.note ? el("div", { class: "op-small", text: "Note: " + p.note }) : null
       ),
-      el("div", { class: "bf-btns" }, ...buttons)
+      el("div", { class: "op-btns" }, ...buttons)
     );
   }
   const sortedNumbers = (list) => list.map((a) => a.number).sort((x, y) => x.localeCompare(y, undefined, { numeric: true })).join(", ");
   const btn = (label, fn, cls, focus) => el("button", { type: "button", class: "hs-btn hs-btn-sm" + (cls ? " " + cls : ""), "data-focus": focus, on: { click: fn } }, label);
 
   function renderDetail() {
-    const d = $("detail");
+    const d = $("opDetail");
     const p = sel();
-    if (state.loadError) { d.replaceChildren(el("p", { class: "bf-empty", text: state.loadError })); return; }
-    if (!p) {
-      d.replaceChildren(el("p", { class: "bf-empty", text: state.tab === "open" ? "Pick a payment on the left, or type a new one in above." : "Pick a payment on the left." }));
-      return;
-    }
-    if (!can("invoices.edit")) {
-      d.replaceChildren(paymentHead(p, []), el("p", { class: "bf-small", text: "You can look at payments here, but only people who edit invoices can match them." }));
-      return;
-    }
+    if (state.loadError) { d.replaceChildren(el("p", { class: "op-empty", text: state.loadError })); return; }
+    if (!p) { d.replaceChildren(el("p", { class: "op-empty", text: "Loading..." })); return; }
     if (p.state === "matched") return renderMatched(d, p);
     if (p.state === "not_client") return renderNotClient(d, p);
     renderMatch(d, p);
@@ -336,30 +666,29 @@
   function renderMatched(d, p) {
     d.replaceChildren(
       paymentHead(p, [btn("Undo", () => askUndo(p), null, "undo")]),
-      el("p", { id: "hdrErr", class: "bf-msg", role: "alert" }),
-      el("h3", { class: "bf-h3", text: "This payment paid" }),
+      el("p", { id: "hdrErr", class: "op-msg", role: "alert" }),
+      el("h3", { class: "op-h3", text: "This payment paid" }),
       ...p.allocations.map((a) =>
         el(
           "div",
-          { class: "bf-alloc" },
-          el("a", { href: "/accounts.html?invoice=" + a.invoiceId, text: a.number }),
+          { class: "op-alloc" },
+          el("a", { href: "/invoices.html?invoice=" + a.invoiceId, text: a.number }),
           document.createTextNode(` · ${a.jobName || "No job"}${a.clientName ? " · " + a.clientName : ""} · `),
           el("b", { text: money(a.cents) })
         )
       ),
-      el("p", { class: "bf-small", text: "To change the date, amount or reference of a matched payment, undo it first." })
+      el("p", { class: "op-small", text: "To change the date, amount or reference of a matched payment, undo it first." })
     );
   }
 
   function renderNotClient(d, p) {
     d.replaceChildren(
       paymentHead(p, [btn("Put back", () => setNotClient(p, false), "hs-btn-primary", "putback"), btn("Edit", () => askEdit(p), null, "edit"), btn("Remove", () => askRemove(p), "hs-btn-stop", "remove")]),
-      el("p", { id: "hdrErr", class: "bf-msg", role: "alert" }),
+      el("p", { id: "hdrErr", class: "op-msg", role: "alert" }),
       el("p", { text: "This is set aside as not a client payment. Put it back if that was a mistake, and it returns to To match." })
     );
   }
 
-  // ---------- matching ----------
   function rowItems(p) {
     const byId = new Map(state.cands.map((c) => [c.id, c]));
     const sugs = state.sug && state.sugFor === p.id ? state.sug.suggestions : [];
@@ -380,8 +709,7 @@
     const sugById = new Map(sugs.map((s) => [s.invoiceId, s]));
     const pinned = state.pinId ? byId.get(state.pinId) : null;
     if (pinned) add(sugById.has(pinned.id) ? fromSug(sugById.get(pinned.id)) : pinned, { pinned: true });
-    const suggested = [];
-    for (const s of sugs) if (!seen.has(s.invoiceId)) { const c = fromSug(s); add(c); suggested.push(c); }
+    for (const s of sugs) if (!seen.has(s.invoiceId)) add(fromSug(s));
     const n1 = out.length;
     // Ticked invoices stay on the list whatever the search says.
     for (const id of state.alloc.keys()) add(byId.get(id));
@@ -391,9 +719,7 @@
   function otherInvoices(seen) {
     const q = state.search.trim().toLowerCase();
     const all = state.cands.filter((c) => !seen.has(c.id));
-    const hit = q
-      ? all.filter((c) => [c.number, c.jobName, c.clientName, c.what].join(" ").toLowerCase().includes(q))
-      : all;
+    const hit = q ? all.filter((c) => [c.number, c.jobName, c.clientName, c.what].join(" ").toLowerCase().includes(q)) : all;
     hit.sort((a, b) => Number(b.overdue) - Number(a.overdue) || (a.dueDate || "9999").localeCompare(b.dueDate || "9999") || a.number.localeCompare(b.number));
     return { shown: q ? hit.slice(0, 40) : hit.slice(0, 10), total: hit.length, all: all.length };
   }
@@ -415,21 +741,21 @@
       btn("Edit", () => askEdit(p), null, "edit"),
       btn("Remove", () => askRemove(p), "hs-btn-stop", "remove"),
     ]);
-    const parts = [header, el("p", { id: "hdrErr", class: "bf-msg", role: "alert" })];
+    const parts = [header, el("p", { id: "hdrErr", class: "op-msg", role: "alert" })];
 
     if (!state.cands.length) {
-      parts.push(el("p", { class: "bf-empty", text: "No issued invoices are waiting for payment, so there is nothing to match this to yet. Issue an invoice on the Invoices page first, or use Not a client payment." }));
+      parts.push(el("p", { class: "op-empty", text: "No issued invoices are waiting for payment, so there is nothing to match this to yet. Issue an invoice on the Invoices page first, or use Not a client payment." }));
     }
 
     // Combinations: one click.
-    if (sugs && sugs.error) parts.push(el("p", { class: "bf-msg", text: "Suggestions are not available: " + sugs.error }));
+    if (sugs && sugs.error) parts.push(el("p", { class: "op-msg", text: "Suggestions are not available: " + sugs.error }));
     if (sugs && sugs.combinations.length) {
-      parts.push(el("h3", { class: "bf-h3", text: "Several invoices at once" }));
+      parts.push(el("h3", { class: "op-h3", text: "Several invoices at once" }));
       for (const cb of sugs.combinations) {
         parts.push(
           el(
             "div",
-            { class: "bf-combo" },
+            { class: "op-combo" },
             el("span", {}, el("b", { text: cb.numbers.join(" + ") + " · " + money(cb.totalCents) }), el("br"), document.createTextNode(cb.reason)),
             btn("Use these", () => useCombo(p, cb), "hs-btn-primary", "combo-" + cb.invoiceIds.join("-"))
           )
@@ -437,33 +763,28 @@
       }
     }
 
-    parts.push(el("h3", { class: "bf-h3", text: items.suggestedCount ? "Suggested invoices" : "Invoices to match" }));
+    parts.push(el("h3", { class: "op-h3", text: items.suggestedCount ? "Suggested invoices" : "Invoices to match" }));
     if (sugs && !items.suggestedCount && !items.top.length && state.cands.length) {
-      parts.push(el("p", { class: "bf-small", text: "Nothing in the reference looks like an invoice. Search below to match it by hand." }));
+      parts.push(el("p", { class: "op-small", text: "Nothing in the reference looks like an invoice. Search below to match it by hand." }));
     }
-    const rows = el("div", { class: "bf-rows", id: "topRows" });
+    const rows = el("div", { class: "op-rows", id: "topRows" });
     for (const c of items.top) rows.append(rowFor(c, p));
     if (items.top.length) parts.push(rows);
 
     if (state.cands.length) {
       parts.push(
-        el("h3", { class: "bf-h3", text: "Every other invoice still owing" }),
+        el("h3", { class: "op-h3", text: "Every other invoice still owing" }),
         el(
           "label",
-          { class: "bf-search", for: "bfSearch" },
+          { class: "op-search", for: "opSearch" },
           el("span", { class: "hs-label", text: "Search by invoice number, job or client" }),
-          el("input", { id: "bfSearch", class: "hs-input", type: "search", value: state.search, "data-focus": "search", autocomplete: "off", on: { input: (e) => { state.search = e.target.value; refreshOthers(p); } } })
+          el("input", { id: "opSearch", class: "hs-input", type: "search", value: state.search, "data-focus": "search", autocomplete: "off", on: { input: (e) => { state.search = e.target.value; refreshOthers(p); } } })
         ),
         el("div", { id: "otherRows" })
       );
     }
 
-    parts.push(
-      el("div", { class: "bf-sum", id: "sumBar" }),
-      el("p", { id: "whyNot", class: "bf-why-not" }),
-      el("ul", { id: "outcome", class: "bf-result" }),
-      el("p", { id: "recErr", class: "bf-msg", role: "alert" })
-    );
+    parts.push(el("div", { class: "op-sum", id: "sumBar" }), el("p", { id: "whyNot", class: "op-why-not" }), el("ul", { id: "outcome", class: "op-result" }), el("p", { id: "recErr", class: "op-msg", role: "alert" }));
     d.replaceChildren(...parts);
     if (state.cands.length) refreshOthers(p);
     updateSummary(p);
@@ -477,12 +798,12 @@
     const { top } = rowItems(p);
     for (const c of top) seen.add(c.id);
     const o = otherInvoices(seen);
-    const wrap = el("div", { class: "bf-rows" });
+    const wrap = el("div", { class: "op-rows" });
     for (const c of o.shown) wrap.append(rowFor(c, p));
     const kids = [];
     if (o.shown.length) kids.push(wrap);
-    if (!o.shown.length) kids.push(el("p", { class: "bf-small", text: state.search.trim() ? "No invoice owing matches that." : "No other invoices are owing." }));
-    else if (o.total > o.shown.length) kids.push(el("p", { class: "bf-more", text: `Showing ${o.shown.length} of ${o.total}. Type in the search box to narrow it.` }));
+    if (!o.shown.length) kids.push(el("p", { class: "op-small", text: state.search.trim() ? "No invoice owing matches that." : "No other invoices are owing." }));
+    else if (o.total > o.shown.length) kids.push(el("p", { class: "op-more", text: `Showing ${o.shown.length} of ${o.total}. Type in the search box to narrow it.` }));
     box.replaceChildren(...kids);
   }
 
@@ -494,16 +815,16 @@
     const info = el(
       "div",
       {},
-      el("label", { for: "tick" + c.id, class: "bf-name", text: `${c.number} · ${c.jobName}` }),
-      el("div", { class: "bf-small", text: [c.clientName, c.what, c.dueDate ? (c.overdue ? "overdue, was due " : "due ") + day(c.dueDate) : "", c.paidCents ? money(c.paidCents) + " paid already" : "", c.origin === "myob" ? "MYOB invoice" : ""].filter(Boolean).join(" · ") }),
-      c.pinned ? el("div", { class: "bf-why", text: "From the Invoices page" }) : null,
-      c.reasons && c.reasons.length ? el("div", { class: "bf-why", text: c.reasons.join(". ") }) : null
+      el("label", { for: "tick" + c.id, class: "op-name", text: `${c.number} · ${c.jobName}` }),
+      el("div", { class: "op-small", text: [c.clientName, c.what, c.dueDate ? (c.overdue ? "overdue, was due " : "due ") + day(c.dueDate) : "", c.paidCents ? money(c.paidCents) + " paid already" : "", c.origin === "myob" ? "MYOB invoice" : ""].filter(Boolean).join(" · ") }),
+      c.pinned ? el("div", { class: "op-why", text: "From the Invoices page" }) : null,
+      c.reasons && c.reasons.length ? el("div", { class: "op-why", text: c.reasons.join(". ") }) : null
     );
-    const applyWrap = el("div", { class: "bf-apply-wrap" });
+    const applyWrap = el("div", { class: "op-apply-wrap" });
     if (on) {
       const inp = el("input", {
         id: "amt" + c.id,
-        class: "hs-input bf-apply",
+        class: "hs-input op-apply",
         type: "text",
         inputmode: "decimal",
         value: state.alloc.get(c.id).text,
@@ -518,8 +839,8 @@
       });
       applyWrap.append(inp);
     }
-    const row = el("div", { class: "bf-row" + (on ? " is-on" : "") + (c.pinned ? " is-pinned" : ""), "data-row": c.id }, el("div", {}, cb), info, el("div", { class: "bf-owe" }, el("div", { class: "hs-label", text: "Owing" }), el("span", { class: c.overdue ? "bf-late" : "", text: money(c.balanceCents) })), applyWrap);
-    if (on) row.append(el("p", { id: "err" + c.id, class: "bf-rowerr", role: "alert" }));
+    const row = el("div", { class: "op-row" + (on ? " is-on" : "") + (c.pinned ? " is-pinned" : ""), "data-row": c.id }, el("div", {}, cb), info, el("div", { class: "op-owe" }, el("div", { class: "hs-label", text: "Owing" }), el("span", { class: c.overdue ? "op-late" : "", text: money(c.balanceCents) })), applyWrap);
+    if (on) row.append(el("p", { id: "err" + c.id, class: "op-rowerr", role: "alert" }));
     return row;
   }
 
@@ -590,8 +911,8 @@
     bar.replaceChildren(
       el("div", {}, el("span", { class: "hs-label", text: "Payment" }), el("b", { text: money(p.amountCents) })),
       el("div", {}, el("span", { class: "hs-label", text: "Applied" }), el("b", { text: money(used) })),
-      el("div", { class: "bf-left-over" + (left !== 0 ? " is-off" : "") }, el("span", { class: "hs-label", text: "Left over" }), el("b", { text: money(left) })),
-      el("span", { class: "bf-sp" }),
+      el("div", { class: "op-left-over" + (left !== 0 ? " is-off" : "") }, el("span", { class: "hs-label", text: "Left over" }), el("b", { text: money(left) })),
+      el("span", { class: "op-sp" }),
       reconcile
     );
     let why = "";
@@ -624,10 +945,10 @@
         if (c && a.cents < c.balanceCents) part.push(`${c.number} still owes ${money(c.balanceCents - a.cents)}`);
       }
       const numbers = sortedNumbers(res && res.allocations ? res.allocations : allocations.map((a) => ({ number: names.get(a.invoiceId).number })));
-      state.selId = null;
+      closeMatcher();
       await loadAll();
+      changed();
       setStatus(`Reconciled ${money(p.amountCents)} to ${numbers}.${part.length ? " " + part.join(". ") + "." : ""}`);
-      focusAmount();
     } catch (e) {
       await failed(e, "recErr");
     }
@@ -640,6 +961,7 @@
     if (e.status === 409) {
       const keep = state.allocFor;
       await loadAll();
+      changed();
       if (keep !== state.selId) state.alloc = new Map();
       render();
       const t = $(targetId) || $("hdrErr");
@@ -650,15 +972,15 @@
       if (t) t.textContent = msg;
       else setStatus(msg);
       const rb = $("reconcileBtn");
-      if (rb && targetId === "recErr") updateSummary(sel());
+      if (rb && targetId === "recErr" && sel()) updateSummary(sel());
     }
   }
 
   async function setNotClient(p, flag) {
     try {
       await call("POST", `/api/bank-payments/${p.id}/not-client`, { notClient: flag });
-      if (flag) state.selId = null; // move on to the next payment in To match
-      else state.selId = p.id; // put back: follow it to To match
+      if (flag) closeMatcher();
+      else { state.tab = "open"; state.selId = p.id; }
       await loadAll();
       setStatus(flag ? "Set aside as not a client payment. It is under Not client payments." : "Put back. It is in To match again.");
     } catch (e) {
@@ -694,7 +1016,7 @@
         dlg.close();
       } catch (e) {
         err.textContent = e.message;
-        if (e.status === 409) { cancel.textContent = "Close"; loadAll(); } else go.disabled = false;
+        if (e.status === 409) { cancel.textContent = "Close"; loadAll(); changed(); } else go.disabled = false;
       }
     });
     dlg.replaceChildren(form);
@@ -732,8 +1054,9 @@
       nodes: [el("p", { class: "cc-dialog-note", text: `${money(p.amountCents)} received ${day(p.paidDate)}, ${p.reference || "no reference"}. It will disappear from this page. Use this for a payment typed in by mistake.` })],
       run: async () => {
         await call("DELETE", `/api/bank-payments/${p.id}`);
-        state.selId = null;
+        closeMatcher();
         await loadAll();
+        changed();
         setStatus("Payment removed.");
       },
     });
@@ -755,62 +1078,29 @@
         state.selId = p.id;
         state.allocFor = null;
         await loadAll();
+        changed();
         setStatus("Undone. The payment is back in To match and its invoices are back to what they were.");
       },
     });
   }
 
-  // ---------- the entry form ----------
-  function focusAmount() { $("fAmount").focus(); }
-
-  async function addPayment(ev) {
-    ev.preventDefault();
-    setAddMsg("");
-    const m = parseMoney($("fAmount").value);
-    if (m.error) { setAddMsg("Amount: " + m.error); focusAmount(); return; }
-    const date = $("fDate").value;
-    if (!date) { setAddMsg("Date received: pick the day the money arrived."); $("fDate").focus(); return; }
-    const addBtn = $("addBtn");
-    addBtn.disabled = true;
-    try {
-      const typed = { paidDate: date, amountCents: m.cents, reference: $("fRef").value.trim(), note: $("fNote").value.trim() };
-      let made;
-      try {
-        made = await call("POST", "/api/bank-payments", typed);
-      } catch (e) {
-        if (!e.body || e.body.needsConfirm !== "duplicate") throw e;
-        if (!confirm(e.message)) { setAddMsg("Not added."); return; }
-        made = await call("POST", "/api/bank-payments", { ...typed, confirmDuplicate: true });
-      }
-      $("fAmount").value = "";
-      $("fRef").value = "";
-      $("fNote").value = "";
-      state.tab = "open";
-      state.selId = made.id;
-      state.allocFor = null;
-      await loadAll();
-      setStatus(`Added ${money(m.cents)}. It is in To match.`);
-    } catch (e) {
-      setAddMsg(e.message);
-    } finally {
-      addBtn.disabled = false;
-      focusAmount();
-    }
-  }
-
-  // The shell (loaded after this file) sets window.cc before DOMContentLoaded.
-  async function boot() {
-    if (window.cc && window.cc.ready) await window.cc.ready;
+  // ---------- start ----------
+  async function init(opts) {
+    if (!can("invoices.edit")) return;
+    buildPanel(opts.panel);
     const today = sydneyToday();
-    $("fDate").value = today;
-    $("fDate").max = today;
-    if (!can("invoices.edit")) {
-      $("addForm").hidden = true;
-    } else {
-      $("addForm").addEventListener("submit", addPayment);
+    $("opDate").value = today;
+    $("opDate").max = today;
+    $("opAmount").addEventListener("input", scheduleSuggest);
+    $("opRef").addEventListener("input", scheduleSuggest);
+    renderSug();
+    await loadAll();
+    // From Match payment on the Invoices page: the invoice's balance is the likely amount.
+    const pin = state.pinId ? state.cands.find((c) => c.id === state.pinId) : null;
+    if (pin) {
+      $("opAmount").value = plain(pin.balanceCents);
+      scheduleSuggest();
     }
-    loadAll();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
-  else boot();
+  window.ccOverduePayments = { init };
 })();

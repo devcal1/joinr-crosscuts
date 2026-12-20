@@ -272,7 +272,7 @@ function accountsEvents(db, user, from, to, today, out) {
       id: `a:invoice_due:${r.id}`, source: "invoice_due", sourceLabel: "Accounts", layer: "accounts",
       title: `${r.number || "Invoice"} due: ${cut(r.name)}`, start: r.due_date,
       job: { id: Number(r.job_id), name: r.name },
-      link: accounts ? `/accounts.html?invoice=${r.id}` : null,
+      link: accounts ? `/invoices.html?invoice=${r.id}` : null,
       overdue: r.due_date < today,
     }));
   }

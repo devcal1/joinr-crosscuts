@@ -1,0 +1,119 @@
+/* Overdue Invoices > payments (overduepayments.js, 0.2.59). Tokens from tokens.css, hs- components from components.css.
+   Page classes are prefixed op-. The old Bank feeds page (0.2.49) is merged in here. */
+.op-panel { min-width: 0; display: grid; gap: 14px; }
+.op-card { min-width: 0; padding: 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.op-h2 { margin: 0 0 10px; font-size: 16px; font-weight: 700; color: var(--white); }
+.op-h3 { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.op-small { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.op-empty { margin: 0 0 8px; color: var(--muted); }
+.op-none { margin: 12px 0 0; color: var(--orange-tint); }
+.op-msg { min-height: 22px; margin: 6px 0 0; color: var(--orange-tint); overflow-wrap: anywhere; }
+.op-status { min-height: 22px; margin: 8px 0 0; color: var(--teal-tint); overflow-wrap: anywhere; }
+.op-msg:empty, .op-status:empty, .op-why-not:empty { min-height: 0; margin: 0; }
+.op-ok { color: var(--teal-tint); }
+.op-part { color: var(--orange-tint); }
+.op-late { color: var(--stop-tint); }
+.op-big { margin: 2px 0; font-size: 20px; font-weight: 700; color: var(--white); font-variant-numeric: tabular-nums; }
+
+.op-banner { margin: 0 0 12px; }
+.op-banner b { color: var(--white); }
+
+/* the entry form */
+.op-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.op-field { display: block; min-width: 0; flex: 1 1 140px; }
+.op-field.op-grow { flex: 1 1 100%; }
+.op-field .hs-label { display: block; margin-bottom: 4px; }
+.op-form .hs-input { width: 100%; min-height: 36px; color-scheme: dark; }
+.op-note { flex: 1 1 100%; }
+.op-note summary { cursor: pointer; color: var(--label); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.op-note .op-field { margin-top: 8px; }
+
+/* suggestions for the payment being typed */
+.op-sug { margin-top: 4px; }
+.op-srow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center;
+  margin: 0 0 6px; padding: 9px 12px;
+  background: var(--ink); border: 1px solid var(--hairline); border-left: 4px solid var(--na); border-radius: var(--r-card);
+}
+.op-srow.is-exact { border-left-color: var(--teal); }
+.op-srow.is-pinned { border-left-color: var(--orange); }
+.op-sinfo { min-width: 0; }
+.op-name { color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
+.op-why { color: var(--teal-tint); font-size: 12px; overflow-wrap: anywhere; }
+.op-sact { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; text-align: right; }
+.op-sact b { color: var(--white); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.op-combo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--teal); border-radius: var(--r-callout); background: var(--teal-8); }
+.op-combo > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.op-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.op-actions { margin-top: 10px; }
+
+/* the payments list */
+.op-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.op-tabs .hs-btn[aria-pressed="true"] { border-color: var(--teal); color: var(--teal-tint); }
+.op-count { margin-left: 4px; color: var(--muted); }
+.op-pay {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; gap: 2px 12px;
+  width: 100%; margin: 0 0 6px; padding: 9px 12px; text-align: left;
+  background: var(--ink); border: 1px solid var(--hairline); border-left: 4px solid var(--orange); border-radius: var(--r-card);
+  color: var(--body); font: inherit; cursor: pointer;
+}
+.op-pay:hover { background: var(--raised); }
+.op-pay.is-matched { border-left-color: var(--teal); }
+.op-pay.is-other { border-left-color: var(--na); }
+.op-pay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.op-pay b { color: var(--white); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.op-pay .op-ref { overflow-wrap: anywhere; }
+.op-pay .op-sub { grid-column: 2 / 4; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.op-pay .op-sub.op-ok { color: var(--teal-tint); }
+.op-pay .op-sub.op-part { color: var(--orange-tint); }
+.op-morebtn { margin-top: 4px; }
+
+/* dialogs */
+.cc-dialog.op-dialog { width: min(520px, calc(100vw - 32px)); }
+.cc-dialog.op-wide { width: min(1000px, calc(100vw - 32px)); max-height: 92vh; overflow-y: auto; }
+.op-dialog .hs-input, .op-wide .hs-input { width: 100%; color-scheme: dark; }
+.op-dialog ul { margin: 0; padding-left: 18px; }
+.op-dialog li { overflow-wrap: anywhere; }
+.op-dlghead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.op-conf { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.op-conf b { color: var(--white); }
+
+/* the full matcher */
+.op-detail { min-width: 0; }
+.op-dhead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.op-search { display: block; margin: 0 0 8px; }
+.op-search .hs-label { display: block; margin-bottom: 4px; }
+.op-rows { border-top: 1px solid var(--hairline); }
+.op-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 112px; gap: 4px 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--hairline); }
+.op-row.is-on { background: var(--teal-8); }
+.op-row.is-pinned { border-left: 3px solid var(--orange); padding-left: 8px; }
+.op-row input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--teal); margin: 0; }
+.op-row .op-owe { text-align: right; color: var(--white); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.op-row .op-apply { width: 100%; text-align: right; }
+.op-row .op-rowerr { grid-column: 2 / -1; color: var(--orange-tint); font-size: 12px; margin: 0; }
+.op-more { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.op-sum { display: flex; flex-wrap: wrap; gap: 10px 26px; align-items: flex-end; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--na); }
+.op-sum b { display: block; font-size: 17px; color: var(--white); font-variant-numeric: tabular-nums; }
+.op-sum .op-left-over.is-off b { color: var(--orange-tint); }
+.op-sum .op-sp { flex: 1 1 auto; }
+.op-why-not { margin: 8px 0 0; color: var(--orange-tint); }
+.op-result { margin: 10px 0 0; padding: 0; list-style: none; }
+.op-result li { margin: 0 0 2px; color: var(--body); overflow-wrap: anywhere; }
+.op-result .is-paid { color: var(--teal-tint); }
+.op-result .is-part { color: var(--orange-tint); }
+.op-alloc { padding: 6px 0; border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
+.op-alloc b { color: var(--white); }
+
+@media screen {
+  :root:is([data-theme="light"], [data-theme="teal"]) .op-form .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .op-dialog .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .op-wide .hs-input { color-scheme: light; }
+}
+
+@media (max-width: 560px) {
+  .op-row { grid-template-columns: 28px minmax(0, 1fr) auto; }
+  .op-row .op-apply-wrap { grid-column: 2 / -1; }
+  .op-pay { grid-template-columns: 54px minmax(0, 1fr) auto; }
+  .op-srow { grid-template-columns: minmax(0, 1fr); }
+  .op-sact { justify-content: space-between; text-align: left; }
+}

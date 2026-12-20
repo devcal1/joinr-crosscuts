@@ -81,9 +81,9 @@
       items: [
         // 0.2.37 (docs/plans/invoices-tab-plan.md): the invoicing work list, first in Accounts.
         { label: "Invoices", href: "/invoices.html", key: "accounts.view" },
-        // 0.2.49 (docs/plans/invoice-lanes-plan.md): type bank payments in and match them to invoices.
-        { label: "Bank feeds", href: "/bankfeeds.html", key: "invoices.edit" },
-        { label: "Overdue client invoices", href: "/accounts.html", key: "accounts.view" },
+        // 0.2.59 (docs/plans/invoice-one-source-plan.md): the overdue report, chasing, and bank payments
+        // typed in and matched to invoices (Bank feeds until then).
+        { label: "Overdue Invoices", href: "/accounts.html", key: "accounts.view" },
         { label: "Pay runs", href: "/payruns.html", key: "accounts.view" },
         { label: "BAS sales", href: "/bas.html", key: "accounts.view" },
         { label: "Supplier accounts", href: "/suppliers.html", key: "accounts.view" },
@@ -152,7 +152,7 @@
   // Pages that belong to a nav link but have a different path.
   var PAGE_ALIASES = {
     "/job.html": "/jobs.html",
-    "/invoice.html": "/accounts.html",
+    "/invoice.html": "/invoices.html",
     "/payrun.html": "/payruns.html",
     "/payprint.html": "/payruns.html",
     // M13 (docs/plans/m13-contracts.md section 9).
@@ -846,6 +846,11 @@
   function linkParts(link) {
     var u;
     try { u = new URL(String(link || ""), location.origin); } catch (e) { return { path: "", params: new URLSearchParams(), key: "" }; }
+    // 0.2.59: an invoice used to open on /accounts.html; its stored alerts count for where it opens now.
+    if (u.pathname === "/accounts.html" && (u.searchParams.has("invoice") || u.searchParams.has("filter"))) {
+      u.pathname = "/invoices.html";
+      if (u.searchParams.has("filter")) u.searchParams.set("view", "all");
+    }
     var pairs = [];
     u.searchParams.forEach(function (v, k) { pairs.push([k, v]); });
     pairs.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0; });

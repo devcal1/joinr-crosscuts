@@ -12,6 +12,8 @@ a.hs-btn:hover { text-decoration: none; }
 .iv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
 .iv-head h1 { margin: 0; flex: 1 1 auto; font-size: 22px; font-weight: 700; color: var(--white); }
 .iv-search { width: 260px; max-width: 100%; }
+.iv-views { display: flex; gap: 6px; }
+.iv-jobline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--hairline); border-left: 4px solid var(--teal); border-radius: var(--r-card); color: var(--white); }
 .iv-intro { margin: 0 0 12px; color: var(--label); max-width: 820px; }
 .iv-msg { min-height: 20px; margin: 0 0 8px; color: var(--label); }
 .iv-sm { font-size: 12px; color: var(--label); overflow-wrap: anywhere; }
@@ -65,6 +67,7 @@ a.hs-btn:hover { text-decoration: none; }
 .iv-val { width: 170px; max-width: 100%; padding: 5px 8px; }
 .iv-err { margin: 6px 0 0; color: var(--orange-tint); font-size: 12px; }
 .iv-err:empty { display: none; }
+.iv-problem { margin: 6px 0 0; color: var(--orange-tint); font-size: 12px; font-weight: 700; }
 
 /* the folded lists under the lanes */
 .iv-fold { margin-top: 16px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); padding: 10px 14px; }
@@ -81,9 +84,79 @@ a.hs-btn:hover { text-decoration: none; }
 .iv-facts dt { color: var(--label); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; padding-top: 2px; }
 .iv-facts dd { margin: 0; color: var(--white); overflow-wrap: anywhere; }
 
+/* All invoices view: the table moved from the old Overdue page (invoicesall.js). ac- class names kept. */
+/* toolbar */
+.ac-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+.ac-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.ac-totals { margin: 0 0 8px; color: var(--label); }
+.ac-totals b { color: var(--white); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ac-totals .ac-sep { color: var(--muted); padding: 0 6px; }
+.ac-totals .ac-over { color: var(--stop-tint); }
+
+/* the table */
+.ac-wrap { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow-x: auto; }
+.ac-table { min-width: 1000px; }
+.ac-table th { padding: 10px 12px; }
+.ac-table td { padding: 6px 8px; vertical-align: top; }
+.ac-table tbody tr:last-child td { border-bottom: 0; }
+.ac-table tbody tr:hover { background: var(--raised); }
+.ac-table:not(.ac-overdue) th:nth-child(n+4), .ac-table:not(.ac-overdue) td:nth-child(n+4) { width: 18%; min-width: 170px; }
+.ac-table td.ac-job,.ac-table td.ac-client, .ac-table td.num { padding: 12px; }
+.ac-table td.ac-job a { font-weight: 700; }
+.ac-table th.num, .ac-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ac-empty { padding: 28px 14px; text-align: center; color: var(--label); }
+
+/* a cell is a real button: status, amount, then a small line */
+.ac-cell {
+  display: block;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 5px 8px;
+  text-align: left;
+  font: inherit;
+  color: var(--body);
+  background: none;
+  border: 1px solid var(--hairline);
+  border-left-width: var(--accent-border);
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+.ac-cell:last-child { margin-bottom: 0; }
+.ac-cell:hover { background: var(--raised); border-color: var(--teal); }
+.ac-cell-st {
+  display: block;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label);
+}
+.ac-cell-amt { display: block; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--white); }
+.ac-cell-sub { display: block; font-size: 12px; color: var(--muted); }
+.ac-cell-desc { display: block; font-size: 12px; color: var(--label); overflow-wrap: anywhere; }
+.ac-cell-myob {
+  display: inline-block; margin-top: 3px; padding: 0 5px;
+  border: 1px solid var(--na); border-radius: var(--r-badge);
+  font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; line-height: 15px; color: var(--label);
+}
+.ac-cell.st-pending { border-left-color: var(--na); }
+.ac-cell.st-due { border-left-color: var(--orange); background: var(--orange-8); }
+.ac-cell.st-due .ac-cell-st { color: var(--orange-tint); }
+.ac-cell.st-issued { border-left-color: var(--label); }
+.ac-cell.st-overdue { border-left-color: var(--stop); background: var(--stop-16); }
+.ac-cell.st-overdue .ac-cell-st { color: var(--stop-tint); }
+.ac-cell.st-paid { border-left-color: var(--teal); }
+.ac-cell.st-paid .ac-cell-st { color: var(--teal-tint); }
+.ac-cell.st-waived, .ac-cell.st-void { border-left-color: var(--na); }
+.ac-cell.st-waived .ac-cell-amt, .ac-cell.st-void .ac-cell-amt { color: var(--label); font-weight: 400; text-decoration: line-through; }
+.ac-cell.st-due:hover, .ac-cell.st-overdue:hover { background: var(--raised); }
+
+
+/* Job % complete under the job name in the invoice table (jobprogress.js). */
+.ac-job .ac-pct { display: block; margin-top: 3px; }
+
+
 @media (max-width: 1240px) { .iv-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 700px) {
   .iv-lanes { grid-template-columns: minmax(0, 1fr); }
   .iv-search { width: 100%; }
+  .iv-head h1 { flex-basis: 100%; }
   .iv-page { padding: 16px 10px 40px; }
 }
+

@@ -306,9 +306,11 @@
     <section id="invoices" class="jobinv" aria-labelledby="invoices-h" hidden>
       <div class="hs-sectionbar">
         <h2 id="invoices-h" data-cc-badge="invoices">Invoices</h2>
-        <a class="hs-btn hs-btn-quiet" href="/invoices.html">Invoices</a>
+        <a id="invoicesOpen" class="hs-btn hs-btn-quiet" href="/invoices.html">Open in Accounts &gt; Invoices</a>
       </div>
-      <!-- 0.2.37 (docs/plans/invoices-tab-plan.md): the job's invoice split bar (mockup C). -->
+      <!-- 0.2.37 (docs/plans/invoices-tab-plan.md): the job's invoice split bar (mockup C).
+           0.2.59 (invoice-one-source-plan.md): below it, what is issued, then what is still to come in grey.
+           Nothing is issued or sent from here. -->
       <div id="invoiceSplit" class="jobinv-split"></div>
       <div id="invoicesBody"></div>
     </section>

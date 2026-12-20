@@ -1,4 +1,4 @@
-// 0.2.49: Bank feeds, typed bank payments matched to invoices (docs/plans/invoice-lanes-contracts.md).
+// 0.2.49: typed bank payments matched to invoices (docs/plans/invoice-lanes-contracts.md).
 // Read: accounts.view. Write: invoices.edit.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
@@ -30,6 +30,11 @@ r.get("/", "accounts.view", handle((req, res) => {
 
 r.post("/", "invoices.edit", handle((req, res) => {
   res.status(201).json(bank.create(db, req, body(req)));
+}));
+
+// 0.2.59: invoices that could take a payment still being typed; saves nothing.
+r.post("/suggest", "invoices.edit", handle((req, res) => {
+  res.json(bank.suggest(db, body(req)));
 }));
 
 r.get("/:id/suggestions", "accounts.view", handle((req, res) => {

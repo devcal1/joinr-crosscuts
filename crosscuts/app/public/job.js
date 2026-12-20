@@ -603,16 +603,9 @@
 
   // 0.2.37 (docs/plans/invoices-tab-plan.md): the job's invoice split bar (splitbar.js), editable by
   // invoices.edit holders. Saving refreshes the invoices below (unissued parts follow the split).
-  async function loadSplit() {
+  function mountSplit(d) {
     const host = document.getElementById("invoiceSplit");
     if (!host || !window.ccSplitBar) return;
-    let d;
-    try {
-      d = await api("/api/invoices/split/" + jobId);
-    } catch (e) {
-      host.replaceChildren(el("p", { class: "muted", text: "Could not load the invoice split: " + e.message }));
-      return;
-    }
     const save = (bodyObj, msg) =>
       api("/api/invoices/split/" + jobId, { method: "PUT", body: JSON.stringify(bodyObj) }).then((r) => {
         setStatus(msg, "ok");
@@ -622,7 +615,7 @@
     window.ccSplitBar.mount(host, {
       data: d,
       editable: can("invoices.edit"),
-      title: d.custom ? "Invoice split" : "Invoice split (standard)",
+      title: "How this job is invoiced" + (d.valueCents != null ? ", job value " + fmtMoneyCents(d.valueCents) + " inc GST" : ", no job value yet"),
       onSave: (parts) => save({ parts }, "Invoice split saved."),
       onReset: () => save({ reset: true }, "Invoice split reset to the company default."),
     });
@@ -632,7 +625,8 @@
     return loadInvoices(true);
   }
 
-  // The job's invoices, for anyone who can see accounts.
+  // 0.2.59 (docs/plans/invoice-one-source-plan.md): the job's issued invoices, then the ones still to come in
+  // grey. View only: they are made, issued and sent in Accounts > Invoices. Voided ones are left out.
   let invoicesSeq = 0;
   async function loadInvoices(tableOnly) {
     if (!invoicesEl) return;
@@ -641,38 +635,37 @@
       return;
     }
     const mine = ++invoicesSeq;
+    document.getElementById("invoicesOpen").href = "/invoices.html?job=" + jobId;
     let list;
+    let split;
     try {
-      list = await api("/api/invoices/job/" + jobId);
+      [list, split] = await Promise.all([api("/api/invoices/job/" + jobId), api("/api/invoices/split/" + jobId)]);
     } catch (e) {
       if (mine !== invoicesSeq) return;
       invoicesEl.hidden = false;
       invoicesBody.replaceChildren(el("p", { class: "muted", text: e.message }));
       return;
     }
-    if (!tableOnly) loadSplit();
+    if (!tableOnly) mountSplit(split);
     if (mine !== invoicesSeq) return;
     invoicesEl.hidden = false;
-    if (!list.length) {
-      invoicesBody.replaceChildren(el("p", { class: "muted", text: "No invoices yet." }));
-      return;
-    }
+    const pct = (p) => Number(Number(p).toFixed(2)) + "%";
     const table = el("table", { class: "hs-table jobinv-table" });
     table.append(
       el("thead", {}, el("tr", {}, ...["Invoice", "Number", "Status", "Amount", "Issued", "Due", "Paid"].map((h, i) => el("th", { class: i === 3 ? "num" : "", text: h }))))
     );
     const tb = el("tbody");
-    for (const inv of list) {
-      const status = inv.overdue
-        ? "Overdue"
-        : inv.status === "pending" && inv.kind !== "extra"
-          ? "Needs value"
-          : inv.status.charAt(0).toUpperCase() + inv.status.slice(1);
+
+    for (const inv of list.filter((i) => i.status === "issued" || i.status === "paid")) {
+      const part = inv.status === "issued" && inv.paidCents > 0;
+      const status = inv.overdue ? "Overdue" : part ? "Part paid" : inv.status === "paid" ? "Paid" : inv.sentDate ? "Sent" : "Issued";
+      const name = inv.partLabel ? inv.partLabel + (inv.partFixed ? "" : " " + pct(inv.partPct)) : (INVOICE_KINDS[inv.kind] || inv.kind) + (inv.lines.length ? ": " + inv.lines[0].description : "");
       tb.append(
         el(
           "tr",
           {},
-          el("td", {}, el("a", { href: "/accounts.html?invoice=" + inv.id, text: inv.partLabel ? `${inv.partLabel} ${Number(Number(inv.partPct).toFixed(2))}%` : INVOICE_KINDS[inv.kind] || inv.kind })),
+          // One recorded from MYOB has no copy here to open.
+          el("td", {}, inv.origin === "myob" ? document.createTextNode(name) : el("a", { href: `/invoice.html?id=${inv.id}&from=job&job=${jobId}`, text: name })),
           el("td", { text: inv.number || "" }),
           el("td", {}, el("span", { class: "hs-badge " + (inv.overdue ? "hs-badge-stop" : INVOICE_BADGE[inv.status] || "hs-badge-na"), text: status })),
           el("td", { class: "num", text: fmtMoneyCents(inv.totalCents) }),
@@ -681,6 +674,28 @@
           el("td", { text: fmtDate(inv.paidDate) })
         )
       );
+    }
+
+    const future = (name, words, cents) =>
+      tb.append(
+        el("tr", { class: "jobinv-future" }, el("td", { text: name }), el("td"), el("td", { text: words }), el("td", { class: "num", text: cents == null ? "" : fmtMoneyCents(cents) }), el("td"), el("td"), el("td"))
+      );
+    const byId = new Map(list.map((i) => [i.id, i]));
+    const stage = (v) => (split.stages.find((s) => s.value === v) || { label: v }).label;
+    for (const p of split.parts) {
+      const st = p.invoice && p.invoice.status;
+      if (st === "issued" || st === "paid") continue;
+      const draft = st ? byId.get(p.invoice.id) : null;
+      const words = split.noInvoice
+        ? "No invoice needed"
+        : st === "waived" ? "Not being invoiced"
+        : st === "pending" ? "Needs a job value"
+        : st === "due" ? "Ready, not issued yet"
+        : "Future, at " + stage(p.ready);
+      future(p.label + (p.fixedCents != null ? "" : " " + pct(p.pct)), words, st === "due" && draft ? draft.totalCents : p.cents);
+    }
+    for (const x of list.filter((i) => i.kind === "extra" && (i.status === "pending" || i.status === "due"))) {
+      future("Extra: " + (x.lines.length ? x.lines[0].description : ""), x.status === "due" ? "Ready, not issued yet" : "Future, when the job is complete", x.totalCents);
     }
     table.append(tb);
     invoicesBody.replaceChildren(el("div", { class: "jobinv-wrap" }, table));
@@ -730,7 +745,7 @@
     const ok = await confirmDialog(
       held ? `The ${held} invoice hasn't been sent. Move anyway?` : `Move ${job.name} from ${stageLabel(from)} to ${stageLabel(to)}?`,
       held
-        ? `Moving ${job.name} to ${stageLabel(to)} leaves the ${held} invoice in Accounts > Invoices, Held up, until it is sent. The change is recorded in the job's audit trail.`
+        ? `Moving ${job.name} to ${stageLabel(to)} leaves the ${held} invoice waiting in Accounts > Invoices until it is sent. The change is recorded in the job's audit trail.`
         : "The change is recorded in the job's audit trail with your name and the time.",
       held ? "Move anyway" : "Move",
       "Cancel",
@@ -848,7 +863,7 @@
         held
           ? `The ${held} invoice hasn't been sent. Move anyway?`
           : `Move ${job.name} from ${stageLabel(seenStage === "lead" ? "quoted" : seenStage)} to ${stageLabel(newStage)}?`,
-        (held ? `It stays in Accounts > Invoices, Held up, until it is sent. ` : "") +
+        (held ? `It stays waiting in Accounts > Invoices until it is sent. ` : "") +
           "The change is recorded in the job's audit trail with your name and the time." + (hasFields ? " Your other changes are saved too." : ""),
         held ? "Move anyway" : "Move", "Cancel", held ? "hs-btn hs-btn-check" : "hs-btn hs-btn-primary"
       );

@@ -68,6 +68,19 @@ app.get("/intake.html", (req, res) => {
   const item = /^\d{1,9}$/.test(String(req.query.item || "")) ? "?item=" + req.query.item : "";
   res.redirect(302, "/projects.html" + item + "#intake");
 });
+// 0.2.59 (docs/plans/invoice-one-source-plan.md): an invoice opens on Accounts > Invoices, and Bank feeds is part
+// of Overdue Invoices (/accounts.html). Old alerts and links keep working.
+app.get("/accounts.html", (req, res, next) => {
+  const id = /^\d{1,9}$/.test(String(req.query.invoice || "")) ? req.query.invoice : null;
+  if (id) return res.redirect(302, "/invoices.html?invoice=" + id);
+  const f = /^[a-z]{1,12}$/.test(String(req.query.filter || "")) ? req.query.filter : null;
+  if (f) return res.redirect(302, "/invoices.html?view=all&filter=" + f);
+  next();
+});
+app.get("/bankfeeds.html", (req, res) => {
+  const id = /^\d{1,9}$/.test(String(req.query.invoice || "")) ? "?match=" + req.query.invoice : "";
+  res.redirect(302, "/accounts.html" + id);
+});
 app.use(require("./lib/statics"));
 
 // Each router module is a defineRoutes() router and carries its own prefix.

@@ -4,10 +4,11 @@
   <script src="/shell/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overdue client invoices - Crosscuts</title>
+<title>Overdue Invoices - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="accounts.css">
+<link rel="stylesheet" href="overduepayments.css">
 <link rel="stylesheet" href="invoicesend.css">
 <link rel="stylesheet" href="invoicereminders.css">
   <script src="/shell/busy.js"></script>
@@ -15,75 +16,56 @@
 <body>
   <div id="cc-shell"></div>
 
+  <!-- 0.2.59 (docs/plans/invoice-one-source-plan.md): a report of late invoices with the chasing, and the payments
+       received, typed in and matched. Invoices are made, issued and sent from Accounts > Invoices. -->
   <main class="ac-page">
     <div class="ac-head">
-      <h1>Overdue client invoices</h1>
-      <button id="newInvoice" class="hs-btn hs-btn-primary" type="button" hidden>New invoice</button>
-      <button id="addExtra" class="hs-btn" type="button" hidden>Add extra</button>
+      <h1>Overdue Invoices</h1>
+      <button id="printBtn" class="hs-btn" type="button">Print</button>
     </div>
+    <p id="printDate" class="ac-printdate"></p>
 
-    <div class="ac-views" role="group" aria-label="View">
-      <button id="viewTable" class="hs-btn hs-btn-primary" type="button" aria-pressed="true">Invoice table</button>
-      <button id="viewOverdue" class="hs-btn" type="button" aria-pressed="false">Overdue list</button>
+    <div id="cols" class="ac-cols">
+      <section id="report" class="ac-report" aria-label="Overdue invoices">
+        <div id="tiles" class="ac-tiles"></div>
+        <p id="overdueSummary" class="ac-totals" role="status" aria-live="polite">Loading...</p>
+        <div id="reminderStrip" class="irm-strip" hidden></div>
+        <p id="reminderErr" class="cc-dialog-error irm-err" role="alert"></p>
+        <div class="ac-wrap ac-reportwrap">
+          <table class="hs-table ac-table ac-overdue">
+            <thead>
+              <tr>
+                <th>Invoice</th><th>Job and client</th><th class="num">Owing</th><th>Due</th><th class="num">Days over</th>
+              </tr>
+            </thead>
+            <tbody id="overdueRows"></tbody>
+          </table>
+          <div id="overdueEmpty" class="ac-empty" hidden>Nothing is overdue.</div>
+        </div>
+        <!-- 0.2.7 (m28-contracts.md section 3): the default follow-up interval and each client's terms. -->
+        <details id="followupBox" class="ac-fubox" hidden>
+          <summary>Follow-up intervals</summary>
+          <div id="followupBody"></div>
+        </details>
+        <!-- 0.2.19 (docs/plans/invoice-reminders-plan.md section 12): reminder emails. -->
+        <details id="reminderBox" class="ac-fubox" hidden>
+          <summary id="reminderSummary">Reminder emails</summary>
+          <div id="reminderBody"></div>
+        </details>
+      </section>
+
+      <aside id="payPanel" class="op-panel" aria-label="Payments" hidden></aside>
     </div>
-
-    <section id="tableView">
-      <div class="ac-tools">
-        <div id="filters" class="ac-filters" role="group" aria-label="Filter invoices"></div>
-        <input id="q" class="hs-input ac-search" type="search" placeholder="Search client, job, address or number" autocomplete="off" aria-label="Search">
-        <label class="ac-check"><input id="allJobs" type="checkbox"> Show all jobs</label>
-      </div>
-      <p id="totals" class="ac-totals" role="status" aria-live="polite">Loading...</p>
-      <div class="ac-wrap">
-        <table class="hs-table ac-table">
-          <thead>
-            <tr>
-              <th>Job</th><th>Client</th><th class="num">Value</th>
-              <th>Deposit</th><th>Progress</th><th>Final</th><th>Extras</th>
-            </tr>
-          </thead>
-          <tbody id="rows"></tbody>
-        </table>
-        <div id="empty" class="ac-empty" hidden></div>
-      </div>
-    </section>
-
-    <section id="overdueView" hidden>
-      <p id="overdueSummary" class="ac-totals" role="status" aria-live="polite">Loading...</p>
-      <div id="reminderStrip" class="irm-strip" hidden></div>
-      <p id="reminderErr" class="cc-dialog-error irm-err" role="alert"></p>
-      <!-- 0.2.7 (m28-contracts.md section 3): the default follow-up interval and each client's terms. -->
-      <details id="followupBox" class="ac-fubox" hidden>
-        <summary>Follow-up intervals</summary>
-        <div id="followupBody"></div>
-      </details>
-      <!-- 0.2.19 (docs/plans/invoice-reminders-plan.md section 12): reminder emails. -->
-      <details id="reminderBox" class="ac-fubox" hidden>
-        <summary id="reminderSummary">Reminder emails</summary>
-        <div id="reminderBody"></div>
-      </details>
-      <div class="ac-wrap">
-        <table class="hs-table ac-table ac-overdue">
-          <thead>
-            <tr>
-              <th>Number</th><th>Job</th><th>Client</th><th>Phone</th><th class="num">Amount</th>
-              <th>Due</th><th class="num">Days overdue</th><th>Last contacted</th><th>Follow-up notes</th><th>Reminders</th><th></th>
-            </tr>
-          </thead>
-          <tbody id="overdueRows"></tbody>
-        </table>
-        <div id="overdueEmpty" class="ac-empty" hidden>Nothing is overdue.</div>
-      </div>
-    </section>
   </main>
 
-  <dialog id="dlg" class="cc-dialog ac-dialog" aria-labelledby="dlgTitle"></dialog>
+  <dialog id="dlg" class="cc-dialog op-dialog" aria-labelledby="dlgTitle"></dialog>
+  <dialog id="matchDlg" class="cc-dialog op-wide" aria-labelledby="matchTitle"></dialog>
 
   <script src="shared.js"></script>
   <script src="invoicesend.js"></script>
   <script src="invoicereminders.js"></script>
   <script src="overduereminders.js"></script>
-  <script src="jobprogress.js"></script>
+  <script src="overduepayments.js"></script>
   <script src="accounts.js"></script>
   <script src="/shell/shell.js"></script>
 </body>

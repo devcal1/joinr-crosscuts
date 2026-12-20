@@ -154,11 +154,14 @@ r.get("/overdue", "accounts.view", handle((req, res) => {
     .prepare("SELECT * FROM invoices WHERE status = 'issued' AND due_date IS NOT NULL AND due_date < ? ORDER BY due_date ASC, id ASC")
     .all(today);
   const ctx = reminders.makeCtx(db, today); // settings and paused clients read once for the whole list
+  const edit = req.user.perms.has("invoices.edit");
   res.json(
     list.map((inv) => ({
       invoice: invoices.present(db, inv, today),
       daysOverdue: Math.round((todayMs - parseDateUTC(inv.due_date).getTime()) / 86400000),
       reminder: reminders.reminderSummary(db, inv, today, ctx),
+      // 0.2.59: may a person send a reminder by hand now (the Remind button), as on the lanes.
+      ...(edit ? { canRemind: reminders.evaluate(db, inv, ctx, invoices.getJob(db, inv.job_id)).manualWhy === null } : {}),
     }))
   );
 }));

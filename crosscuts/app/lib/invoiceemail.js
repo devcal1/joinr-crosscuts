@@ -375,7 +375,7 @@ async function pollInFlight(db, { invoiceId = null, now = Date.now() } = {}) {
             kind: "invoice.email_" + st,
             title: `${what} ${st === "bounced" ? "bounced" : "not delivered"}: ${r.inv_number || "invoice " + r.invoice_id}`,
             body: `${isRem ? "Reminder email" : "Email"} to ${r.to_addrs} ${st === "bounced" ? "bounced" : "could not be delivered"}. Check the address and send again.`,
-            link: `/accounts.html?invoice=${r.invoice_id}`,
+            link: `/invoices.html?invoice=${r.invoice_id}`,
             entityType: "invoice",
             entityId: r.invoice_id,
           });

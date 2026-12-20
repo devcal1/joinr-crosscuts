@@ -13,6 +13,19 @@
   var sheet = document.getElementById("sheet");
   var btnPdf = document.getElementById("btn-pdf");
   var btnBack = document.getElementById("btn-back");
+  var qs = new URLSearchParams(location.search);
+  var fromJobId = /^\d+$/.test(qs.get("job") || "") ? qs.get("job") : "";
+  var fromJob = qs.get("from") === "job" && !!fromJobId;
+  if (fromJob) {
+    btnSendHide();
+  }
+  function btnSendHide() {
+    // Send invoice, Send reminder and the email panel stay hidden, and ccInvoiceSend is never mounted.
+    ["btn-send", "btn-remind", "inv-email"].forEach(function (i) {
+      var n = document.getElementById(i);
+      if (n) n.remove();
+    });
+  }
   var btnSend = document.getElementById("btn-send");
   var btnRemind = document.getElementById("btn-remind");
   var emailPanel = document.getElementById("inv-email");
@@ -640,7 +653,7 @@
     stateEl.textContent = inv.overdue ? "Overdue" : part ? "Part paid" : labels[inv.status] || inv.status;
 
     // 0.2.13: Send invoice, and the email history. Not in the headless render that makes the PDF.
-    if (!window.__INVOICE_DATA__ && window.ccInvoiceSend) {
+    if (!window.__INVOICE_DATA__ && window.ccInvoiceSend && !fromJob) {
       window.ccInvoiceSend.mount(inv, { button: btnSend, panel: emailPanel, reminderButton: btnRemind, clientName: (inv.job && inv.job.clientName) || inv.clientName || "" });
     }
   }
@@ -660,7 +673,9 @@
   } else if (!id || !/^\d+$/.test(id)) {
     fail("Invoice not found");
   } else {
-    btnBack.href = "/accounts.html?invoice=" + encodeURIComponent(id);
+    // Invoices are sent from Accounts > Invoices only. Opened from a job's Invoices tab, this page is view-only
+    // and Back returns to that job.
+    btnBack.href = fromJob ? "/job.html?id=" + fromJobId + "#invoices" : "/invoices.html?invoice=" + encodeURIComponent(id);
     api("/api/invoices/" + encodeURIComponent(id))
       .then(render)
       .catch(function (e) {

@@ -172,7 +172,7 @@ expect_jq "[.events[] | select(.source == \"leave\" and (.id | startswith(\"a:le
   "leave over a weekend comes back as two weekday runs"
 expect_jq '[.events[] | select(.title == "CI M7A Retired away")] | length == 0' "an archived worker's leave is left out"
 m7a_one "a:invoice_due:$M7A_INVC" \
-  ".layer == \"accounts\" and .sourceLabel == \"Accounts\" and .title == \"$M7A_NUMC due: CI M7A Gamma robes\" and .start == \"2035-06-15\" and .overdue == false and .link == \"/accounts.html?invoice=$M7A_INVC\" and $M7A_RO" \
+  ".layer == \"accounts\" and .sourceLabel == \"Accounts\" and .title == \"$M7A_NUMC due: CI M7A Gamma robes\" and .start == \"2035-06-15\" and .overdue == false and .link == \"/invoices.html?invoice=$M7A_INVC\" and $M7A_RO" \
   "invoice due item"
 m7a_none "a:task_due:$M7A_TASK" "admin does not see acct's task"
 expect_jq "[.weeks[] | select(.weekStart == \"$M7A_MON\")] | length == 1" "one band entry for the CI week"
@@ -238,7 +238,7 @@ expect_jq "[.weeks[] | select(.weekStart == \"$M7A_MON\") | (.manufacturing + .i
   "wshop: the band links to the board"
 m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "wshop: no Availability link"
 m7a_get "$ACCT" "$M7A_FROM" "$M7A_TO"
-m7a_one "a:invoice_due:$M7A_INVC" ".link == \"/accounts.html?invoice=$M7A_INVC\"" "acct: the invoice link"
+m7a_one "a:invoice_due:$M7A_INVC" ".link == \"/invoices.html?invoice=$M7A_INVC\"" "acct: the invoice link"
 m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "acct (no users.admin): no Availability link"
 
 echo "--- layers= narrows ---"

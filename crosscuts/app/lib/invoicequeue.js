@@ -182,7 +182,14 @@ function jobSplit(db, jobId) {
   const parts = split.forJob(job);
   const n = parts.length;
   const invs = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(jobId);
-  const out = parts.map((p, i) => ({ ...p, partNo: i + 1, cents: split.centsFor(job.value_cents, parts, i + 1), invoice: null, locked: false }));
+  const out = parts.map(({ w, of, ...p }, i) => ({
+    ...p,
+    fixedCents: p.fixedCents != null ? p.fixedCents : null,
+    partNo: i + 1,
+    cents: split.centsFor(job.value_cents, parts, i + 1),
+    invoice: null,
+    locked: false,
+  }));
   for (const inv of invs) {
     if (split.isRemoved(inv, n)) continue;
     const no = Math.min(split.partNoOf(inv, n), n);
@@ -198,6 +205,8 @@ function jobSplit(db, jobId) {
     valueCents: job.value_cents,
     stage: jobstage.pipelineStage(job),
     custom: job.invoice_split != null,
+    noInvoice: !!job.no_invoice_at,
+    problem: split.problem(parts, job.value_cents),
     parts: out,
     extras: { count: extras.n, cents: extras.cents },
     defaultParts: split.parse(settings.get(db, "invoices.split_default")),
@@ -211,10 +220,10 @@ function jobSplit(db, jobId) {
 // the same %, and the split must still have at least as many parts. Unissued invoices follow the
 // new split (their kind and part number are updated). Parts now ready fall due. Returns jobSplit.
 function saveJobSplit(db, jobId, input, req) {
-  const parts = split.validate(input);
   return db.transaction(() => {
     const job = db.prepare("SELECT * FROM jobs WHERE id = ?").get(jobId);
     if (!job) throw notFound();
+    const parts = split.validate(input, { valueCents: job.value_cents });
     const before = split.forJob(job);
     const nb = before.length;
     const n = parts.length;
@@ -224,9 +233,10 @@ function saveJobSplit(db, jobId, input, req) {
       const locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date;
       if (locked) {
         if (no > n) throw conflict(`Part ${no} is already invoiced, so the split needs at least ${no} parts`);
-        if (Math.round(parts[no - 1].pct * 100) !== Math.round(before[no - 1].pct * 100)) {
-          throw conflict(`Part ${no} (${before[no - 1].label}) is already invoiced, so its % can't change`);
-        }
+        const was = before[no - 1];
+        const is = parts[no - 1];
+        const same = split.isFixed(was) ? is.fixedCents === was.fixedCents : !split.isFixed(is) && Math.round(is.pct * 100) === Math.round(was.pct * 100);
+        if (!same) throw conflict(`Part ${no} (${was.label}) is already invoiced, so its ${split.isFixed(was) ? "amount" : "%"} can't change`);
         if (split.kindFor(no, n) !== inv.kind) {
           throw conflict(`Part ${no} is already invoiced as a ${inv.kind}, so the number of parts can't change that way`);
         }

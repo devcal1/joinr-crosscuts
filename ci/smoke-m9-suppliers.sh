@@ -317,7 +317,7 @@ req POST /api/notifications/roundup/run "$ADMIN" '{}'
 expect_status 200 "admin runs the round-up"
 expect_jq ".summary.statementsPeriod == \"$M9S_PREV\" and .summary.statementsWaitingCount >= 1 and .sent > 0" "the summary counts the waiting statements"
 M9S_OTHERS=$(jqr '.summary.dueCount + .summary.overdueCount + .summary.notMyobCount + .summary.needsValueCount')
-if [ "$M9S_OTHERS" = 0 ]; then M9S_LINK="/suppliers.html?period=$M9S_PREV"; else M9S_LINK="/accounts.html"; fi
+if [ "$M9S_OTHERS" = 0 ]; then M9S_LINK="/suppliers.html?period=$M9S_PREV"; else M9S_LINK="/invoices.html"; fi
 m9s_newest_roundup "$ACCT"
 M9S_RU1=$M9S_RU
 printf '%s' "$M9S_RU1" | jq -e --arg m "$M9S_PREV_NAME" --arg l "$M9S_LINK" --argjson old "$M9S_RU0" \

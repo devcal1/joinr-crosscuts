@@ -116,7 +116,8 @@ function standardLine(job, kind, inv) {
   let label = { deposit: "Deposit (10%)", progress: "Progress payment (50%)", final: "Final payment (40%)" }[kind];
   if (!label) return "";
   const p = inv ? partOf(inv, job) : null;
-  if (p && p.part) label = `${p.part.label} (${split.pctLabel(p.part.pct)})`;
+  // A part typed in dollars (0.2.59) has no % to print.
+  if (p && p.part) label = split.isFixed(p.part) ? p.part.label : `${p.part.label} (${split.pctLabel(p.part.pct)})`;
   const name = (job && job.name) || "";
   const addr = job && (job.site_address || job.siteAddress);
   // A job named after its address prints it once.
@@ -161,7 +162,7 @@ function isOverdue(inv, today) {
 // bank_allocations (lib/bankpayments.js) spread a typed bank payment over invoices. An invoice stays
 // 'issued' while it is part paid and becomes 'paid' when the allocations reach its total.
 
-const UNDO_FIRST = "Undo the payment in Bank feeds first";
+const UNDO_FIRST = "Undo the payment on Overdue Invoices first";
 
 function allocatedCents(db, invoiceId) {
   return db.prepare("SELECT COALESCE(SUM(cents), 0) AS s FROM bank_allocations WHERE invoice_id = ?").get(invoiceId).s;
@@ -237,6 +238,7 @@ function present(db, inv, today) {
   out.partNo = p ? p.partNo : null;
   out.partLabel = p && p.part ? p.part.label : null;
   out.partPct = p && p.part ? p.part.pct : null;
+  out.partFixed = !!(p && p.part && split.isFixed(p.part));
   out.overdue = isOverdue(inv, t);
   Object.assign(out, paidFields(inv, total, allocatedCents(db, inv.id)));
   // Printed on the invoice: frozen at issue; a draft shows what it would take now.
@@ -306,7 +308,7 @@ function announceDue(db, invoiceId, req) {
     body: inv.ready_stage
       ? `The job reached ${split.STAGE_LABEL[inv.ready_stage] || inv.ready_stage}.`
       : DUE_BODY[inv.due_reason] || TRIGGER_BODY[inv.due_trigger] || "",
-    link: inv.ready_stage ? `/invoices.html?invoice=${invoiceId}` : `/accounts.html?invoice=${invoiceId}`,
+    link: `/invoices.html?invoice=${invoiceId}`,
     entityType: "invoice",
     entityId: invoiceId,
   });
@@ -551,6 +553,10 @@ function issue(db, id, req, opts) {
       throw conflict("Business details are not set up yet (trading name, ABN and address are needed in Settings)");
     }
     const job = getJob(db, inv.job_id);
+    if (!inv.lines_custom && inv.kind !== "extra") {
+      const why = split.problem(split.forJob(job), job ? job.value_cents : null);
+      if (why) throw conflict(why);
+    }
     const lines = linesOf(db, inv, job);
     const total = sumLines(lines);
     if (!(total > 0)) throw conflict("The invoice total must be more than zero");
@@ -779,7 +785,7 @@ function scheduleOf(db, inv) {
     return {
       partNo,
       label: p.label,
-      pct: p.pct,
+      pct: split.isFixed(p) ? null : p.pct,
       cents,
       state: row ? row.status : "later",
       number: row ? row.number : null,
@@ -798,7 +804,7 @@ function markPaid(db, id, paidDate, req) {
   return db.transaction(() => {
     const inv = getInvoice(db, id);
     if (inv.status !== "issued") throw conflict(`Only an issued invoice can be marked paid (this one is ${inv.status})`);
-    if (allocatedCents(db, id) > 0) throw conflict("This invoice has bank payments against it. Match the rest of it in Bank feeds");
+    if (allocatedCents(db, id) > 0) throw conflict("This invoice has bank payments against it. Match the rest of it on Overdue Invoices");
     const date = paidDate || sydneyToday();
     // BAS sales go by paid date (m9-contracts.md section 3), so it must be a real day of payment.
     if (inv.issue_date && date < inv.issue_date) {

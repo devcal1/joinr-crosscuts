@@ -614,7 +614,7 @@ function failBell(db, inv, step, error) {
     kind: "invoice.reminder_failed",
     title: `Reminder ${step} email failed: ${inv.number || "invoice " + inv.id}`,
     body: error,
-    link: `/accounts.html?invoice=${inv.id}`,
+    link: `/invoices.html?invoice=${inv.id}`,
     entityType: "invoice",
     entityId: inv.id,
   });

@@ -10,41 +10,58 @@
 <link rel="stylesheet" href="invoicesend.css">
 <link rel="stylesheet" href="invoicereminders.css">
 <link rel="stylesheet" href="splitbar.css">
+<link rel="stylesheet" href="invoicedialog.css">
 <link rel="stylesheet" href="invoices.css">
   <script src="/shell/busy.js"></script>
 </head>
 <body>
   <div id="cc-shell"></div>
-  <!-- 0.2.49 (docs/plans/invoice-lanes-plan.md): invoice lanes, one card per job (mockup B, chosen by Todd 2026-12-16). -->
+  <!-- 0.2.49 (docs/plans/invoice-lanes-plan.md): invoice lanes, one card per job (mockup B, chosen by Todd 2026-12-16).
+       Invoice one source of truth (docs/plans/invoice-one-source-plan.md, mockup I): this page is the only place invoices are
+       made, issued, sent and resent. Lanes | All invoices. -->
   <main class="iv-page">
     <div class="iv-head">
       <h1>Invoices</h1>
+      <div class="iv-views" role="group" aria-label="View">
+        <button id="viewLanes" class="hs-btn hs-btn-primary" type="button" aria-pressed="true">Lanes</button>
+        <button id="viewAll" class="hs-btn" type="button" aria-pressed="false">All invoices</button>
+      </div>
       <input id="search" class="hs-input iv-search" type="search" placeholder="Job, client or invoice number" aria-label="Search jobs, clients and invoice numbers" autocomplete="off">
+      <button id="newInvoice" class="hs-btn hs-btn-primary" type="button" hidden>New invoice</button>
+      <button id="addExtra" class="hs-btn" type="button" hidden>Add extra</button>
       <a id="catchBtn" class="hs-btn" href="/invoicecatchup.html" hidden>MYOB catch-up</a>
-      <a class="hs-btn" href="/accounts.html">Overdue client invoices</a>
       <button id="settingsBtn" class="hs-btn" type="button" hidden>Settings</button>
     </div>
-    <p class="iv-intro">Each job sits in the lane of its most urgent invoice. Sending an invoice (email or Mark sent) moves its job to the next stage set in its split.</p>
+    <p class="iv-intro">The one place invoices are made, issued, sent and resent. Each job sits in the lane of its most urgent invoice, and sending an invoice moves its job to the next stage set in its split. <a href="/accounts.html">Overdue Invoices</a> is the report for chasing late payers and matching payments.</p>
+    <p id="jobLine" class="iv-jobline" hidden><span id="jobLineText"></span> <button id="jobShowAll" class="hs-btn hs-btn-sm" type="button">Show all</button></p>
     <div id="msg" class="iv-msg" role="status" aria-live="polite">Loading...</div>
 
-    <div id="lanes" class="iv-lanes"></div>
+    <div id="lanesView">
+      <div id="lanes" class="iv-lanes"></div>
 
-    <details id="noneFold" class="iv-fold">
-      <summary id="noneHead">Nothing due yet</summary>
-      <div id="noneRows" class="iv-fold-rows"></div>
-    </details>
-    <details id="paidFold" class="iv-fold">
-      <summary id="paidHead">Paid in full</summary>
-      <div id="paidRows" class="iv-fold-rows"></div>
-    </details>
+      <details id="noneFold" class="iv-fold">
+        <summary id="noneHead">Nothing due yet</summary>
+        <div id="noneRows" class="iv-fold-rows"></div>
+      </details>
+      <details id="paidFold" class="iv-fold">
+        <summary id="paidHead">Paid in full</summary>
+        <div id="paidRows" class="iv-fold-rows"></div>
+      </details>
+    </div>
+
+    <section id="allView" hidden aria-label="All invoices"></section>
   </main>
 
   <dialog id="dlg" class="cc-dialog iv-dialog" aria-labelledby="dlgTitle"></dialog>
+  <dialog id="invDlg" class="cc-dialog ac-dialog" aria-labelledby="invDlgTitle"></dialog>
 
   <script src="shared.js"></script>
   <script src="invoicesend.js"></script>
   <script src="invoicereminders.js"></script>
   <script src="splitbar.js"></script>
+  <script src="jobprogress.js"></script>
+  <script src="invoicedialog.js"></script>
+  <script src="invoicesall.js"></script>
   <script src="invoices.js"></script>
   <script src="/shell/shell.js"></script>
 </body>

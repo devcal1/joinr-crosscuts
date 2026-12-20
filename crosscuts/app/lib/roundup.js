@@ -149,7 +149,7 @@ function run(db, { force = false, now = new Date(), friday } = {}) {
     if (invoiceCounts || summary.statementsWaitingCount) {
       const { title, body } = message(summary);
       // The supplier page only when the waiting statements are all there is to see.
-      const link = invoiceCounts ? "/accounts.html" : `/suppliers.html?period=${summary.statementsPeriod}`;
+      const link = invoiceCounts ? "/invoices.html" : `/suppliers.html?period=${summary.statementsPeriod}`;
       sent = notify.toKey(db, "invoices.edit", {
         kind: "invoice.roundup",
         title,

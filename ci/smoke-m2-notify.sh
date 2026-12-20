@@ -113,8 +113,8 @@ expect_jq '.summary.dueCount >= 1 and (.summary.oldest | length >= 1 and length 
 expect_jq '.summary | has("dueCents") and has("overdueCount") and has("overdueCents") and has("notMyobCount")' "the summary has every count"
 
 req GET "/api/notifications?limit=100" "$ACCT"
-expect_jq '[.rows[] | select(.kind == "invoice.roundup")][0] | (.title | startswith("Friday round-up:")) and .link == "/accounts.html" and .readAt == null' \
-  "acct got an unread round-up with the accounts link"
+expect_jq '[.rows[] | select(.kind == "invoice.roundup")][0] | (.title | startswith("Friday round-up:")) and .link == "/invoices.html" and .readAt == null' \
+  "acct got an unread round-up with the invoices link"
 expect_eq "$(roundup_count "$ADMIN")" "$((N_ROUNDUP_ADMIN_BEFORE + 1))" "admin got one round-up"
 req GET "/api/notifications?limit=100" "$SHOW"
 expect_jq '[.rows[] | select(.kind == "invoice.roundup")] | length == 0' "show (no invoices.edit) got no round-up"

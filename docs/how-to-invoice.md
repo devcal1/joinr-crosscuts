@@ -23,20 +23,34 @@ The invoice puts payment first. Across the top is the business, the words **Tax 
 - The picture at the top left is the TH Cabinets logo (shield with CABINETS), the file `public/assets/invoice-logo.svg`. To change it, replace that file in a new release.
 - The **Client PO** is typed on the job page, under **Client**. It is copied onto an invoice when the invoice is issued, so a later change does not alter invoices already issued.
 
-## The Invoices page: four lanes (from 0.2.49)
+## The Invoices page (four lanes from 0.2.49)
 
-**Accounts > Invoices** shows one card per job, in the lane of its most urgent invoice:
+**Accounts > Invoices is the only place to make, issue, send and re-send invoices** (from 0.2.59). **Open** on a card shows the whole invoice, to edit, void, waive or tick into MYOB. **All invoices** at the top swaps the lanes for a table of every job, with filters such as Not in MYOB.
+
+The lanes show one card per job, in the lane of its most urgent invoice:
 
 | Lane | What is in it | What to do |
 |---|---|---|
 | **Not raised** | the job reached the stage for a payment, but no invoice was made, or the job has no value yet | **Raise**, or **Already sent** if MYOB did it; **Set value** or **No invoice needed** |
 | **To send** | ready to go to the client | **Preview**, then **Send** |
-| **Sent, waiting** | sent and not due yet | **Match payment** when the money arrives |
-| **Overdue** | sent and past its due date | **Remind**, or **Match payment** |
+| **Sent, waiting** | sent and not due yet | **Match payment** when the money arrives; **Resend** |
+| **Overdue** | sent and past its due date | **Match payment**, **Remind** or **Resend** |
 
 The bar on each card is the job's payment split: solid teal is paid, pale teal is sent, orange is ready, an orange outline is not raised and red is overdue. Click it to see or change the split. Jobs with nothing due, and jobs fully paid, are in the folded lists at the bottom.
 
 **Send** works in two steps. The first gives the invoice its number and locks it. The second shows the email, and nothing goes to the client until you press **Send invoice** there. Sending moves the job to its next stage.
+
+## On the job: how it is invoiced (from 0.2.59)
+
+A job's **Invoices** tab lists the invoices already issued, then the ones still to come in grey. Nothing is issued or sent from there. **Open in Accounts > Invoices** goes to that job on the Invoices page. Voided invoices are left out.
+
+The bar at the top is the job's split. Click a part to change its name, its **%**, or its amount in **dollars**:
+- A part typed in dollars **keeps that amount** if the job value changes. The other parts share the rest.
+- Type a % to let it move with the job value again.
+- A part already issued is locked.
+- If the job value drops so far that the dollar amounts no longer fit, the split is flagged in orange, and nothing more is issued from it until you change the split or the value.
+
+Only people who can edit invoices can change the split.
 
 ## Invoices MYOB already dealt with (once)
 
@@ -58,7 +72,7 @@ Jobs that were already on the board before invoicing started don't get automatic
 
 ## Issuing an invoice
 
-1. Open **Accounts** and click the orange **Due** cell.
+1. In **Accounts > Invoices**, press **Open** on the card (or click the orange **Due** cell under All invoices).
 2. Check the line. It is pre-filled from the job value, for example "Deposit (10%): Smith kitchen, 12 Rose St". Change the wording or amount if needed, or add lines. Amounts include GST.
 3. Check the **Bill to** name and address. Crosscuts won't issue without a name.
 4. Leave the due date blank for the standard terms (10 days), or set one.
@@ -69,7 +83,7 @@ Jobs that were already on the board before invoicing started don't get automatic
 
 ## Sending the invoice by email (from 0.2.13)
 
-Once Todd has set up email (`how-to-send-invoices-by-email.md`), an issued invoice has a **Send invoice** button, on the invoice page and in the Accounts invoice window.
+Once Todd has set up email (`how-to-send-invoices-by-email.md`), an issued invoice has a **Send invoice** button, on the invoice page and in the window that Open shows.
 
 1. Press **Send invoice**. **To** is filled in from the job's client email when there is one; otherwise type it. Add anyone else under **CC** (commas between addresses).
 2. Read the subject and message. They are filled in for you and you can change them. **Preview PDF** shows exactly what is attached.
@@ -80,7 +94,7 @@ Each email shows **Sent, checking**, then **Delivered**. Crosscuts asks the emai
 
 ## When the money arrives
 
-Type the payment into **Accounts > Bank feeds** and match it to the invoice (`how-to-bank-feeds.md`). This is also how to record a part payment. To mark one paid without a bank payment, click the issued cell and press **Mark paid**. The date defaults to today and can be changed. If you mark the wrong one, **Mark unpaid** undoes it.
+Type the payment into **Accounts > Overdue Invoices** and match it to the invoice (`how-to-match-payments.md`). This is also how to record a part payment. To mark one paid without a bank payment, open it on the Invoices page and press **Mark paid**. The date defaults to today and can be changed. If you mark the wrong one, **Mark unpaid** undoes it.
 
 ## Mistakes
 
@@ -93,11 +107,11 @@ Type the payment into **Accounts > Bank feeds** and match it to the invoice (`ho
 
 ## Overdue invoices (Jill)
 
-An issued invoice that is unpaid after its due date shows in **red**. The **Overdue list** shows each one with the client's phone, the days overdue, when they were last contacted, and your follow-up notes. Press **Contacted today** after each call.
+An issued invoice that is unpaid after its due date shows in **red**. **Accounts > Overdue Invoices** is the report: totals by how late they are, and each invoice with the client's phone, the days overdue, when they were last contacted, and your follow-up notes. Press **Contacted today** after each call.
 
 ## Extras
 
-**Add extra** records a variation on a job (description and amount, including GST). It waits as "pending" and becomes due with the final invoice, or straight away if the job is already complete.
+**Add extra** (on the Invoices page) records a variation on a job (description and amount, including GST). It waits as "pending" and becomes due with the final invoice, or straight away if the job is already complete.
 
 ## The Friday round-up
 
@@ -114,6 +128,6 @@ Crosscuts doesn't send invoices; you send them as before, then record it.
 
 - Open the invoice and click **Mark sent** (today, or change the date first). If the invoice has no follow-up interval yet, it takes the client's payment terms, or the default (7 days).
 - **Follow up every (days)** changes the interval for this invoice. **Use for this client** saves it as that client's terms, so their next invoices start with it. Client names match loosely: "Smith Pty Ltd" and "smith pty. ltd" are the same client.
-- When you chase a payment, type what was said in **Contact note** and click **Contacted today** (on the overdue list it is one click). Each contact goes in the **Contact log**.
-- An overdue invoice with no contact within its interval is marked **Needs follow-up** on the overdue list. On weekdays at 7:00 Accounts gets one alert with the count, and the Dashboard's **Waiting on you** lists invoices to issue, issued but not sent, and needing follow-up.
-- **Follow-up intervals** (above the overdue list) holds the default and the client terms.
+- When you chase a payment, type what was said in **Contact note** and click **Contacted today** (on Overdue Invoices it is one click). Each contact goes in the **Contact log**.
+- An overdue invoice with no contact within its interval is marked **Needs follow-up** on Overdue Invoices. On weekdays at 7:00 Accounts gets one alert with the count, and the Dashboard's **Waiting on you** lists invoices to issue, issued but not sent, and needing follow-up.
+- **Follow-up intervals** (below the overdue table) holds the default and the client terms.

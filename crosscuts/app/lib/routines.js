@@ -191,7 +191,7 @@ function paySlot(db, p) {
 function roundupSlot(db, p) {
   const C = "Weekly · Fri";
   const L = "Invoice round-up";
-  const H = "/accounts.html?filter=due";
+  const H = "/invoices.html?view=all&filter=due";
   if (p.weekday === 5 && p.hour >= ROUNDUP_HOUR) {
     const f = followup.counts(db, p.date);
     if (!f.toIssue && !f.notSent) return slot("roundup", L, C, "done", "All issued and sent", addDays(p.date, 7), H);

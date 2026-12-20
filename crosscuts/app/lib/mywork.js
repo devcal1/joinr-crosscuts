@@ -120,8 +120,8 @@ function workshopLines(db, out, now) {
 function accountsLines(db, out, now) {
   const today = sydneyToday(now);
   const f = require("./followup").counts(db, today);
-  if (f.toIssue) out.push({ key: "toIssue", text: `${plural(f.toIssue, "invoice", "invoices")} to issue`, count: f.toIssue, href: "/accounts.html?filter=due" });
-  if (f.notSent) out.push({ key: "notSent", text: `${plural(f.notSent, "invoice", "invoices")} issued, not sent`, count: f.notSent, href: "/accounts.html?filter=unpaid" });
+  if (f.toIssue) out.push({ key: "toIssue", text: `${plural(f.toIssue, "invoice", "invoices")} to issue`, count: f.toIssue, href: "/invoices.html?view=all&filter=due" });
+  if (f.notSent) out.push({ key: "notSent", text: `${plural(f.notSent, "invoice", "invoices")} issued, not sent`, count: f.notSent, href: "/invoices.html?view=all&filter=unpaid" });
   if (f.followUp) out.push({ key: "followUp", text: `${plural(f.followUp, "invoice needs", "invoices need")} follow-up`, count: f.followUp, href: "/accounts.html?view=overdue" });
   const nd = require("./payables").noDueDateCount(db, today);
   if (nd) out.push({ key: "payableNoDue", text: `${plural(nd, "individual invoice", "individual invoices")} without a due date`, count: nd, href: "/suppliers.html" });

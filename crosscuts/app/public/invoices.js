@@ -1,4 +1,7 @@
 // Accounts > Invoices (0.2.49, docs/plans/invoice-lanes-plan.md; Todd chose mockup B, lanes, on 2026-12-16).
+// One source of truth (docs/plans/invoice-one-source-plan.md): this page is the only place invoices are made, issued,
+// sent and resent. Two views: Lanes (this file) and All invoices (invoicesall.js), and the full invoice dialog
+// (invoicedialog.js) opens from either. The address remembers the view: ?view=all, ?filter=due, ?job=ID, ?invoice=ID.
 // One card per job in the lane of its most urgent invoice: Not raised, To send, Sent (waiting), Overdue.
 // Talks to GET /api/invoices/lanes (the cards), GET /api/invoices/queue (stage names only), the split routes,
 // POST /api/invoices/raise, the No invoice needed routes and the existing invoice routes (issue, sent, paid,
@@ -46,6 +49,9 @@
   let search = "";
   let catchCount = null;
   let reminding = false; // a Remind click is opening its dialog
+  let view = "lanes"; // lanes | all
+  let jobFilter = null; // ?job=ID: both views show only this job
+  const ALL = () => window.ccInvoicesAll;
   // Where sending this part moves the job: only forward (as lib/invoices.js onSent does), else null.
   const movesTo = (j, p) => (p.next && stageOrder.indexOf(j.job.stage) >= 0 && stageOrder.indexOf(j.job.stage) < stageOrder.indexOf(p.next) ? p.next : null);
   const lbl = (s) => (s ? stageLabel[s] || String(s).replace(/_/g, " ") : "");
@@ -69,6 +75,7 @@
       return;
     }
     $("msg").textContent = "";
+    if (view === "all" && ALL()) ALL().load();
     if (can("invoices.edit")) {
       api("/api/invoices/catch-up")
         .then((c) => { catchCount = c.parts.length; drawCatch(); })
@@ -85,6 +92,7 @@
   }
 
   function hit(j) {
+    if (jobFilter && j.job.id !== jobFilter) return false;
     if (!search) return true;
     const hay = [j.job.name, j.job.clientName, j.job.jobNumber, j.job.quoteNumber]
       .concat(j.parts.map((p) => p.number), j.extras.map((p) => p.number))
@@ -100,7 +108,7 @@
     box.replaceChildren();
     for (const L of LANES) {
       const list = jobs.filter((j) => j.lane === L.key);
-      const t = search ? { count: list.length, cents: list.reduce((a, j) => a + (j.laneCents || 0), 0) } : lanes.totals[L.key];
+      const t = search || jobFilter ? { count: list.length, cents: list.reduce((a, j) => a + (j.laneCents || 0), 0) } : lanes.totals[L.key];
       const bar = el(
         "div",
         { class: "hs-sectionbar iv-lh iv-lh-" + L.tone },
@@ -109,20 +117,61 @@
       );
       const sec = el("section", { class: "iv-lane", "aria-label": L.title }, bar);
       for (const j of list) sec.append(card(j, L.key));
-      if (!list.length) sec.append(el("p", { class: "iv-empty", text: search ? "No match." : L.empty }));
+      if (!list.length) sec.append(el("p", { class: "iv-empty", text: search || jobFilter ? "No match." : L.empty }));
       box.append(sec);
     }
     fold("none", "Nothing due yet", jobs.filter((j) => j.lane === "none"), noneRow);
     fold("paid", "Paid in full", jobs.filter((j) => j.lane === "paid"), paidRow);
+    drawJobLine();
   }
+
+  // ---- the view toggle and the one-job line -------------------------------------------------------
+
+  function setUrl(changes) {
+    try {
+      const u = new URL(location.href);
+      for (const [k, v] of Object.entries(changes)) {
+        if (v == null || v === "") u.searchParams.delete(k);
+        else u.searchParams.set(k, v);
+      }
+      history.replaceState(null, "", u);
+    } catch (e) { /* the address bar is a convenience */ }
+  }
+  function setView(v) {
+    view = v;
+    $("lanesView").hidden = v !== "lanes";
+    $("allView").hidden = v !== "all";
+    for (const [id, name] of [["viewLanes", "lanes"], ["viewAll", "all"]]) {
+      const b = $(id);
+      b.setAttribute("aria-pressed", name === v ? "true" : "false");
+      b.classList.toggle("hs-btn-primary", name === v);
+    }
+    setUrl({ view: v === "all" ? "all" : null, filter: v === "all" && ALL().getFilter() !== "all" ? ALL().getFilter() : null });
+    if (v === "all") ALL().load();
+  }
+  function setJob(id) {
+    jobFilter = id;
+    setUrl({ job: id });
+    if (lanes) render();
+    if (view === "all") ALL().load();
+    else drawJobLine();
+  }
+  function drawJobLine() {
+    const line = $("jobLine");
+    line.hidden = !jobFilter;
+    if (!jobFilter) return;
+    const f = lanes && lanes.jobs.find((x) => x.job.id === jobFilter);
+    $("jobLineText").textContent = "Showing one job: " + (f ? f.job.name : "job " + jobFilter);
+  }
+  const refresh = () => load();
 
   function fold(key, title, list, rowFn) {
     $(key + "Head").textContent = `${title} (${list.length})`;
     const rows = $(key + "Rows");
     rows.replaceChildren();
     for (const j of list) rows.append(rowFn(j));
-    if (!list.length) rows.append(el("p", { class: "iv-empty", text: search ? "No match." : "None." }));
-    if (search && list.length) $(key + "Fold").open = true;
+    if (!list.length) rows.append(el("p", { class: "iv-empty", text: search || jobFilter ? "No match." : "None." }));
+    if ((search || jobFilter) && list.length) $(key + "Fold").open = true;
   }
 
   // ---- a card ------------------------------------------------------------------------------------
@@ -150,15 +199,18 @@
     }
   }
 
+  // A part typed in dollars shows just its label; the others show their percentage.
+  const partTitle = (p) => (p.fixed ? p.label : `${p.label} ${pct(p.pct)}`);
+
   function splitBar(j) {
     const b = el("button", {
       type: "button",
       class: "iv-bar",
       title: "Show the split",
-      "aria-label": `${j.job.name}: invoice split. ` + j.parts.map((p) => `${p.label} ${pct(p.pct)}: ${stateWords(p)}`).join(". ") + ". Open the split.",
+      "aria-label": `${j.job.name}: invoice split. ` + j.parts.map((p) => `${partTitle(p)}: ${stateWords(p)}`).join(". ") + ". Open the split.",
     });
     for (const p of j.parts) {
-      const seg = el("i", { class: "iv-seg iv-seg-" + barClass(p), title: `${p.label} ${pct(p.pct)}${p.cents != null ? " " + money(p.cents) : ""}: ${stateWords(p)}` });
+      const seg = el("i", { class: "iv-seg iv-seg-" + barClass(p), title: `${partTitle(p)}${p.cents != null ? " " + money(p.cents) : ""}: ${stateWords(p)}` });
       seg.style.flex = Number(p.pct) + " 1 0";
       if (p.state === "sent" && p.paidCents > 0 && p.cents) seg.style.setProperty("--p", (p.paidCents / p.cents) * 100 + "%");
       b.append(seg);
@@ -183,13 +235,17 @@
       el("div", { class: "iv-sm", text: subLine(j.job) })
     );
     if (j.parts.length) art.append(splitBar(j));
+    if (j.job.splitProblem) {
+      const fix = btn("Fix the split", "hs-btn-check", () => openSplit(j.job));
+      art.append(el("div", { class: "iv-problem-box" }, el("p", { class: "iv-problem", role: "alert", text: j.job.splitProblem }), can("invoices.edit") ? fix : null));
+    }
     for (const p of activeParts(j)) art.append(partBlock(j, p));
     return art;
   }
 
   function partBlock(j, p) {
     const owing = p.state === "sent" || p.state === "overdue" ? p.balanceCents : p.cents;
-    const name = p.extra ? "Extra: " + (p.description || "") : `${p.label} ${pct(p.pct)}`;
+    const name = p.extra ? "Extra: " + (p.description || "") : partTitle(p);
     const block = el("div", { class: "iv-part" });
     block.append(
       el(
@@ -207,8 +263,10 @@
     const err = el("p", { class: "iv-err", role: "alert" });
     const row = el("div", { class: "iv-cf" });
     if (can("invoices.edit")) buttons(j, p, row, block, err);
+    // Open shows the whole invoice (edit, void, waive, MYOB, Mark paid) in the full dialog. Everyone who sees the page may open it.
+    if (p.invoiceId) row.append(btn("Open", "", () => window.ccInvoiceDialog.open(p.invoiceId)));
     if (row.childElementCount) block.append(row);
-    if (can("invoices.edit") && p.state === "ready" && movesTo(j, p)) {
+    if (can("invoices.edit") && p.state === "ready" && !(j.job.splitProblem && !p.number) && movesTo(j, p)) {
       block.append(el("div", { class: "iv-sm", text: `Once sent, ${j.job.name} moves to ${lbl(p.next)}.` }));
     }
     block.append(err);
@@ -240,7 +298,8 @@
     if (p.state === "ready" && p.invoiceId) {
       if (!p.number) {
         row.append(link("Preview", "/invoice.html?id=" + p.invoiceId, "", { target: "_blank", rel: "noopener" }));
-        row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, true)));
+        // A job whose split no longer fits its value can't issue anything until the split is fixed.
+        if (!j.job.splitProblem) row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, true)));
       } else {
         row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, false)));
         const ms = btn("Mark sent", "", () =>
@@ -255,9 +314,11 @@
       );
       row.append(rb);
     } else if (p.state === "sent" || p.state === "overdue") {
-      if (p.invoiceId) row.append(link("Match payment", "/bankfeeds.html?invoice=" + p.invoiceId));
-      if (p.invoiceId && !(p.paidCents > 0)) row.append(btn("Mark paid", "", () => openPaid(j, p)));
+      // Mark paid by hand lives in Open (the full dialog), so the card keeps to the buttons most used.
+      if (p.invoiceId) row.append(link("Match payment", "/accounts.html?match=" + p.invoiceId));
       if (p.canRemind) row.append(btn("Remind", "", () => openRemind(j, p)));
+      // Resend: the existing email dialog. MYOB made its own invoices, so they can't be emailed from here.
+      if (p.invoiceId && p.origin !== "myob") row.append(btn("Resend", "", () => openResend(j, p)));
     } else if (p.state === "needs_value") {
       if (can("jobs.edit") && can("jobs.value")) row.append(btn("Set value", "hs-btn-check", () => valueForm(j, p, row, err)));
       else row.append(link("Set value on the job", "/job.html?id=" + j.job.id, "hs-btn-check"));
@@ -396,8 +457,19 @@
   async function openEmail(inv, clientName) {
     const b = el("button", { type: "button", hidden: true });
     await window.ccInvoiceSend.mount(inv, { button: b, panel: el("div"), onChange: load, clientName });
-    if (b.hidden) toast("The email can't be opened for this invoice. Open it from Accounts.");
+    if (b.hidden) toast("The email can't be opened for this invoice.");
     else b.click();
+  }
+
+  // Resend: opens the same email dialog as Send, for an invoice that is already issued. The email only goes when
+  // Send invoice is pressed in it.
+  async function openResend(j, p) {
+    try {
+      const d = await api("/api/invoices/" + p.invoiceId);
+      await openEmail(d.invoice, d.invoice.billToName || (d.invoice.job && d.invoice.job.clientName) || j.job.clientName || "");
+    } catch (e) {
+      toast("Error: " + e.message);
+    }
   }
 
   // Remind: shown when the server says a manual reminder is allowed (canRemind). The click loads the invoice and
@@ -422,43 +494,6 @@
     } finally {
       reminding = false;
     }
-  }
-
-  // Mark paid by hand: says what it does, with the date the money came in.
-  function openPaid(j, p) {
-    const dlg = $("dlg");
-    const date = el("input", { class: "hs-input", type: "date", id: "paidDate", value: lanes.today, max: lanes.today });
-    const err = el("p", { class: "cc-dialog-error", role: "alert" });
-    const cancel = el("button", { type: "button", class: "hs-btn", text: "Cancel" });
-    cancel.addEventListener("click", () => dlg.close());
-    const go = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Mark paid" });
-    go.addEventListener("click", async () => {
-      go.disabled = true;
-      err.textContent = "";
-      try {
-        await api(`/api/invoices/${p.invoiceId}/paid`, { method: "POST", body: JSON.stringify({ paidDate: date.value || null }) });
-        dlg.close();
-        toast("Marked paid.");
-        load();
-      } catch (e) {
-        err.textContent = e.message;
-        go.disabled = false;
-      }
-    });
-    const label = el("label", { class: "cc-field-label", for: "paidDate", text: "Date the money arrived" });
-    dlg.replaceChildren(
-      el(
-        "div",
-        { class: "cc-dialog-form" },
-        el("h2", { id: "dlgTitle", class: "cc-dialog-title", text: `Mark ${p.number || "this invoice"} paid` }),
-        dlgRows([["Job", j.job.name], ["Amount", money(p.balanceCents != null ? p.balanceCents : p.cents)]]),
-        el("p", { class: "cc-dialog-note", text: "This records the whole invoice as paid by hand. To match a bank payment instead, use Match payment." }),
-        el("div", { class: "cc-field" }, label, date),
-        err,
-        el("div", { class: "cc-dialog-actions" }, cancel, go)
-      )
-    );
-    dlg.showModal();
   }
 
   // ---- split editor and settings (kept from the priority page) -----------------------------------
@@ -533,12 +568,34 @@
     sb.hidden = !can("invoices.edit");
     sb.addEventListener("click", () => (meta ? openSettings() : toast("Still loading, try again in a moment.")));
     drawCatch();
+    const edit = can("invoices.edit");
+    $("newInvoice").hidden = !edit;
+    $("addExtra").hidden = !edit;
+    window.ccInvoiceDialog.init({ dialog: $("invDlg"), onChange: refresh });
+    $("newInvoice").addEventListener("click", () => window.ccInvoiceDialog.openNew(false));
+    $("addExtra").addEventListener("click", () => window.ccInvoiceDialog.openNew(true));
+    $("viewLanes").addEventListener("click", () => setView("lanes"));
+    $("viewAll").addEventListener("click", () => setView("all"));
+    $("jobShowAll").addEventListener("click", () => setJob(null));
+    ALL().mount({
+      root: $("allView"),
+      getQuery: () => search,
+      getJob: () => jobFilter,
+      onOpen: (id) => window.ccInvoiceDialog.open(id),
+      onFilter: (f) => setUrl({ filter: view === "all" && f !== "all" ? f : null }),
+    });
+    const params = new URLSearchParams(location.search);
+    const jp = params.get("job");
+    if (jp && /^\d+$/.test(jp)) jobFilter = Number(jp);
+    const fp = params.get("filter");
+    if (fp && ALL().FILTERS.includes(fp)) ALL().setFilter(fp);
     let timer = null;
     $("search").addEventListener("input", (ev) => {
       clearTimeout(timer);
       timer = setTimeout(() => {
         search = ev.target.value.trim().toLowerCase();
         if (lanes) render();
+        if (view === "all") ALL().load();
       }, 120);
     });
     // Stage names only come from the queue route; the lanes still show without them.
@@ -550,7 +607,11 @@
         if (lanes) render();
       })
       .catch(() => {});
-    load();
+    // ?view=all, or just ?filter=due (the old Overdue page's links), shows the table.
+    if (params.get("view") === "all" || (fp && ALL().FILTERS.includes(fp))) setView("all");
+    await load();
+    const ip = params.get("invoice");
+    if (ip && /^\d+$/.test(ip)) window.ccInvoiceDialog.open(Number(ip));
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

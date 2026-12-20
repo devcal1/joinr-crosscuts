@@ -1,0 +1,65 @@
+/* The invoice dialog (invoicedialog.js), used by Accounts > Invoices. Tokens from tokens.css, hs- components from
+   components.css, the dialog frame from the shell's cc-dialog. Class names are prefixed ac- (kept from the old page). */
+.ac-muted { color: var(--label); }
+.ac-none { color: var(--muted); }
+.ac-check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--body); }
+.ac-check input { accent-color: var(--teal); width: 16px; height: 16px; flex: none; }
+.ac-linkbtn {
+  background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--teal-tint); cursor: pointer;
+}
+.ac-linkbtn:hover { text-decoration: underline; }
+
+/* the dialog */
+.cc-dialog.ac-dialog { width: min(94vw, 680px); max-height: 92vh; overflow-y: auto; }
+.ac-dialog .cc-dialog-form { gap: 14px; }
+.ac-dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ac-dhead .cc-dialog-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.ac-dsub { margin: 0; color: var(--label); font-size: 13px; }
+.ac-dialog .hs-input { color-scheme: dark; min-height: 36px; }
+.ac-dialog textarea.hs-input { min-height: 72px; resize: vertical; }
+.ac-dialog .hs-input:disabled { opacity: 0.75; }
+.ac-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ac-two .ac-wide { grid-column: 1 / -1; }
+.ac-hint { margin: 0; font-size: 12px; color: var(--muted); }
+.ac-group-title {
+  margin: 0; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label);
+}
+
+.ac-lines { display: grid; gap: 8px; }
+.ac-line { display: grid; grid-template-columns: minmax(0, 1fr) 120px auto; gap: 8px; align-items: center; }
+.ac-line .ac-amt-in { text-align: right; font-variant-numeric: tabular-nums; }
+.ac-line-ro { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--hairline); }
+.ac-line-ro span:last-child { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ac-linesum { display: flex; justify-content: space-between; gap: 12px; font-weight: 700; color: var(--white); }
+.ac-linesum span:last-child { font-variant-numeric: tabular-nums; }
+.ac-gstnote { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--muted); }
+
+.ac-panel { border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 12px; display: grid; gap: 10px; background: var(--ink); }
+.ac-panel.warn { border-left: var(--accent-border) solid var(--orange); }
+.ac-panel.stop { border-left: var(--accent-border) solid var(--stop); }
+.ac-panel p { margin: 0; }
+.ac-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ac-row .grow { flex: 1 1 160px; min-width: 0; }
+.ac-row .hs-input { width: auto; }
+.ac-row .hs-input.grow { width: auto; }
+
+.ac-dialog .cc-dialog-actions { align-items: center; }
+
+@media (max-width: 640px) {
+  .ac-two { grid-template-columns: minmax(0, 1fr); }
+  .ac-line { grid-template-columns: minmax(0, 1fr) 100px auto; }
+}
+
+/* 0.2.7 (m28-contracts.md section 3): needs follow-up, the interval input and the contact log. */
+.ac-followup { display: block; color: var(--orange-tint); font-size: 12px; font-weight: 700; }
+.ac-days-in { max-width: 90px; }
+.ac-contacts { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
+.ac-fubox { margin: 0 0 12px; color: var(--body); }
+.ac-fubox summary { cursor: pointer; color: var(--label); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.ac-fubox > div { display: grid; gap: 8px; padding: 8px 0; }
+
+/* Light mode: native controls follow the light scheme; small orange/red text uses the tint. */
+@media screen {
+  :root:is([data-theme="light"], [data-theme="teal"]) .ac-dialog .hs-input { color-scheme: light; }
+}
+

@@ -1,24 +1,28 @@
-# How to: Bank feeds
+# How to: match payments to invoices
 
-Bank feeds is where you record the money that has come into the bank and match it to the invoices it paid. It is under **Accounts > Bank feeds**. You need permission to edit invoices to use it.
+**Accounts > Overdue Invoices** has the report of late invoices on the left, and the payments on the right. This is where you record the money that has come into the bank and match it to the invoices it paid. (Until 0.2.59 this was its own page, Bank feeds.) You need permission to edit invoices to see the payments side.
 
 Crosscuts is **not connected to the bank**. You type each payment in by hand, from the bank statement or the bank's website.
 
-## Add a payment
+## Type a payment and match it
 
-1. At the top, check the **Date received** (the day the money arrived).
-2. Type the **Amount**. Typing `1,234.50`, `$1234.5` or `1234` all work. If Crosscuts cannot tell what you meant (for example `1.234`), it refuses and asks again. It never guesses.
-3. Type the **Bank reference** exactly as the bank shows it. Crosscuts reads it to suggest the invoice.
-4. Press **Enter** (or Add). The cursor goes back to the Amount box and the date stays, so you can type the next one straight away.
+1. Check the **Date received** (the day the money arrived).
+2. Type the **Amount**. `1,234.50`, `$1234.5` and `1234` all work. If Crosscuts cannot tell what you meant (for example `1.234`), it asks again. It never guesses.
+3. Invoices that owe exactly that amount show straight away, overdue or not. Typing the **Bank reference** as the bank shows it helps when two invoices owe the same.
+4. Press **Select** on the right one. Crosscuts shows the payment, the invoice, and whether it will be paid in full or part paid.
+5. Press **Confirm match**. Nothing is saved before that.
 
-The payment appears under **To match**.
+If no invoice owes exactly that amount, Crosscuts says so and lists invoices it could be a part payment of.
 
-If a payment with the same date, amount and reference is already there, Crosscuts asks before adding it again. Press Cancel if you typed it twice, or OK if the client really did pay twice.
+- **Split over several invoices** saves the payment and opens it so you can tick each invoice it paid (see below).
+- **Save, match later** saves it under **To match**.
 
-## Match a payment to its invoices
+If a payment with the same date, amount and reference is already there, Crosscuts asks before adding it again.
 
-1. Under **To match**, click a payment.
-2. The right side shows suggested invoices, best first, each with the reason in words (for example "Invoice number CC-0007 is in the reference" or "Matches the amount exactly").
+## Match one payment to several invoices
+
+1. Under **To match**, open a payment.
+2. Crosscuts shows suggested invoices, best first, each with the reason in words (for example "Invoice number CC-0007 is in the reference" or "Matches the amount exactly").
 3. If the payment paid several invoices that are named in the reference, a **Several invoices at once** box appears. Click **Use these** to tick them all.
 4. Otherwise tick the invoice (or invoices) it paid. Use the search box to find any other invoice that is still owing, by number, job or client.
 5. Each ticked invoice has an amount box. It starts at the smaller of what the invoice owes and what is left of the payment. Change it to part pay an invoice.
@@ -50,4 +54,4 @@ If another person matches or changes the same payment while you have it open, Cr
 
 ## From the Invoices page
 
-An invoice's link to Bank feeds opens this page with that invoice shown at the top. Pick a payment and that invoice is first in the list.
+**Match payment** on an invoice opens this page with that invoice named at the top and its amount filled in. Change the amount if the client paid something different.

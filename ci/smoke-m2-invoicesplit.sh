@@ -87,3 +87,52 @@ req GET "/api/invoices/split/$IVS_J" "$ACCT"
 expect_jq '(.parts | length) == 4' "the existing job kept its own split"
 req PUT /api/invoices/split-default "$ACCT" "{\"parts\":$IVS_BUILTIN}"
 expect_status 200 "put the built-in default back"
+
+echo "--- 0.2.59: a part typed in dollars keeps its amount; the others share the rest ---"
+ivs_dollars() { # ivs_dollars FIXEDCENTS PCT2 PCT3 -> a split whose deposit is in dollars
+  printf '{"parts":[{"label":"Deposit","fixedCents":%s,"ready":"won","next":"projects"},{"label":"Progress","pct":%s,"ready":"ordering","next":"ready_to_cut"},{"label":"Final","pct":%s,"ready":"complete","next":"invoiced"}]}' "$1" "$2" "$3"
+}
+req POST /api/job-records "$ADMIN" '{"name":"IVS Dollar Job","stage":"won","clientName":"IVS Client"}'
+expect_status 201 "a Won job with no value"
+IVS_D=$(jqr '.id')
+req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 500000 50 36.45)"
+expect_status 400 "no dollar part while the job has no value"
+req PATCH "/api/job-records/$IVS_D" "$ADMIN" '{"valueCents":3690000}'
+expect_status 200 "give it a value"
+req PUT "/api/invoices/split/$IVS_D" "$DPM" "$(ivs_dollars 500000 50 36.45)"
+expect_status 403 "dpm can't type a dollar part"
+req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 3690001 50 36.45)"
+expect_status 400 "a part can't be more than the job"
+req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 500000 50 30)"
+expect_status 400 "the parts must still add up"
+req PUT /api/invoices/split-default "$ACCT" "$(ivs_dollars 500000 50 36.45)"
+expect_status 400 "the company default is in % only"
+req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 500000 50 36.45)"
+expect_status 200 "a \$5,000 deposit"
+expect_jq '[.parts[].cents] == [500000, 1845000, 1345000] and .parts[0].fixedCents == 500000 and .parts[1].fixedCents == null and .problem == null' "\$5,000, half the job, and the rest"
+req GET "/api/invoices/job/$IVS_D" "$ACCT"
+expect_jq 'length == 1 and .[0].totalCents == 500000 and .[0].partFixed == true and (.[0].lines[0].description | startswith("Deposit: ") or startswith("Deposit of quote "))' "the waiting deposit took the amount, with no % in its wording"
+IVS_DI=$(jqr '.[0].id')
+req PATCH "/api/job-records/$IVS_D" "$ADMIN" '{"valueCents":4059000}'
+expect_status 200 "the job value goes up"
+req GET "/api/invoices/split/$IVS_D" "$ACCT"
+expect_jq '.parts[0].cents == 500000 and ([.parts[].cents] | add) == 4059000 and .parts[1].cents == 2058418 and ((([.parts[].pct] | add) * 100) | round) == 10000' "the deposit stays, the others share the rest"
+req PATCH "/api/job-records/$IVS_D" "$ADMIN" '{"valueCents":400000}'
+expect_status 200 "the job value falls below the deposit"
+req GET "/api/invoices/split/$IVS_D" "$ACCT"
+expect_jq '(.problem | type) == "string" and .parts[1].cents == null' "the split is flagged"
+req GET /api/invoices/lanes "$ACCT"
+expect_jq ".jobs[] | select(.job.id == $IVS_D) | (.job.splitProblem | type) == \"string\" and .parts[0].fixed == true" "and on the lanes"
+req POST "/api/invoices/$IVS_DI/issue" "$ACCT" '{}'
+expect_status 409 "nothing is issued from a split that doesn't fit"
+req PATCH "/api/job-records/$IVS_D" "$ADMIN" '{"valueCents":3690000}'
+expect_status 200 "put the value back"
+req POST "/api/invoices/$IVS_DI/issue" "$ACCT" '{"expectedTotalCents":500000}'
+expect_status 200 "issue the \$5,000 deposit"
+req GET "/api/invoices/$IVS_DI" "$ACCT"
+expect_jq '.schedule[0].pct == null and .schedule[0].cents == 500000 and .schedule[1].pct == 50' "the invoice's schedule prints no % for a dollar part"
+req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 600000 50 33.74)"
+expect_status 409 "an issued part's amount can't change"
+req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 500000 40 46.45)"
+expect_status 200 "the parts not issued still can"
+expect_jq '[.parts[].cents] == [500000, 1476000, 1714000] and .parts[0].locked == true' "with their new amounts"

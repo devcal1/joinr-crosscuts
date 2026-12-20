@@ -146,6 +146,7 @@ a.hs-btn:hover { text-decoration: none; }
 .jobinv-table th.num, .jobinv-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .jobinv-table tr:last-child td { border-bottom: 0; }
 .jobinv .muted { margin: 0; }
+.jobinv-table tr.jobinv-future td { color: var(--muted); }
 
 /* job page sections: Orders, Inspection, Photos (jo-) */
 .jo-sec { margin-top: 18px; scroll-margin-top: calc(var(--nav-h, 56px) + 8px); }

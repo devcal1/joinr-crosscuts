@@ -1,43 +1,34 @@
-# One place for invoices (not planned yet; notes for the next session)
+# One place for invoices: plan
 
-Todd, 2026-12-20: "We now need to clean up how invoices are displayed in Projects etc so we have only one source of truth for creating invoices." Nothing is decided or built. Start by agreeing what he wants, one question at a time, then mockups, then a plan, then build.
+Status: **built locally 2026-12-20 as 0.2.59 (no migration), not pushed.**
+Mockups (local, made-up data): `review/invoice-one-source/index.html`.
 
-## Where invoices are today (read from the code 2026-12-20, not yet checked on screen)
+## Decided (Todd, 2026-12-20)
 
-The data already has one source: the `invoices` table and `lib/invoices.js`. The doubling up is in the pages.
+1. **Accounts > Invoices is the only place** invoices are issued, sent and resent.
+2. **A job's Invoices tab lists issued invoices only.** Future ones (not created or not issued) show greyed out. How the job is invoiced (deposit, amounts, parts) can be changed there.
+3. **Overdue client invoices becomes "Overdue Invoices"**, a report. **Bank feeds merges into it**: payments are reconciled there. Typing an amount suggests invoices that match it; picking one asks for confirmation.
+4. **Access stays as it is:** `accounts.view` sees the job tab, `invoices.edit` changes the split. Design / PM still does not see it.
+5. **Overdue Invoices uses layout B**: report left, payments right.
+6. **Chasing stays on Overdue Invoices**: Contacted today, the reminder queue, follow-up and reminder settings. (Remind also stays on the Overdue lane's cards, as now.)
+7. **A part typed in dollars keeps that amount** when the job value changes; the others share the rest. If the value can't cover it, the split is flagged and nothing more is issued from it until fixed.
 
-**Rows are made in five ways**
-1. Automatically, as a job's split parts fall due (`lib/invoices.js`).
-2. **Raise** on a card in Accounts > Invoices (`invoices.js`, `POST /api/invoices/raise`).
-3. The new invoice dialog on Overdue client invoices (`accounts.js` about line 1071, `POST /api/invoices`; also extras).
-4. MYOB catch-up (`lib/invoicelanes.js`, `POST /api/invoices/catch-up`).
-5. The replacement made when an invoice is voided (`lib/invoices.js`).
+## Also built, as shown in the mockups Todd approved
 
-**Pages that show or change them**
+- Moving from the old Overdue page to Invoices: the invoice table (as "All invoices"), New invoice, Add extra and the full invoice dialog (edit, void, waive, MYOB, Mark paid by hand).
+- Sent and overdue cards gain Resend and Open.
+- The split takes dollars as well as %.
+- Suggestions cover every issued invoice still owing, overdue or not. Exact amounts first, then possible part payments. Split over several invoices, Save and match later, Not a client payment, Edit, Remove and Undo all stay.
 
-| Page | What it does |
-|---|---|
-| Accounts > Invoices (`invoices.html`) | The four lanes: raise, issue, send, mark sent, paid, split, no invoice needed |
-| Overdue client invoices (`accounts.html`) | Table, new invoice, and the full invoice dialog: edit, issue, sent, paid, void, waive, MYOB |
-| Job page, Invoices tab (`job.html`, `job.js` 604 to 690) | The split bar (editable) and a table; each row opens the dialog on `accounts.html?invoice=` |
-| The invoice (`invoice.html`) | The client's copy, with Send |
-| Bank feeds (`bankfeeds.html`) | Matches payments |
-| Dashboard (`index.js`) | Paid and its undo |
-| Pipeline and job page stage moves | "The invoice hasn't been sent. Move anyway?" |
+## Build notes
 
-**Seen on the way**
-- The split can be changed in two places: the job page and the Invoices page.
-- The job page's stage warnings still say "Accounts > Invoices, Held up" (`job.js` about 733 and 851). The lanes that replaced it in 0.2.49 are Not raised, To send, Sent and waiting, Overdue.
-- A job row opens the dialog on Overdue client invoices, not the Invoices page.
-
-## Questions for Todd (one at a time)
-
-1. Which pages or wording confuse him or the team? Which page should be the only place to make an invoice? (Suggested: Accounts > Invoices.)
-2. On a job, should Invoices be read only with a link to that job on the Invoices page, or keep some buttons?
-3. Where do extras (variations) get made, and can a project manager ask for one?
-4. Should Overdue client invoices stay as its own page, or become part of the Overdue lane?
-5. Where is the split changed?
+- **Dollar parts:** a % holds 2 decimals, so $5,000 of $48,250 can't be exact as a %. Store optional fixed `cents` on the part in `jobs.invoice_split` (JSON, so no migration) and have `invoicesplit.centsFor` use it; the % parts share what is left in proportion, the last of them taking the rounding. An issued part keeps its issued amount, but the parts after it do not make up a difference (as before 0.2.59; Todd to say).
+- **Suggest before saving:** `bankpayments.suggestions` needs a saved payment today. Add a route taking amount and reference, sharing the same ranking, and one that creates and reconciles in a single transaction, so a refused match leaves no stray payment. Keep the duplicate warning.
+- **Links to move:** `/accounts.html?invoice=` and `?filter=` go to `/invoices.html` (`?view=overdue` stays), and that page does not read `?invoice=` today although `lib/invoices.js:309` already links to it. Sources: `mywork`, `routines`, `invoiceemail`, `invoicereminders`, `planner/auto`, `roundup`, `invoices`, `invoice.html/js`, `job.js`, `shell.js`. Old links and `/bankfeeds.html` (with its `?invoice=`) must redirect, because notifications already stored hold them.
+- **Access on merge:** `/bankfeeds.html` needs `invoices.edit`, `/accounts.html` only `accounts.view`. View-only users get the report without the payment form.
+- **Wording:** `job.js` 733 and 851 say "Held up"; the lane is now Not raised or To send. `lib/invoices.js` 164 and 801 say "Bank feeds".
+- **Tests that pin old names:** `smoke-m20-recurring`, `smoke-invoice-lanes`, `smoke-m7-auto`, `smoke-m2-notify`, `smoke-m9-suppliers`.
 
 ## Keep
 
-Decisions of 2026-12-06 and 2026-12-16 (`invoices-tab-plan.md`, `invoice-lanes-plan.md`): sending moves the job on; lanes of job cards; sending takes two steps; jobs without a value stay in the lanes. `accounts.view` sees, `invoices.edit` changes. Demo data: `.dev/inv-demo` (3262); check it boots on migration 090 first.
+Decisions of 2026-12-06 and 2026-12-16 (`invoices-tab-plan.md`, `invoice-lanes-plan.md`): sending moves the job on; lanes of job cards; sending takes two steps; jobs without a value stay in the lanes. Test sends on made-up data only: the live app emails for real.

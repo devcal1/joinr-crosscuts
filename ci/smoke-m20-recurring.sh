@@ -39,7 +39,7 @@ case $M20_SHELL in *'label: "Benchtops"'*) fail "shell.js: Benchtops is still a 
 req GET /tools.html "$DPM"
 case $BODY in *'id="benchtopTile"'*'href="/stone.html"'*) ok ;; *) fail "GET /tools.html: no Benchtops tile" ;; esac
 case $M20_SHELL in *'href: "/intake.html"'*) fail "shell.js still lists Intake in the menu" ;; *) ok ;; esac
-case $M20_SHELL in *'{ label: "Overdue client invoices", href: "/accounts.html", key: "accounts.view" }'*) ok ;; *) fail "shell.js: no Overdue client invoices item" ;; esac
+case $M20_SHELL in *'{ label: "Overdue Invoices", href: "/accounts.html", key: "accounts.view" }'*) ok ;; *) fail "shell.js: no Overdue Invoices item" ;; esac
 case $M20_SHELL in *'{ label: "Tasks", href: "/admintasks.html", key: "users.admin" }'*) ok ;; *) fail "shell.js: no Admin > Tasks item" ;; esac
 req GET /design.html "$DPM"
 expect_status 302 "dpm GET /design.html redirects"
@@ -56,7 +56,7 @@ expect_status 200 "ordr (design.view, no notes.design) GET the Projects page for
 req GET /stone.html "$DPM"
 case $BODY in *'<title>Benchtops - Crosscuts</title>'*'>Benchtops</h1>'*) ok ;; *) fail "stone.html is not titled Benchtops" ;; esac
 req GET /accounts.html "$ACCT"
-case $BODY in *'<h1>Overdue client invoices</h1>'*) ok ;; *) fail "accounts.html is not titled Overdue client invoices" ;; esac
+case $BODY in *'<h1>Overdue Invoices</h1>'*) ok ;; *) fail "accounts.html is not titled Overdue Invoices" ;; esac
 req GET "/api/notes?dept=design" "$DPM"
 expect_jq '.deptLabel == "Projects"' "the Projects notes wall's title"
 req GET /api/planner/layers "$DPM"

@@ -93,7 +93,7 @@ function lanes(db, { remind = false } = {}) {
 
     const partsOut = parts.map((p, i) => {
       const partNo = i + 1;
-      const base = { partNo, label: p.label, pct: p.pct, kind: split.kindFor(partNo, n), readyStage: p.ready, next: p.next };
+      const base = { partNo, label: p.label, pct: p.pct, fixed: split.isFixed(p), kind: split.kindFor(partNo, n), readyStage: p.ready, next: p.next };
       const inv = byPart.get(partNo);
       if (inv) return { ...base, ...item(inv) };
       const cents = split.centsFor(job.value_cents, parts, partNo);
@@ -129,6 +129,7 @@ function lanes(db, { remind = false } = {}) {
         clientPo: job.client_po || null,
         noInvoice: !!job.no_invoice_at,
         noInvoiceAt: job.no_invoice_at || null,
+        splitProblem: split.problem(parts, job.value_cents),
       },
       lane,
       laneCents,
