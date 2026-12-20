@@ -4,7 +4,7 @@
   <script src="/shell/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Stock order - Crosscuts</title>
+<title>Stock - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="stock.css">
@@ -13,64 +13,24 @@
 <body>
   <div id="cc-shell"></div>
 
+  <!-- 0.2.61 (docs/plans/simplify-plan.md, piece 4): the three counts and Reserved for jobs, one list at a
+       time. stock.js describes the lists and draws the buttons for those this person may see;
+       stockcount.js runs a count; reserve.js is Reserved for jobs. -->
   <main class="st-page">
-    <div class="st-head">
-      <h1 id="stTitle" tabindex="-1">Stock order <span id="stMonthLabel" class="st-month"></span></h1>
-      <div class="st-picker" role="group" aria-label="Count period">
-        <button id="stPrev" class="hs-btn" type="button">Previous</button>
-        <label class="st-sr" for="stMonth">Count period</label>
-        <select id="stMonth" class="hs-input st-select"></select>
-        <button id="stNext" class="hs-btn" type="button">Next</button>
-      </div>
-    </div>
-    <p class="st-intro">The Workshop Manager counts what's on the shelf (Have) each fortnight against the target for each item and finishes the count. What is below target then goes on the stock order for the month, on the Orders page, where Ordering orders it with the job items. Deliveries are marked received on the Deliveries page.</p>
-
-    <div id="stState" class="st-state" hidden>
-      <span id="stBadge" class="hs-badge"></span>
-      <span id="stStateText" class="st-state-text"></span>
-    </div>
-    <p id="stSent" class="st-note st-sent" hidden></p>
-    <p id="stSendRow" class="st-note st-sendrow" hidden>This count has quantities that aren't on a monthly order yet.
-      <button id="stSend" class="hs-btn hs-btn-primary" type="button">Send to monthly order</button></p>
+    <h1 id="stTitle" tabindex="-1">Stock</h1>
+    <div id="stLists" class="st-lists" role="group" aria-label="Stock lists"></div>
+    <div id="stHost"></div>
     <p id="stStatus" class="st-status" role="status" aria-live="polite">Loading...</p>
 
-    <div id="stTabs" class="st-tabs" aria-label="Stock order views" hidden>
-      <button id="stTabCount" class="st-tab" type="button" data-tab="count">Count</button>
-      <button id="stTabOrdered" class="st-tab" type="button" data-tab="ordered">Ordered</button>
-      <button id="stTabList" class="st-tab" type="button" data-tab="list">List</button>
-    </div>
-
-    <section id="stPanelCount" class="st-panel" aria-label="Count" hidden>
-      <div class="st-tools">
-        <span id="stProgress" class="st-progress"></span>
-        <button id="stFinish" class="hs-btn hs-btn-primary" type="button" hidden>Finish count</button>
-        <button id="stReopen" class="hs-btn" type="button" hidden>Reopen count</button>
-        <button id="stPrintBlank" class="hs-btn" type="button">Print blank count sheet</button>
-      </div>
-      <p id="stCountNote" class="st-note" hidden></p>
-      <div id="stCountGroups"></div>
-    </section>
-
-    <section id="stPanelOrdered" class="st-panel" aria-label="Ordered" hidden>
-      <p class="st-note">Ordered on the old Order tab, before ordering moved to the Orders page. These are read-only; Deliveries receives them.</p>
-      <div id="stOrderedGroups"></div>
-    </section>
-
-    <section id="stPanelList" class="st-panel" aria-label="Stock list" hidden>
-      <div class="st-tools">
-        <span class="st-progress">The items counted and ordered each month, by supplier. A new item appears on the month still being counted.</span>
-        <button id="stAdd" class="hs-btn hs-btn-primary" type="button">Add item</button>
-      </div>
-      <div id="stListGroups"></div>
-    </section>
-
-    <!-- The printed sheets (hidden on screen, built before printing) -->
+    <!-- The printed count sheets (hidden on screen, built before printing) -->
     <section id="stPrint" class="st-print" aria-hidden="true"></section>
   </main>
 
   <script src="shared.js"></script>
   <script src="/periods.js"></script>
   <script src="/shell/shell.js"></script>
+  <script src="stockcount.js"></script>
+  <script src="reserve.js"></script>
   <script src="stock.js"></script>
 </body>
 </html>

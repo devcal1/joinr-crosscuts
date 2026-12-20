@@ -6,6 +6,7 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const orders = require("../lib/orders");
 const purchaseorders = require("../lib/purchaseorders");
+const receivemany = require("../lib/receivemany");
 const { bad, notFound, sendError, handler } = require("../lib/httperror");
 
 const r = defineRoutes("/api");
@@ -125,6 +126,12 @@ r.post("/orders/mark-ordered", "orders.mark_ordered", handleAsync(async (req, re
 // /orders/:id routes.
 r.get("/orders/deliveries", "orders.receive", handle((req, res) => {
   res.json(orders.deliveries(db));
+}));
+
+// 0.2.61: "All N received" on Deliveries, and its undo. Body {orderIds, stockLineIds, receivedDate?, undo?}
+// -> {count, undone}. All or nothing (lib/receivemany.js).
+r.post("/orders/receive", "orders.receive", handle((req, res) => {
+  res.json(receivemany.receiveMany(db, body(req), req));
 }));
 
 r.get("/orders", "orders.view", handle((req, res) => {

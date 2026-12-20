@@ -86,6 +86,12 @@ app.use((req, res, next) => {
   const to = req.method === "GET" && require("./lib/pages").forwardFor(req.path, req.query);
   return to ? res.redirect(302, to) : next();
 });
+// 0.2.61: /search.html is photo search, which customers see in the showroom. Photo admin holders get the Photos page
+// (public/admin.html) at the same address, so nobody else is ever sent any part of it.
+app.use((req, res, next) => {
+  if (req.path === "/search.html" && req.user && req.user.perms.has("photos.admin")) req.url = "/admin.html";
+  next();
+});
 app.use(require("./lib/statics"));
 
 // Each router module is a defineRoutes() router and carries its own prefix.

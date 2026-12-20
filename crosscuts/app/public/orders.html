@@ -20,52 +20,85 @@
   <main class="or-page">
     <div class="or-head">
       <h1 id="orTitle" tabindex="-1">Orders</h1>
-      <div class="jc-headbtns" id="jcHeadBtns">
-        <button type="button" id="jcNew" class="hs-btn hs-btn-primary" hidden>New job card</button>
-        <button type="button" id="soNew" class="hs-btn hs-btn-primary" hidden>New supplier order</button>
-      </div>
+      <button type="button" id="addItem" class="hs-btn hs-btn-primary or-big" hidden>Add an item</button>
     </div>
 
     <!-- 0.2.23: shown after Mark ordered on a supplier order (supplierorder.js). -->
     <div id="poSaved" class="po-ok" role="status" hidden></div>
 
-    <div class="jc-tabs" id="jcTabs" role="tablist" aria-label="Orders views">
-      <button type="button" role="tab" id="tabCards" class="jc-tab" aria-selected="true" aria-controls="viewCards">Job cards</button>
-      <button type="button" role="tab" id="tabPos" class="jc-tab" aria-selected="false" aria-controls="viewPos" tabindex="-1">Supplier orders</button>
-      <button type="button" role="tab" id="tabLines" class="jc-tab" aria-selected="false" aria-controls="viewLines" tabindex="-1">All order lines</button>
+    <p id="orSay" class="or-message or-say" role="status"></p>
+
+    <!-- 0.2.61: which tabs show depends on the person (orders.js): To order for people who place orders,
+         Asked for for everyone else. The counts are filled in by each tab's own file. -->
+    <div class="jc-tabs or-tabs" id="jcTabs" role="tablist" aria-label="Orders views">
+      <button type="button" role="tab" id="tabOrder" class="jc-tab" aria-selected="false" aria-controls="viewOrder" tabindex="-1" hidden>To order</button>
+      <button type="button" role="tab" id="tabAsked" class="jc-tab" aria-selected="false" aria-controls="viewAsked" tabindex="-1" hidden>Asked for</button>
+      <button type="button" role="tab" id="tabPos" class="jc-tab" aria-selected="false" aria-controls="viewPos" tabindex="-1" hidden>On order</button>
+      <button type="button" role="tab" id="tabCards" class="jc-tab" aria-selected="false" aria-controls="viewCards" tabindex="-1" hidden>By job</button>
+      <button type="button" role="tab" id="tabLines" class="jc-tab or-tab-quiet" aria-selected="false" aria-controls="viewLines" tabindex="-1" hidden>All lines</button>
     </div>
 
-    <!-- ===================== Job cards (default) ===================== -->
-    <section id="viewCards" role="tabpanel" aria-labelledby="tabCards">
-      <!-- 0.2.27: the Stock section (stockorders.js): one stock order a month, month cards, items by supplier. -->
-      <section id="skSection" class="sk" aria-labelledby="skTitle" hidden>
-        <div class="sk-bar">
-          <h2 id="skTitle">Stock</h2>
-          <div class="sk-nav">
-            <button type="button" id="skPrev" class="hs-btn">Previous month</button>
-            <button type="button" id="skNow" class="hs-btn">This month</button>
-            <button type="button" id="skNext" class="hs-btn">Next month</button>
+    <!-- ===================== To order (supplierorder.js): late first, then one row per supplier ===================== -->
+    <section id="viewOrder" role="tabpanel" aria-labelledby="tabOrder" hidden>
+      <p id="toMessage" class="or-message" role="status"></p>
+      <div id="lateSection" hidden>
+        <div class="hs-sectionbar hs-sectionbar-orange or-bar"><h2>Late <span id="lateCount" class="hs-badge hs-badge-check"></span></h2><span class="or-bar-note">Past the expected date</span></div>
+        <div id="lateRows" class="or-box"></div>
+      </div>
+      <div class="hs-sectionbar or-bar"><h2>To order, by supplier <span id="soCount" class="hs-badge hs-badge-na"></span></h2><span class="or-bar-note">Job items and workshop stock together. Open a supplier to tick and order.</span></div>
+      <p id="soEmpty" class="or-empty" hidden>Nothing is waiting to be ordered from a supplier.</p>
+      <div id="supRows" class="or-box"></div>
+      <!-- The open supplier's tick list. supplierorder.js moves it under that supplier's row. -->
+      <div id="soHome" hidden>
+        <section id="soPanel" class="so-panel" aria-label="Order from this supplier">
+          <div class="so-wrap">
+            <table class="hs-table jc-table so-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="so-tick"><input type="checkbox" id="soAll" aria-label="Tick all"></th>
+                  <th scope="col">Item</th><th scope="col">For</th><th scope="col" class="jc-num">Qty</th><th scope="col">Added</th><th scope="col">Notes</th>
+                </tr>
+              </thead>
+              <tbody id="soRows"></tbody>
+            </table>
           </div>
-          <div class="sk-push"><button type="button" id="skPrint" class="hs-btn">Print month</button></div>
-        </div>
-        <p id="skMessage" class="or-message" role="status"></p>
-        <p id="skCount" class="sk-count" role="status" aria-live="polite"></p>
-        <div id="skCards" class="sk-cards"></div>
-        <section id="skOpen" class="sk-open sk-col sk-cur" aria-labelledby="skOpenTitle" hidden>
-          <div class="sk-h"><h3 id="skOpenTitle" tabindex="-1"></h3><span id="skTag" class="sk-tag"></span></div>
-          <div id="skGroups"></div>
-          <form id="skAddForm" class="sk-add" novalidate hidden>
-            <div class="sk-addrow">
-              <div class="sk-ta"><input id="skAddSupplier" class="hs-input" type="text" maxlength="200" autocomplete="off" placeholder="Supplier" aria-label="Supplier"></div>
-              <div class="sk-ta"><input id="skAddItem" class="hs-input" type="text" maxlength="500" autocomplete="off" placeholder="Item" aria-label="Item"></div>
-              <div class="sk-ta sk-qty"><input id="skAddQty" class="hs-input" type="text" inputmode="decimal" maxlength="9" autocomplete="off" placeholder="Qty" aria-label="Quantity"></div>
-              <button type="submit" id="skAddBtn" class="hs-btn">Add item</button>
+          <p id="soMessage" class="or-message" role="status"></p>
+          <div class="jc-foot">
+            <div class="or-filter so-date">
+              <label for="soDate">Order date</label>
+              <input id="soDate" class="hs-input" type="date">
             </div>
-            <p id="skAddError" class="cc-dialog-error" role="alert"></p>
-          </form>
+            <div class="or-filter so-date" id="soExpectedBox">
+              <label for="soExpected">Expected (optional)</label>
+              <input id="soExpected" class="hs-input" type="date">
+            </div>
+            <div class="or-filter so-ref" id="soRefBox">
+              <label for="soRef">Supplier ref (optional)</label>
+              <input id="soRef" class="hs-input" type="text" maxlength="100" placeholder="e.g. their order number" autocomplete="off">
+            </div>
+            <div class="jc-footpush">
+              <span id="soSum" class="jc-sum"></span>
+              <button type="button" id="soPrint" class="hs-btn">Print list</button>
+              <button type="button" id="soMark" class="hs-btn hs-btn-primary" hidden>Mark ordered</button>
+            </div>
+          </div>
         </section>
-      </section>
-      <div class="sk-bar sk-jobsbar"><h2>Job cards</h2></div>
+      </div>
+    </section>
+
+    <!-- ===================== Asked for (stockorders.js): what people who don't place orders open on ===================== -->
+    <section id="viewAsked" role="tabpanel" aria-labelledby="tabAsked" hidden>
+      <p id="askMessage" class="or-message" role="status"></p>
+      <div class="hs-sectionbar or-bar"><h2><span id="askTitle">Workshop stock asked for</span> <span id="askCount" class="hs-badge hs-badge-na"></span></h2><span class="or-bar-note">Check here before adding, so nothing is asked for twice</span></div>
+      <div id="askRows" class="or-box"></div>
+      <div id="askOlder" hidden>
+        <div class="hs-sectionbar or-bar"><h2>Still to order from other months <span id="askOlderCount" class="hs-badge hs-badge-na"></span></h2></div>
+        <div id="askOlderRows" class="or-box"></div>
+      </div>
+    </section>
+
+    <!-- ===================== By job ===================== -->
+    <section id="viewCards" role="tabpanel" aria-labelledby="tabCards" hidden>
       <div class="jc-tools">
         <div class="or-filter jc-find">
           <label for="jcFind">Find a job</label>
@@ -83,9 +116,30 @@
       <p id="jcMessage" class="or-message" role="status"></p>
       <div id="jcGrid" class="jc-grid"></div>
       <section id="jcPanel" class="jc-panel" aria-label="Job card" hidden></section>
+      <!-- 0.2.27, one card since 0.2.61: workshop stock, one order a month (stockorders.js). -->
+      <section id="skSection" class="jc-panel sk" aria-labelledby="skOpenTitle" hidden>
+        <div class="jc-phead">
+          <div>
+            <div class="jc-jno">STOCK</div>
+            <h2 id="skOpenTitle" class="jc-ptitle" tabindex="-1">Workshop stock</h2>
+            <div id="skCount" class="jc-client" role="status" aria-live="polite"></div>
+            <div id="skOthers" class="sk-others" hidden></div>
+          </div>
+          <div class="jc-pbtns">
+            <button type="button" id="skPrev" class="hs-btn">Previous month</button>
+            <button type="button" id="skNow" class="hs-btn">This month</button>
+            <button type="button" id="skNext" class="hs-btn">Next month</button>
+            <button type="button" id="skAdd" class="hs-btn hs-btn-primary" hidden>Add items</button>
+            <button type="button" id="skPrint" class="hs-btn">Print month</button>
+            <button type="button" id="skClose" class="hs-btn hs-btn-quiet">Close</button>
+          </div>
+        </div>
+        <p id="skMessage" class="or-message" role="status"></p>
+        <div id="skGroups" class="sk-body"></div>
+      </section>
     </section>
 
-    <!-- ===================== Supplier orders (saved purchase orders, 0.2.23) ===================== -->
+    <!-- ===================== On order (saved supplier orders, 0.2.23) ===================== -->
     <section id="viewPos" role="tabpanel" aria-labelledby="tabPos" hidden>
       <div class="jc-tools">
         <div class="or-filter jc-find">
@@ -98,6 +152,7 @@
             <option value="">All suppliers</option>
           </select>
         </div>
+        <a id="poReceive" class="hs-btn po-receive" href="/deliveries.html" hidden>Receive a delivery</a>
       </div>
       <p id="poCount" class="or-count" role="status" aria-live="polite">Loading...</p>
       <p id="poMessage" class="or-message" role="status"></p>
@@ -106,8 +161,8 @@
           <table class="hs-table jc-table po-table">
             <thead>
               <tr>
-                <th scope="col">Order</th><th scope="col">Supplier</th><th scope="col">Order date</th><th scope="col">Expected</th>
-                <th scope="col">Supplier ref</th><th scope="col" class="jc-num">Items</th><th scope="col">Jobs</th><th scope="col">By</th>
+                <th scope="col">Order</th><th scope="col">Supplier</th><th scope="col">Ordered</th><th scope="col">Expected</th>
+                <th scope="col">Supplier ref</th><th scope="col">In</th><th scope="col">Jobs</th><th scope="col">By</th>
                 <th scope="col"><span class="jc-sr">Open</span></th>
               </tr>
             </thead>
@@ -115,10 +170,28 @@
           </table>
         </div>
       </div>
+      <p id="poSingles" class="po-singles" hidden></p>
+      <details id="poDone" class="po-done" hidden>
+        <summary id="poDoneSum"></summary>
+        <div class="jc-panel po-list">
+          <div class="jc-pwrap">
+          <table class="hs-table jc-table po-table">
+            <thead>
+              <tr>
+                <th scope="col">Order</th><th scope="col">Supplier</th><th scope="col">Ordered</th><th scope="col">Expected</th>
+                <th scope="col">Supplier ref</th><th scope="col">In</th><th scope="col">Jobs</th><th scope="col">By</th>
+                <th scope="col"><span class="jc-sr">Open</span></th>
+              </tr>
+            </thead>
+              <tbody id="poDoneRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
       <section id="poPanel" class="jc-panel" aria-label="Supplier order" hidden></section>
     </section>
 
-    <!-- ===================== All order lines (today's list) ===================== -->
+    <!-- ===================== All lines ===================== -->
     <section id="viewLines" role="tabpanel" aria-labelledby="tabLines" hidden>
       <div class="or-tools">
         <div class="or-filter">
@@ -160,51 +233,6 @@
         <div id="empty" class="or-empty" hidden></div>
       </div>
     </section>
-
-    <!-- ===================== New supplier order ===================== -->
-    <section id="viewSupplier" aria-label="New supplier order" hidden>
-      <div class="jc-tools">
-        <div class="or-filter so-supfield">
-          <label for="soSupplier">Supplier</label>
-          <select id="soSupplier" class="hs-input"></select>
-        </div>
-        <button type="button" id="soBack" class="hs-btn">Back to job cards</button>
-      </div>
-      <p id="soMessage" class="or-message" role="status"></p>
-      <p id="soEmpty" class="or-empty" hidden>Nothing is waiting to be ordered from a supplier.</p>
-      <section id="soPanel" class="jc-panel so-panel" hidden>
-        <div class="so-wrap">
-          <table class="hs-table jc-table so-table">
-            <thead>
-              <tr>
-                <th scope="col" class="so-tick"><input type="checkbox" id="soAll" aria-label="Tick all"></th>
-                <th scope="col">Hardware</th><th scope="col" class="jc-num">Qty</th><th scope="col">Added</th><th scope="col">Notes</th>
-              </tr>
-            </thead>
-            <tbody id="soRows"></tbody>
-          </table>
-        </div>
-        <div class="jc-foot">
-          <div class="or-filter so-date">
-            <label for="soDate">Order date</label>
-            <input id="soDate" class="hs-input" type="date">
-          </div>
-          <div class="or-filter so-date" id="soExpectedBox">
-            <label for="soExpected">Expected (optional)</label>
-            <input id="soExpected" class="hs-input" type="date">
-          </div>
-          <div class="or-filter so-ref" id="soRefBox">
-            <label for="soRef">Supplier ref (optional)</label>
-            <input id="soRef" class="hs-input" type="text" maxlength="100" placeholder="e.g. their order number" autocomplete="off">
-          </div>
-          <div class="jc-footpush">
-            <span id="soSum" class="jc-sum"></span>
-            <button type="button" id="soPrint" class="hs-btn">Print list</button>
-            <button type="button" id="soMark" class="hs-btn hs-btn-primary" hidden>Mark ordered</button>
-          </div>
-        </div>
-      </section>
-    </section>
   </main>
 
   <script src="shared.js"></script>
@@ -216,5 +244,6 @@
   <script src="stockorders.js"></script>
   <script src="supplierorder.js"></script>
   <script src="supplierorders.js"></script>
+  <script src="additem.js"></script>
 </body>
 </html>

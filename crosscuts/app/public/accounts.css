@@ -1,4 +1,4 @@
-/* Overdue Invoices (accounts.html): the report and its chasing. Tokens come from tokens.css, hs- components from
+/* Accounts > Invoices > Payments and overdue (accounts.html): the report and its chasing. Tokens come from tokens.css, hs- components from
    components.css. The payments panel is overduepayments.css. Page classes here are prefixed ac-. */
 html, body { margin: 0; min-height: 100%; background: var(--ink); }
 * { box-sizing: border-box; }
@@ -15,9 +15,24 @@ a:hover { text-decoration: underline; }
 a.hs-btn:hover { text-decoration: none; }
 
 .ac-page { max-width: 1440px; margin: 0 auto; padding: 22px 16px 48px; }
-.ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.ac-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
 .ac-head h1 { margin: 0; flex: 1 1 auto; font-size: 22px; font-weight: 700; color: var(--white); }
 .ac-printdate { display: none; margin: 0 0 12px; }
+
+/* the reminder state: always shown, display only */
+.ac-remline {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; padding: 10px 14px;
+  background: var(--surface); border: 1px solid var(--hairline); border-left: var(--accent-border) solid var(--label); border-radius: var(--r-card);
+}
+.ac-remline[hidden] { display: none; }
+.ac-remline.on { border-left-color: var(--teal); }
+.ac-remline.unknown { border-left-color: var(--orange); }
+.ac-modes { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--na); border-radius: var(--r-badge); }
+.ac-modes span { padding: 4px 10px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.ac-modes span + span { border-left: 1px solid var(--na); }
+.ac-modes span.on { background: var(--white); color: var(--ink); }
+.ac-remnote { flex: 1 1 220px; min-width: 0; font-size: 13px; }
+.ac-remnote b { color: var(--white); }
 
 .ac-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .ac-cols.has-pay { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
@@ -66,6 +81,7 @@ a.hs-btn:hover { text-decoration: none; }
 .ac-days-in { max-width: 90px; }
 .ac-contacts { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: 13px; }
 .ac-fubox { margin: 12px 0 0; color: var(--body); }
+#reminderBox { scroll-margin-top: 72px; } /* clear of the menu bar, which stays put */
 .ac-fubox summary { cursor: pointer; color: var(--label); font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 .ac-fubox > div { display: grid; gap: 8px; padding: 8px 0; }
 .ac-group-title { margin: 0; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
@@ -104,7 +120,7 @@ a.hs-btn:hover { text-decoration: none; }
   /* style-check: print-start */
   html, body, .ac-wrap, .ac-tile { background: #fff !important; }
   body, body *, .ac-page a { color: #000 !important; text-shadow: none; box-shadow: none; }
-  #cc-shell, #printBtn, #payPanel, #reminderStrip, #reminderErr, #followupBox, #reminderBox, .ac-totals, .ac-row2, dialog, #cc-toast { display: none !important; }
+  #cc-shell, #printBtn, #payPanel, #reminderLine, #reminderStrip, #reminderErr, #followupBox, #reminderBox, .ac-totals, .ac-row2, dialog, #cc-toast { display: none !important; }
   .ac-printdate { display: block; }
   .ac-cols, .ac-cols.has-pay { display: block; }
   .ac-page { max-width: none; padding: 0; }

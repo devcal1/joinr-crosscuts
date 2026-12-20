@@ -9,6 +9,7 @@
 // bells everyone who can edit invoices. Rows older than 7 days stop being polled.
 const audit = require("./audit");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const settings = require("./settings");
 const followup = require("./followup");
 const invoices = require("./invoices");
@@ -371,7 +372,8 @@ async function pollInFlight(db, { invoiceId = null, now = Date.now() } = {}) {
           });
           const isRem = r.kind === "reminder";
           const what = isRem ? `Reminder ${r.reminder_step || ""} email`.replace("  ", " ") : "Invoice email";
-          notify.toKey(db, "invoices.edit", {
+          // The timer's alert has a switch on Settings > Automatic messages; Check now (one invoice) is a person's.
+          if (invoiceId || automessages.allowed(db, "email_problem")) notify.toKey(db, "invoices.edit", {
             kind: "invoice.email_" + st,
             title: `${what} ${st === "bounced" ? "bounced" : "not delivered"}: ${r.inv_number || "invoice " + r.invoice_id}`,
             body: `${isRem ? "Reminder email" : "Email"} to ${r.to_addrs} ${st === "bounced" ? "bounced" : "could not be delivered"}. Check the address and send again.`,

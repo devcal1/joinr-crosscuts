@@ -332,7 +332,7 @@ req POST "/api/boards/counts/$M11_ST_BP/counted" "$WSMGR"
 expect_status 200 "wsmgr finishes the board count"
 expect_jq ".status == \"counted\" and .counted.by.id == $M11_ST_WSMGR_ID" "counted by wsmgr"
 expect_jq 'has("valued") | not' "no valued field"
-m11_st_notifs "$ORDR" boards.counted "/boards.html?period=$M11_ST_BP"
+m11_st_notifs "$ORDR" boards.counted "/stock.html?period=$M11_ST_BP#boards"
 expect_eq "$M11_ST_N" 0 "no notice asks ordr to confirm a value (2026-10-17)"
 req POST "/api/boards/counts/$M11_ST_BP/counted" "$WSMGR"
 expect_status 409 "finishing the count twice"
@@ -383,15 +383,21 @@ expect_jq "[.boards[] | select(.id == $M11_ST_B1)] | length == 1" "wsmgr's ?all=
 req GET "/api/boards?all=1" "$ORDR"
 expect_jq "[.boards[] | select(.id == $M11_ST_B1)] | length == 1" "ordr's ?all=1 includes the inactive board"
 
-echo "--- the page's Have boxes carry the item id (0.2.27 lost it, and no count saved) ---"
+echo "--- the count's boxes carry the item id (0.2.27 lost it, and no count saved) ---"
 M11_ST_BOX=$(docker exec "$CONTAINER" node -e '
-const src = require("fs").readFileSync("public/stock.js", "utf8");
-const fn = (src.match(/\n  function qtyInput\(l\) \{[\s\S]*?\n  \}/) || [""])[0];
+const src = require("fs").readFileSync("public/stockcount.js", "utf8");
+const fn = (src.match(/\n    function qtyInput\(l\) \{[\s\S]*?\n    \}/) || [""])[0];
 const el = (tag, props) => ({ props, dataset: {} });
-const box = new Function("el", "QTY_MAX", fn + "; return qtyInput;")(el, 9999)({ itemId: 42, item: "Screws", have: 3 });
-const calls = (src.match(/qtyInput\([^)]*\)/g) || []).every((c) => c === "qtyInput(l)");
-console.log(calls && box.props["data-item"] === "42" && box.value === "3" ? "ok" : "bad");' 2>&1 | tr -d '\r' | tail -1)
-expect_eq "$M11_ST_BOX" "ok" "a Have box knows which item it counts"
+const lists = [["itemId", "have"], ["boardId", "qty"], ["edgeId", "qty"]];
+const good = lists.every(([idKey, qtyKey]) => {
+  const cfg = { idKey, qtyKey, half: () => false, unit: "Have", lineName: () => "Screws" };
+  const box = new Function("el", "cfg", fn + "; return qtyInput;")(el, cfg)({ [idKey]: 42, [qtyKey]: 3 });
+  return box.props["data-item"] === "42" && box.value === "3" && box.dataset.saved === "3";
+});
+const page = require("fs").readFileSync("public/stock.js", "utf8");
+const keys = page.includes(`idKey: "itemId", qtyKey: "have"`) && page.includes(`idKey: o.edges ? "edgeId" : "boardId", qtyKey: "qty"`);
+console.log(good && keys ? "ok" : "bad");' 2>&1 | tr -d '\r' | tail -1)
+expect_eq "$M11_ST_BOX" "ok" "a box knows which item, board or edge tape it counts"
 
 echo "--- the dashboard summary ---"
 req GET /api/stock/summary "$WSMGR"

@@ -61,8 +61,8 @@
   }
 
   // The job page's stage line (look C). opts: {current (shown stage), targets (Set of stages this
-  // user may move to), onMove(stage), label (text before Lost/Archived, default "Move to")}.
-  // Returns {rail, readout, others}: the rail, the line under it, and the Lost/Archived steps.
+  // user may move to), onMove(stage), notes ({stage: the line under its name, such as its date})}.
+  // Lost and Archived are not on it: they are in the job page's More menu (job.js).
   function rail(job, opts) {
     opts = opts || {};
     var cur = opts.current === "lead" ? "quoted" : opts.current;
@@ -92,36 +92,10 @@
         if (within >= 1) seg.classList.add("is-full");
       } else seg.classList.add("is-later");
       seg.append(fill, node("em", null, s[1]));
+      if (opts.notes) seg.append(node("small", null, opts.notes[s[0]] || ""));
       r.append(seg);
     });
-    var readout = node("div", "hs-pct-readout");
-    var curLabel = (STAGES.filter(function (s) { return s[0] === cur; })[0] || [cur, cur || ""])[1];
-    readout.append(node("span", null, "Stage: " + stageName(job, cur, curLabel)));
-    if (p != null) {
-      var right = node("span");
-      right.append(node("b", null, p + "%"), document.createTextNode(" complete"));
-      readout.append(right);
-    } else if (job && job.percentLabel) {
-      readout.append(node("span", "hs-pct-readout-word", job.percentLabel));
-    }
-    var others = [];
-    STAGES.slice(8).forEach(function (s) {
-      var b;
-      if (s[0] === cur) {
-        b = node("span", "jo-stage-step is-current", stageName(job, s[0], s[1]));
-        if (s[0] === "lost" && job && job.cancelledAt) b.title = cancelledNote(job);
-        b.setAttribute("aria-current", "step");
-      } else if (targets.has(s[0])) {
-        b = node("button", "jo-stage-step", s[1]);
-        b.type = "button";
-        b.title = "Move to " + s[1];
-        b.addEventListener("click", function () { if (opts.onMove) opts.onMove(s[0]); });
-      } else {
-        b = node("span", "jo-stage-step", s[1]);
-      }
-      others.push(b);
-    });
-    return { rail: r, readout: readout, others: others };
+    return r;
   }
 
   // 0.2.47: a cancelled job is stage Lost plus cancelledAt; it reads Cancelled wherever Lost would show.

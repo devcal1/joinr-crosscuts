@@ -410,6 +410,36 @@ expect_status 200 "untick the screws and Save"
 expect_jq '.takenOff == 1 and .sent == null' "taken off, nothing sent"
 expect_eq "$(oc_orders "$OC_K") $(oc_revs "$OC_K")" "1 1" "one order line left, no new revision"
 
+echo "--- a list finalised to print first (Order lists sent on the job page) is sent as that revision ---"
+oc_job "frozen first"; OC_F=$OC_ID
+oc_line "$OC_F" hardware "Frozen hinge" '{"qty":6,"unit":"each","supplier":"OC Hardware Co"}'; OC_FH=$OC_LID
+req POST "/api/job-records/$OC_F/project/finalise" "$DPM" '{}'
+expect_status 201 "finalise without sending"
+expect_eq "$(oc_revs "$OC_F") $(oc_orders "$OC_F")" "1 0" "revision A, nothing on Orders"
+oc_open "$OC_F"
+oc_save "$OC_F" '{"send":true,"requestedInstallDate":"2027-06-14","lines":[]}'
+expect_status 200 "Save & send"
+expect_jq '.sent.revision == "A" and .sent.first == true and .sent.created == 1' "it sends revision A itself"
+expect_eq "$(oc_revs "$OC_F") $(oc_orders "$OC_F")" "1 1" "no second revision"
+oc_open "$OC_F"
+oc_save "$OC_F" "{\"send\":true,\"lines\":[{\"id\":$OC_FH,\"qty\":8}]}"
+expect_status 200 "change it and send again"
+expect_jq '.sent.revision == "B" and .sent.updated == 1' "the changed list goes as revision B"
+req GET "/api/job-records/$OC_F/project" "$DPM"
+expect_jq '[.orderList.revisions[].revision] | sort == ["A","B"]' "the job page lists both"
+expect_jq '.orderList.changed == false and .orderList.current.sentAt != null' "nothing left to send"
+
+echo "--- no money for those who may not see it: the job page draws from these answers ---"
+req GET "/api/job-records/$OC_F" "$SCHED"
+expect_status 200 "scheduling reads the job"
+expect_jq '(.valueCents // null) == null' "without its value"
+for p in job split; do
+  req GET "/api/invoices/$p/$OC_F" "$SCHED"; expect_status 403 "scheduling gets no invoices ($p)"
+  req GET "/api/invoices/$p/$OC_F" "$DPM";   expect_status 403 "nor does a project manager ($p)"
+done
+req GET /jobattention.js "$DPM"
+case $BODY in *'api('*|*'fetch('*) fail "jobattention.js asks the server itself: it must use only what each section was given" ;; *) ok ;; esac
+
 echo "--- the pages ---"
 req GET /job.html "$DPM"
 case $BODY in *'id="jmCard"'*'Send to order card'*'ordercard.js'*) ok ;; *) fail "job.html has no Send to order card button" ;; esac

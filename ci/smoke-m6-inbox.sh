@@ -97,7 +97,14 @@ case $(hdr location) in "/projects.html#intake") ok ;; *) fail "a non-numeric it
 req GET "/projects.html" "$DPM"
 expect_status 200 "dpm GET the Projects page"
 case $BODY in *'id="in-syncBtn"'*) ok ;; *) fail "the Projects page has no Intake section" ;; esac
-case $BODY in *"Only the exceptions wait here"*) ok ;; *) fail "the Intake section has no one-line intro" ;; esac
+# 0.2.61: it reads New from Joinr; what nobody needs to act on is behind Already dealt with, and the intro is in the empty box.
+case $BODY in *'>New from Joinr</h2>'*'id="in-doneBtn"'*'>Already dealt with</button>'*) ok ;; *) fail "the Projects page has no New from Joinr with Already dealt with" ;; esac
+case $BODY in *'>Intake</h2>'*) fail "the Projects page still says Intake" ;; *) ok ;; esac
+req GET /intake.js "$DPM"
+for M6B_V in unassigned new changed decided ignored withdrawn; do
+  case $BODY in *"[\"$M6B_V\", \""*) ok ;; *) fail "New from Joinr has no way to its $M6B_V list" ;; esac
+done
+case $BODY in *"only the exceptions wait here"*) ok ;; *) fail "the empty box does not say what waits here" ;; esac
 req GET /api/joinr/job/1 "$SHOW"
 expect_status 403 "show GET /api/joinr/job/:id"
 req GET /api/joinr/intake

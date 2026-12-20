@@ -56,7 +56,7 @@ expect_status 200 "ordr (design.view, no notes.design) GET the Projects page for
 req GET /stone.html "$DPM"
 case $BODY in *'<title>Benchtops - Crosscuts</title>'*'>Benchtops</h1>'*) ok ;; *) fail "stone.html is not titled Benchtops" ;; esac
 req GET /accounts.html "$ACCT"
-case $BODY in *'<h1>Overdue Invoices</h1>'*) ok ;; *) fail "accounts.html is not titled Overdue Invoices" ;; esac
+case $BODY in *'<h1>Invoices</h1>'*'aria-current="page">Payments and overdue'*) ok ;; *) fail "accounts.html is not the Payments and overdue view of Invoices" ;; esac
 req GET "/api/notes?dept=design" "$DPM"
 expect_jq '.deptLabel == "Projects"' "the Projects notes wall's title"
 req GET /api/planner/layers "$DPM"
@@ -64,7 +64,10 @@ expect_jq '[.layers[] | select(.id == "design_pm") | .label] == ["Projects"]' "t
 
 echo "--- access: admins only ---"
 req GET /admintasks.html "$ADMIN";  expect_status 200 "admin GET /admintasks.html"
+case $BODY in *'id="rtAdd"'*'id="views"'*'id="fToggle"'*'id="fDelete"'*'taskviews.js'*) ok ;; *) fail "admintasks.html: the add button, the row of views, or Pause and Delete in the Edit box is missing" ;; esac
 req GET /admintasks.html "$DPM";    expect_status 403 "dpm GET /admintasks.html"
+req GET /taskviews.js "$DPM"
+case $BODY in *'"recurring" ? "users.admin" : "tasks.use"'*) ok ;; *) fail "taskviews.js shows the Recurring view without users.admin" ;; esac
 req GET /api/recurring;             expect_status 401 "logged out GET /api/recurring"
 for M20_J in "$DPM" "$ACCT" "$SCHED"; do
   req GET /api/recurring "$M20_J";  expect_status 403 "a non-admin GET /api/recurring"
@@ -92,6 +95,18 @@ expect_status 400 "an end before the start"
 req POST /api/recurring/run "$ADMIN" "{\"today\":\"$M20_YDAY\"}"
 expect_status 400 "run as of a day before today"
 
+# 0.2.61: the alert starts Off (Settings > Automatic messages); the task is made all the same.
+req PUT /api/settings/messages/recurring_due "$ADMIN" '{"on":false}'
+expect_status 200 "the recurring task alert is Off"
+req POST /api/recurring "$ADMIN" "{\"title\":\"$M20_TAG quiet\",\"assigneeId\":$M20_ACCT_ID,\"repeat\":\"weekly\",\"startDate\":\"$M20_TODAY\"}"
+expect_jq '.made == 1' "its task is made"
+M20_Q=$(jqr '.id')
+req GET "/api/notifications?limit=50" "$ACCT"
+expect_jq "[.rows[] | select(.title | contains(\"$M20_TAG quiet\"))] | length == 0" "and acct gets no alert"
+req DELETE "/api/recurring/$M20_Q" "$ADMIN"
+req PUT /api/settings/messages/recurring_due "$ADMIN" '{"on":true}'
+expect_status 200 "switched On for the checks below"
+
 echo "--- a person's rule: due today, made at once, a task and an alert ---"
 req POST /api/recurring "$ADMIN" "{\"title\":\"$M20_TAG person\",\"notes\":\"Made-up note.\",\"assigneeId\":$M20_ACCT_ID,\"repeat\":\"weekly\",\"startDate\":\"$M20_TODAY\"}"
 expect_status 201 "admin adds a weekly rule for acct"
@@ -100,6 +115,8 @@ M20_P=$(jqr '.id')
 req GET "/api/tasks?view=mine" "$ACCT"
 expect_jq "[.rows[] | select(.title == \"$M20_TAG person\")] | length == 1" "acct has one task from the rule"
 expect_jq "[.rows[] | select(.title == \"$M20_TAG person\")][0] | .dueDate == \"$M20_TODAY\" and .recurring == true and .overdue == false and .assignee.id == $M20_ACCT_ID" "the task's due date and recurring flag"
+expect_jq "[.rows[] | select(.title == \"$M20_TAG person\")][0].recurringId == $M20_P" "and the rule that made it, so its repeats stack on one row"
+expect_jq '.counts.mine == (.rows | length)' "the Mine count is the number of tasks"
 M20_PT=$(jqr "[.rows[] | select(.title == \"$M20_TAG person\")][0].id")
 req GET "/api/notifications?limit=50" "$ACCT"
 expect_jq "[.rows[] | select(.kind == \"task.assigned\" and .link == \"/tasks.html?task=$M20_PT\")] | length == 1" "acct got one alert for it"
@@ -119,6 +136,7 @@ req GET "/api/tasks?view=mine" "$DPM"
 expect_jq "[.rows[] | select(.title == \"$M20_TAG dept\")] | length == 1" "dpm sees the one shared Projects task"
 expect_jq "[.rows[] | select(.title == \"$M20_TAG dept\")][0] | .team == \"design\" and .assignee.name == \"Projects team\" and .recurring == true and .dueDate == \"$M20_D3\" and .id >= 2000000000" "it is the team's, due in 3 days"
 expect_jq "[.rows[] | select(.title == \"$M20_TAG late\")] | length == 0" "the 4-day rule made nothing yet"
+expect_jq "([.rows[] | select(.title == \"$M20_TAG dept\")][0].recurringId == $M20_DR) and .counts.mine == (.rows | length)" "a department's task names its rule, and is counted in Mine"
 M20_DT=$(jqr "[.rows[] | select(.title == \"$M20_TAG dept\")][0].id")
 req GET "/api/tasks?view=mine" "$ACCT"
 expect_jq "[.rows[] | select(.title == \"$M20_TAG dept\")] | length == 0" "acct (not in Projects) doesn't see it"
@@ -203,3 +221,6 @@ echo "--- every write is audited ---"
 req GET "/api/audit?entityType=recurring_task&limit=200" "$ADMIN"
 expect_status 200 "admin reads the audit"
 expect_jq "[.rows[] | select((.entityId | tostring) == \"$M20_DR\") | .action] | (index(\"recurring_task.create\") != null and index(\"recurring_task.pause\") != null and index(\"recurring_task.resume\") != null and index(\"recurring_task.delete\") != null)" "create, pause, resume and delete are in the audit"
+
+req PUT /api/settings/messages/recurring_due "$ADMIN" '{"on":false}'
+expect_status 200 "the recurring task alert is Off again, as it starts"

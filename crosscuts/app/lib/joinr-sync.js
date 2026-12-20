@@ -12,6 +12,7 @@
 const crypto = require("crypto");
 const config = require("./joinr-config");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const joinrQuote = require("./joinr-quote");
 const intake = require("./intake");
 const joinrguard = require("./joinrguard");
@@ -500,7 +501,9 @@ function titleFor(prefix, item) {
   return `${prefix}: ${[item.quoteNumber, where].filter(Boolean).join(" ")}`.trim().slice(0, 200);
 }
 
+// joinr.new and joinr.changed each have a switch on Settings > Automatic messages.
 function alert(db, kind, id, title, body) {
+  if (!automessages.allowed(db, kind === "joinr.new" ? "joinr_new" : "joinr_changed")) return;
   notify.toUsers(
     db,
     notify.usersWithKey(db, "design.view"),
@@ -530,6 +533,7 @@ function changeBody(item, row, fields) {
 // hold), besides the Design alert above, which is unchanged and links to the Intake page. Unread
 // repeats are not written again.
 function tellOutOfStep(db, jobId, before) {
+  if (!automessages.allowed(db, "joinr_changed")) return;
   const after = joinrguard.stateFor(db, jobId);
   if (!after.outOfStep) return;
   if (
@@ -590,7 +594,7 @@ function reportDrawerProblem(db, item, problem) {
   const seen = db
     .prepare("SELECT 1 FROM notifications WHERE kind = 'joinr.drawers' AND entity_type = 'joinr_intake' AND entity_id = ? LIMIT 1")
     .get(entityId);
-  if (seen) return;
+  if (seen || !automessages.allowed(db, "joinr_changed")) return;
   notify.toKey(db, "users.admin", {
     kind: "joinr.drawers",
     title: titleFor("Drawers not read from Joinr", item),

@@ -12,7 +12,9 @@ const { nowIso } = require("../lib/time");
 const r = defineRoutes("/api");
 const handle = handler("[photo-approval]");
 const REVIEWS = ["pending", "approved", "off_search"];
-const pendingCount = () => db.prepare("SELECT COUNT(*) AS n FROM photos WHERE review = 'pending'").get().n;
+// For the tabs and the menu: {pending, offSearch}.
+const counts = () =>
+  db.prepare("SELECT COUNT(CASE review WHEN 'pending' THEN 1 END) AS pending, COUNT(CASE review WHEN 'off_search' THEN 1 END) AS offSearch FROM photos").get();
 const background = () => tagger.run(db, { force: true }).catch((e) => console.error("[photo-tags] failed:", e && e.message ? e.message : e));
 
 r.get("/photo-approval", "photos.admin", handle((req, res) => {
@@ -49,11 +51,11 @@ r.get("/photo-approval", "photos.admin", handle((req, res) => {
       onIssue: onIssue.has(p.id),
       ...(jobs ? { jobId: p.job_id, jobName: p.job_name } : {}),
     }));
-  res.json({ photos, pending: pendingCount(), tagging: tagger.state(db) });
+  res.json({ photos, ...counts(), tagging: tagger.state(db) });
 }));
 
 r.get("/photo-approval/count", "photos.admin", handle((req, res) => {
-  res.json({ pending: pendingCount() });
+  res.json(counts());
 }));
 
 // {ids, review}: approve, keep off search, or put back to waiting. Photos deleted meanwhile are skipped.
@@ -73,7 +75,7 @@ r.post("/photo-approval/review", "photos.admin", handle((req, res) => {
       changed.push(id);
     }
   })();
-  res.json({ changed, pending: pendingCount() });
+  res.json({ changed, ...counts() });
 }));
 
 // Ask the tagging machine again for a photo it failed on.

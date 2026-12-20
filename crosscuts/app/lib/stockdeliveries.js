@@ -9,6 +9,7 @@
 const { sydneyToday, addDays } = require("./time");
 const Periods = require("../public/periods");
 const Drawers = require("../public/drawers");
+const { poNumberOf } = require("./purchaseorders");
 
 function person(id, name) {
   return id == null ? null : { id, name: name || null };
@@ -56,7 +57,8 @@ function entry(type, r, today) {
 function stockLineEntries(db, since, today) {
   const lines = db
     .prepare(
-      `SELECT s.*, u.display_name AS received_by_name
+      `SELECT s.*, u.display_name AS received_by_name,
+              (SELECT so.po_seq FROM supplier_orders so WHERE so.id = s.supplier_order_id) AS po_seq
          FROM stock_lines s
          LEFT JOIN users u ON u.id = s.received_by
         WHERE s.deleted_at IS NULL
@@ -72,6 +74,9 @@ function stockLineEntries(db, since, today) {
     item: l.item,
     code: l.code || "",
     quantity: Number(l.quantity),
+    // 0.2.61: the saved supplier order it came on, which Deliveries groups by.
+    poId: l.supplier_order_id == null ? null : l.supplier_order_id,
+    poNumber: l.po_seq == null ? null : poNumberOf(l.po_seq),
   }));
 }
 

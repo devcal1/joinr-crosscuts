@@ -7,20 +7,27 @@
 <title>Recurring tasks - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="tasks.css">
 <link rel="stylesheet" href="admintasks.css">
   <script src="/shell/busy.js"></script>
 </head>
 <body class="rt-body">
   <div id="cc-shell"></div>
 
-  <!-- Admin > Tasks: recurring tasks (0.2.0, docs/plans/m20-recurring-tasks.md). admintasks.js
-       talks to /api/recurring. Admins only. -->
+  <!-- Tasks > Recurring: recurring tasks (0.2.0, docs/plans/m20-recurring-tasks.md). admintasks.js
+       talks to /api/recurring. Admins only. 0.2.61: one of the Tasks page's views (taskviews.js). -->
   <main class="rt-page">
     <div class="rt-head">
-      <h1 id="rtTitle" tabindex="-1">Recurring tasks</h1>
+      <h1 id="rtTitle" tabindex="-1">Tasks</h1>
       <button id="rtAdd" class="hs-btn hs-btn-primary" type="button">Add recurring task</button>
     </div>
-    <p class="rt-intro">Each one becomes a task on its due date (or the set number of days before), for one person or for a whole department. A department's task is shared: whoever ticks it closes it for everyone. Each also shows on the Planner on its due date.</p>
+    <div class="tk-bar">
+      <nav class="tk-views" id="views" aria-label="Task views"></nav>
+      <details class="tk-help">
+        <summary>How recurring tasks work</summary>
+        <p>Each one becomes a task on its due date (or the set number of days before), for one person or for a whole department. A department's task is shared: whoever ticks it closes it for everyone. Each also shows on the Planner on its due date.</p>
+      </details>
+    </div>
     <p id="rtStatus" class="rt-status" role="status" aria-live="polite">Loading...</p>
 
     <div id="rtWrap" class="rt-wrap" hidden>
@@ -89,6 +96,10 @@
       <p class="cc-dialog-note">A monthly or yearly task due on the 29th, 30th or 31st falls on the last day of a shorter month (29 Feb falls on 28 Feb outside a leap year).</p>
       <p id="fError" class="cc-dialog-error" role="alert"></p>
       <div class="cc-dialog-actions">
+        <span class="rt-manage" id="fManage" hidden>
+          <button id="fToggle" class="hs-btn" type="button">Pause</button>
+          <button id="fDelete" class="hs-btn hs-btn-stop" type="button">Delete</button>
+        </span>
         <button id="fCancel" class="hs-btn hs-btn-quiet" type="button">Cancel</button>
         <button id="fSave" class="hs-btn hs-btn-primary" type="submit">Save</button>
       </div>
@@ -96,6 +107,7 @@
   </dialog>
 
   <script src="/shell/shell.js"></script>
+  <script src="taskviews.js"></script>
   <script src="admintasks.js"></script>
 </body>
 </html>

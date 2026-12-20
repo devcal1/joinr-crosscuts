@@ -1,5 +1,5 @@
-// Leave and availability page. Talks to /api/availability (routes/availability.js,
-// docs/plans/m5-contracts.md section 3). All text from the server is put in the page with
+// Leave page (Scheduling > Leave, leave.edit; it was Admin > Availability until 0.2.61). Talks to
+// /api/availability (routes/availability.js, docs/plans/m5-contracts.md section 3). All text from the server is put in the page with
 // textContent, never as HTML.
 (function () {
   "use strict";
@@ -60,10 +60,18 @@
     const dow = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay();
     return `${WEEKDAY_SHORT[dow]} ${+m[3]} ${MONTH_SHORT[+m[2] - 1]} ${m[1]}`;
   }
+  // "Wed 23 Dec", "Mon 11 to Fri 22 Jan 2027", "Mon 21 Dec to Fri 8 Jan 2027": the month once when both
+  // days are in it, and the year only when the leave ends in another year than today's.
+  function fmtAway(from, to) {
+    const part = (s, n) => fmtDate(s).split(" ").slice(0, n).join(" ");
+    const end = part(to, to.slice(0, 4) === sydneyToday().slice(0, 4) ? 3 : 4);
+    return from === to ? end : `${part(from, from.slice(0, 7) === to.slice(0, 7) ? 2 : 3)} to ${end}`;
+  }
 
   // --- state ---------------------------------------------------------------------------------
   let workers = [];
   let leave = [];
+  let showAll = false; // the full-time workers, below the part-timers
   let loaded = false;
   let seq = 0; // the newest load wins
   const dlg = $("dlg");
@@ -99,7 +107,7 @@
       render();
     } catch (e) {
       if (mine !== seq) return;
-      setMessage("Could not load availability: " + e.message, "err");
+      setMessage("Could not load the leave: " + e.message, "err");
     }
   }
 
@@ -107,31 +115,55 @@
     renderWorkers();
     syncFilter();
     renderLeave();
-    $("addLeave").hidden = !can("users.admin");
+    $("addLeave").hidden = !can("leave.edit");
   }
 
+  // Part-timers and people with a regular day off, then one line for everyone else, which opens them
+  // (and any archived workers) below it.
   function renderWorkers() {
     const tbody = $("workers");
     tbody.replaceChildren();
-    const edit = can("users.admin");
-    for (const w of workers) {
+    const edit = can("leave.edit");
+    const active = workers.filter((w) => !w.archived);
+    const special = active.filter((w) => w.daysPerWeek || (w.regularDaysOff || []).length);
+    const rest = workers.filter((w) => !special.includes(w));
+    const addRow = (w) => {
       const name = el("td", { class: "av-name", text: w.name });
       if (w.archived) name.append(el("span", { class: "hs-badge hs-badge-na av-tag", text: "Archived" }));
       const pattern = el("td", { text: patternText(w) });
       if (!w.daysPerWeek && !(w.regularDaysOff || []).length) pattern.className = "av-pattern-none";
       const acts = el("td", { class: "av-acts" });
       if (edit) {
-        const b = el("button", { type: "button", class: "hs-btn", text: "Edit pattern" });
+        const b = el("button", { type: "button", class: "hs-btn", text: "Change", "aria-label": "Change the days for " + w.name });
         b.addEventListener("click", () => openPattern(w));
         acts.append(b);
       }
       tbody.append(el("tr", { class: w.archived ? "av-archived" : "" }, name, pattern, acts));
-    }
-    const active = workers.filter((w) => !w.archived).length;
-    $("workersCount").textContent = active + (active === 1 ? " worker" : " workers");
+    };
+    $("workersCount").textContent = `${special.length} of ${active.length} ${active.length === 1 ? "worker" : "workers"}`;
     if (!workers.length) {
       tbody.append(el("tr", null, el("td", { colspan: "3", class: "av-pattern-none", text: "No workers yet. Add them on the Workers page." })));
+      return;
     }
+    special.forEach(addRow);
+    if (!rest.length) return;
+    const acts = el("td", { class: "av-acts" });
+    const all = el("button", {
+      type: "button",
+      id: "workersAll",
+      class: "hs-btn",
+      "aria-expanded": String(showAll),
+      text: showAll ? "Show part-time only" : "Show all " + workers.length,
+    });
+    all.addEventListener("click", () => {
+      showAll = !showAll;
+      renderWorkers();
+      $("workersAll").focus();
+    });
+    acts.append(all);
+    const others = special.length ? "Everyone else is full time with no regular day off." : "Everyone on the board is full time with no regular day off.";
+    tbody.append(el("tr", null, el("td", { colspan: "2", class: "av-pattern-none", text: others }), acts));
+    if (showAll) rest.forEach(addRow);
   }
 
   function syncFilter() {
@@ -149,8 +181,16 @@
     const rows = leave.filter((l) => (showPast || l.to >= today) && (!wid || String(l.worker.id) === wid));
     const tbody = $("leave");
     tbody.replaceChildren();
-    const edit = can("users.admin");
-    for (const l of rows) {
+    const edit = can("leave.edit");
+    const soon = addDays(today, 14);
+    const groupOf = (l) => (l.to < today ? "Last 30 days" : l.from <= soon ? "Next two weeks" : "Later");
+    let group = "";
+    const order = ["Last 30 days", "Next two weeks", "Later"];
+    for (const l of [...rows].sort((a, b) => order.indexOf(groupOf(a)) - order.indexOf(groupOf(b)))) {
+      if (groupOf(l) !== group) {
+        group = groupOf(l);
+        tbody.append(el("tr", { class: "av-group" }, el("th", { colspan: "6", scope: "colgroup", text: group })));
+      }
       const acts = el("td", { class: "av-acts" });
       if (edit) {
         const rm = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: "Remove" });
@@ -162,8 +202,7 @@
           "tr",
           null,
           el("td", { class: "av-name", text: l.worker.name }),
-          el("td", { class: "av-when", "data-label": "From", text: fmtDate(l.from) }),
-          el("td", { class: "av-when", "data-label": "To", text: fmtDate(l.to) }),
+          el("td", { class: "av-when", "data-label": "Away", text: fmtAway(l.from, l.to) }),
           el("td", { class: "num", "data-label": "Weekdays", text: String(l.days) }),
           el("td", { "data-label": "Kind", text: KIND_LABEL[l.kind] || l.kind }),
           el("td", { class: "av-note", "data-label": "Note", text: l.note || "" }),
@@ -309,7 +348,7 @@
     const root = el(
       "form",
       { class: "cc-dialog-form", novalidate: true },
-      el("h2", { class: "cc-dialog-title", id: "dlgTitle", text: "Edit pattern" }),
+      el("h2", { class: "cc-dialog-title", id: "dlgTitle", text: "Part-time days and regular days off" }),
       el("p", { class: "cc-dialog-note", text: w.name }),
       field("Days a week", days, "pdDays"),
       el("div", { class: "cc-field" }, el("span", { class: "cc-field-label", text: "Regular day off" }), offWrap),
@@ -328,7 +367,7 @@
         });
         dlg.close();
         await load();
-        setMessage("Pattern saved", "ok");
+        setMessage("Days saved for " + w.name, "ok");
       });
     });
     show(root);
@@ -341,10 +380,10 @@
   $("addLeave").addEventListener("click", openAddLeave);
   load();
   // The shell finishes loading permissions after first paint: redraw so the buttons follow
-  // users.admin.
+  // leave.edit.
   function onReady() {
     if (loaded) render();
-    else $("addLeave").hidden = !can("users.admin");
+    else $("addLeave").hidden = !can("leave.edit");
   }
   if (window.cc && window.cc.loaded) onReady();
   document.addEventListener("cc:ready", onReady);

@@ -1,5 +1,6 @@
 // Jobs layout D (docs/plans/jobs-tradify-plan.md, "Layout change", Todd 2026-10-30).
-// Loaded by jobs.html and job.html. It runs the job list on the left, the breadcrumb trail and Jump to job.
+// Loaded by jobs.html and job.html. It runs the job list on the left: one search box (0.2.61: Jump to job and the
+// breadcrumb row are gone; a phone's way back to the list is the link at the top of job.html).
 // Talks to /api/job-records (routes/jobs.js); no API of its own.
 //
 // Switching jobs is a full page load of job.html?id=N, not an in-place swap: the job's section scripts
@@ -11,12 +12,6 @@
   // 0.2.1 (docs/plans/m22-project-jobs.md section 2): design_ordering shows as Projects or Ordering.
   const STAGES = window.JobProgress.STAGES;
   const STAGE_LABEL = { ...Object.fromEntries(STAGES), lead: "Quoted" }; // lead is retired: old rows read as Quoted
-  const FILTER_LABEL = { mine: "My jobs", unassigned: "Unassigned", all: "All jobs" };
-  const TAB_LABEL = {
-    overview: "Overview", quote: "Quote", notes: "Notes", photos: "Photos", invoices: "Invoices",
-    orders: "Orders & materials", planner: "Planner & tasks", workshop: "Workshop",
-  };
-
   const $ = (id) => document.getElementById(id);
   function el(tag, props, ...kids) {
     const node = document.createElement(tag);
@@ -47,14 +42,11 @@
 
   const qEl = $("q");
   const stageEl = $("stage");
-  const archEl = $("showArchived");
   const rowsEl = $("rows");
   const countEl = $("count");
   const newBtn = $("newJob");
   const filtersEl = $("joFilters");
   const listEl = $("jdList");
-  const trailEl = $("jdTrail");
-  const bcEl = $("jdCrumbs");
   if (!rowsEl || !listEl) return;
 
   for (const [v, label] of STAGES) stageEl.append(el("option", { value: v, text: label }));
@@ -64,13 +56,12 @@
   window.addEventListener("load", refreshNewButton);
   document.addEventListener("cc:ready", refreshNewButton);
 
-  // ---- the bars' heights, for the sticky breadcrumb, list and job header ----
+  // ---- the menu bar's height, for the sticky list and job header ----
   function heights() {
     const sh = $("cc-shell");
     if (!document.body.classList.contains("jo-tabbed")) {
       document.documentElement.style.setProperty("--shell-h", `${sh ? Math.round(sh.getBoundingClientRect().height) : 0}px`);
     }
-    if (bcEl) document.documentElement.style.setProperty("--jd-bc-h", `${Math.round(bcEl.getBoundingClientRect().height)}px`);
   }
   heights();
   window.addEventListener("resize", heights);
@@ -78,10 +69,9 @@
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(heights);
     if ($("cc-shell")) ro.observe($("cc-shell"));
-    if (bcEl) ro.observe(bcEl);
   }
 
-  // ---- filter: My jobs | Unassigned | All, remembered per browser (cc.jobs.filter) ----
+  // ---- filter: My jobs | No project manager | All, remembered per browser (cc.jobs.filter) ----
   const FKEY = "cc.jobs.filter";
   const FILTERS = ["mine", "unassigned", "all"];
   let filter = null;
@@ -95,7 +85,6 @@
       b.setAttribute("aria-pressed", b.getAttribute("data-filter") === f ? "true" : "false");
     }
     if (remember) sset("localStorage", FKEY, f);
-    trail();
   }
   filtersEl.addEventListener("click", (ev) => {
     const b = ev.target.closest && ev.target.closest("[data-filter]");
@@ -107,7 +96,7 @@
   // ---- search, stage and scroll kept across page loads (sessionStorage cc.jobs.list) ----
   const LKEY = "cc.jobs.list";
   function saveList() {
-    sset("sessionStorage", LKEY, JSON.stringify({ q: qEl.value, stage: stageEl.value, arch: archEl.checked, scroll: listEl.scrollTop, win: !onJobPage ? window.scrollY : (prevWin || 0) }));
+    sset("sessionStorage", LKEY, JSON.stringify({ q: qEl.value, stage: stageEl.value, scroll: listEl.scrollTop, win: !onJobPage ? window.scrollY : (prevWin || 0) }));
   }
   let pendingScroll = null;
   let pendingWin = null; // on a phone the list scrolls with the page
@@ -118,7 +107,6 @@
     if (!s) return;
     qEl.value = s.q || "";
     if (STAGE_LABEL[s.stage]) stageEl.value = s.stage;
-    archEl.checked = !!s.arch;
     pendingScroll = Number(s.scroll) || 0;
     prevWin = Number(s.win) || 0;
     if (!onJobPage) pendingWin = prevWin;
@@ -129,31 +117,71 @@
   const ATTEND = new Set(["ready_to_cut"]);
   let seq = 0;
   let lastJobs = [];
+  let elsewhere = []; // jobs the words match that the filters leave out
+  const MORE_MAX = 10;
   async function load() {
     const mine = ++seq;
     const p = new URLSearchParams();
-    if (stageEl.value) p.set("stage", stageEl.value);
-    if (qEl.value.trim()) p.set("q", qEl.value.trim());
-    if (!archEl.checked) p.set("archived", "0");
+    const q = qEl.value.trim();
+    // Archived is a choice in the stage filter; a job can be archived at any stage.
+    const archived = stageEl.value === "archived";
+    if (stageEl.value && !archived) p.set("stage", stageEl.value);
+    if (q) p.set("q", q);
+    p.set("archived", archived ? "1" : "0");
     if (filter === "mine") p.set("mine", "1");
     else if (filter === "unassigned") p.set("unassigned", "1");
     let jobs;
+    let all = [];
     try {
-      jobs = await api("/api/job-records?" + p);
+      // Typed words also look outside the filters above, as Jump to job did, so any job can be found here.
+      [jobs, all] = await Promise.all([api("/api/job-records?" + p), q ? api("/api/job-records?q=" + encodeURIComponent(q)) : []]);
     } catch (e) {
       if (mine !== seq) return;
       rowsEl.replaceChildren(el("li", { class: "jd-empty-row", text: "Could not load jobs: " + e.message }));
       return;
     }
     if (mine !== seq) return; // a newer request superseded this one
-    lastJobs = jobs.slice().sort((a, b) => String(b.lastActivityAt || "").localeCompare(String(a.lastActivityAt || "")) || b.id - a.id);
+    const recent = (a, b) => String(b.lastActivityAt || "").localeCompare(String(a.lastActivityAt || "")) || b.id - a.id;
+    lastJobs = jobs.slice().sort(recent);
+    const ids = new Set(jobs.map((j) => j.id));
+    elsewhere = all.filter((j) => !ids.has(j.id)).sort(recent);
     render();
     saveList();
     return lastJobs;
   }
 
+  function row(j) {
+    const st = j.pipelineStage || j.stage;
+    const open = j.id === jobId;
+    const li = el("li", { class: "jd-row" + (open ? " is-open" : "") + (j.archived ? " is-archived" : "") });
+    const a = el("a", { href: "/job.html?id=" + j.id, "data-id": String(j.id) },
+      el("span", { class: "jd-rowtop" },
+        j.jobNumber ? el("span", { class: "jd-rowno", text: j.jobNumber }) : null,
+        el("span", { class: "jd-rowname", "data-cc-badge-link": "/job.html?id=" + j.id, text: j.name }),
+        // 0.2.42: out of step with Joinr (docs/plans/joinr-revision-guard-plan.md).
+        j.joinrOutOfStep ? el("span", { class: "jg-tag", title: "Out of step with Joinr", text: "Out of step" }) : null),
+      el("span", { class: "jd-rowstage" + (ATTEND.has(st) ? " is-attend" : "") },
+        el("span", { text: (window.JobProgress.stageName(j, st, STAGE_LABEL[st]) || "No stage") + (j.boardOrdering ? " (ordering)" : "") }),
+        // Job % complete (look C): pips and the number; the stage already says Lost.
+        j.percentComplete != null ? window.JobProgress.pips(j) : null));
+    if (open) a.setAttribute("aria-current", "page");
+    li.append(a);
+    return li;
+  }
+
   function render() {
     const jobs = lastJobs;
+    const others = elsewhere.slice(0, MORE_MAX).map(row);
+    if (others.length) {
+      const n = elsewhere.length;
+      others.unshift(el("li", { class: "jd-also", text: `Also found, outside these filters (${n > MORE_MAX ? `first ${MORE_MAX} of ${n}` : n})` }));
+    }
+    if (jobs.length === 0 && others.length) {
+      rowsEl.replaceChildren(...others);
+      countEl.textContent = "";
+      if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
+      return;
+    }
     if (jobs.length === 0) {
       const msg = filter === "mine" ? "No jobs are assigned to you here (as project manager or named on a Pipeline tile)." : filter === "unassigned" ? "Every live job has a project manager." : "No jobs match.";
       const kids = [el("li", { class: "jd-empty-row", text: msg })];
@@ -166,24 +194,7 @@
       countEl.textContent = "";
       return;
     }
-    rowsEl.replaceChildren(...jobs.map((j) => {
-      const st = j.pipelineStage || j.stage;
-      const open = j.id === jobId;
-      const li = el("li", { class: "jd-row" + (open ? " is-open" : "") + (j.archived ? " is-archived" : "") });
-      const a = el("a", { href: "/job.html?id=" + j.id, "data-id": String(j.id) },
-        el("span", { class: "jd-rowtop" },
-          j.jobNumber ? el("span", { class: "jd-rowno", text: j.jobNumber }) : null,
-          el("span", { class: "jd-rowname", "data-cc-badge-link": "/job.html?id=" + j.id, text: j.name }),
-          // 0.2.42: out of step with Joinr (docs/plans/joinr-revision-guard-plan.md).
-          j.joinrOutOfStep ? el("span", { class: "jg-tag", title: "Out of step with Joinr", text: "Out of step" }) : null),
-        el("span", { class: "jd-rowstage" + (ATTEND.has(st) ? " is-attend" : "") },
-          el("span", { text: (window.JobProgress.stageName(j, st, STAGE_LABEL[st]) || "No stage") + (j.boardOrdering ? " (ordering)" : "") }),
-          // Job % complete (look C): pips and the number; the stage already says Lost.
-          j.percentComplete != null ? window.JobProgress.pips(j) : null));
-      if (open) a.setAttribute("aria-current", "page");
-      li.append(a);
-      return li;
-    }));
+    rowsEl.replaceChildren(...jobs.map(row), ...others);
     countEl.textContent = `${jobs.length} job${jobs.length === 1 ? "" : "s"}`;
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
     if (pendingScroll != null) {
@@ -205,148 +216,16 @@
 
   let timer = null;
   qEl.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(load, 200); });
+  // Enter opens the first match.
+  qEl.addEventListener("keydown", async (ev) => {
+    if (ev.key !== "Enter" || !qEl.value.trim()) return;
+    ev.preventDefault();
+    clearTimeout(timer);
+    await load();
+    const hit = lastJobs[0] || elsewhere[0];
+    if (hit) location.href = "/job.html?id=" + hit.id;
+  });
   stageEl.addEventListener("change", load);
-  archEl.addEventListener("change", load);
-
-  // ---- breadcrumb: Jobs › My jobs › JQ321 Ashmore kitchen › Notes ----
-  let job = null; // the open job's record, once loaded
-  let tab = null; // the open tab's key
-  function crumb(text, href, current) {
-    const a = el("a", { href, text });
-    if (current) a.setAttribute("aria-current", "page");
-    return el("li", {}, a);
-  }
-  function trail() {
-    if (!trailEl) return;
-    const items = [crumb("Jobs", "/jobs.html", !jobId && !onJobPage)];
-    if (filter) items.push(crumb(FILTER_LABEL[filter], "/jobs.html?filter=" + filter, false));
-    if (onJobPage && !jobId) items.push(crumb("New job", "/job.html", true));
-    if (jobId) {
-      const name = job ? [job.jobNumber, job.name].filter(Boolean).join(" ") : "Job";
-      const deep = tab && tab !== "overview";
-      items.push(crumb(name, "/job.html?id=" + jobId, !deep));
-      if (deep) {
-        let label = TAB_LABEL[tab] || tab;
-        if (tab === "quote" && job && job.quoteNumber) label = job.quoteNumber + " quote";
-        items.push(crumb(label, "/job.html?id=" + jobId + "#tab-" + tab, true));
-      }
-    }
-    trailEl.replaceChildren(...items);
-  }
-  if (trailEl) {
-    trailEl.addEventListener("click", (ev) => {
-      const a = ev.target.closest && ev.target.closest("a");
-      if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-      const href = a.getAttribute("href");
-      const f = /filter=(\w+)/.exec(href);
-      // On a wide screen the list is already beside the job: Jobs and the filter act on it in place.
-      if (!phone.matches && /^\/jobs\.html/.test(href)) {
-        ev.preventDefault();
-        if (f && FILTERS.includes(f[1])) { setFilter(f[1], true); load(); }
-        qEl.focus();
-        return;
-      }
-      // The job's own crumb from a deeper tab goes back to its Overview.
-      if (jobId && href === "/job.html?id=" + jobId && window.JobTabs) {
-        ev.preventDefault();
-        window.JobTabs.open("overview");
-        if (location.hash) history.replaceState(null, "", location.pathname + location.search);
-        window.scrollTo(0, 0);
-        return;
-      }
-      const t = /#tab-(\w+)$/.exec(href);
-      if (t && window.JobTabs) { ev.preventDefault(); window.JobTabs.open(t[1]); }
-    });
-  }
-
-  // The open tab, from the strip jobtabs.js builds.
-  const strip = $("joTabs");
-  function readTab() {
-    const on = strip && strip.querySelector('.jo-tab[aria-selected="true"]');
-    const k = on ? on.id.replace(/^tab-/, "") : null;
-    if (k !== tab) { tab = k; trail(); }
-  }
-  if (jobId && strip) {
-    new MutationObserver(readTab).observe(strip, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
-    readTab();
-  }
-  async function loadJob() {
-    try { job = await api("/api/job-records/" + jobId); } catch (e) { job = null; }
-    trail();
-  }
-  if (jobId) {
-    loadJob();
-    const title = $("title"); // job.js rewrites the title after a save
-    if (title) new MutationObserver(() => loadJob()).observe(title, { childList: true, characterData: true, subtree: true });
-  }
-
-  // ---- Jump to job: type-ahead by job number, name or client (the list API's q) ----
-  const jumpEl = $("jdJump");
-  const jumpList = $("jdJumpList");
-  if (jumpEl && jumpList) {
-    let jumpSeq = 0;
-    let hits = [];
-    let active = -1;
-    let jumpTimer = null;
-    function close() {
-      clearTimeout(jumpTimer);
-      jumpSeq++; // a search still on its way must not reopen the list
-      jumpList.hidden = true;
-      jumpEl.setAttribute("aria-expanded", "false");
-      jumpEl.removeAttribute("aria-activedescendant");
-      active = -1;
-    }
-    function mark() {
-      [...jumpList.children].forEach((li, i) => li.setAttribute("aria-selected", i === active ? "true" : "false"));
-      if (active >= 0) {
-        jumpEl.setAttribute("aria-activedescendant", "jdJump-" + active);
-        jumpList.children[active].scrollIntoView({ block: "nearest" });
-      } else jumpEl.removeAttribute("aria-activedescendant");
-    }
-    function go(j) {
-      if (!j) return;
-      saveList();
-      location.href = "/job.html?id=" + j.id;
-    }
-    async function search() {
-      const q = jumpEl.value.trim();
-      const mine = ++jumpSeq;
-      if (!q) { close(); return; }
-      let res;
-      try { res = await api("/api/job-records?q=" + encodeURIComponent(q)); } catch (e) { res = []; }
-      if (mine !== jumpSeq) return;
-      hits = res.slice(0, 10);
-      active = hits.length ? 0 : -1;
-      jumpList.replaceChildren(...(hits.length ? hits.map((j, i) => {
-        const li = el("li", { id: "jdJump-" + i, role: "option", "aria-selected": "false" },
-          j.jobNumber ? el("span", { class: "jd-jno", text: j.jobNumber }) : null,
-          el("span", { class: "jd-jname", text: j.name }),
-          j.clientName ? el("span", { class: "jd-jclient", text: j.clientName }) : null);
-        li.addEventListener("mousedown", (ev) => { ev.preventDefault(); go(j); });
-        return li;
-      }) : [el("li", { class: "jd-jnone", role: "option", "aria-disabled": "true", text: "No jobs match." })]));
-      jumpList.hidden = false;
-      jumpEl.setAttribute("aria-expanded", "true");
-      mark();
-    }
-    jumpEl.addEventListener("input", () => { clearTimeout(jumpTimer); jumpTimer = setTimeout(search, 150); });
-    jumpEl.addEventListener("keydown", (ev) => {
-      if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
-        if (jumpList.hidden) { if (jumpEl.value.trim()) search(); return; }
-        if (!hits.length) return;
-        ev.preventDefault();
-        active = ev.key === "ArrowDown" ? (active + 1) % hits.length : (active - 1 + hits.length) % hits.length;
-        mark();
-      } else if (ev.key === "Enter") {
-        ev.preventDefault();
-        if (!jumpList.hidden && hits[active]) go(hits[active]);
-        else if (jumpEl.value.trim()) search();
-      } else if (ev.key === "Escape") {
-        if (!jumpList.hidden) { ev.preventDefault(); close(); } else jumpEl.value = "";
-      }
-    });
-    jumpEl.addEventListener("blur", () => setTimeout(close, 100));
-  }
 
   // ---- Possible duplicates (0.2.33, docs/plans/job-merge-plan.md) ----
   // Board-typed jobs that look like another job or an open Joinr quote. Shown only to those who may edit
@@ -424,6 +303,5 @@
       if (target) location.replace("/job.html?id=" + target);
     }
   }
-  trail();
   start();
 })();

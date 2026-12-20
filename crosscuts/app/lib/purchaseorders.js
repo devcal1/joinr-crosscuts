@@ -45,6 +45,7 @@ const settings = require("./settings");
 const pdfrender = require("./pdfrender");
 const { UPLOADS_DIR } = require("./config");
 const { notFound } = require("./httperror");
+const { sydneyToday } = require("./time");
 
 // Absolute, as res.sendFile needs (UPLOADS_DIR is relative in a bare dev run). Same folder as lib/files.js.
 const FILES_DIR = path.resolve(UPLOADS_DIR, "files");
@@ -208,6 +209,34 @@ function listItem(row) {
   };
 }
 
+// 0.2.61: where each saved order's items are now, by supplier_order_id: {waiting, received, late, expectedDate,
+// receivedDate}. late: items past their expected date and not in (present()'s overdue; live jobs only, as the
+// order list). expectedDate: the earliest among those waiting. Two queries for the whole list.
+function progress(db, today = sydneyToday()) {
+  const out = new Map();
+  const add = (rows) => {
+    for (const r of rows) {
+      const p = out.get(r.id) || { waiting: 0, received: 0, late: 0, expectedDate: null, receivedDate: null };
+      p.waiting += Number(r.waiting) || 0;
+      p.received += Number(r.received) || 0;
+      p.late += Number(r.late) || 0;
+      if (r.expected && (!p.expectedDate || r.expected < p.expectedDate)) p.expectedDate = r.expected;
+      if (r.received_on && (!p.receivedDate || r.received_on > p.receivedDate)) p.receivedDate = r.received_on;
+      out.set(r.id, p);
+    }
+  };
+  const cols = (late) => `SUM(CASE WHEN l.status = 'ordered' THEN 1 ELSE 0 END) AS waiting,
+      SUM(CASE WHEN l.status = 'received' THEN 1 ELSE 0 END) AS received,
+      SUM(CASE WHEN l.status = 'ordered' AND l.expected_date < ?${late} THEN 1 ELSE 0 END) AS late,
+      MIN(CASE WHEN l.status = 'ordered' THEN l.expected_date END) AS expected,
+      MAX(CASE WHEN l.status = 'received' THEN l.received_date END) AS received_on`;
+  add(db.prepare(`SELECT l.supplier_order_id AS id, ${cols(" AND j.archived = 0")} FROM orders l JOIN jobs j ON j.id = l.job_id
+    WHERE l.supplier_order_id IS NOT NULL AND l.deleted_at IS NULL GROUP BY l.supplier_order_id`).all(today));
+  add(db.prepare(`SELECT l.supplier_order_id AS id, ${cols("")} FROM stock_lines l
+    WHERE l.supplier_order_id IS NOT NULL AND l.deleted_at IS NULL GROUP BY l.supplier_order_id`).all(today));
+  return out;
+}
+
 /**
  * GET /api/supplier-orders. Newest first (po_seq DESC).
  * @param {{q?: string, supplier?: string}} filters  q: PO number ("PO-0007", "0007" or "7"), supplier ref,
@@ -217,7 +246,8 @@ function listItem(row) {
  *        distinct case-insensitively, A-Z (for the filter; not narrowed by the filters).
  * ListItem: {id, poNumber, poSeq, supplier, orderedDate, expectedDate, supplierRef, orderedBy,
  *            createdAt, itemCount, jobNumbers: string[] (distinct, in item order, nulls left out),
- *            jobs: [{jobId, jobNumber, jobName}] (distinct, in item order), pdfReady: boolean}
+ *            jobs: [{jobId, jobNumber, jobName}] (distinct, in item order), pdfReady: boolean,
+ *            now: {waiting, received, undone, late, expectedDate, receivedDate} (0.2.61, the list only)}
  */
 function list(db, filters) {
   const f = filters || {};
@@ -225,6 +255,7 @@ function list(db, filters) {
   const sup = typeof f.supplier === "string" ? f.supplier.trim().toLowerCase() : "";
   const numeric = /^(?:po-?)?(\d+)$/.exec(q);
   const rows = db.prepare("SELECT * FROM supplier_orders ORDER BY po_seq DESC").all();
+  const states = progress(db);
   const byKey = new Map();
   const orders = [];
   for (const row of rows) {
@@ -242,7 +273,8 @@ function list(db, filters) {
         );
       if (!hit) continue;
     }
-    orders.push(item);
+    const p = states.get(row.id) || { waiting: 0, received: 0, late: 0, expectedDate: null, receivedDate: null };
+    orders.push({ ...item, now: { ...p, undone: Math.max(0, item.itemCount - p.waiting - p.received) } });
   }
   const suppliers = [...byKey.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, n]) => n);
   return { orders, suppliers };

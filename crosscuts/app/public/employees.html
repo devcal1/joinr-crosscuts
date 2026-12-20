@@ -4,28 +4,30 @@
   <script src="/shell/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Employees - Crosscuts</title>
+<title>People - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="employees.css">
   <script src="/shell/busy.js"></script>
 </head>
-<body class="em-body">
+<body>
   <div id="cc-shell"></div>
 
-  <!-- The Employees page (0.2.28, docs/plans/employees-plan.md and employees-contracts.md). List on the
-       left, the chosen person's file on the right (Details, Qualifications, Admin log, Documents).
-       employees.js talks to /api/employees. Admins (users.admin) write; Accounts (accounts.view) reads. -->
+  <!-- People (0.2.61, docs/plans/simplify-plan.md piece 7): Employees and Users as one page. The list on the
+       left, the chosen person on the right. Files (File, Qualifications, Admin log, Documents) are for
+       accounts.view, Login and access for users.admin; changing a file needs both. employees.js joins
+       the two, peoplelogin.js draws the login. -->
   <div class="em" id="emRoot">
-    <aside class="em-list" id="emList" aria-label="Employees">
+    <aside class="em-list" id="emList" aria-label="People">
       <div class="em-listhead">
-        <h1 class="em-h1">Employees</h1>
-        <button id="emAdd" class="hs-btn hs-btn-primary hs-btn-sm" type="button" hidden>Add employee</button>
+        <h1 class="em-h1">People</h1>
+        <button id="emAdd" class="hs-btn hs-btn-primary hs-btn-sm" type="button" hidden>Add person</button>
       </div>
       <input id="emQ" class="hs-input" type="search" placeholder="Find a person" aria-label="Find a person" autocomplete="off">
-      <div id="emFilters" class="em-filt" role="group" aria-label="Show employees">
+      <div id="emFilters" class="em-filt" role="group" aria-label="Show">
         <button type="button" class="hs-btn hs-btn-sm" data-filter="current" aria-pressed="false">Current</button>
         <button type="button" class="hs-btn hs-btn-sm" data-filter="attention" aria-pressed="false">Needs attention</button>
+        <button type="button" class="hs-btn hs-btn-sm" data-filter="login" aria-pressed="false" hidden>Has a login</button>
         <button type="button" class="hs-btn hs-btn-sm" data-filter="past" aria-pressed="false">Past</button>
         <button type="button" class="hs-btn hs-btn-sm" data-filter="archived" aria-pressed="false">Archived</button>
       </div>
@@ -42,6 +44,8 @@
   </div>
 
   <script src="/shell/shell.js"></script>
+  <script src="/shared.js"></script>
+  <script src="peoplelogin.js"></script>
   <script src="employees.js"></script>
 </body>
 </html>

@@ -505,7 +505,7 @@ const KINDS = {
     typed: false,
     suggest: true,
     description:
-      "Propose covering a job's boards or edging order line from stock on the Board stocktake (boardId from board_stock). covers: true when the stock covers the whole line.",
+      "Propose covering a job's boards or edging order line from stock on Stock > Boards (boardId from board_stock). covers: true when the stock covers the whole line.",
     input_schema: obj(
       { orderId: { type: "integer" }, boardId: { type: "integer" }, qty: { type: "number" }, covers: { type: "boolean" } },
       ["orderId", "boardId", "qty"]

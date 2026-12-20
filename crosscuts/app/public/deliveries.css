@@ -2,6 +2,7 @@
    14 days received (docs/plans/m10-contracts.md section 9.1). Tokens come from tokens.css, hs-
    components from components.css, the dialogs from orderui.css and the shell's cc-dialog. Page
    classes here are prefixed dl-. The paper styles (black on white) are in the print block at the end. */
+html { scroll-padding: 80px 0 72px; } /* clear of the menu bar and the status line */
 html, body { margin: 0; min-height: 100%; background: var(--ink); }
 
 body {
@@ -14,7 +15,8 @@ body {
 a { color: var(--teal-tint); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-.dl-page { max-width: 1320px; margin: 0 auto; padding: 22px 16px 48px; }
+.dl-page { max-width: 980px; margin: 0 auto; padding: 22px 16px 24px; }
+[hidden] { display: none !important; }
 .dl-sr {
   position: absolute;
   width: 1px;
@@ -30,11 +32,41 @@ a:hover { text-decoration: underline; }
 .dl-head h1:focus { outline: none; }
 .dl-head h1:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 .dl-date { margin-left: 8px; color: var(--label); font-size: 15px; font-weight: 400; }
-.dl-intro { margin: 0 0 14px; max-width: 760px; color: var(--label); font-size: 13px; }
-.dl-status { margin: 0 0 12px; color: var(--label); font-size: 13px; overflow-wrap: anywhere; }
+.dl-how { margin: 0 0 12px; }
+.dl-how p { margin: 4px 0 8px; max-width: 760px; color: var(--label); font-size: 13px; }
+.dl-how summary, .dl-recent summary {
+  display: inline-block;
+  padding: 6px 0;
+  cursor: pointer;
+  color: var(--label);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  list-style: none;
+}
+:is(.dl-how, .dl-recent) summary::-webkit-details-marker { display: none; }
+:is(.dl-how, .dl-recent) summary::before { content: "+ "; }
+:is(.dl-how, .dl-recent)[open] summary::before { content: "\2212  "; }
+:is(.dl-how, .dl-recent) summary:hover { color: var(--teal-tint); }
+
+/* The status line stays in sight at the foot of the window, as on Stock. */
+.dl-status {
+  position: sticky;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  background: var(--raised);
+  border: 1px solid var(--na);
+  border-radius: var(--r-card);
+  color: var(--label);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .dl-status:empty { display: none; }
 .dl-status-ok { color: var(--go-tint); }
-.dl-status-err { color: var(--orange-tint); }
+.dl-status-err { border-color: var(--orange); color: var(--orange-tint); }
 
 /* ---------- groups ---------- */
 .dl-group { margin-bottom: 22px; }
@@ -65,115 +97,48 @@ a:hover { text-decoration: underline; }
   border-radius: var(--r-card);
   color: var(--label);
 }
-.dl-recent .dl-empty { margin-bottom: 0; }
 
-/* ---------- tables (scroll inside their own box if they must) ---------- */
-.dl-wrap {
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: var(--r-card);
-  overflow-x: auto;
-}
-.dl-table { width: 100%; min-width: 1000px; border-collapse: collapse; table-layout: fixed; }
-.dl-table th {
-  padding: 8px 10px;
-  background: var(--raised);
-  border-bottom: 1px solid var(--hairline);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--label);
-  text-align: left;
-  white-space: nowrap;
-}
-.dl-table td {
-  padding: 9px 10px;
-  border-bottom: 1px solid var(--hairline);
-  color: var(--body);
-  vertical-align: top;
-  overflow-wrap: anywhere;
-}
-.dl-table tbody tr:last-child td { border-bottom: 0; }
-.dl-table tbody tr:hover { background: var(--raised); }
+/* ---------- one block per supplier order ---------- */
+.dl-block { margin-bottom: 10px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow: hidden; }
+.dl-block-head { display: flex; align-items: center; gap: 4px 12px; padding: 10px 14px; background: var(--raised); }
+.dl-sup { flex: none; max-width: 50%; color: var(--white); font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.dl-meta { flex: 1 1 auto; min-width: 0; color: var(--label); font-size: 12px; overflow-wrap: anywhere; }
+.dl-late { color: var(--orange-tint); font-weight: 700; }
+.dl-block-head .hs-btn, .dl-acts .hs-btn { flex: none; min-height: 34px; }
+.dl-line { display: flex; align-items: center; gap: 6px 12px; padding: 10px 14px; border-top: 1px solid var(--hairline); }
+.dl-qty { flex: 0 0 38px; color: var(--white); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dl-what { display: flex; flex: 1 1 auto; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.dl-item { color: var(--white); font-weight: 700; }
+.dl-job { font-size: 12px; }
+span.dl-job, .dl-small { color: var(--label); }
+.dl-small { font-size: 12px; }
+.dl-small.dl-late { color: var(--orange-tint); }
+.dl-notes { white-space: pre-line; }
+.dl-what .ou-note { margin-top: 4px; }
+.dl-acts { display: flex; flex: none; align-items: center; gap: 12px; }
+.dl-link { padding: 6px 0; background: none; border: 0; color: var(--label); font: 12px var(--font); text-decoration: underline; cursor: pointer; }
+.dl-link:hover { color: var(--teal-tint); }
 
-/* Fixed widths for all but the description, which takes the rest (at least ~170px at 1100). */
-.dl-c-date { width: 104px; }
-.dl-c-by { width: 120px; }
-.dl-c-job { width: 160px; }
-.dl-c-sup { width: 140px; }
-.dl-c-desc { width: auto; }
-.dl-c-notes { width: 150px; }
-.dl-c-note { width: 190px; }
-.dl-c-acts { width: 150px; }
-.dl-table-recent .dl-c-acts { width: 88px; }
-.dl-table-recent .dl-c-note { width: 220px; }
-@media (min-width: 1300px) {
-  .dl-c-job { width: 200px; }
-  .dl-c-sup { width: 160px; }
-  .dl-c-notes { width: 190px; }
-  .dl-c-note { width: 230px; }
-  .dl-table-recent .dl-c-note { width: 260px; }
-}
-
-/* Stock and paint (M11): the order's label takes the rest. */
-.dl-c-what { width: auto; }
-.dl-table-stock { min-width: 860px; }
-.dl-table-stock .dl-c-note { width: 230px; }
-.dl-table-stock .dl-c-sup { width: 210px; }
-.dl-overdue-tag {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--orange-tint);
-}
-
-td.dl-c-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
-td.dl-overdue { color: var(--orange-tint); font-weight: 700; }
-td.dl-c-sup { color: var(--white); font-weight: 700; }
-.dl-job { font-weight: 700; }
-span.dl-job { color: var(--white); }
-td.dl-c-notes { color: var(--label); font-size: 13px; white-space: pre-line; }
-.dl-acts { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
-.dl-acts .hs-btn { padding: 7px 10px; }
-.dl-table-recent .dl-acts { align-items: flex-end; }
-
-/* ---------- narrow screens: each line is a card ---------- */
-@media (max-width: 760px) {
-  .dl-page { padding-top: 16px; }
+/* ---------- phones: 48 px to press, the big button first ---------- */
+@media (max-width: 720px) {
+  .dl-page { padding: 16px 12px 20px; }
   .dl-head h1 { font-size: 20px; }
   .dl-date { display: block; margin: 2px 0 0; font-size: 14px; }
-  .dl-wrap { overflow: visible; background: none; border: 0; }
-  .dl-table, .dl-table tbody, .dl-table tr, .dl-table td,
-  .dl-table-recent td.dl-c-note, .dl-table-recent td.dl-c-acts { display: block; width: auto; min-width: 0; }
-  .dl-table thead { display: none; }
-  .dl-table tbody tr {
-    margin-bottom: 10px;
-    padding: 10px 12px;
-    background: var(--surface);
-    border: 1px solid var(--hairline);
-    border-radius: var(--r-card);
-  }
-  .dl-table tbody tr:hover { background: var(--surface); }
-  .dl-table td { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 8px; padding: 3px 0; border: 0; }
-  .dl-table td::before {
-    content: attr(data-label);
-    padding-top: 2px;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--label);
-  }
-  .dl-table td.dl-blank { display: none; }
-  .dl-table td.dl-c-note { display: block; padding-top: 6px; }
-  .dl-table td.dl-c-note::before { content: none; }
-  .dl-table td.dl-c-acts { display: block; padding-top: 8px; }
-  .dl-table td.dl-c-acts::before { content: none; }
-  .dl-acts, .dl-table-recent .dl-acts { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .dl-acts .hs-btn { flex: 1 1 auto; padding: 10px 12px; }
+  .dl-head .hs-btn, .dl-block-head .hs-btn, .dl-acts .hs-btn { min-height: 48px; }
+  :is(.dl-how, .dl-recent) summary { padding: 16px 0; }
+  .dl-how { margin-bottom: 2px; }
+  .dl-bar-note { white-space: normal; }
+  .dl-block-head { flex-wrap: wrap; padding: 8px 14px; }
+  .dl-sup { flex: 1 1 auto; max-width: none; }
+  .dl-meta { order: 3; flex: 1 1 100%; }
+  .dl-line { flex-wrap: wrap; align-items: flex-start; }
+  .dl-qty { font-size: 16px; line-height: 21px; }
+  .dl-what { flex: 1 1 calc(100% - 50px); }
+  a.dl-job { display: inline-flex; align-items: center; min-height: 48px; margin: -8px 0; font-size: 13px; }
+  .dl-acts { flex: 1 1 100%; flex-direction: row-reverse; justify-content: flex-end; }
+  .dl-acts .hs-btn { flex: 1 1 55%; }
+  .dl-link { min-height: 48px; padding: 6px 4px; }
+  .ou-dialog :is(.hs-btn, .ou-date) { min-height: 48px; }
 }
 
 /* the checklist is built before printing and only shown on paper */
@@ -258,5 +223,3 @@ td.dl-c-notes { color: var(--label); font-size: 13px; white-space: pre-line; }
   .dl-print * { color: #000; border-color: #000; background: #fff; }
 }
 /* style-check: print-end */
-
-.dl-qty { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; color: var(--label); }

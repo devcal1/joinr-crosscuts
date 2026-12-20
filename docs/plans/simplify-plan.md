@@ -5,7 +5,7 @@ Staff feedback (Todd, 2026-12-20): too confusing, too much information, too many
 | Stage | What | State |
 |---|---|---|
 | 1. Quick relief (0.2.60) | Pieces A to F, at the foot | Built 2026-12-20, not pushed |
-| 2 to 4, as one release (0.2.61) | Pieces M and 1 to 9, next | Approved 2026-12-21, building |
+| 2 to 4, as one release (0.2.61) | Pieces M and 1 to 9, next | Built 2026-12-21, not pushed |
 
 Todd, 2026-12-21: first "I approve of the 'Alternative: trimmed department menus', 'With the suggested merges'", then "I approve of the remaining before/afters in the index demo". So the menu is option B, with the entries of the index page's combined list, and every before/after on the index page is approved.
 

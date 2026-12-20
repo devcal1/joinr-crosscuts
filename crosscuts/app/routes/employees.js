@@ -1,5 +1,5 @@
 // The Employees page (0.2.28, docs/plans/employees-contracts.md section 3). Reading needs accounts.view,
-// writing users.admin; the rules live in lib/employees.js. Static paths (/qual-types) come before the
+// writing users.admin as well; the rules live in lib/employees.js. Static paths (/qual-types) come before the
 // /:id routes. Uploads are shaped as routes/jobnotes.js: files.single stored the upload as <uuid>.part,
 // and every way out either renames it (files.accept) or removes it before replying.
 const fs = require("fs");
@@ -11,9 +11,21 @@ const { rowToWorker } = require("../lib/schedule");
 const files = require("../lib/files");
 const { bad, sendError, handler } = require("../lib/httperror");
 
-const r = defineRoutes("/api/employees");
+const routes = defineRoutes("/api/employees");
 const VIEW = "accounts.view";
 const EDIT = "users.admin";
+
+// 0.2.61 (docs/plans/simplify-plan.md, piece 7): People also opens for a login that holds only users.admin
+// (to manage logins). Every write here answers with, or is about, an employee's file, so it needs
+// accounts.view too: such a login gets no employee data from any route on this file.
+function alsoView(req, res, next) {
+  if (!req.user.perms.has(VIEW)) return res.status(403).json({ error: "Forbidden" });
+  next();
+}
+const r = { router: routes.router };
+for (const m of ["get", "post", "put", "delete"]) {
+  r[m] = (path, access, ...handlers) => routes[m](path, access, ...(access === VIEW ? [] : [alsoView]), ...handlers);
+}
 
 const handle = handler("[employees]");
 

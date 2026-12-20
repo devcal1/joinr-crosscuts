@@ -1,6 +1,6 @@
 # How to: match payments to invoices
 
-**Accounts > Overdue Invoices** has the report of late invoices on the left, and the payments on the right. This is where you record the money that has come into the bank and match it to the invoices it paid. (Until 0.2.59 this was its own page, Bank feeds.) You need permission to edit invoices to see the payments side.
+**Accounts > Invoices > Payments and overdue** has the report of late invoices on the left, and the payments on the right. This is where you record the money that has come into the bank and match it to the invoices it paid. (It was the Overdue Invoices page until 0.2.61, and Bank feeds before 0.2.59.) The tab shows how many payments are still **to match**. You need permission to edit invoices to see the payments side.
 
 Crosscuts is **not connected to the bank**. You type each payment in by hand, from the bank statement or the bank's website.
 
@@ -54,4 +54,4 @@ If another person matches or changes the same payment while you have it open, Cr
 
 ## From the Invoices page
 
-**Match payment** on an invoice opens this page with that invoice named at the top and its amount filled in. Change the amount if the client paid something different.
+**Match payment** on an invoice opens this view with that invoice named at the top and its amount filled in. Change the amount if the client paid something different.

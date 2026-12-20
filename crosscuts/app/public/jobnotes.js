@@ -1,5 +1,5 @@
-// Notes on a job (docs/plans/jobs-tradify-contracts.md sections 4.1 and 5.1): the pinned Job summary,
-// a form to add a note with optional photos or files, and the notes newest first. Note bodies are free
+// Notes on a job (docs/plans/jobs-tradify-contracts.md sections 4.1 and 5.1): the pinned Job summary
+// and Project notes (two stored texts, each edited where it is shown since 0.2.61), a form to add a note with optional photos or files, and the notes newest first. Note bodies are free
 // text and are only ever set with textContent. Photos on notes also show in the Photos tab (#jnPhotos);
 // they are private files, never in the photo library.
 (function () {
@@ -63,34 +63,86 @@
     return r.json();
   }
 
-  // ---- the pinned Job summary (the job's notes field and the Projects notes; API unchanged) ----
+  // ---- the pinned texts: Job summary (the job's notes field) and Project notes ----
+  const PINS = [
+    {
+      key: "notes",
+      title: "Job summary (pinned)",
+      empty: "Nothing yet. A line or two everyone should read first: access, the builder's name, what was agreed.",
+      save: (v) => api("/api/job-records/" + jobId, { method: "PATCH", body: JSON.stringify({ notes: v }) }),
+    },
+    {
+      key: "projectNotes",
+      title: "Project notes",
+      empty: "Nothing yet. For the project manager and the order list.",
+      max: 5000,
+      save: (v) => api(`/api/job-records/${jobId}/project/notes`, { method: "PUT", body: JSON.stringify({ notes: v }) }),
+    },
+  ];
+  const pinDrafts = new Map(); // key -> {was, text}: the text being edited, so a redraw keeps it
+  let pinned = null; // the job as last read
+
+  function pinView(pin) {
+    const text = pinned[pin.key] || "";
+    const draft = pinDrafts.get(pin.key);
+    const head = el("div", { class: "jn-pinhead" }, el("h3", { class: "jn-pinh", text: pin.title }));
+    const box = el("div", { class: "jn-pin", id: "jnPin-" + pin.key }, head);
+    if (!draft) {
+      if (can("jobs.edit")) {
+        const b = el("button", { class: "hs-btn hs-btn-quiet", type: "button", text: "Edit", "aria-label": "Edit " + pin.title });
+        b.addEventListener("click", () => {
+          pinDrafts.set(pin.key, { was: text, text });
+          drawPins();
+          $("jnPinText-" + pin.key).focus();
+        });
+        head.append(b);
+      }
+      box.append(el("p", { class: "jn-pintext" + (text ? "" : " muted"), text: text || pin.empty }));
+      return box;
+    }
+    const ta = el("textarea", { class: "hs-input jn-edit", id: "jnPinText-" + pin.key, rows: "4", "aria-label": pin.title });
+    if (pin.max) ta.setAttribute("maxlength", String(pin.max));
+    ta.value = draft.text;
+    ta.addEventListener("input", () => { draft.text = ta.value; });
+    const msg = el("span", { class: "jn-err jn-pinmsg", role: "alert", text: draft.msg || "" });
+    const cancel = el("button", { class: "hs-btn hs-btn-quiet", type: "button", text: "Cancel" });
+    cancel.addEventListener("click", () => { pinDrafts.delete(pin.key); drawPins(); });
+    const save = el("button", { class: "hs-btn hs-btn-primary", type: "button", text: "Save" });
+    save.addEventListener("click", async () => {
+      save.disabled = true;
+      try {
+        // Someone else may have saved this text since Edit was pressed: show theirs, keep what was typed.
+        const now = (await api("/api/job-records/" + jobId))[pin.key] || "";
+        if (now !== draft.was && now !== draft.text) {
+          draft.was = now;
+          draft.msg = `Someone else changed this while you were typing. It now says: "${now || "(nothing)"}". Put in what you need from it, then Save again.`;
+          drawPins();
+          return;
+        }
+        if (draft.text !== now) await pin.save(draft.text);
+        pinned[pin.key] = draft.text;
+        pinDrafts.delete(pin.key);
+        drawPins();
+      } catch (e) {
+        msg.textContent = e.message;
+        save.disabled = false;
+      }
+    });
+    box.append(ta, el("div", { class: "jo-actions" }, msg, cancel, save));
+    return box;
+  }
+
+  function drawPins() {
+    if (!pinned || !summaryEl) return;
+    const at = document.activeElement && summaryEl.contains(document.activeElement) ? document.activeElement.id : "";
+    const shown = PINS.filter((p) => p.key === "notes" || pinned[p.key] || can("design.view") || can("jobs.edit"));
+    summaryEl.replaceChildren(...shown.map(pinView));
+    if (at && $(at)) $(at).focus();
+  }
+
   async function renderSummary() {
-    if (!summaryEl) return;
-    let j;
-    try { j = await api("/api/job-records/" + jobId); } catch (e) { return; }
-    summaryEl.replaceChildren();
-    const block = (title, text, action) => {
-      const box = el("div", { class: "jn-pin" },
-        el("div", { class: "jn-pinhead" }, el("h3", { class: "jn-pinh", text: title }), action),
-        el("p", { class: "jn-pintext" + (text ? "" : " muted"), text: text || "Nothing yet." }));
-      summaryEl.append(box);
-    };
-    let edit = null;
-    if (can("jobs.edit")) {
-      edit = el("button", { class: "hs-btn hs-btn-quiet", type: "button", text: "Edit on Overview" });
-      edit.addEventListener("click", () => {
-        if (window.JobTabs) window.JobTabs.open("overview");
-        // 0.2.26: Overview is cards now; the Links and notes card opens for editing.
-        if (window.JobOverview) { window.JobOverview.editNotes(); return; }
-        const f = $("f-notes");
-        if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
-      });
-    }
-    block("Job summary", j.notes, edit);
-    if (j.projectNotes || can("design.view")) {
-      const link = can("design.view") ? el("a", { class: "hs-btn hs-btn-quiet", href: "/project.html?id=" + jobId, text: "Project page" }) : null;
-      block("Project notes", j.projectNotes, link);
-    }
+    try { pinned = await api("/api/job-records/" + jobId); } catch (e) { return; }
+    drawPins();
   }
 
   // ---- the notes ----
@@ -98,6 +150,7 @@
   const drafts = new Map(); // note id -> the text being edited, so a redraw of the list keeps it
   function unsaved() {
     if (bodyEl.value.trim()) return true;
+    for (const d of pinDrafts.values()) if (d.text !== d.was) return true;
     return notes.some((n) => drafts.has(n.id) && drafts.get(n.id) !== n.body);
   }
   // As the Overview cards do: leaving the page with something typed and not saved asks first.
@@ -205,6 +258,7 @@
   }
 
   function render() {
+    if (window.JobAttention) window.JobAttention.count("notes", "notes", { n: notes.length, plain: true });
     if (!notes.length) listEl.replaceChildren(el("li", { class: "jn-empty muted", text: "No notes yet." }));
     else listEl.replaceChildren(...notes.map(noteView));
     renderPhotos();
@@ -253,10 +307,18 @@
     }
     bodyEl.value = "";
     if (fileEl) fileEl.value = "";
+    chosen();
     addBtn.disabled = false;
     setStatus(err ? "Note saved, but " + err.message : "Note added.", err ? "err" : "ok");
     await load();
   });
+
+  // The file box opens from Attach photos or files; what was picked is named beside it.
+  function chosen() {
+    $("jnChosen").textContent = [...fileEl.files].map((f) => f.name).join(", ");
+  }
+  $("jnAttach").addEventListener("click", () => fileEl.click());
+  fileEl.addEventListener("change", chosen);
 
   async function start() {
     if (document.readyState !== "complete") await new Promise((r) => window.addEventListener("load", r, { once: true }));

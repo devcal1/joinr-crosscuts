@@ -230,14 +230,23 @@ r.patch("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
 
 // {ids, set}: one change to many photos (simplify-plan.md, piece A), all or nothing. `set` holds exactly
 // one of wip, addTag or jobId. Answers how many changed, and every photo asked about as it now is.
+// Keeping many off search is POST /photo-approval/review (routes/photoapproval.js).
 const MAX_BULK = 500; // BULK_SIZE in public/admin.js sends no more than this at a time
 const BULK_KEYS = ["wip", "addTag", "jobId"];
+const GONE = "Some of these photos have been deleted, so none of them were changed. Reload the page and try again.";
 
-r.post("/photos/bulk", "photos.admin", handle("[photos]", (req, res) => {
-  const { ids, set } = req.body || {};
+// The photos a bulk request names, each once.
+function readIds(body) {
+  const ids = body && body.ids;
   if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BULK || !ids.every((n) => Number.isSafeInteger(n) && n > 0)) {
     throw bad(`ids must be a list of 1 to ${MAX_BULK} photos`);
   }
+  return [...new Set(ids)];
+}
+
+r.post("/photos/bulk", "photos.admin", handle("[photos]", (req, res) => {
+  const unique = readIds(req.body);
+  const { set } = req.body;
   const keys = set && typeof set === "object" ? Object.keys(set) : [];
   if (keys.length !== 1 || !BULK_KEYS.includes(keys[0])) throw bad("set must hold exactly one of wip, addTag or jobId");
 
@@ -250,12 +259,11 @@ r.post("/photos/bulk", "photos.admin", handle("[photos]", (req, res) => {
     if (!addTags.length) throw bad("addTag must be a tag");
   }
 
-  const unique = [...new Set(ids)];
   let changed = 0;
   db.transaction(() => {
     for (const id of unique) {
       const row = selectPhoto(id);
-      if (!row) throw new HttpError(404, "Some of these photos have been deleted, so none of them were changed. Reload the page and try again.");
+      if (!row) throw new HttpError(404, GONE);
       const own = addTags ? { tags: normaliseTags([row.tags, ...addTags]), keepTagging: true } : next;
       if (savePhoto(req, row, own)) changed += 1;
     }
@@ -263,27 +271,38 @@ r.post("/photos/bulk", "photos.admin", handle("[photos]", (req, res) => {
   res.json({ changed, photos: unique.map((id) => toPhoto(req, selectPhoto(id))) });
 }));
 
-r.delete("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
-  const id = Number(req.params.id);
-  const row = db.prepare("SELECT * FROM photos WHERE id = ?").get(id);
-  if (!row) throw notFound();
-  // Row first, files second: if the row delete fails the gallery keeps a
-  // working entry, whereas files-first would leave a broken tile behind.
-  // The audit row goes in the same transaction, ahead of the delete.
+// Deletes photos, or none of them when one is missing (`missing` makes the error).
+// Rows first, files second: if a row delete fails the gallery keeps working entries, whereas files-first
+// would leave broken tiles behind. Each audit row goes in the same transaction, ahead of its delete.
+function deletePhotos(req, ids, missing) {
+  const files = [];
   db.transaction(() => {
-    audit.log(req, {
-      action: "photo.delete",
-      entityType: "photo",
-      entityId: id,
-      before: { filename: row.filename, thumbFilename: row.thumb_filename, tags: row.tags, jobId: row.job_id, wip: row.wip === 1 },
-    });
-    db.prepare("DELETE FROM photos WHERE id = ?").run(id);
+    for (const id of ids) {
+      const row = db.prepare("SELECT * FROM photos WHERE id = ?").get(id);
+      if (!row) throw missing();
+      audit.log(req, {
+        action: "photo.delete",
+        entityType: "photo",
+        entityId: id,
+        before: { filename: row.filename, thumbFilename: row.thumb_filename, tags: row.tags, jobId: row.job_id, wip: row.wip === 1 },
+      });
+      db.prepare("DELETE FROM photos WHERE id = ?").run(id);
+      files.push(row.filename, row.thumb_filename);
+    }
   })();
-  for (const filename of [row.filename, row.thumb_filename]) {
-    const filePath = path.join(UPLOADS_DIR, filename);
-    fs.rm(filePath, { force: true }, () => {});
-  }
+  for (const filename of files) fs.rm(path.join(UPLOADS_DIR, filename), { force: true }, () => {});
+}
+
+r.delete("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
+  deletePhotos(req, [Number(req.params.id)], notFound);
   res.status(204).end();
+}));
+
+// {ids}: deletes many photos for good, all or nothing (simplify-plan.md, piece 6). The page asks first.
+r.post("/photos/bulk-delete", "photos.admin", handle("[photos]", (req, res) => {
+  const ids = readIds(req.body);
+  deletePhotos(req, ids, () => new HttpError(404, GONE));
+  res.json({ deleted: ids.length });
 }));
 
 module.exports = r.router;

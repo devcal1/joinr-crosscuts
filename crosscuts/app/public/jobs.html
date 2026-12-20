@@ -15,32 +15,22 @@
 <body class="jd-listpage">
   <div id="cc-shell"></div>
 
-  <!-- Layout D (docs/plans/jobs-tradify-plan.md, "Layout change"): breadcrumb trail and Jump to job (jobs.js). -->
-  <nav id="jdCrumbs" class="jd-bc" aria-label="Breadcrumb">
-    <ol id="jdTrail" class="jd-trail"><li><a href="/jobs.html">Jobs</a></li></ol>
-    <div class="jd-jump" role="search">
-      <label for="jdJump" class="jd-sr">Jump to job</label>
-      <input id="jdJump" class="jd-jumpin" type="search" placeholder="Jump to job..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="jdJumpList" aria-autocomplete="list">
-      <ul id="jdJumpList" class="jd-jumplist" role="listbox" aria-label="Matching jobs" hidden></ul>
-    </div>
-  </nav>
   <div class="jd">
-    <!-- The job list (jobs.js): search, My jobs / Unassigned / All, stage, then one row per job. -->
+    <!-- The job list (jobs.js): search, My jobs / No project manager / All, stage, then one row per job. -->
     <aside id="jdList" class="jd-list" aria-label="Jobs">
       <div class="jd-listtools">
-        <input id="q" class="hs-input" type="search" placeholder="Search jobs..." aria-label="Search job no., name, client, address" autocomplete="off">
+        <input id="q" class="hs-input" type="search" placeholder="Find a job: number, name, client, address" aria-label="Find a job by number, name, client or address" autocomplete="off">
         <div id="joFilters" class="jd-seg" role="group" aria-label="Show jobs">
           <button type="button" data-filter="mine" aria-pressed="false">My jobs</button>
-          <button type="button" data-filter="unassigned" aria-pressed="false">Unassigned</button>
+          <button type="button" data-filter="unassigned" aria-pressed="false">No project manager</button>
           <button type="button" data-filter="all" aria-pressed="false">All</button>
         </div>
         <div class="jd-listrow">
           <select id="stage" class="hs-input" aria-label="Filter by stage">
             <option value="">All stages</option>
           </select>
-          <label class="jd-check"><input id="showArchived" type="checkbox"> Archived</label>
+          <a id="newJob" class="hs-btn jd-new" href="/job.html" hidden>New job</a>
         </div>
-        <a id="newJob" class="hs-btn jd-new" href="/job.html" hidden>New job</a>
       </div>
       <ul id="rows" class="jd-rows"></ul>
       <p id="count" class="jd-count muted"></p>

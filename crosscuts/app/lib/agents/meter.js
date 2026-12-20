@@ -4,6 +4,7 @@
 // monthly limit Todd sets in the Claude Console is the real stop. The month is the Sydney month.
 const settings = require("../settings");
 const notify = require("../notify");
+const automessages = require("../automessages");
 const { sydneyToday } = require("../time");
 
 // US$ per million tokens. Claude Sonnet 5.5 (checked 2026-12-07): input 2, output 10, cache read 0.10;
@@ -94,7 +95,8 @@ function maybeWarn(db) {
     if (spent < cap * 0.8 * 1e6) return;
     db.transaction(() => {
       settings.set(db, "agents.cap80_month", month, null, { audit: false });
-      notify.toKey(db, "agent.manage", {
+      // Switched off (Settings > Automatic messages): the month still counts as told.
+      if (automessages.allowed(db, "helpers_cap")) notify.toKey(db, "agent.manage", {
         kind: "agent.cap80",
         title: "Department helpers: 80% of this month's budget used",
         body: `About US$${(spent / 1e6).toFixed(2)} of US$${cap} so far this month. The helpers pause at the cap.`,

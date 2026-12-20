@@ -139,14 +139,14 @@
     return btn;
   }
 
-  // The job page's block: the label, every name in full, the button, and a hint for admins.
+  // The job page's header line: the label, every name in full, the button, and a hint for admins.
   function renderBlock(box, job, opts) {
     box.replaceChildren();
     const list = peopleOf(job);
     const btn = job ? meButton(job, opts) : null;
     box.hidden = !job || (!list.length && !btn);
     if (box.hidden) return;
-    box.append(el("span", { class: "jp-label", text: "People" }));
+    box.append(el("span", { class: "jp-label", text: "Also on this job" }));
     const cs = chips(job, { full: true, onChange: opts && opts.onChange, onError: opts && opts.onError });
     box.append(cs || el("span", { class: "jp-none", text: "Nobody yet" }));
     if (btn) box.append(btn);

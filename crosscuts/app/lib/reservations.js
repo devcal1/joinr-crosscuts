@@ -194,8 +194,8 @@ function reserve(db, req, jobId, body) {
       {
         kind: "stock.reserve",
         title: `Reserve from stock: ${job.name}`,
-        body: `${fmtQty(qty)} ${unitOf(item, qty)} of ${boardName(item)}. Label it for the job and tick Reserved.`,
-        link: "/reserve.html",
+        body: `${fmtQty(qty)} ${unitOf(item, qty)} of ${boardName(item)}. Label it for the job, then press Labelled.`,
+        link: "/stock.html#reserved",
         entityType: "job",
         entityId: jobId,
       },
@@ -211,7 +211,7 @@ function reserve(db, req, jobId, body) {
 function confirm(db, req, id) {
   db.transaction(() => {
     const r = load(db, id);
-    if (r.status !== "reserved") throw conflict(r.status === "confirmed" ? "Already ticked Reserved" : `This reservation is ${r.status}`);
+    if (r.status !== "reserved") throw conflict(r.status === "confirmed" ? "Already marked as labelled" : `This reservation is ${r.status}`);
     db.prepare("UPDATE stock_reservations SET status = 'confirmed', confirmed_by = ?, confirmed_at = ? WHERE id = ?").run(userId(req), nowIso(), id);
     audit.log(req, { action: "stock_reservation.confirm", entityType: "job", entityId: r.job_id, before: { reservationId: id, status: "reserved" }, after: { status: "confirmed" } });
     require("./orders").refreshMaterialsIn(db, r.job_id, req);
@@ -255,7 +255,7 @@ function cutCandidates(db, today = sydneyToday()) {
   return out.sort((a, b) => a.name.localeCompare(b.name) || a.jobId - b.jobId);
 }
 
-// GET /api/reservations: the To reserve page.
+// GET /api/reservations: Stock > Reserved for jobs (the To reserve page before 0.2.61).
 function page(db, req) {
   const live = db.prepare(`${SELECT} WHERE r.status IN ('reserved','confirmed') ORDER BY r.reserved_at, r.id`).all().map(present);
   return {

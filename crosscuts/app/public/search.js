@@ -14,6 +14,10 @@
 
   const TOP_TAGS = 20;
 
+  // The Photos page (admin.html) uses this grid too, and sets window.photoAdmin (admin.js) to add to it.
+  // On photo search, the page everyone else gets, it is never set.
+  const admin = window.photoAdmin || null;
+
   const input = document.getElementById("search-input");
   const grid = document.getElementById("grid");
   const resultCount = document.getElementById("result-count");
@@ -27,6 +31,7 @@
   const lightboxClose = document.getElementById("lightbox-close");
 
   let allPhotos = [];
+  const pool = () => (admin ? allPhotos.filter(admin.keep) : allPhotos); // what the slider and the tags count
   let fuse = null;
   let tagCounts = []; // [{tag, count}] over the photos the slider shows, most used first
   let show = "finished"; // the slider: "finished", "all" or "wip". Always starts on finished.
@@ -128,7 +133,7 @@
   // The tag chips count only the photos the slider shows, most used first (as lib/tags.js countTags).
   function countTags() {
     const counts = new Map();
-    for (const p of allPhotos) {
+    for (const p of pool()) {
       if (inShow(p, show)) for (const t of splitTags(p.tags)) counts.set(t, (counts.get(t) || 0) + 1);
     }
     tagCounts = [...counts].map(([tag, count]) => ({ tag, count }));
@@ -138,9 +143,10 @@
 
   function renderSlider() {
     slider.dataset.show = show;
+    const photos = pool();
     for (const b of slider.querySelectorAll("button")) {
       b.setAttribute("aria-pressed", b.dataset.show === show ? "true" : "false");
-      b.querySelector(".pw-n").textContent = fuse ? allPhotos.filter((p) => inShow(p, b.dataset.show)).length.toLocaleString("en-AU") : "";
+      b.querySelector(".pw-n").textContent = fuse ? photos.filter((p) => inShow(p, b.dataset.show)).length.toLocaleString("en-AU") : "";
     }
   }
 
@@ -162,7 +168,7 @@
     tile.className = "tile";
     const marked = show === "all" && photo.wip;
     tile.setAttribute("aria-label", (marked ? "WIP: " : "") + (photo.tags || "Job photo"));
-    tile.addEventListener("click", () => openLightbox(photo, tile));
+    tile.addEventListener("click", () => (admin ? admin.open(photo, tile) : openLightbox(photo, tile)));
 
     const img = document.createElement("img");
     img.loading = "lazy";
@@ -185,6 +191,7 @@
       cap.textContent = photo.tags;
       tile.appendChild(cap);
     }
+    if (admin) admin.tile(photo, tile);
     return tile;
   }
 
@@ -226,20 +233,24 @@
     if (cols.length && cols.length !== columnCount()) layout(Math.max(placed, BATCH));
   });
 
-  function render(photos) {
+  function render(photos, keepPlace) {
     shown = photos;
-    layout(BATCH);
+    if (admin) admin.shown(photos, keepPlace); // before the tiles are drawn
+    const y = window.scrollY;
+    layout(keepPlace ? Math.max(placed, BATCH) : BATCH);
+    if (keepPlace) window.scrollTo(0, y);
     renderCount(photos.length);
     grid.style.display = photos.length ? "" : "none";
     emptyState.style.display = photos.length ? "none" : "block";
   }
 
-  function applyFilter() {
+  // keepPlace: the photos changed, not the filters, so the page stays where it was scrolled to.
+  function applyFilter(keepPlace) {
     if (!fuse) return; // photos still loading (or failed to) — nothing to search yet
     // The slider and the chosen tags narrow the set first (every one must match)...
-    let pool = allPhotos.filter((p) => inShow(p, show));
+    let some = pool().filter((p) => inShow(p, show));
     if (selected.size > 0) {
-      pool = pool.filter((p) => {
+      some = some.filter((p) => {
         const own = splitTags(p.tags);
         for (const t of selected) if (!own.includes(t)) return false;
         return true;
@@ -248,11 +259,11 @@
     // ...then the fuzzy search ranks within that set.
     const q = input.value.trim();
     if (!q) {
-      render(pool);
+      render(some, keepPlace);
       return;
     }
-    const inPool = new Set(pool);
-    render(fuse.search(q).map((r) => r.item).filter((p) => inPool.has(p)));
+    const inPool = new Set(some);
+    render(fuse.search(q).map((r) => r.item).filter((p) => inPool.has(p)), keepPlace);
   }
 
   // — lightbox —
@@ -283,41 +294,52 @@
     lastFocus = null;
   }
 
-  lightbox.addEventListener("click", (e) => {
-    if (e.target === lightbox) closeLightbox();
-  });
-  lightboxClose.addEventListener("click", closeLightbox);
-  document.addEventListener("keydown", (e) => {
-    if (!isOpen()) return;
-    if (e.key === "Escape") {
-      e.preventDefault();
-      closeLightbox();
-    } else if (e.key === "Tab") {
-      // Close is the only control inside the dialog: keep focus on it.
-      e.preventDefault();
-      lightboxClose.focus();
-    }
-  });
-
-  input.addEventListener("input", applyFilter);
-
-  authFetch("/api/photos")
-    .then((res) => res.json())
-    .then((photos) => {
-      allPhotos = photos;
-      fuse = new Fuse(allPhotos, {
-        keys: ["tags"],
-        threshold: 0.35,
-        ignoreLocation: true,
-      });
-      countTags();
-      renderSlider();
-      renderChips();
-      // applyFilter, not render(allPhotos): honours anything typed while the
-      // photos were still loading.
-      applyFilter();
-    })
-    .catch(() => {
-      resultCount.textContent = "Couldn't load photos.";
+  if (lightbox) {
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox) closeLightbox();
     });
+    lightboxClose.addEventListener("click", closeLightbox);
+    document.addEventListener("keydown", (e) => {
+      if (!isOpen()) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        closeLightbox();
+      } else if (e.key === "Tab") {
+        // Close is the only control inside the dialog: keep focus on it.
+        e.preventDefault();
+        lightboxClose.focus();
+      }
+    });
+  }
+
+  input.addEventListener("input", () => applyFilter());
+
+  function use(photos, keepPlace) {
+    allPhotos = photos;
+    if (admin) admin.loaded(photos);
+    fuse = new Fuse(allPhotos, {
+      keys: ["tags"],
+      threshold: 0.35,
+      ignoreLocation: true,
+    });
+    countTags();
+    renderSlider();
+    renderChips();
+    // applyFilter, not render(allPhotos): honours anything typed while the
+    // photos were still loading.
+    applyFilter(keepPlace);
+  }
+
+  async function load() {
+    try {
+      const res = await authFetch("/api/photos");
+      if (!res.ok) throw new Error();
+      use(await res.json());
+    } catch {
+      resultCount.textContent = "Couldn't load photos.";
+    }
+  }
+
+  if (admin) admin.grid = { photos: () => allPhotos, use, load };
+  load();
 })();

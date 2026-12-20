@@ -452,7 +452,7 @@
 }
 
 /* 0.2.61: the owner's seven departments fit a 1366 laptop without running under Planner. */
-@media (max-width: 1439px) {
+@media (max-width: 1479px) {
   .cc-dept-btn { padding-left: 6px; padding-right: 6px; letter-spacing: 0.06em; }
   .cc-dash { margin-right: 4px; padding-left: 10px; padding-right: 10px; }
 }

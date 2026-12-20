@@ -13,6 +13,7 @@
 const Anthropic = require("@anthropic-ai/sdk");
 const settings = require("../settings");
 const notify = require("../notify");
+const automessages = require("../automessages");
 const orders = require("../orders");
 const stocklines = require("../stocklines");
 const stock = require("../stock");
@@ -334,11 +335,21 @@ async function runScheduled(db, now = new Date()) {
     console.log(`[agents] digest for ${monday}: helpers switched off, nothing sent`);
     return { ran: true, monday, sent: false, reason: "off" };
   }
+  // 0.2.61: its own switch (Settings > Automatic messages), looked at again after Claude's answer. The Monday is
+  // claimed above either way, so switching it on never sends a past week's. Send now doesn't come here.
+  const switchedOff = () => {
+    if (automessages.allowed(db, "digest")) return null;
+    console.log(`[agents] digest for ${monday}: switched off, nothing sent`);
+    return { ran: true, monday, sent: false, reason: "switch" };
+  };
+  if (switchedOff()) return { ran: true, monday, sent: false, reason: "switch" };
   const built = await build(db, { now });
   if (built.empty) {
     console.log(`[agents] digest for ${monday}: every figure is zero, nothing sent`);
     return { ran: true, monday, sent: false, reason: "empty" };
   }
+  const offNow = switchedOff();
+  if (offNow) return offNow;
   const d = send(db, built, { week: monday });
   if (!d) return { ran: true, monday, sent: false, reason: "already" };
   console.log(`[agents] digest for ${monday}: ${d.bells} bell(s), ${d.source}`);

@@ -88,6 +88,66 @@ done
 req GET /shell/shell.js "$ACCT"
 case $BODY in *'{ label: "People", href: "/employees.html", key: ["accounts.view", "users.admin"] }'*) ok ;; *) fail "the Admin menu has no People item" ;; esac
 
+echo "--- People: files and logins are kept apart (0.2.61) ---"
+# EMP_LG holds users.admin and nothing else: it manages logins and gets no employee data from any route.
+create_user "emplg$EMP_TAG" "CI Logins $EMP_TAG" "Emp-Temp-Passw0rd" showroom
+EMP_LG_ID=$CREATED_ID
+req PATCH "/api/users/$EMP_LG_ID" "$ADMIN" '{"roles":[]}'
+expect_status 200 "the logins-only user has no role"
+req PUT "/api/users/$EMP_LG_ID/overrides/users.admin" "$ADMIN" '{"effect":"grant"}'
+expect_status 200 "and is allowed users.admin"
+expect_jq '.perms == ["users.admin"]' "which is all they hold"
+EMP_LG="$WORK/emp-lg.jar"
+login "$EMP_LG" "emplg$EMP_TAG" "Emp-Temp-Passw0rd"
+expect_status 200 "the logins-only user signs in"
+own_password "$EMP_LG" "Emp-Temp-Passw0rd" "Emp-Lg-Passw0rd-1"
+req GET /employees.html "$EMP_LG"
+expect_status 200 "People opens for users.admin alone"
+req GET /api/users "$EMP_LG"
+expect_status 200 "they read the logins"
+req GET /api/users/meta "$EMP_LG"
+expect_status 200 "and what a login can be given"
+expect_jq '[.keys[] as $k | select([.keyNames[][$k] // empty | select(length > 0)] | length != 1) | $k] == []' "every permission key has one plain name (lib/permissions.js KEY_NAMES)"
+expect_jq '([.keyNames[] | keys[]] | length) == (.keys | length)' "and no name is left over from a key that is gone"
+req GET /employeeprint.html "$EMP_LG"
+expect_status 403 "users.admin alone can't open the printed form"
+for p in "" "?filter=all" /1 /1/log /1/documents /1/quals/1/file /1/documents/1 /qual-types "/lookalike?firstName=a&surname=b" /duplicates "/1/merge-preview?into=2"; do
+  req GET "/api/employees$p" "$EMP_LG"
+  expect_status 403 "users.admin alone GET /api/employees$p"
+  expect_jq 'keys == ["error"]' "and is told nothing"
+done
+for p in "" /qual-types /not-duplicate /1/merge /1/archive /1/restore /1/reveal /1/print /1/quals /1/log /1/documents; do
+  req POST "/api/employees$p" "$EMP_LG" '{}'
+  expect_status 403 "users.admin alone POST /api/employees$p"
+done
+for p in /1/details /1/bank/0 /qual-types/1 /1/quals/1; do
+  req PUT "/api/employees$p" "$EMP_LG" '{}'
+  expect_status 403 "users.admin alone PUT /api/employees$p"
+done
+for p in /1/bank/1 /1/quals/1 /1/documents/1; do
+  req DELETE "/api/employees$p" "$EMP_LG"
+  expect_status 403 "users.admin alone DELETE /api/employees$p"
+done
+# Accounts reads files and gets nothing about a login.
+for p in /api/users /api/users/meta; do
+  req GET "$p" "$ACCT"
+  expect_status 403 "accounts GET $p"
+  expect_jq 'keys == ["error"]' "and is told nothing"
+done
+req GET "/api/employees?filter=all" "$ACCT"
+expect_status 200 "accounts lists every file"
+expect_jq '[.employees[] | keys[]] | unique == ["archived","baseName","finished","flags","id","mergedInto","name","onBoard","past","role","workerId"]' "a line says nothing about a login"
+req GET /api/alarms "$ACCT"
+expect_status 403 "accounts can't read the alarm slots"
+# The old Users page is a part of People.
+req GET "/users.html" "$ADMIN"
+expect_status 302 "the old Users page forwards"
+case $(tr -d '\r' <"$HDR_FILE") in *"/employees.html?filter=login"*) ok ;; *) fail "users.html doesn't forward to the people with a login" ;; esac
+req GET "/users.html" "$ACCT"
+expect_status 403 "the old address is still not for Accounts"
+req GET /employees.js "$ADMIN"
+case $BODY in *'location.replace("/settings.html" + location.hash)'*) ok ;; *) fail "an old /users.html#backups address no longer reaches Settings" ;; esac
+
 echo "--- adding people ---"
 EMP_WN="CI Emp Worker $EMP_TAG"
 board_worker "$EMP_WN"
@@ -134,6 +194,8 @@ expect_jq "[.employees[] | select(.id == $EMP_A)][0] | (.name == \"$EMP_WN\") an
 expect_jq "[.employees[] | select(.id == $EMP_B)][0] | .workerId == null and (.flags.paperworkMissing == true)" "the pay-only row"
 req GET "/api/employees?filter=bogus" "$ACCT"
 expect_status 400 "an unknown filter"
+req GET "/api/employees?q=$EMP_TAG&filter=all" "$ACCT"
+expect_jq "[.employees[] | select(.id == $EMP_A)][0] | .past == false and .onBoard == true" "filter=all says who is past and who is on the board"
 req GET "/api/employees?q=$EMP_TAG&filter=attention" "$ACCT"
 expect_jq "[.employees[] | select(.id == $EMP_A)] | length == 1" "no tax file number: Needs attention"
 req GET "/api/employees?q=$EMP_TAG&filter=past" "$ACCT"
@@ -573,6 +635,10 @@ emp_notes "$ADMIN"
 expect_jq "[.rows[] | select((.title | startswith(\"White card due:\")) and (.title | contains(\"$EMP_TAG\")))] | length == 1" "sent once, not again on the next sweep"
 emp_notes "$ACCT"
 expect_jq "[.rows[] | select(.title | contains(\"$EMP_TAG\"))] | length == 0" "Accounts (no users.admin) gets no qualification bell"
+emp_notes "$EMP_LG"
+expect_jq "[.rows[] | select(.kind == \"employee.qual_expiry\")] | length == 0" "users.admin alone gets no bell about an employee"
+req GET /api/my-work "$EMP_LG"
+expect_jq '[.items[] | select(.key == "employeeQuals")] | length == 0' "nor a count of them"
 req POST /api/followup/sweep "$ACCT" "{\"today\":\"$EMP_P20\"}"
 expect_status 200 "sweep as of 20 days on (the White card is then 5 days out)"
 emp_notes "$ADMIN"
@@ -591,5 +657,8 @@ req DELETE "/api/employees/$EMP_A/quals/$EMP_Q3" "$ADMIN"
 expect_status 204 "remove the expired First aid"
 req GET /api/my-work "$ADMIN"
 expect_eq "$(jqr '[.items[] | select(.key == "employeeQuals")][0].count // 0')" "$((EMP_N0 - 1))" "the Waiting on you count dropped by one"
+
+req PATCH "/api/users/$EMP_LG_ID" "$ADMIN" '{"disabled":true}'
+expect_status 200 "the logins-only user is disabled again"
 
 echo "Employees smoke test passed."

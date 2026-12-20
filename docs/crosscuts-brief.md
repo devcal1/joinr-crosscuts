@@ -326,9 +326,9 @@ on it and around it.
 3. **Finish week extended**: for each job, capture production stage (cut &
    edge, kit, assemble, inspect, paint, install, return visit) alongside the
    existing outcome. Stage history is stored per job per week.
-4. **Staff availability / leave.** (Moved to the Admin menu and made admin-only,
-   `users.admin`, approved by Todd 2026-10-16; the board still reads leave from
-   `/api/schedule`.) Record leave, sick days and part-time
+4. **Staff availability / leave.** (Scheduling > Leave, opened by `leave.edit`, approved by Todd 2026-12-21; it
+   was Admin > Availability, admin-only, from 2026-10-16. The board reads leave
+   from `/api/schedule`.) Record leave, sick days and part-time
    patterns per worker; the board greys those people out on those days and
    warns if they are assigned.
 5. **Lookahead.** (Removed with the Scheduling page, approved by Todd
@@ -353,7 +353,8 @@ text above where they differ.
   notes** and the **thumbs-up mark** (the page's only icon). Migration 029.
   Detail: `docs/plans/notes-contracts.md`.
 - **Scheduling and Lookahead pages removed; Availability moved to Admin
-  (2026-10-16),** admin-only (`users.admin`). The board's away chips and warnings
+  (2026-10-16),** admin-only (`users.admin`); since 0.2.61 (2026-12-21) it is
+  Scheduling > Leave, with `leave.edit`. The board's away chips and warnings
   are unchanged.
 - **Planner repeats (2026-10-16/17).** "Every year" (migration 027), and a
   **Custom** repeat: every N days, weeks, months or years, N from 1 to 99

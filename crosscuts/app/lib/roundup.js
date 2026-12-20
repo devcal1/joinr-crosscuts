@@ -5,6 +5,7 @@
 // still waiting for the previous month.
 const settings = require("./settings");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const invoices = require("./invoices");
 const suppliers = require("./suppliers");
 const Periods = require("../public/periods");
@@ -140,13 +141,14 @@ function message(s) {
 
 // Builds the summary and, unless every count is zero, notifies invoices.edit
 // holders. Unless force, records the Friday so it does not run again; the
-// notifications and the record commit together.
+// notifications and the record commit together. 0.2.61: switched off (Settings > Automatic messages),
+// the Friday is still recorded, so it never goes late; force (Run round-up now) always sends.
 function run(db, { force = false, now = new Date(), friday } = {}) {
   return db.transaction(() => {
     const summary = buildSummary(db, sydneyToday(now));
     let sent = 0;
     const invoiceCounts = summary.dueCount || summary.overdueCount || summary.notMyobCount || summary.needsValueCount;
-    if (invoiceCounts || summary.statementsWaitingCount) {
+    if ((invoiceCounts || summary.statementsWaitingCount) && (force || automessages.allowed(db, "roundup"))) {
       const { title, body } = message(summary);
       // The supplier page only when the waiting statements are all there is to see.
       const link = invoiceCounts ? "/invoices.html" : `/suppliers.html?period=${summary.statementsPeriod}`;

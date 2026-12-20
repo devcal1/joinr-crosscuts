@@ -12,6 +12,8 @@
 // Every function takes db first; nothing here requires ../db.
 const audit = require("./audit");
 const notify = require("./notify");
+const settings = require("./settings");
+const automessages = require("./automessages");
 const invoices = require("./invoices");
 const jobstage = require("./jobstage");
 const { computeEffective } = require("./permissions");
@@ -345,12 +347,22 @@ function ownerSetterIds(db) {
 // Every live Won job with no project owner gets one "needs a project owner" alert per admin
 // (users.admin; Todd 2026-10-27), once (a person already sent one for that job, read or not, isn't sent another).
 // Run just after a job becomes Won (soon) and every few minutes (start).
+// 0.2.61: switched off (Settings > Automatic messages), the jobs waiting now are noted as passed over, so
+// switching it On tells people only about jobs that start needing one from then. A job leaves the note once it
+// has a project manager (or is no longer Won), so losing that person later alerts as usual.
 // Returns how many alerts were written.
+const PASSED = "messages.job_no_pm_passed";
 function ownerSweep(db) {
   const jobs = db
     .prepare("SELECT id, name FROM jobs WHERE stage = 'won' AND project_owner_id IS NULL AND archived = 0")
     .all();
-  if (!jobs.length) return 0;
+  const stored = settings.get(db, PASSED);
+  const tell = automessages.allowed(db, "job_no_pm");
+  const passed = new Set(tell ? JSON.parse(stored || "[]") : jobs.map((j) => j.id));
+  const keep = jobs.filter((j) => passed.has(j.id)).map((j) => j.id);
+  const note = keep.length ? JSON.stringify(keep) : null;
+  if (note !== stored) settings.set(db, PASSED, note, null, { audit: false });
+  if (!tell || !jobs.length) return 0;
   const ids = notify.usersWithKey(db, "users.admin");
   if (!ids.length) return 0;
   const sent = db.prepare(
@@ -359,12 +371,13 @@ function ownerSweep(db) {
   let n = 0;
   db.transaction(() => {
     for (const j of jobs) {
+      if (passed.has(j.id)) continue;
       for (const uid of ids) {
         if (sent.get(uid, OWNER_NEEDED, String(j.id))) continue;
         notify.toUser(db, uid, {
           kind: OWNER_NEEDED,
           title: `${j.name} needs a project manager`,
-          link: `/project.html?id=${j.id}`,
+          link: `/job.html?id=${j.id}#tab-overview`,
           entityType: "job",
           entityId: j.id,
         });

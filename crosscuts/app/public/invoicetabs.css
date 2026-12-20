@@ -1,0 +1,27 @@
+/* The three views of Accounts > Invoices: Lanes and All invoices (invoices.html), Payments and overdue (accounts.html).
+   Counts by invoicetabs.js. Tokens from tokens.css. Classes prefixed iv-tab. */
+.iv-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 14px; border-bottom: 1px solid var(--hairline); }
+.iv-tab {
+  margin: 0 0 -1px;
+  padding: 9px 14px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--label);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-align: left;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+}
+.iv-tab:hover { color: var(--white); text-decoration: none; }
+.iv-tab:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.iv-tab[aria-pressed="true"], .iv-tab[aria-current="page"] { color: var(--white); border-bottom-color: var(--teal); }
+.iv-tab-n { display: inline-block; margin-left: 10px; letter-spacing: 0.04em; }
+.iv-tab-late { color: var(--stop-tint); }
+.iv-tab-match { color: var(--orange-tint); }
+@media print { .iv-tabs { display: none !important; } }

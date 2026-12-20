@@ -911,11 +911,15 @@ function deliveries(db, today = sydneyToday()) {
     today
   );
   const stock = require("./stockdeliveries").stockDeliveries(db, today);
+  // 0.2.61: the supplier's reference of each saved order on the page, by poId (Deliveries groups by order).
+  const poIds = [...new Set([...ordered, ...recent, ...stock.items, ...stock.recent].map((l) => l.poId).filter(Boolean))];
+  const refs = poIds.length ? db.prepare(`SELECT id, supplier_ref FROM supplier_orders WHERE id IN (${poIds.map(() => "?").join(",")})`).all(...poIds) : [];
   return {
     date: today,
     groups,
     recent,
     stock,
+    poRefs: Object.fromEntries(refs.filter((r) => r.supplier_ref).map((r) => [r.id, r.supplier_ref])),
     counts: {
       overdue: byId.overdue.lines.length + stock.counts.overdue,
       today: byId.today.lines.length + stock.counts.today,
@@ -938,6 +942,7 @@ function cards(db, { finished = false } = {}) {
               SUM(CASE WHEN o.status = 'to_order' THEN 1 ELSE 0 END) AS to_order,
               SUM(CASE WHEN o.status = 'ordered' THEN 1 ELSE 0 END) AS ordered,
               SUM(CASE WHEN o.status = 'received' THEN 1 ELSE 0 END) AS received,
+              SUM(CASE WHEN o.status IN ('to_order','ordered') AND o.expected_date < ? THEN 1 ELSE 0 END) AS late,
               group_concat(CASE WHEN trim(o.supplier) <> '' THEN trim(o.supplier) END, '${SEP}') AS suppliers
        FROM orders o
        JOIN jobs j ON j.id = o.job_id
@@ -946,7 +951,7 @@ function cards(db, { finished = false } = {}) {
        ${finished ? "" : "HAVING j.archived = 0 AND SUM(CASE WHEN o.status IN ('to_order','ordered') THEN 1 ELSE 0 END) > 0"}
        ORDER BY (j.job_number IS NULL), j.job_number COLLATE NOCASE, j.name COLLATE NOCASE, j.id`
     )
-    .all();
+    .all(sydneyToday());
   return {
     cards: rows.map((r) => {
       const seen = new Map();
@@ -966,6 +971,7 @@ function cards(db, { finished = false } = {}) {
         toOrder,
         ordered,
         received: Number(r.received) || 0,
+        late: r.archived ? 0 : Number(r.late) || 0, // 0.2.61: lines present() calls overdue; live jobs only
         suppliers: [...seen.entries()]
           .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
           .map(([, name]) => name),

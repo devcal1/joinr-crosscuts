@@ -99,6 +99,18 @@ ok
 req GET /api/invoice-reminders/settings "$ACCT"
 expect_status 200 "settings"
 expect_jq '.mode == "off" and .dryRun == false and .days == [7,14,30] and .hour == 10 and (.templates | length) == 3' "Off by default, no dry run, 7/14/30 at 10:00, three messages"
+# 0.2.61: the status line on Payments and overdue only shows the saved mode. The page has one write to the
+# settings, the form's Save, and opening the page changes nothing.
+req GET /overduereminders.js "$ACCT"
+expect_eq "$(grep -c 'api("/api/invoice-reminders/settings", { method: "PUT"' "$BODY_FILE")" "1" "only the settings form writes the settings"
+sed -n '/function drawLine(/,/^  }/p' "$BODY_FILE" >"$WORK/rm-line.txt"
+[ -s "$WORK/rm-line.txt" ] || fail "there is no status line"
+! grep -q 'api(\|method:' "$WORK/rm-line.txt" || fail "the status line calls the server"
+ok
+req GET "/accounts.html?view=overdue" "$ACCT"
+case $BODY in *'id="reminderLine"'*) ok ;; *) fail "the page has no reminder status line" ;; esac
+req GET /api/invoice-reminders/settings "$ACCT"
+expect_jq '.mode == "off" and .onSince == null' "still Off after the page was opened"
 expect_jq '.placeholders | index("client") != null and index("amount") != null' "the placeholders are listed"
 
 echo "--- business details (an earlier suite usually set them) ---"

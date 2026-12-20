@@ -3,38 +3,63 @@
    the shell's cc-dialog. Page and dialog classes here are prefixed tk-, comment classes cm-.
    taskui.js and comments.js link this file themselves on pages that do not (the job page). */
 
-.tk-page { max-width: 1280px; margin: 0 auto; padding: 22px 16px 48px; color: var(--body); font-family: var(--font); font-size: 14px; line-height: 1.5; }
+.tk-page { max-width: 1040px; margin: 0 auto; padding: 22px 16px 48px; color: var(--body); font-family: var(--font); font-size: 14px; line-height: 1.5; }
 .tk-pagehead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .tk-pagehead h1 { margin: 0; flex: 1 1 auto; font-size: 22px; font-weight: 700; color: var(--white); }
 body:has(.tk-page) { margin: 0; background: var(--ink); }
 
-.tk-views { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.tk-views .hs-btn[aria-pressed="true"] { border-color: var(--teal); color: var(--teal-tint); background: var(--teal-16); }
+/* The views (taskviews.js, also on admintasks.html), each with its count, and the folded help. */
+.tk-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; margin-bottom: 8px; }
+.tk-views { display: flex; flex-wrap: wrap; gap: 6px; }
+.tk-views .hs-btn { text-decoration: none; }
+.tk-views .hs-btn b { margin-left: 4px; color: var(--label); }
+.tk-views .hs-btn[aria-current="page"] { border-color: var(--teal); color: var(--teal-tint); background: var(--teal-16); }
+.tk-views .hs-btn[aria-current="page"] b { color: var(--teal-tint); }
+.tk-help { flex: 1 1 200px; color: var(--label); font-size: 12px; }
+.tk-help summary { width: fit-content; margin-left: auto; padding: 6px 0; cursor: pointer; list-style: none; text-decoration: underline; }
+.tk-help summary::-webkit-details-marker { display: none; }
+.tk-help summary:hover { color: var(--teal-tint); }
+.tk-help p { max-width: 460px; margin: 4px 0 8px auto; padding: 10px 12px; background: var(--raised); border-left: var(--accent-border) solid var(--teal); color: var(--body); line-height: 1.45; }
 
 .tk-count { margin: 0 0 4px; color: var(--label); }
 .tk-pagemsg { min-height: 20px; margin: 0 0 8px; }
 .tk-pagemsg.err { color: var(--stop-tint); }
 .tk-pagemsg.ok { color: var(--go-tint); }
 
-.tk-wrap { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow-x: auto; }
-.tk-table { min-width: 760px; }
-.tk-table th { padding: 10px 12px; }
-.tk-table td { padding: 10px 12px; vertical-align: middle; }
-.tk-table tbody tr { cursor: pointer; }
-.tk-table tbody tr:last-child td { border-bottom: 0; }
-.tk-table tbody tr:hover { background: var(--raised); }
-.tk-table tr.tk-cancelled td { opacity: 0.55; }
-.tk-table td.tk-title { min-width: 220px; overflow-wrap: anywhere; }
+/* One section per kind of date, overdue first. A row: the task and its small line, when it is due, Done. */
+.tk-sec { margin: 0 0 22px; }
+.tk-sech { display: flex; gap: 10px; margin: 0; padding: 7px 12px; background: var(--raised); border-left: var(--accent-border) solid var(--teal); color: var(--white); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+.tk-sech span { color: var(--label); }
+.tk-sec.is-over .tk-sech { border-left-color: var(--stop); }
+.tk-sec.is-today .tk-sech { border-left-color: var(--orange); }
+.tk-list { margin: 0; padding: 0; list-style: none; }
+.tk-list[hidden], .tk-discs[hidden] { display: none; }
+.tk-row { display: flex; align-items: center; gap: 6px 14px; padding: 9px 12px; border-bottom: 1px solid var(--hairline); cursor: pointer; }
+.tk-row:hover { background: var(--surface); }
+.tk-row.tk-cancelled { opacity: 0.55; }
+.tk-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.tk-title-link { color: var(--white); font-weight: 700; text-decoration: none; }
+.tk-title-link:hover { color: var(--teal-tint); text-decoration: underline; }
+button.tk-stack { padding: 0; background: none; border: 0; font: inherit; font-weight: 700; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 .tk-sub { display: block; margin-top: 2px; font-size: 12px; color: var(--label); }
-.tk-table td a { color: var(--teal-tint); text-decoration: none; }
-.tk-table td a:hover { text-decoration: underline; }
-.tk-table td a.tk-title-link { color: var(--white); font-weight: 700; }
-.tk-table td a.tk-title-link:hover { color: var(--teal-tint); }
-.tk-table td.tk-due { white-space: nowrap; }
+.tk-sub a { color: var(--teal-tint); text-decoration: none; }
+.tk-sub a:hover { text-decoration: underline; }
+.tk-show { text-decoration: underline; white-space: nowrap; }
+.tk-row:hover .tk-show { color: var(--teal-tint); }
+.tk-due { flex: 0 0 130px; font-size: 13px; }
+.tk-nodate { color: var(--muted); }
+.tk-donecell { flex: 0 0 auto; min-width: 58px; text-align: right; }
+.tk-all { margin-left: 12px; border-left: 2px solid var(--hairline); }
 .tk-empty { padding: 28px 14px; text-align: center; color: var(--label); }
 .tk-overdue { color: var(--stop-tint); font-weight: 700; }
 
 /* ---------- the task dialog ---------- */
+
+.tk-more { grid-column: 1 / -1; }
+.tk-more > summary { width: fit-content; padding: 4px 0; cursor: pointer; color: var(--teal-tint); font-size: 13px; text-decoration: underline; list-style: none; }
+.tk-more > summary::-webkit-details-marker { display: none; }
+.tk-more > .tk-fields { margin-top: 8px; }
+
 
 .cc-dialog.tk-dialog { width: min(94vw, 680px); max-height: 92vh; overflow-y: auto; }
 .tk-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
@@ -99,12 +124,13 @@ span.tk-file-name { color: var(--body); }
 
 @media (max-width: 640px) {
   .tk-pagehead h1 { font-size: 20px; }
-  /* Task, assignee, due (and status) stay; job and raised-by are in the dialog. */
-  .tk-table { min-width: 0; }
-  .tk-table th, .tk-table td { padding: 8px 8px; }
-  .tk-table th:nth-child(4), .tk-table td:nth-child(4),
-  .tk-table th:nth-child(5), .tk-table td:nth-child(5) { display: none; }
-  .tk-table td.tk-title { min-width: 0; }
+  .tk-help { flex: 1 0 100%; }
+  .tk-help summary, .tk-help p { margin-left: 0; }
+  .tk-row { flex-wrap: wrap; padding: 10px 4px; }
+  .tk-t { flex: 1 0 100%; }
+  .tk-all .tk-t { flex: 1 1 0; }
+  .tk-due { flex: 1 1 auto; }
+  .tk-row .hs-btn { min-height: 34px; }
   .tk-fields { grid-template-columns: minmax(0, 1fr); }
   .cc-dialog.tk-dialog { width: 96vw; }
   .cm-hint { display: none; }
@@ -112,7 +138,6 @@ span.tk-file-name { color: var(--body); }
 
 /* Done on a list row (0.2.24): the outlined button at the end of each open row, and the Undo line. */
 .tk-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.tk-table td.tk-donecell { width: 1%; white-space: nowrap; text-align: right; }
 .tk-undoline .hs-btn { margin-left: 6px; vertical-align: middle; }
 
 /* Light mode (0.2.30): native date, select and text controls follow the theme. */

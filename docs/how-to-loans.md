@@ -104,6 +104,6 @@ On the loan's page, under **Statement**, choose **From** and **To** and press **
 
 ## Loans for Accounts (0.2.7)
 
-Accounts logins have **loans.maintain** (any admin can revoke it per login, or grant it to someone else). It shows **Accounts > Loans** with every loan, and lets that login record payments, type a month's interest to match the lender, and tick **Statement checked** on each month once it is checked against the lender's statement. Opening, editing and archiving a loan, rates, plans and deleting a payment stay with the owner (`loans.manage`). Months up to last month that aren't ticked show in that login's **Waiting on you**.
+Accounts logins have **loans.maintain** (any admin can revoke it per login, or grant it to someone else). It shows **Accounts > Loans and AMEX** with every loan, and lets that login record payments, type a month's interest to match the lender, and tick **Statement checked** on each month once it is checked against the lender's statement. Opening, editing and archiving a loan, rates, plans and deleting a payment stay with the owner (`loans.manage`). Months up to last month that aren't ticked show in that login's **Waiting on you**.
 
-Each month Accounts gets the department task **Check loan balances against statements** (added once by the 0.2.7 upgrade; change or delete it on **Admin > Recurring tasks**; once deleted it stays deleted).
+Each month Accounts gets the department task **Check loan balances against statements** (added once by the 0.2.7 upgrade; change or delete it on **Tasks > Recurring**; once deleted it stays deleted).

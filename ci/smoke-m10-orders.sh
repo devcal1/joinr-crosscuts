@@ -86,6 +86,11 @@ M10_WSMGR_NAME=$M10_NAME
 echo "--- access ---"
 req GET /orders.html "$ORDR"
 expect_status 200 "ordr GET /orders.html"
+# 0.2.61: the tabs, the one Add an item, and each tab's own file.
+for M10_P in 'id="tabOrder"' 'id="tabAsked"' 'id="tabPos"' 'id="tabCards"' 'id="tabLines"' 'id="addItem"' 'additem.js' 'supplierorder.js' 'stockorders.js'; do
+  [[ $BODY == *"$M10_P"* ]] || fail "orders.html has no $M10_P"
+done
+ok
 req GET /orders.html "$WSMGR"
 expect_status 200 "wsmgr GET /orders.html"
 req GET /orders.html "$ACCT"

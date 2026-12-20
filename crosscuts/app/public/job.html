@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="jobmaterials.css">
 <link rel="stylesheet" href="ordercard.css">
 <link rel="stylesheet" href="jobquote.css">
-<link rel="stylesheet" href="project.css">
+<link rel="stylesheet" href="jobsteps.css">
 <link rel="stylesheet" href="jobissues.css">
 <link rel="stylesheet" href="jobreserve.css">
 <link rel="stylesheet" href="jobtabs.css">
@@ -27,51 +27,52 @@
 <body class="jd-jobpage">
   <div id="cc-shell"></div>
 
-  <!-- Layout D (docs/plans/jobs-tradify-plan.md, "Layout change"): breadcrumb trail and Jump to job (jobs.js). -->
-  <nav id="jdCrumbs" class="jd-bc" aria-label="Breadcrumb">
-    <ol id="jdTrail" class="jd-trail"><li><a href="/jobs.html">Jobs</a></li></ol>
-    <div class="jd-jump" role="search">
-      <label for="jdJump" class="jd-sr">Jump to job</label>
-      <input id="jdJump" class="jd-jumpin" type="search" placeholder="Jump to job..." autocomplete="off" role="combobox" aria-expanded="false" aria-controls="jdJumpList" aria-autocomplete="list">
-      <ul id="jdJumpList" class="jd-jumplist" role="listbox" aria-label="Matching jobs" hidden></ul>
-    </div>
-  </nav>
   <div class="jd">
-    <!-- The job list (jobs.js): search, My jobs / Unassigned / All, stage, then one row per job. -->
+    <!-- The job list (jobs.js): search, My jobs / No project manager / All, stage, then one row per job. -->
     <aside id="jdList" class="jd-list" aria-label="Jobs">
       <div class="jd-listtools">
-        <input id="q" class="hs-input" type="search" placeholder="Search jobs..." aria-label="Search job no., name, client, address" autocomplete="off">
+        <input id="q" class="hs-input" type="search" placeholder="Find a job: number, name, client, address" aria-label="Find a job by number, name, client or address" autocomplete="off">
         <div id="joFilters" class="jd-seg" role="group" aria-label="Show jobs">
           <button type="button" data-filter="mine" aria-pressed="false">My jobs</button>
-          <button type="button" data-filter="unassigned" aria-pressed="false">Unassigned</button>
+          <button type="button" data-filter="unassigned" aria-pressed="false">No project manager</button>
           <button type="button" data-filter="all" aria-pressed="false">All</button>
         </div>
         <div class="jd-listrow">
           <select id="stage" class="hs-input" aria-label="Filter by stage">
             <option value="">All stages</option>
           </select>
-          <label class="jd-check"><input id="showArchived" type="checkbox"> Archived</label>
+          <a id="newJob" class="hs-btn jd-new" href="/job.html" hidden>New job</a>
         </div>
-        <a id="newJob" class="hs-btn jd-new" href="/job.html" hidden>New job</a>
       </div>
       <ul id="rows" class="jd-rows"></ul>
       <p id="count" class="jd-count muted"></p>
     </aside>
     <main class="jobs-page narrow">
     <!-- Jobs as containers (docs/plans/jobs-tradify-contracts.md section 5.1): a fixed header, then tabs.
-         jobtabs.js moves the sections below into tab panels at load; every section and id stays in this file. -->
+         jobtabs.js moves the sections below into tab panels at load; every section and id stays in this file.
+         0.2.61 (docs/plans/simplify-plan.md piece 2): the header says who, where and what stage; the rare
+         tools are under More; Overview is Needs attention, Progress, Project steps and Details. -->
+    <a class="jd-back" href="/jobs.html">&lsaquo; Jobs</a>
     <header id="joHead" class="jo-head">
       <div class="jobs-head">
         <span id="joNumber" class="jo-number"></span>
         <h1 id="title">Job</h1>
         <span id="joStage"></span>
-        <button id="joMoreBtn" class="hs-btn hs-btn-quiet jo-morebtn" type="button" aria-expanded="false" aria-controls="joMore">More</button>
-        <a class="hs-btn" href="/jobs.html">All jobs</a>
+        <span id="joPct" class="jo-pct"></span>
+        <button id="joMoreBtn" class="hs-btn jo-morebtn" type="button" aria-expanded="false" aria-controls="joMenu" hidden>More</button>
+        <div id="joMenu" class="jo-menu" hidden>
+          <a id="joHistory" class="jo-mi" href="#" hidden>Stage history</a>
+          <!-- 0.2.33: Merge into another job, Link to Joinr quote (jobmerge.js; docs/plans/job-merge-plan.md) -->
+          <div id="jobMerge" class="jo-mg" hidden></div>
+          <div id="joMoves" class="jo-mg"></div>
+          <div id="meta" class="jo-mfacts"></div>
+        </div>
       </div>
-      <div id="joMore" class="jo-more">
-        <p id="joFacts" class="jo-facts"></p>
-        <!-- 0.2.1: the project manager and the link to the project page (projectowner.js; m22 section 4) -->
+      <div class="jo-facts">
+        <div id="joFacts" class="jo-factset"></div>
+        <!-- 0.2.1: the project manager (projectowner.js; m22 section 4) -->
         <div id="pjOwner" class="pj-owner" hidden></div>
+        <div id="people" class="jp-job" hidden></div>
       </div>
       <div id="banner"></div>
       <!-- 0.2.42 (docs/plans/joinr-revision-guard-plan.md): out of step with Joinr (jobguard.js). -->
@@ -80,13 +81,31 @@
       <div id="confirmComplete" class="hs-callout hs-callout-orange jo-confirm" role="region" aria-label="Confirm complete" hidden></div>
       <div id="joTabs" class="jo-tabs" role="tablist" aria-label="Job sections" hidden></div>
     </header>
-    <div id="people" class="jp-job" hidden></div>
-    <!-- 0.2.33: Merge into another job, Link to Joinr quote (jobmerge.js; docs/plans/job-merge-plan.md) -->
-    <section id="jobMerge" class="ov-card jm-card" aria-label="Merge and link" hidden></section>
-    <!-- Status line: the pipeline stages, current one marked; move with a confirm (job.js renderStageLine). -->
-    <section id="stageLine" class="jo-stage" aria-label="Pipeline stage" hidden></section>
-    <div id="meta" class="metaline muted"></div>
+
+    <!-- What the job is waiting on (jobattention.js), from what the other sections loaded. -->
+    <section id="attention" class="ja-box" aria-labelledby="attention-h" hidden>
+      <h2 id="attention-h">Needs attention</h2>
+      <ul id="attentionList"></ul>
+    </section>
     <form id="form" class="jobform" novalidate></form>
+    <!-- The pipeline stages with their dates, the current one marked; a move asks first (job.js
+         renderStageLine, in the Progress card). -->
+    <section id="stageLine" class="jo-stage" aria-label="Pipeline stage" hidden></section>
+    <!-- The project manager's steps, check measures and hours (jobsteps.js; m23-contracts section 2). Also the
+         #steps links. job.js puts it beside the Details card. -->
+    <section id="steps" class="ov-card js-card" aria-labelledby="steps-h" hidden>
+      <div class="ov-head"><h2 id="steps-h" class="ov-h">Project steps</h2><span id="stepsCount" class="js-count"></span></div>
+      <div id="stepsBody" class="js-steps"></div>
+      <p id="stepsStatus" class="jo-status muted" role="status"></p>
+      <div id="cmBody"></div>
+      <div id="cmForm" class="js-book" role="group" aria-label="Book a check measure" hidden>
+        <div class="jo-field"><label for="cmDate">Date</label><input id="cmDate" class="hs-input" type="date"></div>
+        <div class="jo-field"><label for="cmTime">Time (optional)</label><input id="cmTime" class="hs-input" type="time"></div>
+        <div class="jo-field js-wide"><label for="cmNotes">Notes</label><input id="cmNotes" class="hs-input" type="text" maxlength="2000" autocomplete="off"></div>
+        <div class="jo-actions js-wide"><button id="cmClose" class="hs-btn hs-btn-quiet" type="button">Close</button><button id="cmBook" class="hs-btn hs-btn-primary" type="button">Book check measure</button></div>
+      </div>
+      <div id="stepsHours"></div>
+    </section>
 
     <!-- Notes: the pinned Job summary, then dated notes, newest first (jobnotes.js; contracts section 4.1). -->
     <section id="jobNotes" class="jo-sec" aria-labelledby="jobNotes-h" hidden>
@@ -95,14 +114,22 @@
       <form id="jnForm" class="jn-form" novalidate>
         <label for="jnBody" class="jn-label">Add a note</label>
         <textarea id="jnBody" class="hs-input" rows="3" maxlength="5000"></textarea>
-        <div class="jn-formrow">
-          <label for="jnFile" class="jn-label">Photos or files (optional, up to 10)</label>
-          <input id="jnFile" class="hs-input" type="file" multiple accept="image/png,image/jpeg,application/pdf,.pdf,.png,.jpg,.jpeg,.xlsx,.xls,.docx,.csv">
+        <div class="jo-actions">
+          <span id="jnChosen" class="jn-chosen muted"></span>
+          <input id="jnFile" class="jn-hidden" type="file" multiple aria-label="Photos or files for this note, up to 10" accept="image/png,image/jpeg,application/pdf,.pdf,.png,.jpg,.jpeg,.xlsx,.xls,.docx,.csv">
+          <button id="jnAttach" class="hs-btn hs-btn-quiet" type="button">Attach photos or files</button>
+          <button id="jnAdd" class="hs-btn hs-btn-primary" type="submit">Add note</button>
         </div>
-        <div class="jo-actions"><button id="jnAdd" class="hs-btn hs-btn-primary" type="submit">Add note</button></div>
         <p id="jnStatus" class="jo-status muted" role="status"></p>
       </form>
       <ul id="jnList" class="jn-list"></ul>
+    </section>
+    <section id="comments" class="jo-sec" aria-labelledby="comments-h" hidden>
+      <div class="hs-sectionbar">
+        <h2 id="comments-h" data-cc-badge="comments">Comments</h2>
+        <span id="commentsBar" class="jo-bar"></span>
+      </div>
+      <div id="commentsBody" class="jo-comments"></div>
     </section>
 
     <!-- The Joinr quote PDF (jobquote.js; docs/plans/jobpage-contracts.md section B). Shows prices: jobs.value holders only. -->
@@ -140,25 +167,23 @@
     </section>
 
     <!-- 0.2.43 (docs/plans/orders-materials-plan.md, layout B chosen by Todd 2026-12-09): the job's Orders &
-         materials as status lanes (jobmaterials.js): the summary, the Send to order card button, the four lanes (Needs a
-         person, To order by supplier, Ordered by PO, In), the order lines added by hand, then the lines left
-         out and the quote items the catalogue filter leaves out. -->
+         materials as status lanes (jobmaterials.js): one line of facts, the Send to order card button, the four lanes
+         (Needs a person, To order by supplier, Ordered by PO, In), the order lines added by hand, then the lines
+         left out and the quote items the catalogue filter leaves out. Under them, the order lists sent (jobsteps.js). -->
     <section id="materials" class="jo-sec" aria-labelledby="materials-h" hidden>
       <div class="hs-sectionbar">
         <h2 id="materials-h" tabindex="-1" data-cc-badge="orders">Orders &amp; materials</h2>
         <button id="jmFill" class="hs-btn hs-btn-primary" type="button" hidden>Fill from Joinr</button>
       </div>
       <p id="jmStatus" class="jo-status muted" role="status"></p>
-      <div id="jmSummary" class="jm-summary"></div>
-      <div id="ordersSummary" class="jo-summary"></div>
+      <div class="jm-line">
+        <div id="jmSummary" class="jm-summary"></div>
+        <div id="ordersSummary" class="jo-summary"></div>
+      </div>
       <p id="ordersStatus" class="jo-status muted" role="status"></p>
       <!-- 0.2.44 (Todd 2026-12-10): opens the popup in ordercard.js; what is missing shows on its right. -->
       <button id="jmCard" class="oc-open" type="button" aria-haspopup="dialog" hidden><b>Send to order card</b><span id="jmCardSub"></span></button>
       <div id="jmDone" class="oc-done" role="status" tabindex="-1" hidden></div>
-      <div class="jm-tools">
-        <span id="jmToolsNote" class="jm-toolsnote"></span>
-        <button id="jmAddBtn" class="hs-btn hs-btn-sm" type="button" aria-expanded="false" aria-controls="jmForm" hidden>Add a line</button>
-      </div>
       <form id="jmForm" class="jo-form" novalidate hidden>
         <h3 class="jo-formh">Add a line</h3>
         <div class="jm-addgrid">
@@ -190,6 +215,12 @@
       <div id="jmFoot"></div>
       <datalist id="jmSuppliers"></datalist>
     </section>
+    <section id="orderLists" class="jo-sec" aria-labelledby="orderLists-h" hidden>
+      <div class="hs-sectionbar"><h2 id="orderLists-h">Order lists sent</h2><span id="olNote" class="jo-barnote"></span></div>
+      <p id="olStatus" class="jo-status muted" role="status"></p>
+      <div id="olBody"></div>
+      <div id="olActs" class="js-olacts"></div>
+    </section>
 
     <!-- Empty and always hidden: the target of the #orders links (notifications, Orders, Deliveries, the
          planner), which jobtabs.js answers by opening the tab this sits in. -->
@@ -197,7 +228,7 @@
 
     <!-- 0.2.6 (docs/plans/m27-contracts.md section 5): boards and edging reserved from stock, and cut 100%. -->
     <section id="reservations" class="jo-sec" aria-labelledby="reservations-h" hidden>
-      <div class="hs-sectionbar"><h2 id="reservations-h" data-cc-badge="reservations">Stock reservations</h2></div>
+      <div class="hs-sectionbar"><h2 id="reservations-h" data-cc-badge="reservations">Stock reservations</h2><span id="rsNote" class="jo-barnote"></span></div>
       <p id="rsCut" class="jr-cut" hidden></p>
       <div id="rsBody"></div>
       <p id="rsStatus" class="jr-status" role="status" aria-live="polite"></p>
@@ -207,19 +238,18 @@
     <section id="benchtops" class="jo-sec" aria-labelledby="benchtops-h" hidden>
       <div class="hs-sectionbar">
         <h2 id="benchtops-h">Benchtops</h2>
-        <button id="jtShowCancelled" class="hs-btn hs-btn-quiet" type="button" aria-pressed="false">Show cancelled</button>
+        <span class="jo-bar"><span id="jtTools" class="jo-bar"></span><button id="jtShowCancelled" class="hs-btn hs-btn-sm hs-btn-quiet" type="button" aria-pressed="false">Show cancelled</button></span>
       </div>
       <p id="jtStatus" class="jo-status muted" role="status" hidden></p>
       <div id="jtBody"></div>
-      <div id="jtTools" class="jt-tools"></div>
     </section>
 
     <section id="inspection" class="jo-sec" aria-labelledby="inspection-h" hidden>
       <div class="hs-sectionbar">
         <h2 id="inspection-h" data-cc-badge="inspection">Inspection</h2>
+        <span class="jo-bar"><span id="inspectionNote" class="jo-barnote"></span><button id="inspectionOpen" class="hs-btn hs-btn-sm" type="button" aria-expanded="false" aria-controls="inspectionForm" hidden>Book inspection</button></span>
       </div>
       <p id="inspectionStatus" class="jo-status muted" role="status"></p>
-      <div id="inspectionBody"></div>
       <form id="inspectionForm" class="jo-form" novalidate hidden>
         <h3 class="jo-formh">Book an inspection</h3>
         <div class="jo-grid">
@@ -242,6 +272,7 @@
         </div>
         <div class="jo-actions"><button id="iBook" class="hs-btn hs-btn-primary" type="submit">Book inspection</button></div>
       </form>
+      <div id="inspectionBody"></div>
     </section>
 
     <section id="planner" class="jo-sec" aria-labelledby="planner-h" hidden>
@@ -255,16 +286,16 @@
 
     <!-- 0.2.4 (docs/plans/m25-contracts.md section 4): issues raised from the shift page. -->
     <section id="issues" class="jo-sec" aria-labelledby="issues-h" hidden>
-      <div class="hs-sectionbar hs-sectionbar-orange"><h2 id="issues-h" data-cc-badge="issues">Issues</h2></div>
+      <div class="hs-sectionbar"><h2 id="issues-h" data-cc-badge="issues">Issues</h2><span id="issuesNote" class="jo-barnote"></span></div>
       <ul id="issuesList" class="ji-list"></ul>
     </section>
 
     <section id="photos" class="jo-sec" aria-labelledby="photos-h" hidden>
       <div class="hs-sectionbar">
         <h2 id="photos-h">Photos</h2>
+        <button id="photosOpen" class="hs-btn hs-btn-primary" type="button" aria-expanded="false" aria-controls="photoForm" hidden>Upload photos</button>
       </div>
       <p id="photosStatus" class="jo-status muted" role="status"></p>
-      <div id="photosBody"></div>
       <form id="photoForm" class="jo-form" novalidate hidden>
         <h3 class="jo-formh">Upload photos</h3>
         <div class="jo-grid">
@@ -279,6 +310,7 @@
         </div>
         <div class="jo-actions"><button id="pUpload" class="hs-btn hs-btn-primary" type="submit">Upload photos</button></div>
       </form>
+      <div id="photosBody"></div>
     </section>
 
     <!-- Photos and files on job notes: shown here and on the note, never in the photo library. -->
@@ -294,13 +326,6 @@
       </div>
       <p id="tasksStatus" class="jo-status muted" role="status"></p>
       <div id="tasksBody"></div>
-    </section>
-
-    <section id="comments" class="jo-sec" aria-labelledby="comments-h" hidden>
-      <div class="hs-sectionbar">
-        <h2 id="comments-h" data-cc-badge="comments">Comments</h2>
-      </div>
-      <div id="commentsBody" class="jo-comments"></div>
     </section>
 
     <section id="invoices" class="jobinv" aria-labelledby="invoices-h" hidden>
@@ -319,6 +344,7 @@
 
   <script src="shared.js"></script>
   <script src="jobprogress.js"></script>
+  <script src="jobattention.js"></script>
   <script src="jobpeople.js"></script>
   <script src="comments.js"></script>
   <script src="taskui.js"></script>
@@ -330,6 +356,7 @@
   <script src="job.js"></script>
   <script src="jobstone.js"></script>
   <script src="projectowner.js"></script>
+  <script src="jobsteps.js"></script>
   <script src="jobissues.js"></script>
   <script src="confirmcomplete.js"></script>
   <script src="jobguard.js"></script>

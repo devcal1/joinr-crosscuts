@@ -1,6 +1,7 @@
-// Supplier orders tab on the Orders page (/orders.html, orders.view), 0.2.23
-// (docs/plans/purchase-orders-plan.md). Every saved purchase order, newest first, from
-// GET /api/supplier-orders; opening one shows its items grouped by job with each item's current
+// The On order tab of the Orders page (/orders.html, orders.view), 0.2.23
+// (docs/plans/purchase-orders-plan.md). Every saved supplier order, from GET /api/supplier-orders: those still
+// waiting for something, late ones first then by expected date, and those all in folded away (0.2.61,
+// docs/plans/simplify-plan.md, piece 3). Opening one shows its items grouped by job with each item's current
 // state (GET /api/supplier-orders/:id) and the View PDF, Print and Download PDF buttons. An order
 // is linkable as /orders.html?po=N. The saved order and its PDF are frozen by the server; this
 // page only reads them. Everything is set as text.
@@ -17,6 +18,9 @@
   const msgEl = $("poMessage");
   const boxEl = $("poListBox");
   const rowsEl = $("poRows");
+  const doneEl = $("poDone");
+  const doneRowsEl = $("poDoneRows");
+  const singlesEl = $("poSingles");
   const panelEl = $("poPanel");
 
   let seq = 0;
@@ -67,14 +71,46 @@
     supEl.value = suppliers.has(keep) ? keep : "";
   }
 
+  const now = (o) => o.now || { waiting: 0, received: 0, undone: 0, late: 0 };
+  const filtered = () => !!(findEl.value.trim() || supEl.value);
+
   function renderList() {
-    rowsEl.replaceChildren();
-    boxEl.hidden = orders.length === 0;
-    const filtered = !!(findEl.value.trim() || supEl.value);
+    const due = (o) => now(o).expectedDate || "9999-99-99"; // no date: last
+    const going = orders.filter((o) => now(o).waiting > 0)
+      .sort((a, b) => (now(b).late > 0) - (now(a).late > 0) || due(a).localeCompare(due(b)) || b.poSeq - a.poSeq);
+    const done = orders.filter((o) => !(now(o).waiting > 0));
+    boxEl.hidden = going.length === 0;
+    doneEl.hidden = done.length === 0;
+    $("poDoneSum").textContent = "orders with nothing left to arrive (" + done.length + ")";
+    if (done.length && (filtered() || done.some((o) => o.id === openId))) doneEl.open = true; // never hide what was asked for
     countEl.textContent = orders.length === 0
-      ? (filtered ? "No supplier orders match." : "No supplier orders yet. They appear here when a supplier order is marked ordered.")
-      : orders.length + (orders.length === 1 ? " order" : " orders");
-    for (const o of orders) {
+      ? (filtered() ? "No supplier orders match." : "No supplier orders yet. They appear here when a supplier's items are marked ordered.")
+      : going.length === 0 ? "Nothing is waiting to arrive." : going.length + (going.length === 1 ? " order" : " orders") + " waiting to arrive";
+    drawRows(rowsEl, going);
+    drawRows(doneRowsEl, done);
+  }
+
+  // The earliest date still waited for (a line's date can change after ordering); once all is in, the order's own.
+  function expectedCell(o) {
+    const n = now(o);
+    const day = n.waiting ? n.expectedDate : o.expectedDate;
+    if (!day) return cell("Expected", "jc-date", dash());
+    if (!n.late) return cell("Expected", "jc-date", P.shortDate(day, n.waiting > 0));
+    return cell("Expected", "jc-date jc-overdue", el("span", {}, P.shortDate(day) + " ", el("span", { class: "or-late", text: P.daysLate(day) })));
+  }
+
+  // "1 of 3", with when the last came once all are in, and any put back since.
+  function inCell(o) {
+    const n = now(o);
+    const live = n.waiting + n.received;
+    const bits = live ? [n.received + " of " + live + (!n.waiting && n.receivedDate ? ", in " + P.shortDate(n.receivedDate) : "")] : [];
+    if (n.undone) bits.push(n.undone + " undone");
+    return cell("In", "", bits.join(", "));
+  }
+
+  function drawRows(body, list) {
+    body.replaceChildren();
+    for (const o of list) {
       const on = o.id === openId;
       const btn = el("button", {
         type: "button",
@@ -84,15 +120,15 @@
         "aria-label": (on ? "Close " : "Open ") + o.poNumber,
         text: on ? "Close" : "Open",
       });
-      rowsEl.append(el(
+      body.append(el(
         "tr",
         { class: "po-row" + (on ? " po-sel" : ""), "data-po": String(o.id) },
         cell("Order", "po-no", document.createTextNode(o.poNumber)),
         cell("Supplier", "jc-sup", el("span", { text: o.supplier })),
-        textOrDash("Order date", "jc-date", fmtDate(o.orderedDate)),
-        textOrDash("Expected", "jc-date", fmtDate(o.expectedDate)),
+        textOrDash("Ordered", "jc-date", P.shortDate(o.orderedDate)),
+        expectedCell(o),
         textOrDash("Supplier ref", "jc-text", o.supplierRef),
-        cell("Items", "jc-num", document.createTextNode(String(o.itemCount))),
+        inCell(o),
         textOrDash("Jobs", "jc-text", [...(o.hasStock ? ["STOCK"] : []), ...((o.jobNumbers || []).length ? o.jobNumbers : (o.jobs || []).map((j) => j.jobName))].join(", ")),
         textOrDash("By", "", o.orderedBy),
         cell("", "jc-acts", btn)
@@ -119,7 +155,34 @@
     orders = Array.isArray(r && r.orders) ? r.orders : [];
     fillSuppliers(r && r.suppliers);
     renderList();
+    if (!filtered()) P.setTab("pos", orders.filter((o) => now(o).waiting > 0).length, orders.filter((o) => now(o).late > 0).length);
+    loadSingles();
     return true;
+  }
+
+  // Items marked ordered one at a time are on no supplier order: how many there are, and where to see them.
+  async function loadSingles() {
+    let list;
+    try {
+      list = (await api("/api/orders?status=ordered")).filter((o) => !o.poId);
+    } catch (e) {
+      return; // the orders above are what the tab is for
+    }
+    singlesEl.hidden = !list.length;
+    if (!list.length) return;
+    const n = list.length;
+    const lateCount = list.filter((o) => o.overdue).length;
+    const lines = !$("tabLines").hidden;
+    const go = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", text: lines ? "See them in All lines" : "See them in By job" });
+    go.addEventListener("click", () => {
+      if (lines) $("status").value = "ordered";
+      P.showView(lines ? "lines" : "cards");
+    });
+    singlesEl.replaceChildren(
+      n + (n === 1 ? " more item is" : " more items are") + " on order with no order number, marked ordered one at a time. ",
+      ...(lateCount ? [el("span", { class: "or-late", text: lateCount + " late" }), " "] : []),
+      go
+    );
   }
 
   // ------------------------------------------------------------- one order ---
@@ -225,11 +288,7 @@
   }
 
   function setUrl(id) {
-    try {
-      history.replaceState(null, "", id ? "/orders.html?po=" + encodeURIComponent(id) : "/orders.html");
-    } catch (e) {
-      /* the address bar is a nicety */
-    }
+    P.setUrl(id ? { po: id } : { tab: "pos" });
   }
 
   function closeOrder() {
@@ -240,7 +299,7 @@
     panelEl.replaceChildren();
     setUrl(null);
     renderList();
-    const b = was && rowsEl.querySelector('button[data-po="' + was + '"]');
+    const b = was && $("viewPos").querySelector('button[data-po="' + was + '"]');
     if (b) b.focus();
   }
 
@@ -277,7 +336,7 @@
 
   // ----------------------------------------------------------------- events ---
 
-  rowsEl.addEventListener("click", (e) => {
+  for (const body of [rowsEl, doneRowsEl]) body.addEventListener("click", (e) => {
     const row = e.target.closest && e.target.closest("tr[data-po]");
     if (!row) return;
     const id = Number(row.getAttribute("data-po"));
@@ -303,14 +362,6 @@
 
   (async () => {
     await (window.cc && window.cc.ready ? window.cc.ready : Promise.resolve());
-    if (!can("orders.view")) {
-      $("tabPos").hidden = true;
-      return;
-    }
-    const po = Number(new URLSearchParams(location.search).get("po"));
-    if (Number.isInteger(po) && po > 0) {
-      P.showView("pos");
-      openOrder(po, false);
-    }
+    $("poReceive").hidden = !can("orders.receive");
   })();
 })();

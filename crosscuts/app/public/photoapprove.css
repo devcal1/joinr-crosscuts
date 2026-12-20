@@ -1,40 +1,30 @@
-/* Photos > To approve (photoapprove.html, 0.2.57). Tokens from tokens.css, hs- components from
-   components.css. Page classes are prefixed pa-. */
-html, body { margin: 0; background: var(--ink); }
-body { color: var(--body); font-family: var(--font); font-size: 14px; line-height: 1.5; }
-[hidden] { display: none !important; }
-
-.pa-page { max-width: 1300px; margin: 0 auto; padding: 22px 24px 40px; }
-.pa-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
-.pa-head h1 { margin: 0; font-size: 22px; font-weight: 700; color: var(--white); }
-.pa-views { display: flex; gap: 6px; }
-.pa-views [aria-pressed="true"] { border-color: var(--teal); color: var(--teal-tint); }
-.pa-intro { margin: 0 0 12px; color: var(--label); max-width: 760px; }
-.pa-tagging, .pa-status { margin: 0 0 12px; color: var(--label); }
-.pa-tagging:empty, .pa-status:empty { display: none; }
+/* Photos > To approve and Kept off search (tabs of admin.html). Classes are prefixed pa-;
+   p-two and p-acts are admin.css. */
+.pa-page { width: 100%; max-width: 1400px; margin: 0 auto; padding: 14px var(--space-8) 40px; }
+.pa-intro { margin: 0 0 12px; color: var(--label); font-size: 14px; }
+.pa-intro a { color: var(--teal-tint); }
+.pa-status { margin: 0 0 12px; color: var(--label); }
+.pa-status:empty { display: none; }
 .pa-err { color: var(--stop-tint); }
-.pa-ok { color: var(--go-tint); }
 
-.pa-group { margin: 22px 0 0; }
-.pa-grouphead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-bottom: 8px; margin-bottom: 12px; border-bottom: 1px solid var(--hairline); }
-.pa-grouphead h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--white); overflow-wrap: anywhere; }
+.pa-group { margin-top: 18px; }
+.pa-grouphead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+.pa-grouphead h2 { margin: 0; color: var(--white); font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
 .pa-grouphead h2 a { color: inherit; }
 .pa-sub { color: var(--label); font-size: 13px; }
-.pa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.pa-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 
-.pa-photo { display: flex; flex-direction: column; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); overflow: hidden; }
-.pa-photo > a { display: block; background: var(--ink); }
-.pa-photo img { display: block; width: 100%; height: 220px; object-fit: contain; }
-.pa-body { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; flex: 1; }
-.pa-body textarea { min-height: 84px; resize: vertical; font-size: 13px; }
+.pa-photo { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
+.pa-open { display: block; padding: 0; border: 0; background: var(--ink); cursor: pointer; }
+.pa-open:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: -2px; }
+.pa-open img { display: block; width: 100%; height: 150px; object-fit: cover; }
+.pa-body { display: flex; flex: 1; flex-direction: column; gap: 6px; padding: 8px; }
+.pa-body .hs-input { width: 100%; field-sizing: content; resize: none; font-family: var(--font); }
+.pa-body .p-acts { margin-top: auto; }
+.pa-flag { margin: 0; color: var(--orange-tint); font-size: 12px; }
 .pa-note { margin: 0; color: var(--label); font-size: 12px; }
-.pa-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-.pa-actions .hs-btn { padding: 6px 10px; }
 
-.pa-settings { margin-top: 36px; }
-.pa-settings summary { cursor: pointer; color: var(--white); font-weight: 700; }
-.pa-settings .pa-intro { margin-top: 10px; }
-.pa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-bottom: 10px; }
-.pa-field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; }
-
-@media (max-width: 640px) { .pa-page { padding: 16px 16px 32px; } }
+@media (max-width: 1250px) { .pa-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .pa-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .pa-page { padding: 14px 16px 32px; } .pa-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .pa-grid { grid-template-columns: 1fr; } .pa-open img { height: 220px; } }

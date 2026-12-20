@@ -59,6 +59,9 @@ h1 { font-size: 25px; font-weight: 700; color: var(--white); margin: 0 0 4px; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px;
   padding: 6px 12px; border-left: 3px solid transparent; color: var(--body); font-size: 14px; text-decoration: none;
 }
+.se-side h2 { margin: 14px 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.se-side h2:first-child { margin-top: 0; }
+.se-note { flex: none; margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label); }
 .se-side a:hover { background: var(--surface); color: var(--white); }
 .se-side a[aria-current] { border-left-color: var(--teal); background: var(--surface); color: var(--white); font-weight: 700; }
 .se-tag { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-tint); }
@@ -118,6 +121,34 @@ textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
   .bk-table td.num, .bk-table th.num { white-space: nowrap; }
 }
 
+/* Automatic messages (0.2.61) */
+.msg-table { font-size: 14px; }
+.msg-table td { vertical-align: top; overflow-wrap: anywhere; }
+.msg-table td:nth-child(1) { width: 38%; }
+.msg-table td:nth-child(2), .msg-table td:nth-child(3) { width: 23%; }
+.msg-table b { color: var(--white); }
+.msg-table small { display: block; margin-top: 2px; font-size: 12px; color: var(--label); }
+.msg-table a:not(.hs-btn) { color: var(--teal-tint); }
+.msg-table .msg-grp th { padding-top: 16px; background: var(--ink); color: var(--label); text-align: left; }
+.msg-table .msg-held { color: var(--orange-tint); }
+.msg-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+.msg-extra .hs-input { width: auto; }
+.msg-lab { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+.msg-sw { display: inline-flex; border: 1px solid var(--na); border-radius: var(--r-badge); overflow: hidden; }
+.msg-sw button { min-width: 44px; padding: 7px 11px; border: 0; background: none; color: var(--label); font: 700 10px/1.2 var(--font); letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.msg-sw button[data-on="1"][aria-pressed="true"] { background: var(--teal-16); color: var(--teal-tint); }
+.msg-sw button[data-on="0"][aria-pressed="true"] { background: var(--raised); color: var(--white); }
+.msg-sw button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.msg-sw button:disabled { cursor: default; }
+.msg-list { margin: 0; padding-left: 18px; font-size: 13px; }
+.msg-list li { margin: 3px 0; }
+
+/* Set on their own pages */
+.se-else { margin: 0; padding: 0; list-style: none; }
+.se-else li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 6px 16px; padding: 10px 2px; border-top: 1px solid var(--hairline); font-size: 14px; }
+.se-else b { color: var(--white); }
+.se-else em { font-style: normal; }
+
 /* Job % complete stage table (Admin). */
 .us-pct-table { max-width: 520px; }
 .us-pct-table .us-pct-in { width: 90px; }
@@ -125,6 +156,16 @@ textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
 @media (max-width: 800px) {
   .se-two { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
   .se-side a { min-height: 44px; }
+  /* Each message becomes a block, its parts named */
+  .msg-table thead { display: none; }
+  .msg-table tbody, .msg-table tr, .msg-table td, .msg-table th { display: block; }
+  .msg-table tr { padding: 10px 0; border-bottom: 1px solid var(--hairline); }
+  .msg-table tr.msg-grp { padding: 0; }
+  .msg-table td, .msg-table td:nth-child(n) { width: auto; padding: 2px 0; border: 0; }
+  .msg-table td[data-l="Goes to"]::before, .msg-table td[data-l="When"]::before { content: attr(data-l) ": "; color: var(--label); }
+  .msg-sw button { min-width: 64px; min-height: 44px; }
+  .se-else li { grid-template-columns: minmax(0, 1fr) auto; }
+  .se-else li span { grid-row: 2; color: var(--label); }
 }
 @media (max-width: 520px) {
   .page { padding: var(--space-6) 16px; }

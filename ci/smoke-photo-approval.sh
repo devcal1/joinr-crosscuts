@@ -32,11 +32,36 @@ pa_fake() { # METHOD PATH [json] -> PA_OUT
 }
 
 echo "--- who may open it ---"
-for p in /photoapprove.html /api/photo-approval /api/photo-approval/count; do
+for p in /api/photo-approval "/api/photo-approval?view=off_search" /api/photo-approval/count; do
   req GET "$p" "$SHOW"; expect_status 403 "show GET $p"
   req GET "$p" "$SCHED"; expect_status 403 "sched GET $p"
   req GET "$p" "$DPM"; expect_status 200 "dpm GET $p"
 done
+
+echo "--- one Photos page (0.2.61): everyone without photos.admin gets photo search, with no part of the rest ---"
+# pa_has TEXT / pa_hasnt TEXT: whether the last body holds it.
+pa_has() { case $BODY in *"$1"*) ok ;; *) fail "$LAST_REQ lacks $1" ;; esac; }
+pa_hasnt() { case $BODY in *"$1"*) fail "$LAST_REQ holds $1" ;; *) ok ;; esac; }
+for jar in "$SHOW" "$SCHED" "$ACCT"; do
+  req GET /admin.html "$jar"; expect_status 403 "no photos.admin: GET /admin.html"
+  req GET /photoapprove.html "$jar"; expect_status 403 "no photos.admin: GET /photoapprove.html"
+  req GET /search.html "$jar"; expect_status 200 "no photos.admin: GET /search.html"
+  expect_eq "$(sed 's/?v=[0-9a-f]*//g' "$BODY_FILE" | tr -d '\r')" "$(docker exec "$CONTAINER" cat /app/public/search.html | tr -d '\r')" "it is search.html and nothing else"
+  for pa_text in 'hero-lockup' 'id="pw-slider" role="group" aria-label="Which photos to show" data-show="finished"' 'data-show="finished" aria-pressed="true"' 'id="lightbox"' 'href="/">Dashboard'; do pa_has "$pa_text"; done
+  for pa_text in cc-shell shell.js shared.js admin.js admin.css photoapprove data-tab sel-bar 'To approve' 'Kept off' 'Add photos'; do pa_hasnt "$pa_text"; done
+done
+for jar in "$DPM" "$ADMIN"; do
+  req GET /search.html "$jar"; expect_status 200 "photos.admin: GET /search.html"
+  for pa_text in 'id="cc-shell"' '/shell/shell.js' 'data-tab="library" aria-pressed="true"' 'data-tab="approve"' 'data-tab="off"' 'data-show="finished" aria-pressed="true"' 'id="sel-delete"' 'id="bulk-folder"' '/settings.html#connections'; do pa_has "$pa_text"; done
+  pa_hasnt hero-lockup
+  req GET /admin.html "$jar"; expect_status 302 "the old Photo admin address"
+  expect_eq "$(hdr Location)" "/search.html" "goes to Photos"
+  req GET /photoapprove.html "$jar"; expect_status 302 "the old To approve address"
+  expect_eq "$(hdr Location)" "/search.html#approve" "goes to its tab"
+done
+req GET /search.html ""
+expect_status 302 "logged out GET /search.html"
+
 req GET /api/photo-approval ""
 expect_status 401 "logged out GET /api/photo-approval"
 req GET /api/photo-approval/settings "$DPM"
@@ -93,6 +118,25 @@ req GET "/api/photo-approval?view=off_search" "$DPM"
 expect_jq "(.photos | map(.id) | index($PA_JOB)) != null" "listed under Kept off search"
 audit_total photo.review
 expect_eq "$AUDIT_TOTAL" "3" "each decision is audited"
+
+echo "--- keep many off search (0.2.61) ---"
+req GET /api/photo-approval/count "$DPM"
+PA_OFF=$(jqr '.offSearch')
+req POST /api/photo-approval/review "$SHOW" "{\"ids\":[$PA_DIRECT,$M25_P1],\"review\":\"off_search\"}"
+expect_status 403 "show can't keep photos off search"
+req POST /api/photo-approval/review "$DPM" "{\"ids\":[$PA_DIRECT,$M25_P1],\"review\":\"off_search\"}"
+expect_status 200 "two library photos kept off at once"
+expect_jq ".offSearch == $PA_OFF + 2 and (.changed | length) == 2" "both counted on the tab"
+for jar in "$SHOW" "$ACCT" "$ADMIN"; do
+  req GET /api/photos "$jar"
+  expect_jq "(map(.id) | index($PA_DIRECT)) == null and (map(.id) | index($M25_P1)) == null" "photo search lists neither"
+  req GET /api/photos/tags "$jar"
+  expect_jq 'any(.[]; .tag == "pa direct") | not' "nor counts their tags"
+done
+req POST /api/photo-approval/review "$DPM" "{\"ids\":[$PA_DIRECT,$M25_P1],\"review\":\"approved\"}"
+expect_status 200 "and both put back"
+audit_total photo.review
+expect_eq "$AUDIT_TOTAL" "7" "one audit row for each photo, each time"
 
 echo "--- tagging: the address must be on the office network ---"
 for url in https://example.com http://8.8.8.8:11434 http://100.63.0.7:11434 http://100.128.0.7:11434 http://user:pw@127.0.0.1:4985 http://127.0.0.1:4985/x 'http://127.0.0.1:4985/?a=1' file:///etc/passwd nonsense; do

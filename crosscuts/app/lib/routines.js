@@ -125,7 +125,7 @@ function shiftSlot(db, user, workerId, p) {
 function stockSlot(db, p) {
   const { cycle } = stock.cycleOf(db);
   const C = cycle === "monthly" ? "Monthly · 25th–7th" : "Fortnightly";
-  const href = (period) => `/stock.html?period=${encodeURIComponent(period)}#count`;
+  const href = (period) => `/stock.html?period=${encodeURIComponent(period)}#hardware`;
   const due = stock.stockCountDue(db, p.date);
   if (due) {
     return slot("stockCount", "Stock count", C, due.overdue ? "overdue" : "due", `${periodShort(due.period)} ${due.overdue ? "overdue" : "due"}`, p.date, href(due.period));
@@ -141,9 +141,9 @@ function boardSlot(db, p) {
   const period = stock.countMonth(p.date);
   if (!period) {
     const n = `${p.date.slice(0, 7)}-25`;
-    return slot("boardCount", "Board count", C, "later", `Next ${shortDate(n)}`, n, `/boards.html?period=${Periods.currentPeriod(p.date)}`);
+    return slot("boardCount", "Board count", C, "later", `Next ${shortDate(n)}`, n, `/stock.html?period=${Periods.currentPeriod(p.date)}#boards`);
   }
-  const href = `/boards.html?period=${period}`;
+  const href = `/stock.html?period=${period}#boards`;
   const row = db.prepare("SELECT status FROM board_counts WHERE period = ?").get(period);
   const nextWindow = `${Periods.addMonths(period, 1)}-25`;
   if (row && row.status !== "open") return slot("boardCount", "Board count", C, "done", `${monthShort(period)} counted`, nextWindow, href);
@@ -272,7 +272,7 @@ function ruleSlot(prefix, r, today, href) {
   return s;
 }
 
-// {date, workerId, routines, more}: user is req.user ({id, perms}).
+// {date, workerId, routines, more, moreOverdue}: user is req.user ({id, perms}).
 function forUser(db, user, now = new Date()) {
   const p = sydneyParts(now);
   const u = db.prepare("SELECT worker_id FROM users WHERE id = ?").get(user.id);
@@ -295,14 +295,16 @@ function forUser(db, user, now = new Date()) {
     for (const r of recurring.rulesFor(db, p.date, { kind: "maintenance" })) out.push(ruleSlot("maintenance", r, p.date, "/maintenance.html"));
   }
   let more = 0;
+  let moreOverdue = 0; // 0.2.61: an overdue one past the cap is still said
   if (has(user, "tasks.use")) {
     const mine = recurring.rulesFor(db, p.date, { user });
     for (const r of mine.slice(0, RECURRING_CAP)) {
       out.push(ruleSlot("task", r, p.date, r.taskId != null ? `/tasks.html?task=${r.taskId}` : "/tasks.html"));
     }
     more = Math.max(0, mine.length - RECURRING_CAP);
+    moreOverdue = mine.slice(RECURRING_CAP).filter((r) => r.state === "overdue").length;
   }
-  return { date: p.date, workerId, routines: out, more };
+  return { date: p.date, workerId, routines: out, more, moreOverdue };
 }
 
 module.exports = { forUser, overdueReview, RECURRING_CAP };

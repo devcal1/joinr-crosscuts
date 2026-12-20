@@ -74,6 +74,16 @@ case $BODY in *"/api/dashboard/routines"*) ok ;; *) fail "index.js does not load
 case $BODY in *"/api/dashboard/done"*) ok ;; *) fail "index.js does not load the lines pressed today" ;; esac
 req GET /index.html "$DB_WS"
 case $BODY in *'id="day-today-board"'*'orderui.js'*) ok ;; *) fail "the dashboard has no board half" ;; esac
+# 0.2.61: one Alerts line whose See all opens the bell's list, the messages, and no list of alerts.
+case $BODY in *'id="messages-list"'*'id="alerts-section"'*'id="alerts-all"'*) ok ;; *) fail "the dashboard has no New panel with messages and alerts" ;; esac
+case $BODY in *'id="alerts-list"'*) fail "the dashboard still lists the alerts" ;; *) ok ;; esac
+
+# --- 0.2.61: a line of Waiting on you names the items it counts, so it goes only when each is a row under Today
+req GET /api/my-work "$ADMIN"
+expect_jq '[.items[] | select(.key == "deliveries" or .key == "vehicleBookings")] | all((.refs | length) == .count and (.refs | unique | length) == .count)' "a line that can be left out names every item it counts"
+expect_jq '[.items[] | select(.key != "deliveries" and .key != "vehicleBookings" and has("refs"))] | length == 0' "no other line can be left out"
+req GET /api/my-work "$DB_ACCT"
+expect_jq '[.items[] | select(has("refs"))] | length == 0' "accounts gets no delivery or booking ids (no maintenance.manage)"
 
 # --- 0.2.46 (docs/plans/dashboard-actions-plan.md): the lines a person pressed today keep their Undo.
 req GET /api/dashboard/done ""
@@ -243,6 +253,12 @@ put("rec.notForWorkshop", routines.forUser(db, ws, at("2035-03-08")).routines.fi
 for (let i = 0; i < 10; i++) rule("CI Dash cap rule " + i, acctId, null, "2035-04-02");
 const capped = routines.forUser(db, acct, at("2035-03-08"));
 put("rec.cap", capped.routines.filter((r) => r.key.startsWith("task:")).length + "/" + capped.more);
+// One past the cap that is overdue is still counted.
+const last = db.prepare("SELECT MAX(id) AS id FROM recurring_tasks").get().id;
+const lTask = db.prepare("INSERT INTO tasks (title, notes, assignee_id, created_by, due_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+  .run("CI Dash cap late", "", acctId, acctId, "2035-03-05", now, now).lastInsertRowid;
+addOcc.run(last, "2035-03-05", lTask, now);
+put("rec.capLate", capped.moreOverdue + "/" + routines.forUser(db, acct, at("2035-03-08")).moreOverdue);
 db.close();
 for (const f of [tmp, tmp + "-wal", tmp + "-shm"]) { try { fs.unlinkSync(f); } catch (e) {} }
 console.log(out.join("\n"));' "$DB_ACCT_ID" "$DB_WS_ID" "$DB_WID" | tr -d '\r') || fail "the dashboard routine states script failed"
@@ -285,3 +301,4 @@ db_expect rec.later "later:Next Mon 2 Apr"
 db_expect rec.order "true"
 db_expect rec.notForWorkshop "0"
 db_expect rec.cap "8/5"
+db_expect rec.capLate "0/1"

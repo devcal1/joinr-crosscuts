@@ -2,9 +2,9 @@
 
 For Projects, Ordering and Todd. Since 0.2.43 (plan: `docs/plans/orders-materials-plan.md`), the job page's **Orders & materials** tab is one list of the job's lines, sorted into four lanes by where each line is up to. Admin > **Catalogue filter** (the owner only) decides which Joinr catalogue items become lines at all.
 
-## The summary strip
+## The line at the top
 
-At the top: how many lines there are, how many need a person, how many are to order, ordered, in and overdue, the **requested install** date, **Update from Joinr**, and which revision was last sent.
+How many lines there are and how many are overdue, the **requested install** date, which revision was last sent, **Update from Joinr**, and **Materials ordered** and **Materials in**. Each lane shows its own count, and the tab itself says how many lines need checking or are overdue.
 
 ## Send to order card
 
@@ -14,9 +14,9 @@ Since 0.2.44 the big **SEND TO ORDER CARD** button above the lanes is the only w
 2. Go down the list. Every box can be typed in: **Item, Qty, Supplier, Code, Colour, Finish**. Teal text is a suggestion from the last order. An **orange** box is a gap that holds up sending.
 3. **Notes**: press the small note drawing at the end of the row. It is teal when there is a note (hover to read it) and grey when there isn't. Put the room here.
 4. Untick **Send** to leave a line out. **Add a line** adds one at the foot, under Other.
-5. Press **Save & send** to put every ticked line on the job's card on Ordering > Orders, or **Save** to keep what you typed and finish later. Save always works, gaps or not.
+5. Press **Save & send** to put every ticked line on the job's card on Ordering > Orders (the **By job** tab, and under its supplier on **To order**), or **Save** to keep what you typed and finish later. Save always works, gaps or not.
 
-**What must be filled in to send.** Every ticked line needs a supplier and a quantity. A line in **Boards, Edging, Doors, Benchtop or Handles** also needs a **colour**. The job needs a requested install date. The server checks this as well, so the project page's Finalise and Send refuse the same lines.
+**What must be filled in to send.** Every ticked line needs a supplier and a quantity. A line in **Boards, Edging, Doors, Benchtop or Handles** also needs a **colour**. The job needs a requested install date. The server checks this as well, so finalising a list to print refuses the same lines.
 
 **After it is sent**, open the popup again at any time:
 
@@ -42,11 +42,11 @@ The first send moves the job to Ordering, puts it on the board and makes the dep
 
 Click a card to open it. Each field (name, quantity, unit, supplier, brand, code, colour, finish, section, notes) saves as you leave it. **Leave out** and **Remove** work on lines that haven't been sent. The order buttons (Mark ordered, Receive, Undo, Cancel, Delete, a delivery note) show for anyone holding the matching order key. They are the same actions as on Ordering > Orders.
 
-**Add a line** always makes a material line (Todd, 2026-12-09). It joins the lanes and goes out with the next Save & send.
+**Add a line**, at the foot of the first lane, always makes a material line (Todd, 2026-12-09). It joins the lanes and goes out with the next Save & send.
 
 ## Added by hand
 
-Order lines typed straight into Ordering > Orders, with no material line behind them, appear under the lanes in **Added by hand**. Each has its main action (such as Mark ordered) plus **More**. An old **drawer grid** line (made before 0.2.43) appears here too, tagged "Drawer grid". It is marked ordered, received, edited and deleted like any plain line.
+Order lines added for the job with **Add an item** on Ordering > Orders, with no material line behind them, appear under the lanes in **Added by hand in Orders**. Each has its main action (such as Mark ordered) plus **More**. An old **drawer grid** line (made before 0.2.43) appears here too, tagged "Drawer grid". It is marked ordered, received, edited and deleted like any plain line.
 
 ## Left out, and the catalogue line
 
@@ -56,9 +56,9 @@ The foot of the tab has **Left out of the order (N)**, which opens a list. Each 
 
 On a quote that arrives from 0.2.43 on, Joinr's drawers and inner drawers are ordinary **Drawers** lines. They get a supplier, are sent and are ordered like any other line. There is no drawer grid any more. A job that already had a drawer grid line, or Joinr drawers lines left out before 0.2.43, keeps its new Joinr drawers lines left out, so nothing is ordered twice. The old grid screens (Drawer order page, name list, settings, filling a grid) are retired. `docs/how-to-order-drawers.md` is kept for history.
 
-## Admin > Catalogue filter (owner only)
+## Admin > Settings > Catalogue filter (owner only)
 
-This page lists every Joinr catalogue item Crosscuts has seen on a won quote, grouped by Joinr section. Each row shows how many jobs the item is on, the quote it was last seen on, and its not-yet-ordered lines. Joinr has no item numbers, so an item is its Joinr section plus its name. If an item is renamed in Joinr, a new row appears (switched on). Labour, travel, overheads and a quote's additional items are never listed. New items start switched on and show **New** for 14 days. Use the filters (All, Off, New), the search box and the section list to find an item.
+This section lists every Joinr catalogue item Crosscuts has seen on a won quote, grouped by Joinr section. Each row shows how many jobs the item is on, the quote it was last seen on, and its not-yet-ordered lines. Joinr has no item numbers, so an item is its Joinr section plus its name. If an item is renamed in Joinr, a new row appears (switched on). Labour, travel, overheads and a quote's additional items are never listed. New items start switched on and show **New** for 14 days. Use the filters (All, Off, New), the search box and the section list to find an item.
 
 - **Switch off** (one item, or **All off** for a section). A panel says first how many open jobs and lines will drop. Not-yet-ordered lines then drop off every job: an unsent line is left out, and a line sent but not yet ordered loses its To order line on Ordering > Orders. Ordered and received lines stay, and so do lines covered from stock. While the item is off, a quote filled later brings its line in already left out.
 - **Switch on** (or **All on**). The lines the filter left out come back as unsent lines, ready for the next revision. A To order line that was removed is not brought back.

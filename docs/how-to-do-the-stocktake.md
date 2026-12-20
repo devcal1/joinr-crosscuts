@@ -1,42 +1,46 @@
-# How to do the stock order, the board stocktake and paint orders in Crosscuts
+# How to count stock and label reserved stock in Crosscuts
 
-For Todd, Ordering and the Workshop Manager. Four jobs live under the **Ordering** menu:
+For Todd, Ordering and the Workshop Manager. Since 0.2.61 it is all on one page: **Ordering**, then **Stock**. It has four lists across the top, each showing what is left to do:
 
-- **Stock order:** the hardware count, done **every fortnight** since 0.2.6. The Workshop Manager counts what's on the shelf against a **target** for each item. Since 0.2.27 finishing the count puts what is below target on the **monthly stock order** on the **Orders** page, where Ordering orders it (see "The monthly stock order" below).
-- **Board stocktake:** the monthly count of sheets and edge tape rolls (it stays monthly). It is finished once it is counted, and it resets each item's **on hand**.
-- **Paint order:** paint, hardener, thinners, primer and sanding discs.
-- **Drawer order:** see [how-to-order-drawers.md](how-to-order-drawers.md).
+- **Hardware and consumables:** counted **every fortnight** against a **target** for each item. Finishing the count puts what is below target on the **monthly stock order** on the **Orders** page, where Ordering orders it (see "The monthly stock order" below).
+- **Boards:** counted **every month**, in whole or half sheets. Finishing the count resets each board's **on hand**. Some edge tape is on this list too, in whole rolls: it is the tape that jobs are reserved from.
+- **Edge tape:** counted **every month**, in whole rolls. It is its own list. Jobs are not reserved from it.
+- **Reserved for jobs:** boards and edge tape Ordering has reserved for a job, to label (this was **Workshop**, **To reserve**). See [how-to-maintenance.md](how-to-maintenance.md#reserving-boards-and-edge-tape).
+
+The old pages (Stock order, Board stocktake, Edge stocktake, To reserve) open the same list on Stock, so bookmarks and old alerts still work. The addresses are `/stock.html#hardware`, `#boards`, `#edges` and `#reserved`.
+
+You see only the lists your login is for. The counts need `stock.count` or `stock.order`; Reserved for jobs needs `stock.count` or `orders.mark_ordered`.
 
 Who does what:
-- **The Workshop Manager** (and Ordering and admin) counts: types **Have** on the stock order and quantities on the board stocktake. Counting needs the `stock.count` key.
+- **The Workshop Manager** (and Ordering and admin) counts: types what is on the shelf for each list. Counting needs the `stock.count` key.
 - **The Workshop Manager** keeps the stock list and its targets, and the board and edge tape list (not the prices) and its on hand amounts (0.2.6).
 - **Ordering** (and admin) keeps the lists too, sets board prices and can reopen a finished board count. That needs the `stock.order` key. Ordering stock from suppliers is done on the Orders page (`orders.edit` to add or change items, `orders.mark_ordered` to order and undo).
 - **The Workshop Manager** (and Ordering, Projects and admin) marks deliveries received on **Deliveries**.
 
-The stock order and board stocktake are not order lines on jobs: they have no job and no effect on any invoice. Paint can be (see below).
+The counts are not order lines on jobs: they have no job and no effect on any invoice. 
 
 ## Setting up the lists (the Workshop Manager or Ordering, once)
 
-Each page has a **List** tab (the paint page has **Paint list**). Type the lists in by hand; nothing is imported. Orders and counts start empty.
+Press **Edit this list** under a count; **Back to the count** returns. Type the lists in by hand; nothing is imported. Orders and counts start empty.
 
 - **Stock items:** supplier, code (optional), item, **target** (optional: the total you want on the shelf) and link (optional). Items with the same supplier are ordered together as one **supplier group**. **Up** and **Down** move an item within its group; **Group up** and **Group down** move a whole group. **Deactivate** takes an item off the count without losing history.
 - **Boards and edge tape:** the kind (**Board**, or **Edge tape** counted in whole rolls), supplier, thickness, name, finish, width and colour (edge tape), **on hand**, and the **price per sheet (ex GST)**. The list's order is the order of the count sheet. Prices are seen and set by Ordering only. The list also shows each item's **reserved** amount (held for jobs, see [how-to-maintenance.md](how-to-maintenance.md#reserving-boards-and-edge-tape)) and **free** (on hand less reserved).
-- **Paint items:** name, finish, manufacturer, kind (Colour, Hardener, Thinners, Primer, Abrasive or Other) and unit (kg or each).
+- **Edge tape:** as boards, without the kind; the price is per roll.
 
 A new item or board appears on the month that's still being counted, not on months already finished. Editing a list doesn't change a month that's already counted.
 
-## The stock order page (counting)
+## Counting hardware and consumables
 
-Open **Ordering**, then **Stock order**. The page opens on the current **fortnight** (for example "26 Oct – 8 Nov 2026"); **Previous**, **Next** and the box change it. The fortnight's state shows in words at the top. The page has two tabs, **Count** and **List**. (The **Order** tab is gone: ordering is on the Orders page now.)
+Open **Ordering**, then **Stock**. It opens on the **fortnight** still to be counted: the one before while that isn't finished (its button says so in orange), else this one. The **Count** box shows the other fortnights.
 
 - Fortnights are counted from **Monday 26 October 2026** (Todd, 2026-10-27). The count is **due from the Thursday** of each fortnight (the first was due from Thursday 29 October) and shows on the dashboard until it is finished; a fortnight left uncounted shows as overdue in the next.
 - Months counted before 0.2.6 still open from the box, as months. Ordering can change the cycle (monthly or fortnightly) and the Monday it starts from with `PUT /api/stock/settings`; there is no screen for it.
 
-### Count (Workshop Manager)
-
-1. On the **Count** tab, type the **Have** for each item (a whole number). Each saves when you leave the box. The **Target** shows beside it.
+1. Type the **Have** for each item (a whole number). Each saves when you leave the box, and the **Target** shows beside it. Items not counted yet have an orange edge and are named beside **Finish count**.
 2. To count on paper first, press **Print blank count sheet**: every active item with an empty Have box and a "Counted by" line.
 3. When every item is done, press **Finish count**. The page then says how many items went on which month's stock order, for example "7 items are on the November 2026 stock order (5 added, 2 changed, 0 removed)", with a link that opens that month on the Orders page. Ordering is told "Stock counted" with the same link.
+
+You can change to another list part way through: what you typed stays. If the connection drops, the box keeps what you typed with an orange border, and the line at the foot of the screen says it isn't saved yet, with **Try again**. The count can't be finished, or changed to another fortnight, until it is saved.
 
 Once the count is finished, Have can't be changed. Ordering can press **Reopen count** to take it back to counting; the Workshop Manager then changes a Have and finishes again. Reopening leaves the order as it is, and finishing again works the order out afresh (rule A below). Reopen works only while no old supplier group is marked ordered.
 
@@ -66,25 +70,23 @@ Ordering can change a counted quantity on the Orders page until the line is orde
 
 A fortnight that was counted but not ordered when 0.2.27 went in is not converted automatically. Its page shows **Send to monthly order** (Ordering only), and the dashboard shows "Stock count <fortnight>: counted, not sent to the monthly order". Pressing it applies rule A once for that fortnight and says what it did. It refuses if the fortnight was already sent or a newer count has been sent. Groups already ordered on the old Order tab finish on Deliveries as before.
 
-### The Ordered view (old fortnights)
+### Old fortnights ordered on the old Order tab
 
-A **past** fortnight that has supplier groups ordered on the old Order tab shows a read-only **Ordered** tab: each group, its dates, its delivery note and its items. **Undo** is still there for a group not yet received (Ordering), where the server allows it. Nothing else can be changed there.
+A **past** fortnight that has supplier groups ordered on the old Order tab shows **Ordered on the old Order tab** under the count. It opens a read-only view: each group, its dates, its delivery note and its items. **Undo** is still there for a group not yet received (Ordering), where the server allows it. Nothing else can be changed there.
 
 ## The monthly stock order (Ordering)
 
-On the **Orders** page, **Job cards** tab, the **Stock** section sits above the job cards: one stock order per calendar month, with no job. See [how-to-job-cards.md](how-to-job-cards.md#the-stock-section) for adding, editing and ordering items there, and for ordering stock together with job items on a supplier order.
+Workshop stock is ordered on the **Orders** page: one stock order per calendar month, with no job. See [how-to-job-cards.md](how-to-job-cards.md) for adding, editing and ordering items there, and for ordering stock together with job items on a supplier order.
 
 ### Received (Workshop Manager)
 
-Receiving is **per item**. Each ordered stock item is its own row in the **Stock and paint** group on **Deliveries**, labelled "Stock order November 2026" with the item, its code and the quantity. Press **Received**, set the date, add a delivery note if something is worth recording, and save. **Undo** is under **Received recently** (the last 14 days). Stock groups ordered on the old Order tab still show as one row per supplier.
+Receiving is **per item**. Each ordered stock item is its own line under its supplier order in the **Stock and paint** group on **Deliveries**, with the quantity, the item, its code and "Stock order November 2026". Press **Received**, set the date, add a delivery note if something is worth recording, and save. If the whole order came, **All N received** does its lines at once. **Undo** is under **Received in the last 14 days**. Stock groups ordered on the old Order tab still show as one row per supplier.
 
-## The board stocktake
+## Counting boards and edge tape
 
-Open **Ordering**, then **Board stocktake**. It works by month (it stays monthly).
+Open **Ordering**, then **Stock**, then **Boards** or **Edge tape**. Both work by month. In the first seven days of a month the page opens on the month before if it isn't finished.
 
-### 1. Count (Workshop Manager)
-
-1. On the **Count** tab, type the **Qty** for each board, in whole or half sheets (0.5), and for each edge tape in whole rolls. Each saves when you leave the box. No prices are shown to the counter.
+1. Type the quantity for each line: boards in whole or half sheets (2.5), edge tape in whole rolls. Each saves when you leave the box. No prices are shown to the counter.
 2. To count on paper first, press **Print blank count sheet** (two columns per A4 page, in the list's order).
 3. Press **Finish count**. The month shows **Counted** and the count is done. There is nothing more to confirm. Each counted item's **on hand** becomes what was counted.
 
@@ -92,35 +94,7 @@ The board stocktake no longer works out or confirms a stock value (removed 2026-
 
 ### Changing a count
 
-**Reopen count** (Ordering, on the **Count** tab) takes a counted month back to counting, so the Workshop Manager can change a quantity and finish the count again. Anyone who can't reopen it asks Ordering.
-
-## Paint orders
-
-Open **Ordering**, then **Paint order**. The tabs are **Orders**, **Paint list** and **Settings**. Only Ordering and admin see the page in the menu; a receiver opens a paint order from **Deliveries**.
-
-### Making an order
-
-1. On **Orders**, press **New paint order**.
-2. Fill in the **supplier**, an expected date if you know it, and notes.
-3. Press **Add line** for each item. Choose it from the paint list (or **Other…** and type it), then the quantity. A kg line shows its **litres**: the kg times the litres-per-kg factor (0.85 to start; **Settings** changes it, and the litres on every order, old ones too).
-4. A line can have a **job** (optional). Leave it empty for workshop stock.
-5. **Save draft**. A draft can be changed freely. **Cancel order** cancels a draft.
-
-### Lines with a job
-
-A paint line with a job becomes an order line on that job, so it counts toward the job's materials and its 50% progress invoice.
-
-- One order line is made per job, however many paint lines that job has. It's labelled PAINT ORDER <number> on the job's Orders and on the Orders page, with an **Open paint order** link. It is changed only from the paint order, never from the Orders page.
-- Take a job out of the lines and its order line is cancelled.
-- Lines with no job are workshop stock. One paint order can mix both.
-
-### Ordering and receiving
-
-1. **Print** gives the order on the company letterhead: the order number, the date, the supplier, and a table of Kg, Litres, Name, Finish, Manufacturer and Job. Send it to the supplier.
-2. **Mark ordered** sets the ordered date and the expected date. A dialog lists the jobs whose lines will be marked ordered; **when a paint line is the last line a job still had to order, its progress invoice falls due**. Marking an order with job lines needs the Mark ordered permission as well as the Ordering page. **Undo ordered** puts the order back to a draft and its job lines back to To order. A progress invoice that already fell due stays due.
-3. **Received** is done by the Workshop Manager on **Deliveries** (the **Stock and paint** group) or on the order's own page. It receives the order's job lines too, so a job's materials-in mark follows. **Undo received** is available to the same people.
-
-Once ordered, an order can't be edited. Undo ordered first.
+**Reopen count** (Ordering, beside the finished count) takes a counted month back to counting, so the Workshop Manager can change a quantity and finish the count again. Anyone who can't reopen it asks Ordering.
 
 ## Reminders on the dashboard
 
@@ -136,4 +110,4 @@ Once ordered, an order can't be edited. Undo ordered first.
 
 ## On Deliveries
 
-The **Stock and paint** group sits after the five date groups. Each item shows its label ("Stock order November 2026" with the item, code and quantity underneath, "Paint order 7", "Drawer stock (EDGE)"), the supplier, the ordered and expected dates (overdue in orange) and any delivery note, with **Received** and, for people who can open the page, **Open** (a stock item opens its month on the Orders page). **Print** prints one checklist: job lines, stock and paint items that are overdue or due in the next 7 days.
+The **Stock and paint** group sits after the date groups, one block for each supplier order. See [how-to-receive-deliveries.md](how-to-receive-deliveries.md).

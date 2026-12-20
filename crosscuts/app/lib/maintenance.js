@@ -8,6 +8,7 @@
 // Every function takes db first; nothing here requires ../db.
 const audit = require("./audit");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const recurring = require("./recurring");
 const { HttpError, bad, notFound, conflict, can } = require("./httperror");
 const { sydneyToday, addDays, nowIso } = require("./time");
@@ -184,6 +185,7 @@ function dueCounts(db, today = sydneyToday()) {
 
 // An occurrence 7 or more days overdue bells users.admin holders, then again a week later while it
 // stays open (a deleted item's leftovers never bell: the page no longer lists them). Returns how many occurrences belled.
+// Switched off (Settings > Automatic messages): the week is marked without a bell, so none comes late.
 function overdueSweep(db, today = sydneyToday()) {
   const cutoff = addDays(today, -OVERDUE_DAYS);
   const rows = db
@@ -198,9 +200,10 @@ function overdueSweep(db, today = sydneyToday()) {
     )
     .all(cutoff, cutoff);
   let n = 0;
+  const tell = automessages.allowed(db, "maintenance_overdue");
   for (const r of rows) {
     db.transaction(() => {
-      notify.toKey(db, "users.admin", {
+      if (tell) notify.toKey(db, "users.admin", {
         kind: "maintenance.overdue",
         title: `Maintenance overdue: ${r.title}`,
         body: `Due ${dMon(r.d)}, ${daysBetween(r.d, today)} days ago, and not yet confirmed actioned.`,
@@ -210,7 +213,7 @@ function overdueSweep(db, today = sydneyToday()) {
       });
       db.prepare("UPDATE recurring_occurrences SET overdue_belled_on = ? WHERE id = ?").run(today, r.id);
     })();
-    n++;
+    if (tell) n++;
   }
   return n;
 }

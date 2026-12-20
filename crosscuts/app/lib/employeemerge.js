@@ -236,7 +236,7 @@ function clashes(db, dup, keep) {
   if (dup.wid != null && keep.wid != null) {
     const du = one(db, "SELECT display_name FROM users WHERE worker_id = ?", dup.wid);
     const ku = one(db, "SELECT display_name FROM users WHERE worker_id = ?", keep.wid);
-    if (du && ku) out.push(`Both are on the board with their own login (${du.display_name} and ${ku.display_name}). Unlink one login from its board worker on the Users page first.`);
+    if (du && ku) out.push(`Both are on the board with their own login (${du.display_name} and ${ku.display_name}). Unlink one login from its board worker on Admin > People (Login and access) first.`);
   }
   return out;
 }
@@ -548,7 +548,7 @@ function boardCandidates(db, today = sydneyToday()) {
 function putOnBoard(db, req, personId) {
   return db.transaction(() => {
     const pid = Number.isSafeInteger(personId) && personId > 0 ? personId : null;
-    if (!pid) throw bad("Pick an employee to put on the board. New people are added on Admin > Employees.");
+    if (!pid) throw bad("Pick an employee to put on the board. New people are added on Admin > People.");
     const row = one(db, "SELECT * FROM pay_people WHERE id = ?", pid);
     if (!row) throw notFound();
     if (row.worker_id != null) throw conflict("That employee is already on the board");

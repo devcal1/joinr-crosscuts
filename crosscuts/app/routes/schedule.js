@@ -42,7 +42,7 @@ r.get("/workers/candidates", "workers.edit", (req, res) => {
 r.post("/workers", "workers.edit", (req, res) => {
   const b = req.body && typeof req.body === "object" ? req.body : {};
   if (b.personId === undefined) {
-    res.status(400).json({ error: "Pick an employee to put on the board. New people are added on Admin > Employees." });
+    res.status(400).json({ error: "Pick an employee to put on the board. New people are added on Admin > People." });
     return;
   }
   try {

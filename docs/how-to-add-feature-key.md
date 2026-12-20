@@ -6,7 +6,9 @@ Adding a key changes code, so it ships in a release. Follow [CLAUDE.md](../CLAUD
 
 ## Steps
 
-1. **Add the key to the end of `KEYS`** in `crosscuts/app/lib/permissions.js` (append; don't reorder: the Users page lists keys in this order). Use an `area.action` name, such as `inspections.edit`. A key needs no migration (`permission_overrides.feature_key` has no CHECK).
+1. **Add the key to the end of `KEYS`** in `crosscuts/app/lib/permissions.js` (append; don't reorder). Use an `area.action` name, such as `inspections.edit`. A key needs no migration (`permission_overrides.feature_key` has no CHECK).
+
+   **Then give it a plain name** in `KEY_NAMES` in the same file, under its department: a few words in Australian English saying what the person can do ("Receive deliveries"), not the key again. It is the only place keys are named on screen (People > Login and access), and `ci/smoke-employees.sh` fails if a key has no name.
 
 2. **Add it to `PRESETS`** in the same file, for each role that should have it. `admin` is every key **except** `OWNER_ONLY_KEYS` (`KEYS.filter(...)`, M13), so admin gets an ordinary new key automatically, and with it every notification sent to holders of that key. The owner holds every key whatever their roles (`computeEffective(roles, overrides, isOwner)`), so the owner gets it too.
 
@@ -45,7 +47,7 @@ Follow the steps above, with these differences:
 1. **Append it to `KEYS` and to `OWNER_ONLY_KEYS`** in `lib/permissions.js`. That is all it takes to keep it out of the admin preset, give it to the owner, and put the owner-only guards on the Users routes (`routes/users.js`: grant/revoke, and the password reset of anyone holding it by a grant). Don't put it in any other preset.
 2. **Hide its audit rows:** add each entity type the area writes to `PRIVATE_ENTITY_TYPES` in `lib/audit.js`, mapped to the key. Then only its holders see those rows and their action names. Give the area its own entity types; never write its rows under an existing type.
 3. **No notices, tasks, comments or Planner items** for the area: the admin role sees all of those, so they would show the figures to every admin. A dashboard line for the key's holders (as the alarm leavers line) is fine.
-4. **The Users page needs no change:** it reads the list from `GET /api/users/meta` (`ownerOnlyKeys`).
+4. **People needs no change beyond the name in `KEY_NAMES`:** it reads the list from `GET /api/users/meta` (`ownerOnlyKeys`, `keyNames`).
 5. **Smoke:** as above (the total in `ci/smoke.sh` goes up by one; the admin preset's count stays the same), plus a non-owner admin refused 403 on its routes and pages and on granting it, and the owner granting it to another login (`ci/smoke-m13-owner.sh` has the pattern).
 6. **Docs:** the key table and "The owner and owner-only keys" in [auth.md](auth.md), the owner section of [how-to-add-user.md](how-to-add-user.md), and the brief's §3.
 
@@ -54,7 +56,7 @@ Follow the steps above, with these differences:
 A role also needs a **migration**: `user_roles` has a CHECK listing the roles, and SQLite can't alter a CHECK, so the table is rebuilt. Copy `021_new_roles.js` (itself 017's method): refuse orphans, copy, compare, drop, rename, `foreign_key_check`. It is not additive, so it needs Todd's sign-off. Change `ROLES` and the migration together: if they disagree, creating a user answers a misleading 409. Then:
 
 - `PRESETS` and `ROLES` (append) in `lib/permissions.js`;
-- `ROLE_LABELS` in `public/users.js`;
+- `ROLE_LABELS` in `public/peoplelogin.js`;
 - `lib/planner/layers.js` (which layers the role sees and posts to; the default layer order);
 - chat channels are by role too, but a role channel means rebuilding `channels` (it has child tables): avoid it;
 - `ci/smoke.sh`: the role and preset assertions and a user and jar for the role;
@@ -64,5 +66,5 @@ A role also needs a **migration**: `user_roles` has a CHECK listing the roles, a
 ## Cautions
 
 - **Do not rename or delete a key that is in use.** Overrides are stored by key name in `permission_overrides`. An override for an unknown key is ignored, so a renamed key silently loses its overrides.
-- **Do not touch the board files** (`schedule.html`, `schedule.css`, `schedule.js`, `workers.html`) to add a key. Gate the route on the server, and leave the board's markup alone. The board hides nothing for view-only users in M1. That is a known limit.
-- **Overrides need no code.** Once a key ships, an admin can grant or revoke it per user from the Users page.
+- **Do not touch the board files** (`schedule.html`, `schedule.css`, `schedule.js`, `workers.html`) to add a key. Gate the route on the server, and leave the board's markup alone. Since 0.2.61 the board leaves out its edit controls for a login without `board.edit` (board exception 11).
+- **Overrides need no code.** Once a key ships, an admin can allow or block it for one person under People > Login and access.

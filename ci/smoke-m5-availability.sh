@@ -35,18 +35,33 @@ m5b_audit() {
   M5B_AUDIT=$(jqr '.total')
 }
 
-echo "--- access: admins only (Todd, 2026-10-16: Availability moved to the Admin menu) ---"
-for j in "$SHOW" "$ACCT" "$DPM" "$SCHED"; do
+echo "--- access: leave.edit, so Scheduling and admin (Todd, 2026-12-21: Scheduling > Leave) ---"
+for j in "$SHOW" "$ACCT" "$DPM"; do
   req GET /api/availability "$j"
-  expect_status 403 "GET /api/availability without users.admin"
+  expect_status 403 "GET /api/availability without leave.edit"
   req GET /availability.html "$j"
-  expect_status 403 "GET /availability.html without users.admin"
+  expect_status 403 "GET /availability.html without leave.edit"
 done
 req GET /api/availability "$ADMIN"
 expect_status 200 "admin GET /api/availability"
 expect_jq 'has("workers") and has("leave")' "the list has workers and leave"
 req GET /availability.html "$ADMIN"
 expect_status 200 "admin GET /availability.html"
+case $BODY in *"<h1>Leave</h1>"*'id="leave"'*'id="workers"'*) ok ;; *) fail "the Leave page isn't titled Leave with the leave list first" ;; esac
+req GET /api/availability "$SCHED"
+expect_status 200 "sched GET /api/availability"
+req GET /availability.html "$SCHED"
+expect_status 200 "sched GET /availability.html"
+# The key decides, not the role: without leave.edit the Scheduling login is refused, page and API.
+req PUT "/api/users/$SCHED_ID/overrides/leave.edit" "$ADMIN" '{"effect":"revoke"}'
+expect_status 200 "revoke leave.edit from sched"
+req GET /api/availability "$SCHED"
+expect_status 403 "sched without leave.edit GET /api/availability"
+req GET /availability.html "$SCHED"
+expect_status 403 "sched without leave.edit GET /availability.html"
+req DELETE "/api/users/$SCHED_ID/overrides/leave.edit" "$ADMIN"
+[ "$STATUS" -lt 300 ] || fail "giving leave.edit back to sched: $STATUS"
+ok
 # The Scheduling and Lookahead pages and their routes are gone (same decision).
 req GET /scheduling.html "$ADMIN"
 expect_status 404 "admin GET /scheduling.html is gone"
@@ -84,14 +99,17 @@ req POST /api/availability/leave "$ACCT" "$LEAVE_BODY"
 expect_status 403 "acct POST leave"
 req PATCH "/api/availability/workers/$M5B_W" "$DPM" '{"daysPerWeek":3}'
 expect_status 403 "dpm PATCH worker pattern"
-# Scheduling-only user: no longer writes leave (admins only since 2026-10-16) ...
+# The Scheduling login writes leave and part-time days (leave.edit; 0.2.61) ...
 req POST /api/availability/leave "$SCHED" "$LEAVE_BODY"
-expect_status 403 "sched POST leave"
+expect_status 201 "sched POST leave"
+M5B_SLEAVE=$(jqr '.id')
 req PATCH "/api/availability/workers/$M5B_W" "$SCHED" '{"daysPerWeek":3}'
-expect_status 403 "sched PATCH worker pattern"
-req DELETE "/api/availability/leave/1" "$SCHED"
-expect_status 403 "sched DELETE leave"
-# ... but the board still reads availability (away, overDays) through /api/schedule.
+expect_status 200 "sched PATCH worker pattern"
+req PATCH "/api/availability/workers/$M5B_W" "$SCHED" '{"daysPerWeek":null}'
+expect_status 200 "sched PATCH it back to full time"
+req DELETE "/api/availability/leave/$M5B_SLEAVE" "$SCHED"
+expect_status 204 "sched DELETE leave"
+# ... and the board reads them (away, overDays) through /api/schedule.
 req GET "/api/schedule?week=$M5B_MON" "$SCHED"
 expect_status 200 "sched GET /api/schedule still works"
 expect_jq '.weeks[0] | has("away") and has("overDays")' "the board week still carries away and overDays for sched"

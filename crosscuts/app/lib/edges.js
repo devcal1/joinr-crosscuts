@@ -249,7 +249,7 @@ function monthLines(db, row) {
   const own = row
     ? db
         .prepare(
-          `SELECT l.*, b.sort
+          `SELECT l.*, b.sort, b.width
              FROM edge_count_lines l JOIN edges b ON b.id = l.edge_id
             WHERE l.edge_count_id = ?`
         )
@@ -260,6 +260,7 @@ function monthLines(db, row) {
     kind: "edge",
     supplier: r.supplier,
     thickness: r.thickness,
+    width: r.width == null ? null : r.width, // 0.2.61: from the list, shown beside the thickness
     name: r.name,
     finish: r.finish,
     qty: r.qty,
@@ -274,6 +275,7 @@ function monthLines(db, row) {
         kind: "edge",
         supplier: b.supplier,
         thickness: b.thickness,
+        width: b.width == null ? null : b.width,
         name: b.name,
         finish: b.finish,
         qty: null,
@@ -304,6 +306,7 @@ function count(db, period, today = sydneyToday()) {
       kind: l.kind,
       supplier: l.supplier,
       thickness: l.thickness,
+      width: l.width,
       name: l.name,
       finish: l.finish,
       qty: l.qty,

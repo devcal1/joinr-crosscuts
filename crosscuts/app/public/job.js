@@ -45,6 +45,17 @@
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
     return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : s || "";
   }
+  const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  // "20 Oct", with the year when it isn't this one.
+  function fmtShort(s) {
+    const t = fmtDate(s);
+    return t.endsWith(" " + sydneyToday().slice(0, 4)) ? t.slice(0, -5) : t;
+  }
+  function fmtTimeAmPm(t) {
+    const m = /^(\d{2}):(\d{2})$/.exec(t || "");
+    return m ? `${((+m[1] + 11) % 12) + 1}:${m[2]} ${+m[1] < 12 ? "am" : "pm"}` : "";
+  }
+  const fmtWeekday = (s) => new Date(s + "T00:00:00Z").toLocaleDateString("en-AU", { timeZone: "UTC", weekday: "short" }) + " " + fmtShort(s);
 
   // --- field definitions: key (API name), label, input type, group ----------
   // type: text | tel | email | textarea | int | bool3 | benchtop | date | url | money | stage | archived | materials
@@ -315,91 +326,132 @@
     formEl.append(actions);
   }
 
-  // ---- Overview cards (0.2.26, docs/plans/jobpage-contracts.md section A) ---------------------------
-  // An existing job reads as cards: Dates across the top as a progress line, then Job, Client, Spec and
-  // value, Links and notes. Each card has Edit (jobs.edit): its fields, Save and Cancel for that card
-  // only, PATCHing only its changed fields. One card is open at a time; unsaved edits ask before
-  // switching or leaving. A new job keeps the full form above.
+  // ---- Overview cards (0.2.26, docs/plans/jobpage-contracts.md section A; two cards since 0.2.61) ----
+  // Progress (the stages with their dates, then the dates that are not a stage) and Details (only what is
+  // filled in, then one line naming what is not). Each has one Edit (jobs.edit) with all its fields, PATCHing
+  // only the ones that changed. One card is open at a time; unsaved edits ask before switching or leaving.
+  // A new job keeps the full form above. The notes are edited on the Notes tab (jobnotes.js).
   const CARDS = [
-    { key: "dates", title: "Dates", fields: ["enquiryDate", "quotedDate", "wonDate", "designSignedOffDate", "materialsOrderedDate", "readyToCutDate", "promisedInstallDate", "completedDate"] },
-    { key: "job", title: "Job", fields: ["name", "stage", "jobType", "quoteNumber", "requestedInstallDate"] },
-    { key: "client", title: "Client", fields: ["clientName", "clientPhone", "clientEmail", "clientAbn", "clientPo", "siteAddress"] },
-    { key: "spec", title: "Spec and value", fields: ["sheetCount", "isTwoPac", "benchtop", "valueCents"] },
-    { key: "links", title: "Links and notes", fields: ["designFolderUrl", "joinrQuoteUrl", "externalRef", "notes", "archived"] },
+    { key: "dates", title: "Progress", edit: "Edit dates", fields: ["enquiryDate", "quotedDate", "wonDate", "designSignedOffDate", "materialsOrderedDate", "readyToCutDate", "requestedInstallDate", "promisedInstallDate", "completedDate"] },
+    {
+      key: "details",
+      title: "Details",
+      edit: "Edit",
+      fields: ["name", "stage", "jobType", "quoteNumber", "archived", "clientName", "clientPhone", "clientEmail", "clientAbn", "clientPo", "siteAddress", "sheetCount", "isTwoPac", "benchtop", "valueCents", "designFolderUrl", "joinrQuoteUrl", "externalRef"],
+      heads: { name: "Job", clientName: "Client", sheetCount: "Spec and value", designFolderUrl: "Links" },
+    },
   ];
   const FIELD = {};
   for (const g of GROUPS) for (const f of g.fields) FIELD[f.key] = f;
-  const SHORT_LABEL = { designSignedOffDate: "Design signed off", archived: "Archived", valueCents: "Value inc GST" };
   let cardBoxes = {}; // card key -> section element
   let openCard = null; // the card being edited, or null
+  let statusCard = "dates"; // the card whose foot shows statusEl
 
   const cardOf = (key) => CARDS.find((c) => c.key === key);
   function cardFields(c) {
     return c.fields.filter((k) => !(k === "valueCents" && !showValueField())).map((k) => FIELD[k]);
   }
 
-  // The read-mode text for one field, or null when it is empty.
-  function readNode(f) {
-    const v = job ? job[f.key] : null;
-    switch (f.type) {
-      case "stage": {
-        let st = shownStage(job);
-        if (st === "lead") st = "quoted";
-        const hit = STAGES.find((s) => s[0] === st);
-        const nm = window.JobProgress.stageName(job, st, hit ? hit[1] : st || "");
-        return document.createTextNode(nm + (job && job.cancelledAt ? " (" + window.JobProgress.cancelledNote(job) + ")" : ""));
-      }
-      case "date":
-        return v ? document.createTextNode(fmtDate(v)) : null;
-      case "materials":
-        return document.createTextNode(job.materialsOrderedDate ? fmtDate(job.materialsOrderedDate) : "Not yet");
-      case "money":
-        return v == null ? null : document.createTextNode(fmtMoneyCents(v));
-      case "bool3":
-        return v == null ? null : document.createTextNode(v ? "Yes" : "No");
-      case "benchtop":
-        return v ? document.createTextNode(String(v).charAt(0).toUpperCase() + String(v).slice(1)) : null;
-      case "archived":
-        return document.createTextNode(v ? "Yes" : "No");
-      case "url":
-        if (!v) return null;
-        if (/^https?:\/\/\S+$/i.test(v)) return el("a", { href: v, target: "_blank", rel: "noopener noreferrer", title: v, text: f.key === "joinrQuoteUrl" ? "Open in Joinr" : "Open link" });
-        return document.createTextNode(String(v));
-      case "textarea":
-        return v ? el("span", { class: "ov-pre", text: String(v) }) : null;
-      default:
-        return v == null || v === "" ? null : document.createTextNode(String(v));
-    }
+  // ---- read mode ----
+
+  // The check measure to show: the next one booked, else the last one done.
+  function checkMeasure() {
+    const all = window.JobProject && window.JobProject.data ? window.JobProject.data.checkMeasures : [];
+    const booked = all.filter((c) => c.status === "booked").sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+    return booked.find((c) => c.date >= sydneyToday()) || booked[0] || all.find((c) => c.status === "done") || null;
   }
 
-  function readBody(c) {
-    if (c.key === "dates") {
-      const line = el("div", { class: "ov-steps" });
-      for (const f of cardFields(c)) {
-        const node = readNode(f);
-        const set = f.type === "materials" ? !!job.materialsOrderedDate : !!node;
-        const v = el("b", { class: "ov-stepv" });
-        if (set) v.append(node);
-        else v.textContent = "Not yet";
-        line.append(el("div", { class: "ov-step" + (set ? "" : " is-off") }, el("span", { class: "ov-k", text: SHORT_LABEL[f.key] || f.label }), v));
+  function keyDates() {
+    const out = [];
+    const add = (label, text, off) => out.push(el("span", { class: "ov-date" }, el("span", { class: "ov-k", text: label }), " ", el("span", { class: off ? "muted" : "ov-datev", text })));
+    if (job.enquiryDate) add("Enquiry", fmtDate(job.enquiryDate));
+    const cm = checkMeasure();
+    if (cm) add("Check measure", fmtWeekday(cm.date) + (cm.time ? ", " + fmtTimeAmPm(cm.time) : "") + (cm.status === "done" ? " (done)" : ""));
+    if (job.requestedInstallDate) add("Requested install", fmtDate(job.requestedInstallDate));
+    if (job.promisedInstallDate) add("Promised install", fmtDate(job.promisedInstallDate));
+    else if (job.requestedInstallDate) add("Promised install", "Scheduling confirms it", true);
+    const dated = CARDS[0].fields.some((k) => job[k]);
+    if (!out.length && !dated) out.push(el("span", { class: "muted", text: "No dates entered yet." }));
+    if (boardLocked(job)) out.push(el("span", { class: "muted", text: "This job moves with the board." }));
+    return el("div", { class: "ov-dates" }, ...out);
+  }
+
+  // The job's spec on one row: "38 sheets, two-pac, stone benchtop".
+  function specText() {
+    const bits = [];
+    if (job.sheetCount != null) bits.push(job.sheetCount + (job.sheetCount === 1 ? " sheet" : " sheets"));
+    if (job.isTwoPac != null) bits.push(job.isTwoPac ? "two-pac" : "no two-pac");
+    if (job.benchtop) bits.push(job.benchtop === "none" ? "no benchtop" : job.benchtop + " benchtop");
+    const t = bits.join(", ");
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  function link(url, text) {
+    if (!/^https?:\/\/\S+$/i.test(url)) return document.createTextNode(url);
+    return el("a", { href: url, target: "_blank", rel: "noopener noreferrer", title: url, text });
+  }
+  const telLink = (v) => el("a", { href: "tel:" + String(v).replace(/[^\d+]/g, ""), text: v });
+
+  function detailsBody() {
+    const j = job;
+    const text = (v) => (v == null || v === "" ? null : document.createTextNode(String(v)));
+    const groups = [
+      ["Client", [
+        ["Name", text(j.clientName), "client name"],
+        ["Phone", j.clientPhone ? telLink(j.clientPhone) : null, "phone"],
+        ["Email", j.clientEmail ? el("a", { href: "mailto:" + j.clientEmail, text: j.clientEmail }) : null, "email"],
+        ["Client ABN", text(j.clientAbn), "client ABN"],
+        ["Client PO", text(j.clientPo), "client PO"],
+        ["Site address", text(j.siteAddress), "site address"],
+      ]],
+      ["Job", [
+        ["Type", text(j.jobType), "job type"],
+        ["Quote number", text(j.quoteNumber), "quote number"],
+        ["Spec", text(specText()), null],
+        ...(showValueField() ? [["Value inc GST", j.valueCents == null ? null : text(fmtMoneyCents(j.valueCents)), "value"]] : []),
+        ["Design folder", j.designFolderUrl ? link(j.designFolderUrl, "Open link") : null, "design folder"],
+        ["Joinr quote", j.joinrQuoteUrl ? link(j.joinrQuoteUrl, "Open in Joinr") : null, "Joinr quote link"],
+        ["External reference", text(j.externalRef), "external reference"],
+        ...(j.archived && shownStage(j) !== "archived" ? [["Archived", text("Yes"), null]] : []),
+      ]],
+    ];
+    const missing = [];
+    const out = [];
+    for (const [title, rows] of groups) {
+      const kv = el("dl", { class: "ov-kv" });
+      for (const [label, node, name] of rows) {
+        if (node) kv.append(el("dt", { class: "ov-k", text: label }), el("dd", { class: "ov-v" }, node));
+        else if (name) missing.push(name);
+        if (label === "Spec") {
+          if (j.sheetCount == null) missing.push("sheets");
+          if (j.isTwoPac == null) missing.push("two-pac");
+          if (!j.benchtop) missing.push("benchtop");
+        }
       }
-      return line;
+      if (kv.childElementCount) out.push(el("h3", { class: "ov-sub", text: title }), kv);
     }
-    const kv = el("div", { class: "ov-kv" });
-    for (const f of cardFields(c)) {
-      const node = readNode(f);
-      const val = el("span", { class: "ov-v" });
-      if (node) val.append(node);
-      else val.append(el("span", { class: "muted", text: "Not set" }));
-      kv.append(el("span", { class: "ov-k", text: SHORT_LABEL[f.key] || f.label }), val);
+    if (!out.length) {
+      out.push(el("p", { class: "ov-none muted", text: "Nothing filled in yet." + (j.source === "board_quick_add" ? " This job was added from the board with only its name." : "") }));
     }
-    return kv;
+    if (missing.length) {
+      const line = el("div", { class: "ov-missing" }, el("span", { text: "Not filled in: " + missing.join(", ") }));
+      if (can("jobs.edit")) {
+        const b = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Add details" });
+        b.addEventListener("click", () => openEdit("details"));
+        line.append(b);
+      }
+      out.push(line);
+    }
+    return out;
   }
 
   function editBody(c) {
     inputs = {};
     const grid = el("div", { class: "grid" });
-    for (const f of cardFields(c)) grid.append(buildField(f));
+    for (const f of cardFields(c)) {
+      if (c.heads && c.heads[f.key]) grid.append(el("h3", { class: "ov-sub ov-subwide", text: c.heads[f.key] }));
+      grid.append(buildField(f));
+    }
     saveBtn = el("button", { type: "submit", class: "hs-btn hs-btn-primary", text: "Save" });
     const cancel = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
     cancel.addEventListener("click", () => cancelEdit());
@@ -412,12 +464,22 @@
     const editing = openCard === c.key;
     box.classList.toggle("is-editing", editing);
     const head = el("div", { class: "ov-head" }, el("h2", { class: "ov-h", text: c.title }));
+    const right = el("span", { class: "jo-bar" });
+    if (c.key === "dates") right.append(el("span", { id: "stageHint", class: "ov-hint" }));
     if (!editing && can("jobs.edit")) {
-      const b = el("button", { type: "button", class: "hs-btn hs-btn-quiet ov-edit", text: "Edit", "aria-label": "Edit " + c.title });
+      const b = el("button", { type: "button", class: "hs-btn hs-btn-quiet ov-edit", text: c.edit, "aria-label": c.key === "dates" ? "Edit dates" : "Edit details" });
       b.addEventListener("click", () => openEdit(c.key));
-      head.append(b);
+      right.append(b);
     }
-    box.replaceChildren(head, editing ? editBody(c) : readBody(c));
+    head.append(right);
+    const parts = c.key === "dates" ? [head, stageLineEl] : [head];
+    if (editing) parts.push(editBody(c));
+    else if (c.key === "dates") parts.push(keyDates());
+    else parts.push(...detailsBody());
+    // What was said about this card (Saved, or why not) sits where the buttons were.
+    if (statusCard === c.key) parts.push(statusEl);
+    box.replaceChildren(...parts);
+    if (c.key === "dates") stageHint();
   }
 
   // Redraws every card that is not being edited (after a save, a permission change, a refill).
@@ -431,15 +493,12 @@
     openCard = null;
     cardBoxes = {};
     saveBtn = null;
+    statusCard = "dates";
     statusEl = el("div", { class: "status muted ov-status", role: "status" });
-    const top = el("div", { class: "ov-top" });
-    const cols = el("div", { class: "ov-cols" });
-    for (const c of CARDS) {
-      const box = el("section", { class: "ov-card", "aria-label": c.title });
-      cardBoxes[c.key] = box;
-      (c.key === "dates" ? top : cols).append(box);
-    }
-    formEl.append(statusEl, top, cols);
+    const box = (c) => (cardBoxes[c.key] = el("section", { class: "ov-card", "aria-label": c.title }));
+    const [dates, details] = CARDS.map(box);
+    dates.classList.add("ov-progress");
+    formEl.append(dates, el("div", { class: "ov-two" }, $("steps"), details));
     refreshCards();
   }
 
@@ -501,6 +560,9 @@
     setStatus("", "muted");
     closeCard();
     openCard = key;
+    const before = statusCard;
+    statusCard = key;
+    if (before !== key) renderCard(cardOf(before));
     renderCard(cardOf(key));
     fill();
     const first = formEl.querySelector(".ov-card.is-editing .hs-input");
@@ -514,18 +576,26 @@
     refreshCards();
   });
 
-  // The Notes tab's "Edit on Overview" button opens the card that holds the notes.
+  // The job as the server has it now: after something else on the page (a project manager, a send) changed it.
   window.JobOverview = {
-    async editNotes() {
-      if (isNew) return;
-      await openEdit("links");
-      const f = document.getElementById("f-notes");
-      if (f) {
-        f.scrollIntoView({ block: "center" });
-        f.focus();
-      }
+    async refresh() {
+      if (isNew || !job) return;
+      let next;
+      try { next = await api("/api/job-records/" + jobId); } catch (e) { return; }
+      adoptJob(next);
+      if (openCard) applyAccess();
+      else fill();
+      renderMeta();
+      renderOrdersSummary();
+      if (window.JobTabs) window.JobTabs.refreshFacts();
+      loadInvoicesTable(); // a part may have fallen due at the new stage
     },
   };
+  document.addEventListener("cc:job-project", () => {
+    if (isNew || !job || !cardBoxes.dates) return;
+    if (openCard !== "dates") renderCard(cardOf("dates")); // the check measure
+    attend();
+  });
   window.addEventListener("beforeunload", (e) => {
     if (isDirty()) {
       e.preventDefault();
@@ -560,6 +630,7 @@
     const editable = can("jobs.edit");
     renderPeople();
     renderStageLine();
+    if (job) renderMore();
     for (const node of Object.values(inputs)) if (!node.__when) node.disabled = !editable;
     if (inputs.materialsOrderedDate) fillMaterials(inputs.materialsOrderedDate, job ? job.materialsOrderedDate : null);
     if (inputs.stage && editable) {
@@ -590,9 +661,11 @@
     }
     if (saveBtn) saveBtn.hidden = !editable;
     if (!isNew) refreshCards();
-    bannerEl.replaceChildren(
-      ...(editable ? [] : [el("div", { class: "hs-callout ro-banner", text: "You can view this job but not edit it." })])
-    );
+    const notes = [];
+    if (!editable) notes.push(el("div", { class: "hs-callout ro-banner", text: "You can view this job but not edit it." }));
+    if (job && job.cancelledAt) notes.push(el("div", { class: "hs-callout hs-callout-orange ro-banner", text: window.JobProgress.cancelledNote(job) }));
+    bannerEl.replaceChildren(...notes);
+    attend();
   }
 
   // The materials-ordered date is read-only here. The Materials ordered button lives in the
@@ -699,6 +772,32 @@
     }
     table.append(tb);
     invoicesBody.replaceChildren(el("div", { class: "jobinv-wrap" }, table));
+    attendInvoices(list, split);
+  }
+
+  // Money waiting, on Needs attention and the tab. Only ever run with accounts.view: loadInvoices stops without
+  // it, and the server refuses both answers.
+  function attendInvoices(list, split) {
+    const A = window.JobAttention;
+    if (!A) return;
+    const out = [];
+    const name = (i) => (i.number ? i.number + ", " : "") + (i.partLabel || INVOICE_KINDS[i.kind] || i.kind);
+    const overdue = list.filter((i) => i.overdue);
+    for (const i of overdue) out.push({ late: true, tab: "invoices", text: `Invoice ${name(i)} is overdue: ${fmtMoneyCents(i.totalCents - (i.paidCents || 0))} was due ${fmtDate(i.dueDate)}` });
+    const partOf = (id) => split.parts.find((p) => p.invoice && p.invoice.id === id);
+    const due = split.noInvoice ? [] : list.filter((i) => i.status === "due");
+    const words = due.map((i) => {
+      const p = partOf(i.id);
+      const what = i.kind === "extra" ? "Extra" : p ? p.label + (p.fixedCents != null ? "" : " " + Number(Number(p.pct).toFixed(2)) + "%") : name(i);
+      return what + (i.totalCents == null ? "" : ` (${fmtMoneyCents(i.totalCents)})`);
+    });
+    if (due.length) out.push({ tab: "invoices", text: `${A.list(words)} ${due.length === 1 ? "is" : "are"} ready, not issued yet` });
+    const noValue = split.noInvoice ? [] : list.filter((i) => i.status === "pending" && i.kind !== "extra");
+    if (noValue.length) out.push({ tab: "invoices", text: `${A.list(noValue.map((i) => (partOf(i.id) || {}).label || name(i)))} ${noValue.length === 1 ? "needs" : "need"} a job value before it can be invoiced` });
+    const unsent = list.filter((i) => i.status === "issued" && !i.sentDate && i.origin !== "myob" && !i.overdue);
+    if (unsent.length) out.push({ tab: "invoices", text: `${unsent.map((i) => "Invoice " + name(i)).join(", ")}: issued, not sent yet` });
+    A.lines("invoices", out);
+    A.count("invoices", "invoices", overdue.length ? { n: overdue.length, word: "overdue", late: true } : { n: due.length, word: "ready", plain: true });
   }
 
   // The names on this job (jobpeople.js): shown to everyone who can see the job, with add/remove me for jobs.edit.
@@ -709,13 +808,36 @@
         if (job && j) job.people = j.people;
         renderPeople();
       },
-      onError: (m) => setStatus(m, "err"),
+      onError: (m) => toast(m),
     });
   }
 
-  // The status line (look C, Todd 2026-12-06): one rail of the pipeline stages filling teal up to the
-  // job's % complete (jobprogress.js), "NN% complete" under it, then Lost and Archived. The stages
-  // this user may move the job to are buttons; each move asks first, then goes by
+  // What sits under each stage on the rail: its date, or where it is up to.
+  function stageNotes(cur) {
+    const weeks = job.onBoardWeeks || [];
+    const week = weeks.find((w) => w >= sydneyMondayStr()) || weeks[weeks.length - 1];
+    const p = job.orderingProgress;
+    const n = {
+      quoted: job.quotedDate ? fmtShort(job.quotedDate) : "",
+      won: job.wonDate ? fmtShort(job.wonDate) : "",
+      projects: job.designSignedOffDate ? "Signed off " + fmtShort(job.designSignedOffDate) : "",
+      ordering: job.materialsOrderedDate ? "Ordered " + fmtShort(job.materialsOrderedDate) : p && p.total ? `${p.ordered} of ${p.total} ordered` : "",
+      ready_to_cut: job.readyToCutDate ? fmtShort(job.readyToCutDate) : "",
+      on_board: week ? "Week of " + fmtShort(week) : "",
+      complete: job.completedDate ? fmtShort(job.completedDate) : "",
+    };
+    if (!n[cur]) n[cur] = "Now";
+    return n;
+  }
+
+  // The stages this user may move the job to. Only a hand move; the board and Accounts make the others.
+  function moveTargets() {
+    return new Set(can("jobs.edit") && !boardLocked(job) ? allowedTargets(shownStage(job) === "lead" ? "quoted" : shownStage(job)) : []);
+  }
+
+  // The status line (look C, Todd 2026-12-06), on Overview only since 0.2.61: one rail of the pipeline stages
+  // filling teal up to the job's % complete (jobprogress.js), each with its date. The stages this user may
+  // move the job to are buttons; Lost and Archived are under More. Each move asks first, then goes by
   // POST /api/job-records/:id/stage (jobs.edit), which audits job.stage with from, to, who and when.
   function renderStageLine() {
     if (!stageLineEl) return;
@@ -724,15 +846,53 @@
     if (stageLineEl.hidden) return;
     let cur = shownStage(job);
     if (cur === "lead") cur = "quoted";
-    const editable = can("jobs.edit") && !boardLocked(job);
-    const targets = new Set(editable ? allowedTargets(cur) : []);
-    const line = window.JobProgress.rail(job, { current: cur, targets, onMove: moveStageTo });
-    stageLineEl.append(el("div", { class: "jo-stage-rail" }, line.rail, line.readout));
-    stageLineEl.append(el("span", { class: "jo-stage-label", text: targets.size ? "Move to" : "Also" }), ...line.others);
-    if (can("jobs.edit") && boardLocked(job)) stageLineEl.append(el("span", { class: "jo-stage-note", text: "Moves from the board" }));
-    if (can("audit.view")) {
-      stageLineEl.append(el("a", { class: "jo-stage-link", href: "/audit.html?entityType=job&entityId=" + encodeURIComponent(jobId) + "&action=job.stage", text: "Stage history" }));
-    }
+    stageLineEl.append(window.JobProgress.rail(job, { current: cur, targets: moveTargets(), onMove: moveStageTo, notes: stageNotes(cur) }));
+    stageHint();
+  }
+
+  function stageHint() {
+    const n = document.getElementById("stageHint");
+    if (!n || !job) return;
+    const onRail = [...moveTargets()].some((s) => s !== "lost" && s !== "archived");
+    n.textContent = onRail ? "Click a stage to move the job there. It asks first." : can("jobs.edit") && boardLocked(job) ? "Moves from the board." : "";
+  }
+
+  // ---- More: the rare moves, and where the job came from (the stage history and merge links are there too) ----
+  function renderMore() {
+    const targets = moveTargets();
+    $("joMoves").replaceChildren(
+      ...["lost", "archived"].filter((s) => targets.has(s)).map((s) => {
+        const b = el("button", { type: "button", class: "jo-mi" + (s === "lost" ? " jo-mi-stop" : ""), text: `Move to ${stageLabel(s)}...` });
+        b.addEventListener("click", () => {
+          if (window.JobTabs) window.JobTabs.closeMenu();
+          moveStageTo(s);
+        });
+        return b;
+      })
+    );
+    const hist = $("joHistory");
+    hist.hidden = !can("audit.view");
+    hist.href = "/audit.html?entityType=job&entityId=" + encodeURIComponent(jobId) + "&action=job.stage";
+  }
+
+  // ---- what the job itself is waiting on (jobattention.js); the other sections add their own lines ----
+  function attend() {
+    const A = window.JobAttention;
+    if (!A || isNew || !job) return;
+    const closed = job.archived || ["complete", "invoiced", "lost", "archived"].includes(job.stage);
+    A.setClosed(closed);
+    const edit = can("jobs.edit");
+    const proj = window.JobProject && window.JobProject.data;
+    const boss = proj ? proj.job.owner : job.owner;
+    A.lines("manager", boss || closed ? [] : [{ text: "No project manager", label: proj && proj.can.setOwner ? "Choose one above" : null }]);
+    const gaps = [!job.clientName && "client", !job.siteAddress && "site address", showValueField() && job.valueCents == null && "job value"].filter(Boolean);
+    A.lines("details", closed || !gaps.length ? [] : [{ text: `No ${A.list(gaps, "or")} yet`, ...(edit ? { label: "Add details", act: () => openEdit("details") } : {}) }]);
+    const asks = ["won", "projects", "ordering"].includes(shownStage(job)) && !closed && !job.requestedInstallDate;
+    A.lines("install", asks ? [{ text: "No requested install date yet", ...(edit ? { label: "Edit dates", act: () => openEdit("dates") } : {}) }] : []);
+    const late = !closed && job.promisedInstallDate && job.promisedInstallDate < sydneyToday() && !job.installedDate;
+    A.lines("promised", late ? [{ late: true, text: `Promised install was ${fmtDate(job.promisedInstallDate)}, and it is not marked installed` }] : []);
+    const p = job.orderingProgress;
+    A.lines("board", job.boardOrdering ? [{ text: "On board (ordering)" + (p && p.total ? `: ${p.ordered} of ${p.total} order lines ordered` : ""), tab: "orders" }] : []);
   }
 
   const stageLabel = (v) => (STAGES.find((s) => s[0] === v) || [v, v])[1];
@@ -783,18 +943,17 @@
     renderStageLine();
     metaEl.replaceChildren();
     if (!job) return;
+    renderMore();
+    attend();
     const bits = [];
-    bits.push(`Source: ${job.source === "board_quick_add" ? "board quick add" : job.source}`);
-    if (job.createdAt) bits.push(`Created: ${sydneyDay(job.createdAt)}`);
-    if (job.stageChangedAt) bits.push(`Stage changed: ${sydneyDay(job.stageChangedAt)}`);
-    if (job.onBoardWeeks && job.onBoardWeeks.length) bits.push("On board weeks: " + job.onBoardWeeks.map(fmtDate).join(", "));
-    if (job.inBacklog) bits.push("In the To start list");
-    // M24 (m24-contracts section 4).
-    if (job.boardOrdering) {
-      const p = job.orderingProgress;
-      bits.push("On board (ordering)" + (p && p.total ? `: ${p.ordered} of ${p.total} ordered` : ""));
-    }
-    for (const b of bits) metaEl.append(el("span", { text: b }));
+    const FROM = { board_quick_add: "Added from the board", manual: "Made by hand", joinr: "Made from Joinr" };
+    const made = job.createdAt ? " on " + fmtDate(sydneyDay(job.createdAt)) : "";
+    bits.push((FROM[job.source] || "Source: " + job.source + ". Made") + made + ".");
+    if (job.stageChangedAt) bits.push(`Stage changed ${fmtDate(sydneyDay(job.stageChangedAt))}.`);
+    const weeks = job.onBoardWeeks || [];
+    if (weeks.length) bits.push(`On the board the ${weeks.length === 1 ? "week" : "weeks"} of ${weeks.map(fmtDate).join(", ")}.`);
+    if (job.inBacklog) bits.push("In the To start list.");
+    for (const b of bits) metaEl.append(el("p", { text: b }));
   }
 
   function setStatus(msg, kind) {
@@ -916,6 +1075,9 @@
       } else {
         setStatus("Saved.", "ok");
       }
+      // Orders & materials shows the same date.
+      if ("requestedInstallDate" in body && window.JobMaterials) window.JobMaterials.refresh();
+      if (stageChanged && window.JobTabs) window.JobTabs.refreshFacts();
     } catch (e) {
       setStatus(e.message, "err");
     } finally {
@@ -1015,6 +1177,7 @@
     job.materialsOrderedDate = s.materialsOrderedDate;
     job.materialsInDate = s.materialsInDate;
     if (inputs.materialsOrderedDate) fillMaterials(inputs.materialsOrderedDate, job.materialsOrderedDate);
+    renderStageLine();
     renderOrdersSummary();
     loadInvoicesTable(); // not the split bar, which may hold changes not saved yet
   }
@@ -1031,7 +1194,7 @@
       el("span", { class: "jo-sumval", text: job.materialsOrderedDate ? fmtDate(job.materialsOrderedDate) : "Not yet" })
     );
     if (!job.materialsOrderedDate && can("orders.mark_ordered")) {
-      const btn = el("button", { type: "button", class: "hs-btn", text: "Materials ordered" });
+      const btn = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Mark materials ordered" });
       btn.addEventListener("click", onMaterialsOrdered);
       ordered.append(btn);
     }
@@ -1075,10 +1238,18 @@
     inspectionEl.hidden = !show;
     if (!show) return;
     const canEdit = can("inspections.edit");
-    $("inspectionForm").hidden = !canEdit;
+    $("inspectionOpen").hidden = !canEdit;
+    if (!canEdit) toggleForm("inspectionOpen", "inspectionForm", false);
+    const live = inspections.filter((i) => i.status === "booked");
+    $("inspectionNote").textContent = live.length || inspections.some((i) => i.status === "done") ? "" : "None booked";
+    const past = live.filter((i) => i.date < sydneyToday());
+    if (window.JobAttention) {
+      window.JobAttention.lines("inspection", past.map((i) => ({ late: true, tab: "workshop", text: `Inspection was booked for ${fmtDate(i.date)}` + (canEdit ? ": mark it done or cancel it" : ", and is not marked done") })));
+      window.JobAttention.count("workshop", "inspection", { n: past.length, late: true });
+    }
     const body = $("inspectionBody");
     if (!inspections.length) {
-      body.replaceChildren(el("p", { class: "muted jo-empty", text: "No inspection booked." }));
+      body.replaceChildren();
       return;
     }
     const table = el("table", { class: "hs-table jo-table jo-insp" });
@@ -1114,6 +1285,16 @@
     }
     table.append(tb);
     body.replaceChildren(tableWrap(table));
+  }
+
+  // A form that opens from a button in its section's bar.
+  function toggleForm(btnId, formId, open) {
+    const f = $(formId);
+    f.hidden = open === undefined ? !f.hidden : !open;
+    $(btnId).setAttribute("aria-expanded", f.hidden ? "false" : "true");
+    if (f.hidden) return;
+    const first = f.querySelector("input");
+    if (first) first.focus();
   }
 
   async function loadInspections() {
@@ -1232,6 +1413,7 @@
         body: JSON.stringify({ date, time: $("iTime").value || null, host: $("iHost").value.trim(), notes: $("iNotes").value.trim() }),
       });
       for (const id of ["iDate", "iTime", "iNotes"]) $(id).value = "";
+      toggleForm("inspectionOpen", "inspectionForm", false);
       setLine(status, "Inspection booked.", "ok");
       await loadInspections();
     } catch (e) {
@@ -1310,7 +1492,7 @@
   function renderPhotos() {
     const body = $("photosBody");
     if (!photos.length) {
-      body.replaceChildren(el("p", { class: "muted jo-empty", text: "No photos linked to this job yet." }));
+      body.replaceChildren(el("p", { class: "muted jo-empty", text: "No photos linked to this job yet. Photos and files added to notes also show here." }));
       return;
     }
     const grid = el("div", { class: "jo-photos" });
@@ -1362,6 +1544,7 @@
       setLine(status, "Uploaded " + made + (made === 1 ? " photo" : " photos") + (failed ? ", " + failed + " failed." : "."), failed ? "err" : "ok");
       $("pFiles").value = "";
       $("pTags").value = "";
+      if (!failed) toggleForm("photosOpen", "photoForm", false);
       await loadPhotos();
     } catch (e) {
       setLine(status, e.message, "err");
@@ -1430,6 +1613,17 @@
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
   }
 
+  // Open tasks due within a week, and any overdue, on Needs attention; the tab counts every open one.
+  function attendTasks(rows) {
+    const A = window.JobAttention;
+    if (!A) return;
+    const open = rows.filter((t) => t.status === "open");
+    const week = new Date(Date.parse(sydneyToday() + "T00:00:00Z") + 7 * 86400000).toISOString().slice(0, 10);
+    const soon = open.filter((t) => t.overdue || (t.dueDate && t.dueDate <= week));
+    A.lines("tasks", soon.map((t) => ({ late: !!t.overdue, tab: "planner", text: `Task ${t.overdue ? "overdue, was due" : "due"} ${fmtWeekday(t.dueDate)}: ${t.title}` })));
+    A.count("planner", "tasks", { n: open.length, late: open.some((t) => t.overdue), plain: true });
+  }
+
   async function loadTasks() {
     const mine = ++tasksSeq;
     let data;
@@ -1442,6 +1636,7 @@
     if (mine !== tasksSeq) return;
     setLine($("tasksStatus"), "", "muted");
     renderTasks(data.rows || []);
+    attendTasks(data.rows || []);
   }
 
   function openTaskDialog(id) {
@@ -1461,7 +1656,7 @@
     if (can("jobs.view")) {
       commentsEl.hidden = false;
       if (window.ccComments) {
-        window.ccComments.mount($("commentsBody"), "job", jobId, { canWrite: can("messages.use"), heading: false });
+        window.ccComments.mount($("commentsBody"), "job", jobId, { canWrite: can("messages.use"), heading: false, bar: $("commentsBar") });
       }
     }
   }
@@ -1505,6 +1700,10 @@
 
   function renderJoinr(it) {
     joinrEl.hidden = false;
+    if (window.JobAttention) {
+      window.JobAttention.lines("guard", it.changed ? [{ tab: "quote", text: "Changed in Joinr: " + joinrEventText(it) + " Not acknowledged yet" }] : []);
+      window.JobAttention.count("quote", "joinr", { n: it.changed ? 1 : 0, word: "change" });
+    }
     const url = typeof (it.quote && it.quote.url) === "string" && /^https?:\/\/\S+$/i.test(it.quote.url) ? it.quote.url : null;
     const status = String(it.joinrStatus || "");
     const items = [sumItem("Quote number", el("span", { class: "jo-sumval", text: it.quoteNumber || "None" }))];
@@ -1644,10 +1843,8 @@
   }
 
   function jumpToHash() {
-    if (location.hash.length < 2) return;
-    let id = location.hash.slice(1);
-    try { id = decodeURIComponent(id); } catch (e) { /* use as is */ }
-    const target = document.getElementById(id);
+    const id = window.JobTabs && window.JobTabs.hashId();
+    const target = id && document.getElementById(id);
     if (target && !target.hidden) target.scrollIntoView();
   }
 
@@ -1674,6 +1871,7 @@
     }
     if (can("jobs.view") || can("scheduling.view")) {
       $("inspectionForm").addEventListener("submit", onBook);
+      $("inspectionOpen").addEventListener("click", () => toggleForm("inspectionOpen", "inspectionForm"));
       const me = window.cc && window.cc.me;
       if (me && me.displayName && !$("iHost").value) $("iHost").value = me.displayName;
       tasks.push(loadInspections());
@@ -1684,12 +1882,13 @@
     }
     if (can("photos.search") || can("photos.admin")) {
       photosEl.hidden = false;
-      $("photoForm").hidden = !can("photos.admin");
+      $("photosOpen").hidden = !can("photos.admin");
+      $("photosOpen").addEventListener("click", () => toggleForm("photosOpen", "photoForm"));
       $("photoForm").addEventListener("submit", onUpload);
       tasks.push(loadPhotos());
     }
     startTasksAndComments(tasks);
-    tasks.push(loadInvoices()); // the Invoices section sits below Comments; settle its height before the jump
+    tasks.push(loadInvoices());
     await Promise.allSettled(tasks);
     jumpToHash();
   }

@@ -99,8 +99,14 @@ function canSee(db, user, id) {
   return !!team && isMember(user, team);
 }
 
+// The recurring task that made this one (a person's or a team's), or null.
+function recurringIdOf(db, taskId) {
+  const row = db.prepare("SELECT recurring_id FROM recurring_occurrences WHERE task_id = ?").get(taskId);
+  return row ? Number(row.recurring_id) : null;
+}
+
 function present(db, user, row, today) {
-  const recurring = !!db.prepare("SELECT 1 FROM recurring_occurrences WHERE task_id = ?").get(row.id);
+  const recurringId = recurringIdOf(db, row.id);
   const comments = db
     .prepare("SELECT COUNT(*) AS n FROM comments WHERE entity_type = 'task' AND entity_id = ? AND removed_at IS NULL")
     .get(row.id).n;
@@ -126,7 +132,8 @@ function present(db, user, row, today) {
     commentCount: Number(comments) || 0,
     following,
     canEdit: row.status === "open",
-    recurring,
+    recurring: recurringId !== null,
+    recurringId,
     // 0.2.24: see lib/tasks.js present().
     maintenance: !!db
       .prepare("SELECT 1 FROM recurring_occurrences o JOIN recurring_tasks r ON r.id = o.recurring_id WHERE o.task_id = ? AND r.kind = 'maintenance'")
@@ -181,6 +188,19 @@ function countsFor(db, today, teams = ["design"]) {
     )
     .get(today, ...teams);
   return { open: Number(row.open) || 0, overdue: Number(row.overdue) || 0 };
+}
+
+// {open, raised}: the user's teams' open tasks, and those of them the user raised (the Tasks page's view counts).
+function openCounts(db, user) {
+  const teams = teamsOf(user);
+  if (!teams.length) return { open: 0, raised: 0 };
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS open, COALESCE(SUM(CASE WHEN created_by = ? THEN 1 ELSE 0 END), 0) AS raised
+         FROM ${ALL} t WHERE status = 'open' AND team IN (${teams.map(() => "?").join(",")})`
+    )
+    .get(user.id, ...teams);
+  return { open: Number(row.open) || 0, raised: Number(row.raised) || 0 };
 }
 
 // Open team tasks due on or before `today`, for the 07:00 reminder.
@@ -281,7 +301,8 @@ function createFromJoinr(db, req, { jobId, jobName, mode, quoteNumber }) {
     });
     const members = memberIds(db, team);
     for (const m of members) follow(db, m, id);
-    notify.toUsers(db, members, {
+    // Only the Joinr pull comes here; its switch is on Settings > Automatic messages. The task stays.
+    if (require("./automessages").allowed(db, "joinr_new")) notify.toUsers(db, members, {
       kind: "joinr.job",
       title: linked ? `Joinr linked to ${name}` : `Job created from Joinr: ${name}`,
       body: linked ? "A won quote was linked to this job. It is on the team's task list." : "Set the job up. It is on the team's task list.",
@@ -427,6 +448,8 @@ module.exports = {
   teamLabel,
   get,
   listFor,
+  openCounts,
+  recurringIdOf,
   countsFor,
   dueRows,
   create,

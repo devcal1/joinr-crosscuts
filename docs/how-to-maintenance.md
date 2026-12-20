@@ -23,7 +23,7 @@ Each time an item is due, it becomes a Workshop task, the Workshop Manager gets 
 
 What is due now is at the top, then what is coming up by date; paused items are folded at the foot. Click an item to open it: **Edit** changes it; **Pause** stops it (Resume starts it again from today); **Delete** stops it for good and cancels its open Workshop tasks. What has been recorded stays.
 
-Maintenance items are not on **Admin > Recurring tasks**; that page keeps the other recurring tasks.
+Maintenance items are not on **Tasks > Recurring**; that page keeps the other recurring tasks.
 
 ### Confirming it actioned
 
@@ -31,7 +31,7 @@ When the job is done, press **Confirm actioned** beside it under **Due now**, ad
 
 Only the Workshop Manager (or admin) can confirm. The Tasks page's Done button on a maintenance task is refused for anyone else.
 
-Anything not done shows in red as overdue. Once an item is **7 or more days overdue**, every admin gets a bell, and again each week until it is confirmed.
+Anything not done shows in red as overdue. Once an item is **7 or more days overdue**, every admin gets a bell, and again each week until it is confirmed. The owner can switch either bell off on **Admin > Settings**, Automatic messages.
 
 ## Reserving boards and edge tape
 
@@ -54,13 +54,13 @@ The Workshop Manager gets a bell ("Reserve from stock: <job>").
 
 ### Label it (Workshop Manager)
 
-Open **Workshop**, then **To reserve**. Under **To label as reserved**, label the stock for the job, then press **Reserved**. A line wholly covered from stock then counts as in for the job.
+Open **Ordering**, then **Stock**, then **Reserved for jobs**. Under **To label**, label the stock for the job, then press **Labelled**. A line wholly covered from stock then counts as in for the job.
 
 **Release** (the Workshop Manager or Ordering) puts a reservation back into free stock, any time before the job is cut. It is recorded in the audit log.
 
 ### End of every shift: jobs cut 100% (Workshop Manager)
 
-On **To reserve** (under **End of shift: jobs cut 100%**) or on the **End of shift** page, tick each job that has been cut 100% and press **Record cut 100%**. All the stock reserved for those jobs comes off on hand, whether or not it was labelled. On hand never goes below 0. A job already recorded as cut is skipped, and the message says so.
+On **Stock**, **Reserved for jobs** (under **Jobs cut 100%**) or on the **End of shift** page, tick each job that has been cut 100% and press **Record cut 100%**. All the stock reserved for those jobs comes off on hand, whether or not it was labelled. On hand never goes below 0. A job already recorded as cut is skipped, and the message says so.
 
 The job page then shows "Cut 100% on <date>, recorded by <name>". It is recorded in the audit log and can only be recorded once per job.
 

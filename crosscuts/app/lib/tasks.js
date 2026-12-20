@@ -7,6 +7,7 @@
 const audit = require("./audit");
 const files = require("./files");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const people = require("./people");
 const settings = require("./settings");
 const teamTasks = require("./team-tasks");
@@ -142,6 +143,7 @@ function present(db, user, row, today) {
   const following = !!db
     .prepare("SELECT 1 FROM follows WHERE user_id = ? AND entity_type = 'task' AND entity_id = ?")
     .get(user.id, row.id);
+  const recurringId = teamTasks.recurringIdOf(db, row.id);
   return {
     id: row.id,
     title: row.title,
@@ -161,7 +163,8 @@ function present(db, user, row, today) {
     following,
     canEdit: canEditRow(user, row),
     // 0.2.0: made by a recurring task (Admin > Tasks).
-    recurring: !!db.prepare("SELECT 1 FROM recurring_occurrences WHERE task_id = ?").get(row.id),
+    recurring: recurringId !== null,
+    recurringId, // 0.2.61: which one, so the Tasks page can stack its repeats
     // 0.2.24: a maintenance occurrence is finished only by maintenance.manage holders (the Done button on a row checks it).
     maintenance: !!db
       .prepare("SELECT 1 FROM recurring_occurrences o JOIN recurring_tasks r ON r.id = o.recurring_id WHERE o.task_id = ? AND r.kind = 'maintenance'")
@@ -249,6 +252,18 @@ function list(db, user, opts) {
     });
   }
   return merged.slice(0, limit);
+}
+
+// {mine, raised, open}: how many open tasks each view of the Tasks page holds for this person. The same
+// rows as list() without its limit (0.2.61).
+function viewCounts(db, user) {
+  const n = (where, ...args) => Number(db.prepare(`SELECT COUNT(*) AS n FROM tasks WHERE status = 'open' ${where}`).get(...args).n) || 0;
+  const team = teamTasks.openCounts(db, user);
+  return {
+    mine: n("AND assignee_id = ?", user.id) + team.open,
+    raised: n("AND created_by = ?", user.id) + team.raised,
+    open: n("") + team.open,
+  };
 }
 
 function get(db, user, id) {
@@ -522,7 +537,9 @@ function reminderDue(now, lastRun) {
 
 // One task.reminder alert for each enabled tasks.use holder with open tasks due today or earlier.
 // Unless `force`, it obeys reminderDue and records today so it runs once; the alerts and the record
-// commit together. `force` (the admin route) runs regardless and records nothing.
+// commit together. `force` (the admin route) runs regardless and records nothing. 0.2.61: each of the two
+// messages here has its switch on Settings > Automatic messages; the day is recorded either way, so
+// switching one on never sends for a day already past.
 function runReminder(db, { now = new Date(), force = false } = {}) {
   const today = sydneyToday(now);
   return db.transaction(() => {
@@ -538,7 +555,8 @@ function runReminder(db, { now = new Date(), force = false } = {}) {
     // 0.2.0: each team's rows go to that team's members (department tasks from recurring tasks).
     const members = new Map();
     for (const team of new Set(teamDue.map((t) => t.team))) members.set(team, new Set(teamTasks.memberIds(db, team)));
-    for (const p of people.withKey(db, "tasks.use")) {
+    const remind = force || automessages.allowed(db, "task_reminder");
+    for (const p of remind ? people.withKey(db, "tasks.use") : []) {
       const rows = due.all(p.id, today);
       for (const t of teamDue) if (members.get(t.team).has(Number(p.id))) rows.push(t);
       rows.sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0));
@@ -556,7 +574,7 @@ function runReminder(db, { now = new Date(), force = false } = {}) {
       sent++;
     }
     // M24 (docs/plans/m24-contracts.md section 6): the order managers' ETA nudge, same 7:00 run.
-    const etaNudges = require("./handoffs").etaNudge(db, today);
+    const etaNudges = force || automessages.allowed(db, "orders_eta") ? require("./handoffs").etaNudge(db, today) : 0;
     if (!force) settings.set(db, "tasks.reminder_last_run", today, null, { audit: false });
     return { sent, date: today, etaNudges };
   })();
@@ -593,6 +611,7 @@ function startReminder(db) {
 module.exports = {
   countsFor,
   list,
+  viewCounts,
   get,
   create,
   update,

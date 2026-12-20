@@ -21,7 +21,8 @@ case $BODY in *'function askNumber'*'text: "Radius…"'*) ok ;; *) fail "benchto
 case $BODY in *'window.prompt('*) fail "benchtop.js still uses the browser prompt" ;; *) ok ;; esac
 req GET /tokens.css "$DPM"
 case $BODY in *'--bt-fill-g:'*'--bt-fill-5:'*) ok ;; *) fail "tokens.css has no plan-set fills" ;; esac
-req GET /benchtopadmin.html "$ADMIN"; expect_status 200 "admin GET /benchtopadmin.html"
+req GET /benchtopadmin.html "$ADMIN"; expect_status 302 "admin GET /benchtopadmin.html"
+expect_eq "$(hdr location)" "/settings.html#benchtop" "it is a section of Settings"
 req GET /benchtopadmin.html "$DPM";   expect_status 403 "dpm GET /benchtopadmin.html"
 req GET /api/benchtop-lists;          expect_status 401 "logged out GET /api/benchtop-lists"
 req GET /shell/shell.js "$ADMIN"

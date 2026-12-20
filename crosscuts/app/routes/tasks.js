@@ -33,7 +33,8 @@ r.get("/", "tasks.use", handle((req, res) => {
   for (const k of ["view", "jobId", "limit"]) {
     if (q[k] !== undefined && typeof q[k] !== "string") throw bad(`${k} must be a single value`);
   }
-  res.json({ rows: tasks.list(db, req.user, { view: q.view, jobId: q.jobId, limit: q.limit }) });
+  // counts (0.2.61): how many open tasks each view of the Tasks page holds, for its row of views.
+  res.json({ rows: tasks.list(db, req.user, { view: q.view, jobId: q.jobId, limit: q.limit }), counts: tasks.viewCounts(db, req.user) });
 }));
 
 // Registered before the /:id routes.

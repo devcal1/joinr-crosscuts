@@ -1,4 +1,4 @@
-// Merge into another job, Link to Joinr quote, and the "Merge and link" block on the job page
+// Merge into another job, Link to Joinr quote, and both in the job page's More menu
 // (0.2.33, docs/plans/job-merge-plan.md). Loaded by job.html and jobs.html after jobpicker.js.
 //
 //   JobMerge.openMerge(dupJob, keepJob | null)  the confirm dialog (a picker first when keepJob is null)
@@ -195,7 +195,7 @@
     return dlg;
   }
 
-  // ---- the block on the job page ----
+  // ---- the two lines in the job page's More menu ----
   async function jobPageBlock() {
     const box = document.getElementById("jobMerge");
     const id = Number(new URLSearchParams(location.search).get("id"));
@@ -204,17 +204,16 @@
     async function render() {
       try { job = await api("/api/job-records/" + id); } catch (e) { box.hidden = true; return; }
       if (!can("jobs.edit")) { box.hidden = true; return; }
-      const parts = [el("h2", { class: "ov-h", text: "Merge and link" })];
-      const row = el("div", { class: "jm-actions" });
-      const merge = el("button", { type: "button", class: "hs-btn", text: "Merge into another job" });
-      merge.addEventListener("click", () => openMerge(job, null));
-      row.append(merge);
-      if (!job.externalRef) {
-        const link = el("button", { type: "button", class: "hs-btn", text: "Link to Joinr quote" });
-        link.addEventListener("click", () => openLink(job, null));
-        row.append(link);
-      }
-      parts.push(el("p", { class: "muted jm-hint", text: "Typed the same job twice, or a job that is also a Joinr quote? Merge this job into the real one, or link it to its quote." }), row);
+      const item = (text, title, run) => {
+        const b = el("button", { type: "button", class: "jo-mi", title, text });
+        b.addEventListener("click", () => {
+          if (window.JobTabs) window.JobTabs.closeMenu();
+          run();
+        });
+        return b;
+      };
+      const parts = [item("Merge into another job...", "Typed the same job twice? Everything here moves to the real one.", () => openMerge(job, null))];
+      if (!job.externalRef) parts.push(item("Link to a Joinr quote...", "This job is also a Joinr quote.", () => openLink(job, null)));
       box.replaceChildren(...parts);
       box.hidden = false;
     }

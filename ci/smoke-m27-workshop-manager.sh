@@ -246,9 +246,9 @@ expect_jq '.materialsOrderedDate != null' "all ordered: the tape counts as order
 
 echo "--- label, release, cut 100% ---"
 req POST "/api/reservations/$M27_RB/confirm" "$DPM" '{}'
-expect_status 403 "dpm can't tick Reserved"
+expect_status 403 "dpm can't mark it labelled"
 req POST "/api/reservations/$M27_RB/confirm" "$WSMGR" '{}'
-expect_status 200 "the workshop manager ticks Reserved"
+expect_status 200 "the workshop manager marks it labelled"
 expect_jq '.status == "confirmed" and .confirmed.by.name == "CI Workshop Manager"' "confirmed"
 req POST "/api/reservations/$M27_RB/confirm" "$WSMGR" '{}'
 expect_status 409 "not twice"
@@ -261,7 +261,7 @@ req POST "/api/job-records/$M27_J/reservations" "$ORDR" "{\"orderId\":$M27_OE,\"
 expect_status 201 "reserved again, and left unlabelled"
 M27_RE=$(jqr '.id')
 req GET /api/reservations "$WSMGR"
-expect_status 200 "the To reserve page"
+expect_status 200 "Reserved for jobs"
 expect_jq "([.toCut[] | select(.jobId == $M27_J)] | length == 1) and ([.reservedNotCut[] | select(.jobId == $M27_J)] | length == 1) and ([.toLabel[] | select(.jobId == $M27_J)] | length == 1)" "the job is waiting to be cut"
 req GET /api/my-work "$WSMGR"
 expect_jq '[.items[] | select(.key == "toCut")][0].count >= 1' "Waiting on you: a job to mark cut"
@@ -285,8 +285,43 @@ req GET "/api/job-records/$M27_J/reservations" "$DPM"
 expect_jq ".cut.date == \"$M27_TODAY\" and .cut.by.name == \"CI Workshop Manager\"" "the job page shows it"
 req GET "/job.html?id=$M27_J" "$DPM"
 case $BODY in *'id="reservations"'*'jobreserve.js'*) ok ;; *) fail "the job page has no Stock reservations section" ;; esac
-req GET /reserve.html "$WSMGR"
-case $BODY in *'reserve.js'*) ok ;; *) fail "reserve.html doesn't load reserve.js" ;; esac
+
+echo "--- 0.2.61: To reserve and the stocktakes are lists on Stock ---"
+for m27_old in "reserve reserved" "boards boards" "edges edges"; do
+  read -r m27_from m27_to <<<"$m27_old"
+  req GET "/$m27_from.html?period=2026-11" "$WSMGR"
+  expect_status 302 "/$m27_from.html forwards"
+  expect_eq "$(hdr location)" "/stock.html?list=$m27_to&period=2026-11" "/$m27_from.html opens its own list, with its query"
+done
+# The old addresses keep their own keys, and Stock opens for any of theirs.
+req GET /boards.html "$DPM"
+expect_status 403 "dpm still can't open the old board stocktake"
+req GET /stock.html "$DPM"
+expect_status 403 "nor Stock"
+req GET /stock.html "$WSMGR"
+expect_status 200 "the workshop manager opens Stock"
+case $BODY in *'stockcount.js'*'reserve.js'*'stock.js'*) ok ;; *) fail "stock.html doesn't load the counts and Reserved for jobs" ;; esac
+# orders.mark_ordered alone opens the page (as it opened To reserve) but none of the counts' figures.
+req GET /api/auth/me "$DPM"
+M27_DPM_ID=$(jqr '.user.id')
+req PUT "/api/users/$M27_DPM_ID/overrides/orders.mark_ordered" "$ADMIN" '{"effect":"grant"}'
+expect_status 200 "dpm is given orders.mark_ordered"
+req GET /stock.html "$DPM"
+expect_status 200 "orders.mark_ordered alone opens Stock"
+req GET /api/reservations "$DPM"
+expect_status 200 "and reads Reserved for jobs"
+expect_jq '.canConfirm == false and .canRelease == true' "to release, not to mark labelled"
+for m27_path in /boards.html /edges.html /api/stock/orders /api/stock/settings "/api/stock/items" /api/boards /api/boards/counts /api/edges /api/edges/counts; do
+  req GET "$m27_path" "$DPM"
+  expect_status 403 "orders.mark_ordered alone can't read $m27_path"
+done
+req DELETE "/api/users/$M27_DPM_ID/overrides/orders.mark_ordered" "$ADMIN"
+expect_status 200 "and it is taken away again"
+req GET /stock.html "$DPM"
+expect_status 403 "so Stock is shut again"
+req GET /stock.js "$WSMGR"
+case $BODY in *'if (can("stock.count") || can("stock.order")) {'*'if (can("stock.count") || can("orders.mark_ordered")) lists.push(window.StockReserved'*) ok ;; *) fail "stock.js no longer draws each list by its own keys" ;; esac
+
 req GET /api/auth/me "$WSMGR"
 expect_jq '.user.perms | index("shift.report") != null' "the workshop manager holds shift.report (Todd 2026-10-27)"
 req GET /shift.html "$WSMGR"

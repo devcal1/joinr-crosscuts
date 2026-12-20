@@ -26,7 +26,7 @@ Suppliers are never deleted, so their history stays.
 
 ## Months that haven't started
 
-Next month and later say **Not started** under Left to pay. They show the monthly list as it is now, and nothing counts as missing until the month starts. You can still fill in a statement that arrives early.
+Next month and later say **Not started** under Left to pay. They show the monthly list as it is now, and nothing counts as missing until the month starts. They open **minimised**, with Left to pay and any repeating invoice still to pay on show. Press **Expand** to fill in a statement that arrives early. Once something is entered in the month it opens in full. If you press Minimise or Expand yourself, that month stays the way you left it on that computer.
 
 ## Each month
 
@@ -34,7 +34,7 @@ Each supplier has one line. Changes save by themselves, line by line, as you go 
 
 1. **Statement:** choose **Have statement**, **Waiting** or **N/A**. Every line starts as Waiting.
 2. **Total:** type the statement's total in dollars (`1234.50` or `1,234.50`; a credit can be negative).
-3. **Reconciled** and **Paid:** tick each as it's done. (There is no MYOB tick here any more; ticks already saved are kept but not shown.)
+3. **Reconciled** (headed REC) and **Paid:** tick each as it's done. (There is no MYOB tick here any more; ticks already saved are kept but not shown.)
 4. **Note:** anything worth remembering.
 5. **Statement file:** **Attach** the statement (a PDF, or a JPEG or PNG photo). The file's name then links to it; **Replace** swaps it and **Remove** takes it off. One file per supplier per month.
 

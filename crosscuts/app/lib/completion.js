@@ -36,7 +36,7 @@ function markInstalled(db, req, jobId, date = sydneyToday()) {
     {
       kind: "job.installed",
       title: `${job.name} installed: confirm complete`,
-      link: `/project.html?id=${jobId}#confirmComplete`,
+      link: `/job.html?id=${jobId}#confirmComplete`,
       entityType: "job",
       entityId: jobId,
     },

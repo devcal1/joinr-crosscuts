@@ -1,0 +1,146 @@
+/* The job page's Overview (0.2.61, docs/plans/simplify-plan.md piece 2): Needs attention (ja-,
+   jobattention.js), Project steps and Order lists sent (js-, jobsteps.js), the project manager in the header
+   (pj-, projectowner.js) and the header's More menu (jo-, jobtabs.js). Loaded by job.html after jobs.css. The
+   project manager's chip takes their worker colour inline (hueColors(): the worker-colours exception). */
+
+/* ---- project manager ---- */
+.pj-owner { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.pj-owner select { width: auto; min-width: 160px; max-width: 100%; padding: 4px 8px; }
+.pj-ownerchip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+
+/* ---- More ---- */
+.jo-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 30;
+  width: 290px;
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  background: var(--raised);
+  border: 1px solid var(--na);
+  border-radius: var(--r-card);
+  padding: 6px;
+}
+.jo-mi {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 9px 10px;
+  border: 0;
+  background: none;
+  color: var(--body);
+  font: 400 14px/1.3 var(--font);
+  text-align: left;
+  cursor: pointer;
+}
+.jo-mi:hover { background: var(--surface); color: var(--white); text-decoration: none; }
+.jo-mi:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.jo-mi-stop { color: var(--stop-tint); }
+.jo-mfacts { margin-top: 4px; padding: 8px 10px 4px; border-top: 1px solid var(--hairline); font-size: 12px; color: var(--label); }
+.jo-mfacts p { margin: 0 0 4px; }
+
+/* ---- Needs attention ---- */
+.ja-box { margin: 0 0 14px; background: var(--surface); border: 1px solid var(--hairline); border-left: 3px solid var(--orange); border-radius: var(--r-card); }
+.ja-box h2 { margin: 0; padding: 10px 16px 2px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--white); }
+.ja-box ul { list-style: none; margin: 0; padding: 0 16px 6px; }
+.ja-box li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 16px; padding: 7px 0; border-top: 1px solid var(--hairline); font-size: 14px; color: var(--white); }
+.ja-box li:first-child { border-top: 0; }
+.ja-box li > span:first-child { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.ja-late { color: var(--stop-tint); font-weight: 700; }
+.ja-go, .ja-note { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.ja-go { margin: 0; padding: 4px 0; border: 0; background: none; color: var(--teal-tint); font-family: var(--font); cursor: pointer; }
+.ja-go:hover { text-decoration: underline; }
+.ja-go:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.ja-note { color: var(--label); }
+
+/* ---- Progress: the rail with each stage's date ---- */
+.ov-progress .hs-pct-seg { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; height: auto; min-height: 46px; padding: 0 0 6px; border-top: 2px solid var(--na); }
+.ov-progress .hs-pct-seg.is-full, .ov-progress .hs-pct-seg.is-current { border-top-color: var(--teal); }
+.ov-progress .hs-pct-seg.is-current { outline: 1px solid var(--teal); outline-offset: -1px; }
+.ov-progress .hs-pct-seg em { padding: 7px 8px 0; white-space: normal; }
+.ov-progress .hs-pct-seg small { position: relative; display: block; padding: 2px 8px 0; font-size: 12px; line-height: 1.3; color: var(--white); white-space: normal; overflow-wrap: anywhere; }
+.ov-progress button.hs-pct-seg:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.ov-progress .jo-stage { margin: 0; }
+.ov-progress .jo-stage-rail, .ov-progress .hs-pct-rail { flex: 1 1 100%; }
+.ov-hint { font-size: 12px; color: var(--label); }
+.ov-dates { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 10px; font-size: 14px; }
+.ov-datev { color: var(--white); }
+@media (max-width: 719px) {
+  .ov-progress .hs-pct-rail { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ov-progress .ov-hint { display: none; }
+}
+
+/* ---- Project steps beside Details ---- */
+.ov-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.jobform .ov-two > .ov-card.is-editing { grid-column: 1 / -1; }
+.js-card[hidden] + .ov-card { grid-column: 1 / -1; }
+.js-count { font-size: 12px; color: var(--label); }
+.js-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.js-step { display: block; box-sizing: border-box; min-width: 0; margin: 0; padding: 8px 10px; border: 1px solid var(--na); border-radius: var(--r-card); background: none; color: var(--body); font: 400 13px/1.35 var(--font); text-align: left; overflow-wrap: anywhere; }
+button.js-step { cursor: pointer; }
+button.js-step:hover, a.js-step:hover { border-color: var(--teal); color: var(--white); text-decoration: none; }
+.js-step:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.js-step b { display: block; margin-bottom: 3px; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label); overflow-wrap: normal; }
+.js-step.is-done { border-color: var(--teal); background: var(--teal-16); color: var(--white); }
+.js-step.is-done b { color: var(--teal-tint); }
+.js-step.is-wait { border-color: var(--orange); color: var(--orange-tint); }
+.js-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; padding: 8px 0; border-top: 1px solid var(--hairline); font-size: 14px; }
+.js-line > .hs-label { flex: 0 0 110px; }
+.js-v { flex: 1 1 180px; min-width: 0; color: var(--white); overflow-wrap: anywhere; }
+.js-hours > span { display: block; }
+.js-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.js-book { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 10px 0; border-top: 1px solid var(--hairline); }
+.js-book .hs-input { width: 100%; box-sizing: border-box; }
+.js-wide { grid-column: 1 / -1; }
+.js-book .jo-actions { gap: 8px; margin: 0; }
+@media (max-width: 1240px) {
+  .js-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .ov-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Details ---- */
+.ov-sub { margin: 12px 0 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal-tint); }
+.ov-head + .ov-sub { margin-top: 0; }
+.ov-subwide { grid-column: 1 / -1; margin: 6px 0 0; }
+dl.ov-kv { margin: 0; gap: 6px 10px; font-size: 14px; }
+.ov-kv dd { margin: 0; color: var(--white); }
+.ov-none { margin: 0; font-size: 14px; }
+.ov-missing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); font-size: 13px; color: var(--label); }
+.ov-missing > span { flex: 1 1 200px; }
+.ov-status:empty { display: none; }
+.ov-status { margin-top: 10px; font-size: 14px; }
+.ov-status.err { color: var(--stop-tint); }
+.ov-status.ok { color: var(--go-tint); }
+
+/* ---- what sits on the right of a section bar ---- */
+.jo-bar { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.jo-barnote { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--label); }
+
+/* ---- Order lists sent ---- */
+.js-lists { min-width: 520px; }
+.js-lists td { vertical-align: middle; font-size: 13px; }
+.js-lists td.jo-strong { color: var(--white); font-weight: 700; white-space: nowrap; }
+.js-print { text-align: right; }
+.js-olacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; }
+
+@media (max-width: 719px) {
+  .jo-mi { padding: 12px 10px; }
+  .jo-panel .hs-sectionbar { flex-wrap: wrap; }
+  .jo-panel .hs-sectionbar .jo-bar { justify-content: flex-start; }
+  .ja-go { padding: 8px 0; }
+  .js-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .js-line > .hs-label { flex: 1 1 100%; }
+}
+
+/* style-check: print-start */
+@media print {
+  .jo-menu, .ja-go, .ov-hint, .js-book, .js-acts, .js-olacts, .ov-missing .hs-btn { display: none !important; }
+  .ja-box { background: none; border-color: #000; }
+  .ja-box h2, .ja-box li, .js-step, .js-step b, .js-v, .ov-datev, .ov-kv dd, .ov-sub { color: #000; }
+  .js-step { background: none; border-color: #000; }
+}
+/* style-check: print-end */

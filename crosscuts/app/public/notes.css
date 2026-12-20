@@ -140,7 +140,7 @@ body {
 /* style-check: print-start (paper: black on white, the wall only) */
 @media print {
   html, body.nt-body { background: #fff; color: #000; }
-  #cc-shell, .nt-nav, .nt-composer, .nt-guard, .nt-actions, .nt-new, .nt-error, .nt-hint { display: none !important; }
+  #cc-shell, #morningCheck, #needsInstall, .nt-nav, .nt-composer, .nt-guard, .nt-actions, .nt-new, .nt-error, .nt-hint { display: none !important; }
   .nt-wall { gap: 8px; }
   .nt-day { min-height: 0; }
   .nt-day-head, .nt-week-head, .nt-head h1, .nt-none { color: #000; border-color: #000; }
@@ -153,6 +153,12 @@ body {
   .nt-who { background: none !important; color: #000 !important; padding: 0; }
 }
 /* style-check: print-end */
+
+/* 0.2.61: on the Scheduling page the Morning check and Needs install date come first, then the wall. */
+#morningCheck { margin-top: 0; scroll-margin-top: 80px; }
+#morningCheck .hs-sectionbar { flex-wrap: wrap; }
+#needsInstall { scroll-margin-top: 80px; }
+#needsInstall:not([hidden]) ~ #board { margin-top: 32px; }
 
 /* The Projects dashboard under the Projects notes wall (0.2.0, Todd 2026-10-24; was design.html).
    House style: hs-sectionbar, hs-card tiles and hs-btn links; no paper. */

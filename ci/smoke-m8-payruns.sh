@@ -87,7 +87,7 @@ expect_status 404 "PUT an unknown worker's switch"
 # 0.2.34: new people are made on Admin > Employees; Add person on the pay run no longer takes a name.
 req POST /api/payruns/people "$ACCT" '{"name":"M8 Office Person"}'
 expect_status 400 "a typed name on the pay run is refused"
-expect_jq '.error == "New people are added on Admin > Employees"' "the Employees sentence"
+expect_jq '.error == "New people are added on Admin > People"' "the Employees sentence"
 pay_person "M8 Office Person"
 expect_status 201 "add a pay-only person (on Employees)"
 expect_jq '.kind == "pay_only" and .onPayRun == true and .archived == false and .workerId == null and .name == "M8 Office Person"' "the pay-only person"

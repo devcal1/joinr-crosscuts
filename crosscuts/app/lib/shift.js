@@ -9,6 +9,7 @@
 // Every function takes db first; nothing here requires ../db.
 const audit = require("./audit");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const settings = require("./settings");
 const issues = require("./issues");
 const jobstage = require("./jobstage");
@@ -198,7 +199,8 @@ function runReminder(db, { now = new Date(), force = false } = {}) {
       const hm = `${String(p.hour).padStart(2, "0")}:${String(p.minute).padStart(2, "0")}`;
       if (hm < t || settings.get(db, "shift.reminder_last_run") === date) return { sent: 0, date };
     }
-    const sent = notify.toUsers(
+    // Switched off (Settings > Automatic messages): the day counts as done, so it never goes late.
+    const sent = !force && !automessages.allowed(db, "shift_reminder") ? 0 : notify.toUsers(
       db,
       dueToRemind(db, now),
       { kind: "shift.reminder", title: "Send your end-of-shift report", body: "Photos of today's install and any issues.", link: "/shift.html", entityType: "reminder", entityId: date },

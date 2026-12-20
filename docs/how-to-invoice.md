@@ -21,11 +21,16 @@ The invoice puts payment first. Across the top is the business, the words **Tax 
 - An **extra** (a variation) has no payment steps, so it shows the job summary instead.
 - A long invoice runs onto more pages. The lines heading repeats, no line or total is cut in half, and every page is marked "Invoice CC-0007, page 1 of 2".
 - The picture at the top left is the TH Cabinets logo (shield with CABINETS), the file `public/assets/invoice-logo.svg`. To change it, replace that file in a new release.
-- The **Client PO** is typed on the job page, under **Client**. It is copied onto an invoice when the invoice is issued, so a later change does not alter invoices already issued.
+- The **Client PO** is typed on the job page, under **Details**. It is copied onto an invoice when the invoice is issued, so a later change does not alter invoices already issued.
 
 ## The Invoices page (four lanes from 0.2.49)
 
-**Accounts > Invoices is the only place to make, issue, send and re-send invoices** (from 0.2.59). **Open** on a card shows the whole invoice, to edit, void, waive or tick into MYOB. **All invoices** at the top swaps the lanes for a table of every job, with filters such as Not in MYOB.
+**Accounts > Invoices is the only place to make, issue, send and re-send invoices** (from 0.2.59). **Open** on a card shows the whole invoice, to edit, void, waive or tick into MYOB.
+
+The page has three views, in a row of tabs under the heading (from 0.2.61):
+- **Lanes**: what needs doing, below.
+- **All invoices**: a table of every job, with filters such as Not in MYOB.
+- **Payments and overdue**: type in the money that arrives, and chase late payers. It was its own page, Overdue Invoices; old links to it still work. The tab shows how many invoices are overdue and how many payments are still to match.
 
 The lanes show one card per job, in the lane of its most urgent invoice:
 
@@ -35,6 +40,10 @@ The lanes show one card per job, in the lane of its most urgent invoice:
 | **To send** | ready to go to the client | **Preview**, then **Send** |
 | **Sent, waiting** | sent and not due yet | **Match payment** when the money arrives; **Resend** |
 | **Overdue** | sent and past its due date | **Match payment**, **Remind** or **Resend** |
+
+A job that only waits on its value is one line in Not raised: **Set value**, or **More** for the rest of its card. **Waiting on a job value** at the top of the lane counts them.
+
+**Default split** (top right) is the split new jobs start with.
 
 The bar on each card is the job's payment split: solid teal is paid, pale teal is sent, orange is ready, an orange outline is not raised and red is overdue. Click it to see or change the split. Jobs with nothing due, and jobs fully paid, are in the folded lists at the bottom.
 
@@ -95,7 +104,7 @@ Each email shows **Sent, checking**, then **Delivered**. Crosscuts asks the emai
 
 ## When the money arrives
 
-Type the payment into **Accounts > Overdue Invoices** and match it to the invoice (`how-to-match-payments.md`). This is also how to record a part payment. To mark one paid without a bank payment, open it on the Invoices page and press **Mark paid**. The date defaults to today and can be changed. If you mark the wrong one, **Mark unpaid** undoes it.
+Type the payment into **Accounts > Invoices > Payments and overdue** and match it to the invoice (`how-to-match-payments.md`). This is also how to record a part payment. To mark one paid without a bank payment, open it on the Invoices page and press **Mark paid**. The date defaults to today and can be changed. If you mark the wrong one, **Mark unpaid** undoes it.
 
 ## Mistakes
 
@@ -108,7 +117,9 @@ Type the payment into **Accounts > Overdue Invoices** and match it to the invoic
 
 ## Overdue invoices (Jill)
 
-An issued invoice that is unpaid after its due date shows in **red**. **Accounts > Overdue Invoices** is the report: totals by how late they are, and each invoice with the client's phone, the days overdue, when they were last contacted, and your follow-up notes. Press **Contacted today** after each call.
+An issued invoice that is unpaid after its due date shows in **red**. **Accounts > Invoices > Payments and overdue** is the report: totals by how late they are, and each invoice with the client's phone, the days overdue, when they were last contacted, and your follow-up notes. Press **Contacted today** after each call.
+
+The line across the top says whether **reminder emails to clients** are Off, Ready for approval or Automatic. It only shows the setting. To change it, press **Reminder settings**, choose, and press **Save** there.
 
 ## Extras
 
@@ -121,7 +132,7 @@ Every Friday at 12:00 (Sydney time) everyone in accounts gets one alert listing:
 - what is overdue;
 - what isn't in MYOB yet.
 
-It repeats every Friday until the list is clear. Todd can also send it at any time with **Run round-up now** on the Settings page, under Business and invoices.
+It repeats every Friday until the list is clear. Todd can also send it at any time with **Run round-up now** on **Admin > Settings**, under Automatic messages, where he can also switch the Friday one off.
 
 ## Sent and follow-up (0.2.7)
 
@@ -129,6 +140,6 @@ Crosscuts doesn't send invoices; you send them as before, then record it.
 
 - Open the invoice and click **Mark sent** (today, or change the date first). If the invoice has no follow-up interval yet, it takes the client's payment terms, or the default (7 days).
 - **Follow up every (days)** changes the interval for this invoice. **Use for this client** saves it as that client's terms, so their next invoices start with it. Client names match loosely: "Smith Pty Ltd" and "smith pty. ltd" are the same client.
-- When you chase a payment, type what was said in **Contact note** and click **Contacted today** (on Overdue Invoices it is one click). Each contact goes in the **Contact log**.
-- An overdue invoice with no contact within its interval is marked **Needs follow-up** on Overdue Invoices. On weekdays at 7:00 Accounts gets one alert with the count, and the Dashboard's **Waiting on you** lists invoices to issue, issued but not sent, and needing follow-up.
+- When you chase a payment, type what was said in **Contact note** and click **Contacted today** (on Payments and overdue it is one click). Each contact goes in the **Contact log**.
+- An overdue invoice with no contact within its interval is marked **Needs follow-up** on Payments and overdue. On weekdays at 7:00 Accounts gets one alert with the count, and the Dashboard's **Waiting on you** lists invoices to issue, issued but not sent, and needing follow-up.
 - **Follow-up intervals** (below the overdue table) holds the default and the client terms.

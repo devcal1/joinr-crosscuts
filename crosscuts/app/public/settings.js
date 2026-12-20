@@ -39,6 +39,8 @@
   const panes = [...document.querySelectorAll("[data-pane]")];
   const tabs = [...document.querySelectorAll("#seSide a")];
 
+  const can = (key) => !!(window.cc && window.cc.can && window.cc.can(key));
+
   // Opens the folds around an element, and the element itself when it is a fold.
   function unfold(el) {
     for (let d = el; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
@@ -54,6 +56,9 @@
       pane = target && !target.hidden ? target.closest("[data-pane]") : null;
       if (!pane) target = null;
     }
+    // Catalogue filter is the owner's: for anyone else its address opens the first section.
+    if (pane && pane.dataset.needs && !can(pane.dataset.needs)) pane = null;
+    if (!pane) target = null;
     pane = pane || panes[0];
     for (const p of panes) p.hidden = p !== pane;
     for (const t of tabs) {
@@ -209,7 +214,6 @@
   }
   function fillJobs(s) {
     $("setLeadWeeks").value = s.board ? s.board.leadWeeks : 2;
-    $("setShiftTime").value = s.shift ? s.shift.reminderTime : "16:00";
   }
 
   // Whole-number fields: "" or a non-integer is a mistake the person should see, not a silent skip.
@@ -250,7 +254,7 @@
     }
   });
 
-  // Board lead and the shift report reminder: their own form, so saving one never touches the other's fields.
+  // Board lead: its own form, so saving it never touches the business details.
   $("jobsForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     showJobsError("");
@@ -258,8 +262,7 @@
     btn.disabled = true;
     try {
       const board = { leadWeeks: intField("setLeadWeeks", "Board lead (weeks)") };
-      const shift = { reminderTime: $("setShiftTime").value };
-      fillJobs(await api("/api/settings", { method: "PUT", body: JSON.stringify({ board, shift }) }));
+      fillJobs(await api("/api/settings", { method: "PUT", body: JSON.stringify({ board }) }));
       toast("Saved");
     } catch (err) {
       showJobsError(err.message);
@@ -267,15 +270,6 @@
       btn.disabled = false;
     }
   });
-
-  $("roundupBtn").addEventListener(
-    "click",
-    guarded(async () => {
-      if (!confirm("Send the invoice round-up now to everyone who can edit invoices?")) return;
-      const r = await api("/api/notifications/roundup/run", { method: "POST" });
-      toast(r && r.sent > 0 ? `Round-up sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}` : "Nothing to report");
-    })
-  );
 
   firstLoad(loadSettings, (msg) => {
     showSettingsError(msg);
@@ -529,7 +523,7 @@
     );
   }
   async function loadAgents() {
-    if (!(window.cc && window.cc.can && window.cc.can("agent.manage"))) return;
+    if (!can("agent.manage")) return;
     $("helpersCard").hidden = false;
     if (location.hash === "#helpersCard") showSection(true); // the address named it before it could show
     fillAgents(await api("/api/agents/settings"));
@@ -567,12 +561,144 @@
       fillAgents(await api("/api/agents/key", { method: "DELETE" }));
     })
   );
+  if (window.cc && window.cc.ready) window.cc.ready.then(() => firstLoad(loadAgents, showAgError, "helpersCard"));
+
+  // --- Photo tagging machine (0.2.57; here since 0.2.61): its address and model ---
+  function showTagError(msg) {
+    $("tagError").textContent = msg || "";
+    $("tagError").hidden = !msg;
+  }
+  function tagResult(msg, ok) {
+    $("tagResult").textContent = msg || "";
+    $("tagResult").className = "joinr-result" + (msg ? (ok ? " ok" : " bad") : "");
+    $("tagResult").hidden = !msg;
+  }
+  function fillTagging(s) {
+    $("tagUrl").value = s.url || "";
+    $("tagModel").value = s.model || "";
+    setFact("tagCard", s.url ? `On, ${s.model}` : "Off: no address is set");
+  }
+  $("tagSave").addEventListener("click", async () => {
+    showTagError("");
+    tagResult("Testing...", true);
+    const btn = $("tagSave");
+    btn.disabled = true;
+    try {
+      const s = await api("/api/photo-approval/settings", {
+        method: "PUT",
+        body: JSON.stringify({ url: $("tagUrl").value.trim() || null, model: $("tagModel").value.trim() }),
+      });
+      fillTagging(s);
+      tagResult("Saved. " + s.message, s.ok);
+    } catch (err) {
+      tagResult("");
+      showTagError(err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+  firstLoad(async () => {
+    fillTagging(await api("/api/photo-approval/settings"));
+    $("tagSave").disabled = false;
+  }, showTagError, "tagCard");
+
+  // --- Automatic messages (0.2.61, lib/automessages.js): GET /api/settings/messages, PUT .../messages/:id {on} ---
+  const REMINDER_MODE = { off: "Off", approval: "Ready for approval", auto: "Automatic" };
+  let msgCanSwitch = false;
+
+  function showMsgError(msg) {
+    $("msgError").textContent = msg || "";
+    $("msgError").hidden = !msg;
+  }
+
+  async function switchMessage(m, on, btn) {
+    if (btn.getAttribute("aria-pressed") === "true") return;
+    showMsgError("");
+    const both = btn.parentElement.querySelectorAll("button");
+    both.forEach((b) => { b.disabled = true; });
+    try {
+      fillMessages(await api("/api/settings/messages/" + m.id, { method: "PUT", body: JSON.stringify({ on }) }));
+      toast(`${m.name}: ${on ? "on" : "off"}`);
+    } catch (err) {
+      showMsgError(`${m.name}: ${err.message}`);
+      $("msgError").scrollIntoView({ block: "nearest" });
+    } finally {
+      both.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  function messageRow(m) {
+    const state = msgCanSwitch
+      ? h("div", { class: "msg-sw", role: "group", "aria-label": m.name },
+          h("button", { type: "button", "data-on": "1", text: "On", onclick: (e) => switchMessage(m, true, e.currentTarget) }),
+          h("button", { type: "button", "data-on": "0", text: "Off", onclick: (e) => switchMessage(m, false, e.currentTarget) }))
+      : h("span", { class: "hs-badge msg-state" });
+    const extra = document.querySelector(`#msgExtras [data-extra="${m.id}"]`);
+    return h("tr", { "data-msg": m.id },
+      h("td", { "data-l": "Message" }, h("b", { text: m.name }), m.note ? h("small", { text: m.note }) : null, extra),
+      h("td", { "data-l": "Goes to", text: m.who }),
+      h("td", { "data-l": "When", text: m.when }),
+      h("td", { "data-l": "State" }, state, h("small", { class: "msg-held", hidden: true })));
+  }
+
+  // The rows are drawn once and then only their states change, so a time being typed stays.
+  function fillMessages(d) {
+    msgCanSwitch = d.canSwitch;
+    const rows = $("msgRows");
+    if (!rows.children.length) {
+      for (const el of document.querySelectorAll("#msgExtras [data-can]")) if (!can(el.dataset.can)) el.remove();
+      rows.append(...d.messages.map(messageRow));
+      $("setShiftTime").value = d.messages.find((m) => m.id === "shift_reminder").time;
+    }
+    for (const m of d.messages) {
+      const tr = rows.querySelector(`[data-msg="${m.id}"]`);
+      for (const b of tr.querySelectorAll(".msg-sw button")) b.setAttribute("aria-pressed", String((b.dataset.on === "1") === m.on));
+      const badge = tr.querySelector(".msg-state");
+      if (badge) {
+        badge.textContent = m.on ? "On" : "Off";
+        badge.className = "hs-badge msg-state " + (m.on ? "hs-badge-teal" : "hs-badge-na");
+      }
+      const held = tr.querySelector(".msg-held");
+      held.textContent = m.on ? m.held : "";
+      held.hidden = !held.textContent;
+    }
+    const mode = d.clientReminders.mode;
+    $("msgClientReminders").textContent = REMINDER_MODE[mode];
+    $("msgClientReminders").className = "hs-badge " + (mode === "off" ? "hs-badge-na" : "hs-badge-check");
+    $("msgRecurring").textContent = `${d.recurringActive} active. Open the list`;
+  }
+
+  $("shiftSave").addEventListener("click", async () => {
+    showMsgError("");
+    const reminderTime = $("setShiftTime").value;
+    if (!reminderTime) return showMsgError("Give the end-of-shift reminder a time, or switch it Off.");
+    $("shiftSave").disabled = true;
+    try {
+      await api("/api/settings", { method: "PUT", body: JSON.stringify({ shift: { reminderTime } }) });
+      fillMessages(await api("/api/settings/messages"));
+      toast("Saved");
+    } catch (err) {
+      showMsgError(err.message);
+    } finally {
+      $("shiftSave").disabled = false;
+    }
+  });
+
+  $("roundupBtn").addEventListener(
+    "click",
+    guarded(async () => {
+      if (!confirm("Send the invoice round-up now to everyone who can edit invoices?")) return;
+      const r = await api("/api/notifications/roundup/run", { method: "POST" });
+      toast(r && r.sent > 0 ? `Round-up sent to ${r.sent} ${r.sent === 1 ? "person" : "people"}` : "Nothing to report");
+    })
+  );
+
   // 0.2.41: Send the Monday Ordering digest now (agent.manage).
   $("agDigestSend").addEventListener(
     "click",
     guarded(async () => {
-      if (!confirm("Send the Ordering digest now? The order managers get a bell and it is posted in the Ordering channel.")) return;
-      showAgError("");
+      if (!confirm("Send the Ordering digest now? The order managers get an alert and it is posted in the Ordering channel.")) return;
+      showMsgError("");
       const btn = $("agDigestSend");
       btn.disabled = true;
       try {
@@ -580,13 +706,30 @@
         if (out.sent) location.href = "/digest.html?id=" + out.digest.id;
         else toast(out.message || "Nothing to send");
       } catch (err) {
-        showAgError(err.message);
+        showMsgError(err.message);
       } finally {
         btn.disabled = false;
       }
     })
   );
-  if (window.cc && window.cc.ready) window.cc.ready.then(() => firstLoad(loadAgents, showAgError, "helpersCard"));
+
+  // Once the login is known: the owner's signposts, the messages, and Catalogue filter if the address names it.
+  if (window.cc && window.cc.ready) {
+    window.cc.ready.then(() => {
+      for (const el of document.querySelectorAll(".se-else [data-can]")) el.hidden = !can(el.dataset.can);
+      for (const t of tabs) {
+        const pane = panes.find((p) => p.dataset.pane === t.dataset.s);
+        if (pane.dataset.needs) t.hidden = !can(pane.dataset.needs);
+      }
+      if (location.hash === "#catalogue") showSection(false);
+      firstLoad(async () => {
+        fillMessages(await api("/api/settings/messages"));
+        $("shiftSave").disabled = false;
+        // The address may name something that was just moved into its row (#setShiftTime).
+        if (location.hash && document.querySelector("#msgRows [id='" + location.hash.slice(1).replace(/[^\w-]/g, "") + "']")) showSection(true);
+      }, showMsgError);
+    });
+  }
 
   // --- Job % complete (Todd 2026-12-06): the stage table, GET/PUT /api/settings/progress ---
   let pctShown = [];

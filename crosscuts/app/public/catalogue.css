@@ -1,19 +1,9 @@
-@import url('tokens.css');
-@import url('components.css');
-
-/* Admin > Catalogue filter (0.2.43, catalogue.html). House style from components.css. Prefix ct-. */
-html, body { margin: 0; background: var(--ink); }
-body { color: var(--body); font-family: var(--font); font-size: 14px; line-height: 1.5; }
-
-.ct-page { max-width: 1200px; margin: 0 auto; padding: 28px 24px 56px; }
-.ct-head { display: flex; align-items: center; gap: 12px; }
-.ct-head h1 { margin: 0; color: var(--white); font-size: 26px; font-weight: 700; }
-.ct-head h1:focus { outline: none; }
-.ct-intro { max-width: 900px; margin: 6px 0 12px; font-size: 13px; }
-.ct-status { min-height: 1.4em; margin: 0 0 8px; font-size: 13px; color: var(--label); }
+/* Settings > Catalogue filter (settings.html#catalogue; 0.2.43). The page's own shapes are in settings.css. Prefix ct-. */
+.ct-status { margin: 0; font-size: 13px; color: var(--label); }
+.ct-status:empty { display: none; }
 .ct-status.ok { color: var(--teal-tint); }
 .ct-status.err { color: var(--stop-tint); }
-.ct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 10px; }
+.ct-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ct-tools .hs-input { padding: 6px 10px; font-size: 13px; }
 #ctFind { width: 240px; }
 #ctSection { width: 200px; }
@@ -27,7 +17,7 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 .ct-table th { text-align: left; padding: 6px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); border-bottom: 1px solid var(--hairline); }
 .ct-table td { padding: 6px 10px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
 .ct-table th.ct-num, .ct-table td.ct-num { text-align: right; font-variant-numeric: tabular-nums; }
-.ct-table tr.ct-sec td { background: var(--surface); border-top: 10px solid var(--ink); border-left: 3px solid var(--label); padding: 8px 10px; }
+.ct-table tr.ct-sec td { background: var(--raised); border-top: 10px solid var(--surface); border-left: 3px solid var(--label); padding: 8px 10px; }
 .ct-sec b { color: var(--white); font-size: 14px; margin-right: 10px; }
 .ct-sec .ct-sub { font-size: 12px; color: var(--label); }
 .ct-secacts { float: right; display: flex; gap: 6px; }
@@ -52,8 +42,7 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 .ct-confirm p { margin: 4px 0 8px; }
 .ct-confirmacts { display: flex; justify-content: flex-end; gap: 8px; }
 .ct-empty { color: var(--label); }
-.ct-note { max-width: 900px; margin-top: 18px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--hairline); border-left: 3px solid var(--label); border-radius: var(--r-card); font-size: 13px; }
-.ct-note b { color: var(--white); }
+.ct-body { overflow-x: auto; }
 
 @media (max-width: 720px) {
   .ct-table { min-width: 640px; }

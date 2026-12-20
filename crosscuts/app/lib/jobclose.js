@@ -112,8 +112,8 @@ function availability(db, req, job) {
   const awaiting = completion.awaitingConfirm(job);
   let complete;
   if (!live) complete = no("The job is not live");
-  else if (awaiting) complete = admin || isOwner(req, job) ? yes : no("Only the project owner or an administrator can confirm complete");
-  else if (job.stage === "on_board") complete = admin ? yes : no("Not installed yet: the project owner confirms complete once it is installed");
+  else if (awaiting) complete = admin || isOwner(req, job) ? yes : no("Only the project manager or an administrator can confirm complete");
+  else if (job.stage === "on_board") complete = admin ? yes : no("Not installed yet: the project manager confirms complete once it is installed");
   else complete = no("Only once the job is on the board");
   return {
     cancel: cancelArchive(live, "The job is not live"),
@@ -175,7 +175,7 @@ function assertAllowed(db, req, job, action) {
   const a = availability(db, req, job)[action];
   if (a.ok) return;
   // 403 when the user lacks the access, 409 when the job is not in a state for it.
-  if (/access|administrator|project owner/i.test(a.why || "")) throw Object.assign(forbidden(), { message: a.why });
+  if (/access|administrator|project manager/i.test(a.why || "")) throw Object.assign(forbidden(), { message: a.why });
   throw conflict(a.why);
 }
 

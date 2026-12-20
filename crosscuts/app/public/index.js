@@ -1,5 +1,5 @@
 // Personal dashboard (0.2.35, docs/plans/dashboard-plan.md): the routine rail, then Yesterday, Today
-// and Tomorrow, then Waiting on you, Notifications and Messages. Routines keep a fixed slot (only
+// and Tomorrow, then Waiting on you and New (messages and alerts). Routines keep a fixed slot (only
 // their state changes); dated work goes by the day it happens. 0.2.46 (dashboard-actions-plan.md): a line
 // carries a button for what can be done on the spot, or one that opens its page; a pressed line stays,
 // struck through, with Undo until the day ends; the foot of each day is that day's board. Each source is fetched once and split
@@ -10,12 +10,14 @@
 
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var LONG_WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var BOARD_DAYS = ["mon", "tue", "wed", "thu", "fri"];
   var UNDATED_SHOWN = 3;
   var THEN_DAYS = 7;
   var RUN_GAP = 4; // calendar days: a Friday and the Tuesday after are one run
-  // /api/my-work lines that are routines now (section 3).
-  var ROUTINE_LINES = { morning: 1, shiftReport: 1, stockCount: 1, loanMonths: 1 };
+  // /api/my-work lines that are routines now (section 3), and the slot each one is. A line goes only when
+  // that slot is on this person's rail.
+  var ROUTINE_LINES = { morning: "morning", shiftReport: "shift", stockCount: "stockCount", loanMonths: "loans" };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -125,20 +127,27 @@
     var list = $("rt-list");
     list.replaceChildren();
     var rows = (data && data.routines) || [];
+    var todo = 0;
+    ctx.rail = {};
     rows.forEach(function (r) {
-      var box = el("div", "dash-rt st-" + r.state);
+      ctx.rail[r.key] = true;
+      var due = r.state === "due" || r.state === "overdue";
+      if (due) todo++;
+      // Nothing to do: the name and its state on one line. How often it comes round (dash-rc) shows when
+      // the row is pointed at or reached with the keyboard.
+      var box = el("div", "dash-rt st-" + r.state + (due ? "" : " is-quiet"));
       var a = el("a", "dash-ra");
       a.href = safeLink(r.href) || "/";
-      a.title = r.label + " · " + r.cadence + " · " + r.text;
       box.setAttribute("data-key", r.key);
       box.setAttribute("data-state", r.state);
-      a.appendChild(el("span", "dash-rn", r.label));
-      a.appendChild(el("span", "dash-rc", r.cadence));
+      var words = el("span", "dash-rw");
+      words.appendChild(el("span", "dash-rn", r.label));
       var s = el("span", "dash-rs", r.text);
       s.insertBefore(el("span", "dash-sr", STATE_WORD[r.state] + ": "), s.firstChild);
-      a.appendChild(s);
+      words.appendChild(s);
+      a.appendChild(words);
+      a.appendChild(el("span", "dash-rc", r.cadence));
       box.appendChild(a);
-      var due = r.state === "due" || r.state === "overdue";
       var act = due && r.taskId ? routineAct(r) : null;
       if (due && !act) a.appendChild(openMark(ROUTINE_OPEN[r.key] || "Open"));
       var pressed = doneRows().filter(function (d) { return d.item.section === "rail" && d.item.slot === r.key; }).pop();
@@ -153,8 +162,11 @@
     if (data && data.more > 0) {
       var m = el("a", "dash-rmore", data.more + " more recurring " + (data.more === 1 ? "task" : "tasks"));
       m.href = "/tasks.html";
+      if (data.moreOverdue) m.appendChild(el("span", "dash-late", ", " + data.moreOverdue + " overdue"));
       list.appendChild(m);
     }
+    todo += Number(data && data.moreOverdue) || 0;
+    $("rt-n").textContent = todo ? todo + " to do" : "";
     if (rows.length) {
       $("dash-rail").hidden = false;
       showGrid("has-rail");
@@ -166,7 +178,8 @@
   // The key says what it is ("order:12"), so Undo works from the key alone, after a reload too.
   var ROUTINE_OPEN = { stockCount: "Count", boardCount: "Count", payRun: "Review" };
   var WAITING_OPEN = { toConfirm: "Confirm", toOrder: "Order" };
-  var ctx = { cc: null, R: null, D: null, src: null, done: {}, busy: {}, ver: 0, waitSeq: 0 }; // done: key -> the line as pressed; busy: keys being sent; ver: goes up with each press or undo
+  // shown: the items that are rows under Today, by name ("order:12"); wait: the last answers for Waiting on you.
+  var ctx = { cc: null, R: null, D: null, src: null, done: {}, busy: {}, ver: 0, waitSeq: 0, shown: {}, rail: {}, wait: null, daysIn: false }; // done: key -> the line as pressed; busy: keys being sent; ver: goes up with each press or undo
   function doneRows() { return Object.keys(ctx.done).map(function (k) { return { key: k, item: ctx.done[k] }; }); }
 
   function send(method, path, body) {
@@ -453,16 +466,23 @@
     if (!startKnown) return ["Carries on", ""];
     return ["Day " + (i - a + 1) + (endKnown ? " of " + (z - a + 1) : ""), ""];
   }
-  function boardHalf(host, rows, a, b, span, summary) {
+  // when: "today", "on Monday". link: only Today carries Open board (the board is on the menu too). A day
+  // with nothing on the board is one line at the foot of its column. Returns how many rows it drew.
+  function boardHalf(host, rows, a, b, span, when, link, summary) {
     host.replaceChildren();
     host.hidden = false;
-    var head = el("div", "dash-bh");
-    head.appendChild(el("h3", null, "On the board"));
-    var link = el("a", null, "Open board");
-    link.href = "/schedule.html";
-    if (summary) link.title = summary;
-    head.appendChild(link);
+    var any = rows.some(function (r) { return rowDay(r, a, b); });
+    host.classList.toggle("is-empty", !any);
+    var head = el("div", any ? "dash-bh" : "dash-foot");
+    head.appendChild(any ? el("h3", null, "On the board") : el("span", null, ownBoard() ? "Board: you're not on it " + when : "Board: nothing on " + when.replace(/^on /, "")));
+    if (link) {
+      var open = el("a", any ? null : "hs-btn hs-btn-quiet dash-b", "Open board");
+      open.href = "/schedule.html";
+      if (summary) open.title = summary;
+      head.appendChild(open);
+    }
     host.appendChild(head);
+    if (!any) return 0;
     var body = el("div", "dash-pb");
     host.appendChild(body);
     var n = 0;
@@ -500,7 +520,35 @@
         body.appendChild(row);
       });
     });
-    if (!n) body.appendChild(el("p", "dash-nothing", "Nothing on the board"));
+    return n;
+  }
+  // A linked worker who can't edit the board sees only their own rows (boardRows).
+  function ownBoard() { return ctx.R.workerId != null && !ctx.cc.can("board.edit"); }
+
+  // The board halves take only the room they need, so the day's list above gets the rest. They start at one
+  // height in all three days when that leaves every list whole; otherwise each is as tall as its own rows.
+  // A half never takes more than 43% of the column unless the list above leaves more free.
+  function sizeHalves() {
+    var days = ["day-yest", "day-today", "day-tom"].map($).filter(function (d) {
+      var h = d.querySelector(".dash-half");
+      h.style.flexBasis = "";
+      return !h.hidden && !h.classList.contains("is-empty");
+    });
+    if (!days.length || !window.matchMedia("(min-width: 1100px) and (min-height: 600px)").matches) return;
+    // How tall a scrolling part's rows are, whatever height it has now.
+    function rowsOf(box) {
+      var last = box.lastElementChild;
+      return last ? Math.ceil(last.getBoundingClientRect().bottom - box.getBoundingClientRect().top + box.scrollTop + parseFloat(getComputedStyle(box).paddingBottom)) : 0;
+    }
+    var sizes = days.map(function (d) {
+      var h = d.querySelector(".dash-half");
+      var note = d.querySelector(".dash-note");
+      var room = d.clientHeight - d.firstElementChild.offsetHeight - (note ? note.offsetHeight : 0);
+      return { half: h, need: h.firstChild.offsetHeight + rowsOf(h.querySelector(".dash-pb")) + 1, free: room - rowsOf(d.querySelector(".dash-pb")), most: d.clientHeight * 0.43 };
+    });
+    var tallest = Math.max.apply(null, sizes.map(function (z) { return z.need; }));
+    var level = sizes.every(function (z) { return z.free >= tallest; });
+    sizes.forEach(function (z) { z.half.style.flexBasis = Math.round(level ? tallest : Math.min(z.need, Math.max(z.most, z.free))) + "px"; });
   }
 
   function plannerItem(e, d, st) {
@@ -510,6 +558,7 @@
     return {
       kind: kind, title: e.title, st: st, href: href, date: d, timed: timed,
       time: timed ? e.startTime : "", tm: timed ? fmtTime(e.startTime) : "", order: KIND_ORDER[kind] || 4,
+      ref: e.source === "vehicle_booking" ? "booking:" + String(e.id || "").split(":").pop() : "",
     };
   }
 
@@ -525,12 +574,12 @@
     (dl.groups || []).forEach(function (g) {
       if (g.id === "nodate") return;
       (g.lines || []).forEach(function (l) {
-        open.push({ date: l.expectedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html", act: orderAct(l) });
+        open.push({ date: l.expectedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html", act: orderAct(l), ref: "order:" + l.id });
       });
     });
     var st = dl.stock || {};
     (st.items || []).forEach(function (s) {
-      if (s.expectedDate) open.push({ date: s.expectedDate, title: window.OrderUI.stockName(s), href: safeLink(s.link) || "/deliveries.html", act: stockAct(s) });
+      if (s.expectedDate) open.push({ date: s.expectedDate, title: window.OrderUI.stockName(s), href: safeLink(s.link) || "/deliveries.html", act: stockAct(s), ref: "stock:" + s.type + ":" + s.id });
     });
     (dl.recent || []).forEach(function (l) {
       received.push({ date: l.receivedDate, title: orderItem(l) + ": " + (l.jobName || ""), href: "/deliveries.html" });
@@ -594,6 +643,7 @@
           if (n) s.replaceChildren(n);
           else s.remove();
         });
+        sizeHalves();
       })
       .catch(function () { slots.forEach(function (s) { s.remove(); }); });
   }
@@ -605,14 +655,16 @@
     var src = ctx.src;
     var Y = { undone: [], done: [] };
     var T = { overdue: [], timed: [], day: [], undated: [] };
+    ctx.shown = {};
     var M = { timed: [], day: [], then: [] };
 
     // One of today's lines. A line pressed today shows from its saved row instead (just below).
     function today(sec, it) {
       if (it.act) {
         if (ctx.done[it.act.key]) return;
+        if (it.ref) ctx.shown[it.ref] = true;
         it.act.item = { kind: it.kind, title: it.title, tm: it.timed ? "" : it.tm, href: it.href, date: it.date, time: it.timed ? it.time : "", section: sec, order: it.order };
-      }
+      } else if (it.ref || it.doneKey) ctx.shown[it.ref || it.doneKey] = true;
       ({ over: T.overdue, timed: T.timed, day: T.day, undated: T.undated })[sec].push(it);
       if (sec === "over" && inRange(it.date, D.yFrom, D.yTo)) Y.undone.push(Object.assign({}, it, { tm: "" }));
     }
@@ -644,7 +696,7 @@
     // Deliveries.
     var dl = deliveryItems(src.deliveries);
     dl.open.forEach(function (x) {
-      var it = { kind: "Delivery", title: x.title, href: x.href, date: x.date, order: 1 };
+      var it = { kind: "Delivery", title: x.title, href: x.href, date: x.date, order: 1, ref: x.ref };
       var on = { act: x.act, open: x.act ? "" : "Open" };
       if (x.date < D.todayFrom) today("over", Object.assign({}, it, on, { st: "over", tm: dMon(x.date) }));
       else if (inRange(x.date, D.todayFrom, D.todayTo)) today("day", Object.assign({}, it, on, { st: "due" }));
@@ -722,11 +774,21 @@
     // ---- Yesterday
     var yb = $("day-yest-body");
     yb.replaceChildren();
-    $("day-yest-h").textContent = (D.yTo === addDays(R.date, -1) && D.yFrom === D.yTo ? "Yesterday" : "Last working day") + " · " + wdDay(D.yFrom);
     var yn = 0;
     yn += section(yb, "Left undone", "st-over", Y.undone.sort(byDate));
     yn += section(yb, "Done", "", Y.done.sort(byDate));
-    if (!yn) yb.appendChild(el("p", "dash-nothing", "Nothing on"));
+    var board = src.weeks.length > 0;
+    // Nothing in the list and nothing on the board: the column narrows and says so.
+    var slim = !yn && !(board && rows.some(function (r) { return rowDay(r, D.yFrom, D.yTo); }));
+    grid.classList.toggle("yest-slim", slim);
+    if (!yn) {
+      yb.appendChild(el("p", "dash-nothing", "Nothing left undone."));
+      if (slim && board) yb.appendChild(el("p", "dash-nothing", ownBoard() ? "You weren't on the board." : "Nothing was on the board."));
+    }
+    var yword = D.yTo === addDays(R.date, -1) && D.yFrom === D.yTo ? "Yesterday" : "Last working day";
+    var short = slim || yword !== "Yesterday"; // "Fri 18" fits the column; the words are kept for screen readers
+    $("day-yest-h").textContent = (short ? "" : yword + " · ") + wdDay(D.yFrom);
+    if (short) $("day-yest-h").insertBefore(el("span", "dash-sr", yword + ", "), $("day-yest-h").firstChild);
 
     // ---- Today
     var tb = $("day-today-body");
@@ -748,9 +810,10 @@
       }
     }
     if (!tn) tb.appendChild(el("p", "dash-nothing", "Nothing on"));
-    var todo = late + left(T.timed) + left(T.day) + left(T.undated);
-    $("day-today-n").textContent = todo ? todo + (todo === 1 ? " item" : " items") : "";
-    renderQuickLinks(cc);
+    // To do: what has a button. A person on leave or a promised install is only news.
+    function toDo(list) { return left(list.filter(function (it) { return it.act || it.open; })); }
+    var todo = late + toDo(T.timed) + toDo(T.day) + toDo(T.undated);
+    $("day-today-n").textContent = todo ? todo + " to do" : "";
 
     // ---- Tomorrow
     var mb = $("day-tom-body");
@@ -761,16 +824,22 @@
     mn += section(mb, M.timed.length ? "All day" : "", "", M.day.sort(function (a, b) { return (a.order - b.order) || byDate(a, b); }));
     mn += section(mb, "Then", "", M.then.sort(byDate));
     if (!mn) mb.appendChild(el("p", "dash-nothing", "Nothing on"));
+    var mday = M.timed.length + M.day.length;
+    $("day-tom-n").textContent = [mday ? String(mday) : "", M.then.length ? "then " + M.then.length : ""].filter(Boolean).join(", ");
     // ---- The board half of each day
-    if (src.weeks.length) {
+    if (board) {
       var span = { from: src.weeks[0].start, to: addDays(src.weeks[src.weeks.length - 1].start, 6) };
       var wk = src.week;
-      boardHalf($("day-yest-board"), rows, D.yFrom, D.yTo, span);
-      boardHalf($("day-today-board"), rows, D.todayFrom, D.todayTo, span,
+      boardHalf($("day-yest-board"), rows, D.yFrom, D.yTo, span, "on " + LONG_WD[weekday(D.yFrom)]);
+      if (slim) $("day-yest-board").hidden = true; // said in the column itself
+      boardHalf($("day-today-board"), rows, D.todayFrom, D.todayTo, span, D.todayTo === D.todayFrom ? "today" : "this weekend", true,
         wk ? "This week: " + wk.manufacturing + " mfg, " + wk.installing + " install, " + wk.backlog + " waiting" : "");
-      boardHalf($("day-tom-board"), rows, D.tom, D.tom, span);
+      boardHalf($("day-tom-board"), rows, D.tom, D.tom, span, "on " + LONG_WD[weekday(D.tom)]);
       fillProgress();
+      sizeHalves();
     }
+    ctx.daysIn = true;
+    drawWaiting();
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
   }
 
@@ -786,18 +855,6 @@
     });
   }
 
-  // Today's heading: Planner and My tasks (the board's link is on the board half).
-  function renderQuickLinks(cc) {
-    var host = $("day-today-links");
-    host.replaceChildren();
-    [["planner.view", "/planner.html", "Planner"], ["tasks.use", "/tasks.html", "My tasks"]].forEach(function (l) {
-      if (!cc.can(l[0])) return;
-      var a = el("a", null, l[2]);
-      a.href = l[1];
-      host.appendChild(a);
-    });
-  }
-
   // ------------------------------------------------------------ right column ---
   function showSide(id) {
     $(id).hidden = false;
@@ -807,7 +864,6 @@
   function rowLink(href, text, cls, word) {
     var a = el("a", "dash-row" + (cls ? " " + cls : ""));
     a.href = href;
-    a.title = text;
     a.appendChild(el("span", "dash-m", text));
     a.appendChild(openMark(word || "Open"));
     var li = el("li");
@@ -816,7 +872,9 @@
   }
 
   // Waiting on you: /api/my-work without the lines that are routines now, plus the stock order lines
-  // (stock.order) and the alarm leavers (alarms.manage), each one line.
+  // (stock.order) and the alarm leavers (alarms.manage), each one line. A line goes only when every item it
+  // counts (its refs, lib/mywork.js) is already a row under Today on this person's own dashboard, so it is
+  // drawn once the days are in, and again whenever they change.
   function renderWaiting(cc) {
     var seq = ++ctx.waitSeq;
     var jobs = [
@@ -826,110 +884,84 @@
     ];
     Promise.all(jobs).then(function (res) {
       if (seq !== ctx.waitSeq) return; // a newer one is on its way
-      var list = $("waiting-list");
-      list.replaceChildren();
-      var n = 0;
-      ((res[0] && res[0].items) || []).forEach(function (it) {
-        if (ROUTINE_LINES[it.key]) return;
-        list.appendChild(rowLink(safeLink(it.href) || "/", it.text, "", WAITING_OPEN[it.key]));
-        n++;
-      });
-      var s = res[1];
-      if (s) {
-        (s.stockToOrder || []).forEach(function (m) {
-          var k = Number(m.toOrder) || 0;
-          if (!k) return;
-          list.appendChild(rowLink("/orders.html?stock=" + encodeURIComponent(m.month), "Stock order " + m.label + ": " + k + " to order", "", "Order"));
-          n++;
-        });
-        (s.stockToSend || []).forEach(function (m) {
-          list.appendChild(rowLink("/stock.html?period=" + encodeURIComponent(m.period), "Stock count " + m.label + " counted, not sent", "dash-attend"));
-          n++;
-        });
-      }
-      var leavers = (res[2] && Array.isArray(res[2].leavers)) ? res[2].leavers : [];
-      if (leavers.length) {
-        list.appendChild(rowLink("/alarms.html", leavers.length + (leavers.length === 1 ? " alarm slot held by a leaver" : " alarm slots held by leavers"), "dash-attend"));
-        n++;
-      }
-      $("waiting").hidden = !n;
-      if (!n) return;
-      $("waiting-n").textContent = String(n);
-      showSide("waiting");
+      ctx.wait = res;
+      drawWaiting();
     });
   }
-
-  // The latest five alerts, one line each (the body on hover). Each marks itself read and follows its link.
-  function renderAlerts(cc) {
-    if (cc.dev) return;
-    $("alerts-all").addEventListener("click", function () { cc.openAlerts(); });
-    api("/api/notifications?limit=5")
-      .then(function (data) {
-        if (!data) return;
-        var list = $("alerts-list");
-        var rows = data.rows || [];
-        $("alerts-empty").hidden = rows.length > 0;
-        rows.forEach(function (n) {
-          var link = safeLink(n.link);
-          var item = el(link ? "a" : "button", "dash-row dash-nrow" + (n.readAt ? "" : " dash-unr"));
-          if (link) item.href = link;
-          else item.type = "button";
-          item.title = n.body ? n.title + " · " + n.body : n.title;
-          var m = el("span", "dash-m", n.title);
-          if (!n.readAt) m.insertBefore(el("span", "dash-sr", "Unread: "), m.firstChild);
-          item.appendChild(m);
-          item.appendChild(el("span", "dash-s", cc.timeAgo(n.createdAt)));
-          item.addEventListener("click", function (e) {
-            if (link && (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey)) return;
-            e.preventDefault();
-            cc.openAlert(n);
-          });
-          var li = el("li");
-          li.appendChild(item);
-          list.appendChild(li);
-        });
-        showSide("alerts-section");
-      })
-      .catch(function () { /* optional; leave it hidden */ });
+  function onTheDay(it) {
+    return Array.isArray(it.refs) && it.refs.length >= it.count && it.refs.every(function (k) { return ctx.shown[k]; });
+  }
+  function drawWaiting() {
+    var res = ctx.wait;
+    if (!res || !ctx.daysIn) return;
+    var list = $("waiting-list");
+    list.replaceChildren();
+    var n = 0;
+    ((res[0] && res[0].items) || []).forEach(function (it) {
+      if (ctx.rail[ROUTINE_LINES[it.key]] || onTheDay(it)) return;
+      list.appendChild(rowLink(safeLink(it.href) || "/", it.text, "", WAITING_OPEN[it.key]));
+      n++;
+    });
+    var s = res[1];
+    if (s) {
+      (s.stockToOrder || []).forEach(function (m) {
+        var k = Number(m.toOrder) || 0;
+        if (!k) return;
+        list.appendChild(rowLink("/orders.html?stock=" + encodeURIComponent(m.month), "Stock order " + m.label + ": " + k + " to order", "", "Order"));
+        n++;
+      });
+      (s.stockToSend || []).forEach(function (m) {
+        list.appendChild(rowLink("/stock.html?period=" + encodeURIComponent(m.period), "Stock count " + m.label + " counted, not sent", "dash-attend"));
+        n++;
+      });
+    }
+    var leavers = (res[2] && Array.isArray(res[2].leavers)) ? res[2].leavers : [];
+    if (leavers.length) {
+      list.appendChild(rowLink("/alarms.html", leavers.length + (leavers.length === 1 ? " alarm slot held by a leaver" : " alarm slots held by leavers"), "dash-attend"));
+      n++;
+    }
+    $("waiting").hidden = !n;
+    if (!n) return;
+    $("waiting-n").textContent = String(n);
+    showSide("waiting");
   }
 
-  // Messages: channels with unread messages, one per line; the rest folded into one line.
+  // New: one line for each channel with unread messages, then the alerts.
+  // Alerts: how many are new, as the bell says it (its label is kept up to date by the shell), so the two
+  // never disagree. See all opens the bell's own list, which is where alerts are read.
+  function renderAlerts(cc) {
+    var bell = $("cc-bell-btn");
+    if (cc.dev || !bell) return;
+    $("alerts-all").addEventListener("click", function () { cc.openAlerts(); });
+    function draw() {
+      var m = /(\d+) unread/.exec(bell.getAttribute("aria-label") || "");
+      var n = m ? Number(m[1]) : 0;
+      $("alerts-n").textContent = n ? n + " new" : "None new";
+      $("alerts-n").classList.toggle("dash-unread", n > 0);
+      $("alerts-section").hidden = false;
+      showSide("new");
+    }
+    new MutationObserver(draw).observe(bell, { attributes: true, attributeFilter: ["aria-label"] });
+    cc.refreshCounts().then(draw);
+  }
+
   function renderMessages(cc) {
     if (!cc.can("messages.use")) return;
     api("/api/messages/channels")
       .then(function (data) {
-        if (!data) return;
         var list = $("messages-list");
-        var rows = data.rows || [];
-        $("messages-empty").hidden = rows.length > 0;
-        var total = 0;
-        var quiet = [];
-        rows.forEach(function (ch) {
+        ((data && data.rows) || []).forEach(function (ch) {
           var n = Number(ch.unread) || 0;
-          if (!n) { quiet.push(ch.name); return; }
-          total += n;
+          if (!n) return;
           var a = el("a", "dash-row");
           a.href = "/messages.html?channel=" + encodeURIComponent(ch.slug);
-          a.appendChild(el("span", "dash-m", ch.name));
+          a.appendChild(el("span", "dash-m", "Messages: " + ch.name));
           a.appendChild(el("span", "dash-s dash-unread", n + " new"));
           var li = el("li");
           li.appendChild(a);
           list.appendChild(li);
         });
-        if (quiet.length) {
-          var q = el("a", "dash-row dash-quiet");
-          q.href = "/messages.html";
-          q.title = quiet.join(", ") + ": up to date";
-          q.appendChild(el("span", "dash-m", quiet.join(", ")));
-          q.appendChild(el("span", "dash-s", "Up to date"));
-          var li = el("li");
-          li.appendChild(q);
-          list.appendChild(li);
-        }
-        var meta = $("messages-n");
-        meta.textContent = total ? total + " new" : "";
-        meta.className = "dash-meta" + (total ? " dash-unread" : "");
-        showSide("messages");
+        if (list.children.length) showSide("new");
       })
       .catch(function () { /* optional; leave it hidden */ });
   }
@@ -951,10 +983,17 @@
           if (doneRows().some(function (d) { return d.item.section === "rail"; })) renderRoutines(R);
         });
       })
-      .catch(function () { /* the rest of the page still loads */ });
+      .catch(function () { /* the rest of the page still loads */ })
+      .then(function () {
+        // No days for this login (or they failed): nothing is a row there, so every line shows.
+        if (ctx.daysIn) return;
+        ctx.daysIn = true;
+        drawWaiting();
+      });
     renderWaiting(cc);
     renderAlerts(cc);
     renderMessages(cc);
+    window.addEventListener("resize", function () { if (ctx.daysIn && ctx.src) sizeHalves(); });
     // Left open overnight: "Today" would still be yesterday, so load afresh when the page is next looked at.
     var opened = sydneyDate(new Date().toISOString());
     document.addEventListener("visibilitychange", function () {

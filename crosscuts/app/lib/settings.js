@@ -104,6 +104,30 @@ const DEFAULTS = {
   // 0.2.41 (docs/plans/agents-digest-plan.md): the Monday the Ordering digest last ran for (the timer
   // only, {audit: false}; seeded on first start so an upgrade never sends a stale digest).
   "agents.digest_last_run": null,
+  // 0.2.61 (lib/automessages.js): the switch of each automatic message, "1" or "0", changed by the owner on
+  // Settings > Automatic messages only. These are what a message does with nothing stored: as before 0.2.61,
+  // except that task reminders and recurring tasks coming due start Off (Todd 2026-12-21).
+  "messages.task_reminder": "0",
+  "messages.recurring_due": "0",
+  "messages.orders_eta": "1",
+  "messages.invoice_followup": "1",
+  "messages.expiries": "1",
+  "messages.shift_reminder": "1",
+  "messages.roundup": "1",
+  "messages.payrun_review": "1",
+  "messages.digest": "1",
+  "messages.maintenance_due": "1",
+  "messages.maintenance_overdue": "1",
+  "messages.job_no_pm": "1",
+  "messages.joinr_new": "1",
+  "messages.joinr_changed": "1",
+  "messages.joinr_invoice": "1",
+  "messages.reminders_ready": "1",
+  "messages.email_problem": "1",
+  "messages.helpers_cap": "1",
+  // The Won jobs with no project manager passed over while their message was Off, as JSON ids, so
+  // switching it On doesn't send them all ({audit: false}; lib/projectsteps.js ownerSweep).
+  "messages.job_no_pm_passed": null,
   // 0.2.57 (docs/plans/photo-approval-plan.md): the local LLM that tags photos. No address is off.
   // PUT /api/photo-approval/settings only.
   "photos.llm_url": null,

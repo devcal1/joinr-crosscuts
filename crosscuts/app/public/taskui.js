@@ -1,10 +1,11 @@
 // The task dialog, shared by /tasks.html and the job page (and the home page tiles).
 //
 //   ccTasks.openTask(id, { onChange, onClose, scrollToComments })
-//   ccTasks.newTask({ jobId, jobName, onChange, onClose })
+//   ccTasks.newTask({ jobId, jobName, onChange, onClose })   title, who and due date, with the job, notes
+//                                     and files under one link (opened already when one of them is filled)
 //   ccTasks.canMarkDone(task)         whether the task's Done shows (an open task; a maintenance occurrence
 //                                     only for maintenance.manage). The list endpoints carry `maintenance`.
-//   ccTasks.doneButton(task, { onChange, say })   the outlined Done button for a list row, or null.
+//   ccTasks.doneButton(task, { onChange, say, name })   the outlined Done button for a list row, or null.
 //   ccTasks.markDone(task, { onChange, say })     POST /api/tasks/:id/done; then a "Marked done" line with
 //                                     Undo for 8 seconds (Undo = POST /api/tasks/:id/reopen). onChange reloads
 //                                     the list (may return a promise); say(nodeOrText | null, 'ok' | 'err')
@@ -137,6 +138,15 @@
     return el("div", { class: "cc-field" + (wide ? " tk-wide" : "") }, el("label", { class: "cc-field-label", for: id, text: label }), control);
   }
 
+  // A new task's optional parts under one link.
+  function moreBlock(parts, open, onToggle) {
+    var box = el("div", { class: "tk-fields" });
+    parts.forEach(function (p) { box.append(p); });
+    var d = el("details", { class: "tk-more", open: open }, el("summary", { text: "Add job, notes or files" }), box);
+    d.addEventListener("toggle", function () { onToggle(d.open); });
+    return d;
+  }
+
   function readField(label, node, wide) {
     return el("div", { class: "cc-field" + (wide ? " tk-wide" : "") }, el("span", { class: "cc-field-label", text: label }), node);
   }
@@ -159,6 +169,7 @@
     var busy = false;
     var pendingFiles = [];
     var draft = null;
+    var moreOpen = false; // a new task's job, notes and files, opened by hand
     var commentsHost = null;
     var commentsMounted = null;
 
@@ -516,8 +527,9 @@
       if (canEdit) {
         grid.append(field("Title", "tk-title", el("input", { class: "hs-input", id: "tk-title", type: "text", maxlength: "200", value: drafted("title", create ? "" : task.title), autocomplete: "off" }), true));
         if (!create && task.team) grid.append(readField("Assignee", el("span", { text: task.assignee.name })));
-        else grid.append(field("Assignee", "tk-assignee", peopleSelect(create ? null : task.assignee.id)));
+        else grid.append(field(create ? "Who it is for" : "Assignee", "tk-assignee", peopleSelect(create ? null : task.assignee.id)));
         grid.append(field("Due date", "tk-due", el("input", { class: "hs-input tk-date", id: "tk-due", type: "date", value: drafted("due", create ? "" : task.dueDate || "") })));
+        var rest = []; // the job and the notes
         if (can("jobs.view")) {
           // The job the task starts with: the one passed in (a new task from a job page) or its own.
           var startJob = create ? (o.jobId ? { id: o.jobId, name: o.jobName || "" } : null) : task.job;
@@ -527,13 +539,19 @@
             if (!known) jobs = jobs.concat([{ id: startJob.id, name: startJob.name || "Job " + startJob.id }]);
             startJob = known || jobs[jobs.length - 1];
           }
-          grid.append(field("Job", "tk-job", jobBox(drafted("job", startJob ? jobLabel(startJob) : "")), true));
+          rest.push(field("Job", "tk-job", jobBox(drafted("job", startJob ? jobLabel(startJob) : "")), true));
         } else if (!create && task.job) {
-          grid.append(readField("Job", el("span", { text: task.job.name }), true));
+          rest.push(readField("Job", el("span", { text: task.job.name }), true));
         } else if (create && o.jobId) {
-          grid.append(readField("Job", el("span", { text: o.jobName || "Job " + o.jobId }), true));
+          rest.push(readField("Job", el("span", { text: o.jobName || "Job " + o.jobId }), true));
         }
-        grid.append(field("Notes", "tk-notes", el("textarea", { class: "hs-input tk-notes", id: "tk-notes", rows: "4", maxlength: "10000", text: drafted("notes", create ? "" : task.notes) }), true));
+        rest.push(field("Notes", "tk-notes", el("textarea", { class: "hs-input tk-notes", id: "tk-notes", rows: "4", maxlength: "10000", text: drafted("notes", create ? "" : task.notes) }), true));
+        if (create) {
+          var files = filesBlock();
+          files.classList.add("tk-wide");
+          var filled = !!(drafted("job", o.jobId ? "job" : "") || drafted("notes", "") || pendingFiles.length);
+          grid.append(moreBlock(rest.concat([files]), filled || moreOpen, function (on) { moreOpen = on; }));
+        } else rest.forEach(function (n) { grid.append(n); });
       } else {
         grid.append(readField("Assignee", el("span", { text: task.assignee.name })));
         grid.append(readField("Due date", el("span", { class: task.overdue ? "tk-overdue" : "", text: task.dueDate ? fmtDate(task.dueDate) : "None" })));
@@ -559,7 +577,7 @@
         if (!canEdit && task.status === "open" && !task.team) form.append(el("p", { class: "tk-meta", text: "Only the person who raised it, the assignee or an admin can change the details." }));
       }
 
-      if (create || !task.team) form.append(filesBlock()); // a team task has no files
+      if (!create && !task.team) form.append(filesBlock()); // a team task has no files
 
       form.append(el("p", { class: "cc-dialog-error tk-message" + (messageKind === "ok" ? " cc-dialog-ok" : ""), role: "status", "aria-live": "polite", text: message }));
 
@@ -670,7 +688,7 @@
       .then(
         function () {
           var span = el("span", { class: "tk-undoline" });
-          span.append(document.createTextNode("Marked done: " + task.title + ". "));
+          span.append(document.createTextNode("Marked done: " + (opts.name || task.title) + ". "));
           var undo = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Undo" });
           var timer = setTimeout(function () {
             if (span.parentNode) say(null);
@@ -684,7 +702,7 @@
                 return reload();
               })
               .then(
-                function () { say("Reopened: " + task.title + ".", "ok"); },
+                function () { say("Reopened: " + (opts.name || task.title) + ".", "ok"); },
                 function (e) { say(e.message, "err"); }
               );
           });
@@ -701,7 +719,7 @@
 
   function doneButton(task, o) {
     if (!canMarkDone(task)) return null;
-    var b = el("button", { type: "button", class: "hs-btn hs-btn-sm tk-rowdone", text: "Done", "aria-label": "Mark done: " + task.title });
+    var b = el("button", { type: "button", class: "hs-btn hs-btn-sm tk-rowdone", text: "Done", "aria-label": "Mark done: " + ((o && o.name) || task.title) });
     b.addEventListener("click", function (ev) {
       ev.stopPropagation();
       ev.preventDefault();

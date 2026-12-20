@@ -1,21 +1,32 @@
-// Photos > To approve (0.2.57, docs/plans/photo-approval-plan.md): photos grouped by job and day, with
-// Approve, Keep off search and Delete, and the tagging machine's settings for admins. Uses shared.js
-// (api). Every piece of user or model text is set with textContent or value.
+// Photos > To approve and Kept off search (docs/plans/photo-approval-plan.md): photos grouped by job and day,
+// with Approve, Keep off and Delete on each. Tabs of the Photos page since 0.2.61; admin.js shows them, opens a
+// photo's details and holds the counts. The tagging machine's address is on the Settings page.
+// Uses shared.js (api, toast). Every piece of user or model text is set with textContent or value.
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
+  const page = window.photoAdmin;
+  const { day, photosWord, splitTags, why } = page;
   const FROM = { shift: "End of shift", job: "Job page", invoice: "Invoice" };
-  let view = "pending";
+  const INTRO = {
+    approve: "Photos from End of shift, job pages and invoices. They already show on their job. Approve one to add it to photo search, which the showroom can see.",
+    off: "A photo kept off search stays on its job. Approve it here to add it to photo search, which the showroom can see.",
+  };
+  const BATCH = 60; // cards go in this many at a time as you scroll
+  const MAX_IDS = 500; // the most one request may name (routes/photoapproval.js)
+
+  let view = "approve"; // the tab: "approve" or "off"
   let photos = [];
-  const tiles = new Map(); // photo id -> { photo, root, tags, note }
+  let limit = BATCH;
   let loadSeq = 0;
+  const cards = new Map(); // photo id -> { photo, root, tags, flag, wip }
+  const groups = new Map(); // job and day -> { root, sub, all, grid, list }
 
   function el(tag, props, ...kids) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(props || {})) {
       if (k === "class") node.className = v;
       else if (k === "text") node.textContent = v;
-      else if (v === true) node.setAttribute(k, "");
       else if (v !== false && v != null) node.setAttribute(k, v);
     }
     for (const kid of kids) if (kid != null) node.append(kid);
@@ -25,19 +36,14 @@
     $("paStatus").textContent = text;
     $("paStatus").className = "pa-status" + (kind ? " pa-" + kind : "");
   }
-  // created_at is "YYYY-MM-DD HH:MM:SS" in UTC.
-  const day = (p) =>
-    new Date(p.createdAt.replace(" ", "T") + "Z").toLocaleDateString("en-AU", { timeZone: "Australia/Sydney", weekday: "short", day: "numeric", month: "short", year: "numeric" });
-  const plural = (n) => n + (n === 1 ? " photo" : " photos");
+  const oops = (text) => toast(text, 6000); // the line at the top may be out of sight
+  const from = (p) => [FROM[p.source], p.by].filter(Boolean).join(", ");
 
-  function showCount(n) {
-    document.dispatchEvent(new CustomEvent("cc:photo-count", { detail: n }));
-  }
   function showTagging(t) {
-    $("paTagging").textContent =
-      t.state === "off" || t.state === "offline"
-        ? t.message + (t.waiting ? " " + plural(t.waiting) + " waiting for tags. You can still approve them." : "")
-        : t.waiting ? plural(t.waiting) + " waiting for tags." : "";
+    $("paTagging").textContent = [
+      t.message,
+      t.waiting ? photosWord(t.waiting) + " waiting for tags." + (t.message ? " You can still approve them." : "") : "",
+    ].filter(Boolean).join(" ");
   }
 
   async function save(photo, changes) {
@@ -47,22 +53,6 @@
     if (changes.tags !== undefined && photo.tagState) photo.tagState = "done";
   }
 
-  function drawNote(t) {
-    const p = t.photo;
-    t.note.replaceChildren();
-    if (p.tagState === "waiting") t.note.append("Waiting for tags.");
-    if (p.tagState === "failed") {
-      const again = el("button", { class: "hs-btn hs-btn-quiet", type: "button", text: "Try again" });
-      again.addEventListener("click", guarded(async () => {
-        await api("/api/photo-approval/" + p.id + "/retry", { method: "POST", body: "{}" });
-        p.tagState = "waiting";
-        drawNote(t);
-      }));
-      t.note.append("Couldn't suggest tags. ", again);
-    }
-    t.note.hidden = !t.note.childNodes.length;
-  }
-
   function button(text, cls, run) {
     const b = el("button", { class: "hs-btn " + cls, type: "button", text });
     b.addEventListener("click", async () => {
@@ -70,7 +60,7 @@
       try {
         await run();
       } catch (e) {
-        say(e.message, "err");
+        oops(why(e));
       } finally {
         b.disabled = false;
       }
@@ -78,158 +68,193 @@
     return b;
   }
 
-  function gone(ids, n) {
+  // — decisions —
+  // counts: {pending, offSearch} from the server, or null when it couldn't be asked.
+  function gone(ids, counts) {
     const set = new Set(ids);
     photos = photos.filter((p) => !set.has(p.id));
-    showCount(n);
-    render();
+    if (counts) page.setCounts(counts);
+    draw();
   }
-  async function review(ids, to, done) {
-    const r = await api("/api/photo-approval/review", { method: "POST", body: JSON.stringify({ ids, review: to }) });
-    gone(ids, r.pending);
-    say(plural(ids.length) + " " + done, "ok");
-  }
-  async function remove(p) {
-    const extra = p.onIssue ? " It is also on a job issue, and will disappear from there." : "";
-    if (!confirm("Delete this photo from Crosscuts, including its job? This can't be undone." + extra)) return;
-    await api("/api/photos/" + p.id, { method: "DELETE" });
-    gone([p.id], (await api("/api/photo-approval/count")).pending);
-    say("1 photo deleted.", "ok");
+  async function decide(ids, review) {
+    for (let i = 0; i < ids.length; i += MAX_IDS) {
+      const some = ids.slice(i, i + MAX_IDS);
+      const counts = await api("/api/photo-approval/review", { method: "POST", body: JSON.stringify({ ids: some, review }) });
+      if (review === "approved") page.stale = true;
+      gone(some, counts);
+    }
+    toast(photosWord(ids.length) + (review === "approved" ? " approved." : " kept off search."));
   }
 
-  function tile(p) {
-    const tags = el("textarea", { class: "hs-input", "aria-label": "Tags, separated by commas", placeholder: "Tags, separated by commas", rows: "3" });
+  // — one photo —
+  // What a card shows that can change under it: tags, Finished or WIP, and a tagging failure.
+  function fill(c) {
+    const p = c.photo;
+    if (document.activeElement !== c.tags) c.tags.value = p.tags;
+    for (const b of c.wip.children) b.setAttribute("aria-pressed", String((b.dataset.wip === "1") === p.wip));
+    c.flag.replaceChildren();
+    if (p.tagState === "failed") {
+      c.flag.append("Couldn't suggest tags. ", button("Try again", "hs-btn-quiet", async () => {
+        await api("/api/photo-approval/" + p.id + "/retry", { method: "POST", body: "{}" });
+        p.tagState = "waiting";
+        fill(c);
+      }));
+    }
+    c.flag.hidden = p.tagState !== "failed";
+  }
+
+  function card(p) {
+    const tags = el("textarea", { class: "hs-input", rows: "1", "aria-label": "Tags, separated by commas", placeholder: "Tags, separated by commas" });
     tags.value = p.tags;
+    page.tagBox(tags);
     tags.addEventListener("change", async () => {
       try {
         await save(p, { tags: tags.value });
-        tags.value = p.tags;
-        drawNote(t);
+        fill(c);
       } catch (e) {
-        say("The tags weren't saved: " + e.message, "err");
+        oops("The tags weren't saved. " + why(e));
       }
     });
-    const wip = el("select", { class: "hs-input", "aria-label": "Finished or WIP" }, el("option", { value: "1", text: "WIP" }), el("option", { value: "0", text: "Finished" }));
-    wip.value = p.wip ? "1" : "0";
-    wip.addEventListener("change", async () => {
+    const wip = el("div", { class: "p-two", role: "group", "aria-label": "Finished or WIP" },
+      el("button", { type: "button", "data-wip": "0", text: "Finished" }), el("button", { type: "button", "data-wip": "1", text: "WIP" }));
+    wip.addEventListener("click", async (ev) => {
+      const b = ev.target.closest("button");
+      if (!b || (b.dataset.wip === "1") === p.wip) return;
       try {
-        await save(p, { wip: wip.value === "1" });
+        await save(p, { wip: b.dataset.wip === "1" });
+        fill(c);
       } catch (e) {
-        say("That wasn't saved: " + e.message, "err");
+        oops("That wasn't saved. " + why(e));
       }
-      wip.value = p.wip ? "1" : "0";
     });
-    const note = el("p", { class: "pa-note" });
-    const actions = el("div", { class: "pa-actions" }, button("Approve", "hs-btn-primary", () => review([p.id], "approved", "approved.")));
-    if (view === "pending") actions.append(button("Keep off search", "", () => review([p.id], "off_search", "kept off search.")));
-    actions.append(button("Delete", "hs-btn-stop", () => remove(p)));
-    const root = el("article", { class: "pa-photo" },
-      el("a", { href: p.url, target: "_blank", rel: "noopener", title: "Open the full photo" }, el("img", { src: p.thumbUrl, alt: "Photo added " + day(p), loading: "lazy" })),
+    const open = el("button", { class: "pa-open", type: "button", "aria-label": "Open photo added " + day(p, true) }, el("img", { src: p.thumbUrl, alt: "", loading: "lazy" }));
+    open.addEventListener("click", () => page.openDetails(p, view));
+    const flag = el("p", { class: "pa-note" });
+    const note = el("p", { class: "pa-note pa-from", text: from(p) });
+    const root = el("article", { class: "pa-photo" }, open,
       el("div", { class: "pa-body" },
-        tags, note, wip,
-        el("p", { class: "pa-note", text: [FROM[p.source], p.by, p.onIssue ? "on a job issue" : ""].filter(Boolean).join(", ") }),
-        actions));
-    const t = { photo: p, root, tags, note };
-    tiles.set(p.id, t);
-    drawNote(t);
-    return root;
+        p.onIssue ? el("p", { class: "pa-flag", text: "On a job issue" }) : null,
+        note, flag, tags, wip,
+        el("div", { class: "p-acts" },
+          button("Approve", "hs-btn-primary", () => decide([p.id], "approved")),
+          view === "approve" ? button("Keep off", "", () => decide([p.id], "off_search")) : null,
+          button("Delete", "hs-btn-stop", () => page.deletePhoto(p, view)))));
+    const c = { photo: p, root, tags, flag, wip, note };
+    cards.set(p.id, c);
+    fill(c);
+    return c;
   }
 
-  function render() {
-    // Tiles are kept between draws, so tags being typed elsewhere on the page are never lost.
-    const groups = new Map();
+  // — the groups —
+  function group(key, p) {
+    const g = { list: [], sub: el("span", { class: "pa-sub" }), grid: el("div", { class: "pa-grid" }) };
+    g.all = button("", "hs-btn-primary", () => decide(g.list.map((x) => x.id), "approved"));
+    g.root = el("section", { class: "pa-group" },
+      el("div", { class: "pa-grouphead" },
+        el("div", null, el("h2", null, p.jobId ? el("a", { href: "/job.html?id=" + p.jobId, text: p.jobName || "Job " + p.jobId }) : "Job photos"), g.sub),
+        g.all),
+      g.grid);
+    groups.set(key, g);
+    return g;
+  }
+
+  // Adds and removes only what differs, so tags being typed elsewhere on the page are never lost.
+  function draw() {
+    const lists = new Map();
     for (const p of photos) {
-      const key = (p.jobId || 0) + "|" + day(p);
-      if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push(p);
+      const key = (p.jobId || 0) + "|" + day(p, true);
+      if (!lists.has(key)) lists.set(key, []);
+      lists.get(key).push(p);
     }
-    for (const id of [...tiles.keys()]) if (!photos.some((p) => p.id === id)) tiles.delete(id);
-    $("paGroups").replaceChildren(...[...groups.values()].map((list) => {
-      const p = list[0];
-      const title = el("h2", null, p.jobId ? el("a", { href: "/job.html?id=" + p.jobId, text: p.jobName || "Job " + p.jobId }) : "Job photos");
-      const all = button("Approve all " + list.length, "", () => review(list.map((x) => x.id), "approved", "approved."));
-      return el("section", { class: "pa-group" },
-        el("div", { class: "pa-grouphead" }, el("div", null, title, el("span", { class: "pa-sub", text: day(p) + ", " + plural(list.length) })), list.length > 1 ? all : null),
-        el("div", { class: "pa-grid" }, ...list.map((x) => (tiles.has(x.id) ? tiles.get(x.id).root : tile(x)))));
-    }));
-    if (!photos.length) $("paGroups").append(el("p", { class: "pa-intro", text: view === "pending" ? "Nothing to approve." : "No photos are kept off search." }));
+    const here = new Set(photos.map((p) => p.id));
+    for (const [id, c] of cards) if (!here.has(id)) { c.root.remove(); cards.delete(id); }
+    for (const [key, g] of groups) if (!lists.has(key)) { g.root.remove(); groups.delete(key); }
+
+    let left = limit;
+    for (const [key, list] of lists) {
+      if (left <= 0) break;
+      const g = groups.get(key) || group(key, list[0]);
+      g.list = list;
+      // Who added them and from where is said once, unless it differs within the group.
+      const same = list.every((p) => from(p) === from(list[0]));
+      g.sub.textContent = [day(list[0], true), photosWord(list.length), same ? from(list[0]) : ""].filter(Boolean).join(" · ");
+      g.all.textContent = "Approve all " + list.length;
+      g.all.hidden = list.length < 2;
+      if (!g.root.parentNode) $("paGroups").append(g.root);
+      for (const p of list.slice(0, left)) {
+        const c = cards.get(p.id) || card(p);
+        c.note.hidden = same || !from(p);
+        if (c.root.parentNode !== g.grid) g.grid.append(c.root);
+      }
+      left -= list.length;
+    }
+    say(photos.length ? "" : view === "approve" ? "Nothing to approve." : "No photos are kept off search.");
+    more.unobserve($("pa-more")); // observing again reports whether the end is still in view
+    if (limit < photos.length) more.observe($("pa-more"));
+  }
+  const more = new IntersectionObserver((entries) => {
+    if (!entries[entries.length - 1].isIntersecting) return;
+    limit += BATCH;
+    draw();
+  }, { rootMargin: "1200px" });
+
+  function clear() {
+    photos = [];
+    limit = BATCH;
+    cards.clear();
+    groups.clear();
+    $("paGroups").replaceChildren();
+    more.unobserve($("pa-more"));
   }
 
-  async function load() {
+  async function show(tab) {
     const mine = ++loadSeq;
-    const r = await api("/api/photo-approval?view=" + view);
-    if (mine !== loadSeq) return;
-    tiles.clear();
-    photos = r.photos;
-    showCount(r.pending);
-    showTagging(r.tagging);
-    render();
+    view = tab;
+    clear();
+    $("tab-review").setAttribute("aria-label", tab === "approve" ? "Photos to approve" : "Photos kept off search");
+    $("paIntro").textContent = INTRO[tab];
+    $("paTagging").textContent = "";
+    say("Loading…");
+    try {
+      const r = await ask();
+      if (mine !== loadSeq) return;
+      photos = r.photos;
+      page.setCounts(r);
+      showTagging(r.tagging);
+      draw();
+    } catch (e) {
+      if (mine === loadSeq) say(why(e), "err");
+    }
+  }
+  const ask = () => api("/api/photo-approval?view=" + (view === "approve" ? "pending" : "off_search"));
+
+  // A photo was changed in its details: its card, and its group if the job changed.
+  function refresh() {
+    groups.clear();
+    $("paGroups").replaceChildren();
+    for (const c of cards.values()) fill(c);
+    draw();
   }
 
   // While photos wait for tags, fill them in as they arrive. A box being typed in is left alone.
   async function refreshTags() {
-    if (document.hidden || !photos.some((p) => p.tagState === "waiting")) return;
+    if (document.hidden || $("tab-review").hidden || !photos.some((p) => p.tagState === "waiting")) return;
     const mine = loadSeq;
-    const r = await api("/api/photo-approval?view=" + view);
+    const r = await ask();
     if (mine !== loadSeq) return;
     showTagging(r.tagging);
-    for (const fresh of r.photos) {
-      const t = tiles.get(fresh.id);
-      if (!t || t.photo.tagState !== "waiting" || fresh.tagState === "waiting") continue;
-      if (document.activeElement === t.tags || t.tags.value !== t.photo.tags) continue;
-      t.photo.tags = t.tags.value = fresh.tags;
-      t.photo.tagState = fresh.tagState;
-      drawNote(t);
+    const fresh = new Map(r.photos.map((p) => [p.id, p]));
+    for (const p of photos) {
+      const now = fresh.get(p.id);
+      const c = cards.get(p.id);
+      if (!now || p.tagState !== "waiting" || now.tagState === "waiting") continue;
+      if (c && (document.activeElement === c.tags || splitTags(c.tags.value).join(", ") !== p.tags)) continue;
+      p.tags = now.tags;
+      p.tagState = now.tagState;
+      if (c) fill(c);
     }
   }
   setInterval(() => refreshTags().catch(() => {}), 20000);
 
-  for (const b of document.querySelectorAll(".pa-views button")) {
-    b.addEventListener("click", async () => {
-      view = b.dataset.view;
-      for (const x of document.querySelectorAll(".pa-views button")) x.setAttribute("aria-pressed", x === b ? "true" : "false");
-      say("");
-      try {
-        await load();
-      } catch (e) {
-        say(e.message, "err");
-      }
-    });
-  }
-
-  $("paForm").addEventListener("submit", async (ev) => {
-    ev.preventDefault();
-    const out = $("paSaved");
-    $("paSave").disabled = true;
-    out.className = "pa-status";
-    out.textContent = "Testing...";
-    try {
-      const r = await api("/api/photo-approval/settings", { method: "PUT", body: JSON.stringify({ url: $("paUrl").value.trim() || null, model: $("paModel").value.trim() }) });
-      $("paUrl").value = r.url || "";
-      out.textContent = "Saved. " + r.message;
-      out.classList.add(r.ok ? "pa-ok" : "pa-err");
-    } catch (e) {
-      out.textContent = e.message;
-      out.classList.add("pa-err");
-    } finally {
-      $("paSave").disabled = false;
-    }
-  });
-
-  (async () => {
-    try {
-      await (window.cc && window.cc.ready);
-      await load();
-      say("");
-      if (window.cc && window.cc.can("users.admin")) {
-        const s = await api("/api/photo-approval/settings");
-        $("paUrl").value = s.url || "";
-        $("paModel").value = s.model;
-        $("paSettings").hidden = false;
-        $("paSettings").open = !s.url;
-      }
-    } catch (e) {
-      say(e.message, "err");
-    }
-  })();
+  page.review = { show, refresh, decide, gone, from };
 })();

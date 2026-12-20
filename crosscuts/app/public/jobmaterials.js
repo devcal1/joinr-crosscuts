@@ -1,6 +1,9 @@
 // The job page's Orders & materials tab as status lanes (0.2.43; docs/plans/orders-materials-plan.md,
 // layout B chosen by Todd 2026-12-09; the list itself is docs/plans/jobpage-contracts.md section C).
 //
+// 0.2.61 (docs/plans/simplify-plan.md piece 2): one line of facts above, a lane with nothing in it is narrow and
+// says so, Add a line is at the foot of the first lane, and what is waiting goes to JobAttention.
+//
 // The Send to order card button above the lanes opens the popup that checks, saves and sends the lines
 // (0.2.44; ordercard.js). One card per material line, in four lanes by where it is up to:
 //   Needs a person  not sent, no supplier or no quantity (the missing field is right on the card);
@@ -243,6 +246,7 @@
       replaceLine(fresh);
       setLine("", "muted");
       await loadPreview();
+      listChanged();
       const moved = laneOf(fresh) !== before;
       if (live().value === sent) live().dataset.saved = sent;
       render();
@@ -419,29 +423,19 @@
       return;
     }
     const canEdit = can("jobs.edit");
-    let toOrder = m.ready.length;
-    for (const ls of m.toOrder.values()) toOrder += ls.length;
-    let ordered = 0;
-    let over = 0;
-    for (const g of m.ordered.values()) {
-      ordered += g.lines.length;
-      over += g.lines.filter((l) => (orderOf(l) || {}).overdue).length;
-    }
-    const cell = (label, value, cls) => el("div", { class: "jm-cell" }, el("span", { class: "jm-lab", text: label }), el("span", { class: "jm-big " + (cls || ""), text: String(value) }));
+    const over = m.lines.map(orderOf).concat(m.byHand).filter((o) => o && o.overdue);
+    const fact = (label, ...kids) => el("div", { class: "jo-sumitem" }, el("span", { class: "jo-sumlabel", text: label }), ...kids);
 
     const date = el("input", { class: "hs-input", id: "jmInstall", type: "date", value: (prev && prev.requestedInstallDate) || "", "aria-label": "Requested install date" });
     date.disabled = !canEdit || !prev;
     date.addEventListener("change", () => saveInstall(date));
 
-    const acts = el("div", { class: "jm-cell jm-sumacts" });
     const latest = prev && prev.latest;
-    acts.append(
-      el(
-        "span",
-        { class: "jm-sub" },
-        latest && latest.sentAt ? "Revision " + latest.revision + " sent " + fmtDay(sydneyDay(latest.sentAt), true) + "." + (latest.changed ? " Changed since." : "") : "Not sent yet."
-      )
-    );
+    const facts = [
+      fact("Lines", el("span", { class: "jo-sumval", text: String(m.lines.length + m.byHand.length) }), over.length ? el("span", { class: "jm-overt", text: over.length + " overdue" }) : m.lines.length + m.byHand.length ? el("span", { class: "muted", text: "none overdue" }) : null),
+      fact("Requested install", date),
+    ];
+    if (latest && latest.sentAt) facts.push(fact("Last sent", el("span", { class: "jo-sumval", text: "Revision " + latest.revision + ", " + fmtDay(sydneyDay(latest.sentAt), true) + (latest.changed ? ", changed since" : "") })));
     if (canEdit && data.joinr.linked && data.joinr.hasJoinrLines) {
       const upd = el("button", { type: "button", class: "hs-btn hs-btn-sm", id: "jmUpdate", text: "Update from Joinr" });
       upd.addEventListener("click", async () => {
@@ -449,30 +443,32 @@
         await updateFromJoinr();
         upd.disabled = false;
       });
-      acts.append(upd);
+      facts.push(el("div", { class: "jo-sumitem" }, upd));
     }
-    const n = m.lines.length || 1;
-    const inn = m.inn.length;
-    const seg = (count, cls) => el("i", { class: cls, style: "width:" + (100 * count) / n + "%" });
-    box.replaceChildren(
-      el(
-        "div",
-        { class: "jm-top" },
-        cell("Lines", m.lines.length),
-        cell("Needs a person", m.needs.length, m.needs.length ? "jm-o" : ""),
-        cell("To order", toOrder),
-        cell("Ordered", ordered, ordered ? "jm-t" : ""),
-        cell("In", inn, inn ? "jm-g" : ""),
-        cell("Overdue", over, over ? "jm-r" : ""),
-        el("label", { class: "jm-cell jm-install" }, el("span", { class: "jm-lab", text: "Requested install" }), date),
-        acts
-      ),
-      el("div", { class: "jm-prog", "aria-hidden": "true" }, seg(inn, "jm-p-in"), seg(ordered, "jm-p-ord"), seg(toOrder, "jm-p-to"), seg(m.needs.length, "jm-p-need"))
-    );
+    box.replaceChildren(...facts);
     renderCardButton(canEdit);
-    const hand = m.byHand.length;
-    $("jmToolsNote").textContent =
-      m.lines.length + (m.lines.length === 1 ? " line" : " lines") + " from the quote and typed" + (hand ? ", " + hand + " added by hand" : "");
+    attend(m, over);
+  }
+
+  // What the list is waiting on, for Needs attention and this tab's count.
+  function attend(m, over) {
+    const A = window.JobAttention;
+    if (!A) return;
+    const need = (n) => (n === 1 ? "needs" : "need");
+    const supplier = m.needs.filter((l) => !l.supplier).length;
+    const qty = m.needs.filter((l) => l.supplier).length;
+    const colours = prev ? prev.problems.filter((p) => p.missing.includes("colour")).length : 0;
+    const parts = [];
+    const add = (n, what) => n && parts.push((parts.length ? n : nLines(n).replace(" line", " order line")) + " " + need(n) + " " + what);
+    add(supplier, "a supplier");
+    add(qty, "a quantity");
+    add(colours, "a colour");
+    const lines = over.map((o) => ({ late: true, tab: "orders", text: `Order overdue, was due ${fmtDay(o.expectedDate, true)}: ` + [o.supplier, o.description].filter(Boolean).join(", ") }));
+    if (parts.length) lines.push({ tab: "orders", text: A.list(parts) + " before " + (supplier + qty + colours === 1 ? "it" : "they") + " can be sent to Ordering" });
+    A.lines("orders", lines);
+    const check = new Set(m.needs.map((l) => l.id).concat(prev ? prev.problems.map((p) => p.id) : [])).size;
+    A.count("orders", "overdue", { n: over.length, late: true, word: "overdue" });
+    A.count("orders", "check", { n: over.length ? 0 : check, word: "to check" });
   }
 
   // ---- drawing: cards ---------------------------------------------------------------------------------
@@ -590,7 +586,7 @@
     );
     const node = el(
       "div",
-      { class: "jm-card" + (over ? " jm-card-over" : "") + (lane === "needs" ? " jm-card-need" : "") + (isOpen ? " jm-card-open" : ""), "data-card": key },
+      { class: "jm-card" + (lane === "needs" && !isOpen ? " jm-card-row" : "") + (over ? " jm-card-over" : "") + (lane === "needs" ? " jm-card-need" : "") + (isOpen ? " jm-card-open" : ""), "data-card": key },
       head,
       el(
         "div",
@@ -600,7 +596,9 @@
       )
     );
     if (l.origin === "typed" || l.goneFromJoinr) {
-      node.append(el("div", { class: "jm-marks" }, l.origin === "typed" ? el("span", { class: "jm-mark", text: "Typed" }) : null, l.goneFromJoinr ? el("span", { class: "jm-mark jm-mark-o", text: "No longer in Joinr" }) : null));
+      // On a line that needs a person they share the line under the name; else they have their own.
+      const row = node.classList.contains("jm-card-row");
+      (row ? node.querySelector(".jm-cd") : node).append(el("span", { class: "jm-marks" + (row ? " jm-marks-in" : "") }, l.origin === "typed" ? el("span", { class: "jm-mark", text: "Typed" }) : null, l.goneFromJoinr ? el("span", { class: "jm-mark jm-mark-o", text: "No longer in Joinr" }) : null));
     }
     if (lane === "needs" && !isOpen && can("jobs.edit")) {
       const miss = missingOf(l);
@@ -614,12 +612,13 @@
     return node;
   }
 
+  // A lane's help line shows only while it is empty.
   function laneBox(cls, title, count, sub) {
     return el(
       "section",
-      { class: "jm-lane " + cls, "aria-label": title + ", " + count },
+      { class: "jm-lane " + cls + (count ? "" : " is-empty"), "aria-label": title + ", " + count },
       el("div", { class: "jm-lh" }, el("h3", { class: "jm-lt", text: title }), el("span", { class: "jm-lc", text: String(count) })),
-      el("p", { class: "jm-lsub", text: sub })
+      count ? null : el("p", { class: "jm-lsub", text: sub })
     );
   }
 
@@ -659,20 +658,35 @@
       body.replaceChildren();
       return;
     }
-    if (!m.lines.length && !m.byHand.length) {
+    const addBtn = () => {
+      if (!can("jobs.edit")) return null;
+      const b = el("button", { type: "button", class: "hs-btn hs-btn-sm", id: "jmAddBtn", "aria-controls": "jmForm", "aria-expanded": $("jmForm").hidden ? "false" : "true", text: "Add a line" });
+      b.addEventListener("click", () => {
+        const f = $("jmForm");
+        f.hidden = !f.hidden;
+        b.setAttribute("aria-expanded", f.hidden ? "false" : "true");
+        if (f.hidden) return;
+        f.scrollIntoView({ block: "nearest" });
+        $("jmName").focus();
+      });
+      return el("div", { class: "jm-add" }, b);
+    };
+    if (!m.lines.length) {
       const j = data.joinr;
-      body.replaceChildren(el("p", { class: "muted jo-empty", text: j.linked && !j.hasJoinrLines ? "No materials yet. Fill from Joinr, or add a line." : "No materials or order lines yet." }));
+      const said = j.linked && !j.hasJoinrLines ? "No materials yet. Fill from Joinr, or add a line." : "No materials yet.";
+      body.replaceChildren(el("div", { class: "jm-none" }, el("p", { class: "muted", text: said }), addBtn() || ""));
       return;
     }
     const canMark = can("orders.mark_ordered");
     const canReceive = can("orders.receive");
 
-    const needs = laneBox("jm-l-need", "Needs a person", m.needs.length, "No supplier or no quantity. Not sent yet.");
+    const needs = laneBox("jm-l-need", "Needs a person", m.needs.length, "Every line has a supplier and a quantity.");
     for (const l of m.needs) needs.append(card(l));
+    needs.append(addBtn() || "");
 
     let toCount = m.ready.length;
     for (const ls of m.toOrder.values()) toCount += ls.length;
-    const to = laneBox("jm-l-to", "To order", toCount, "One supplier is one PO.");
+    const to = laneBox("jm-l-to", "To order", toCount, "Nothing waiting to be ordered.");
     if (m.ready.length) {
       const noColour = prev ? prev.problems.filter((p) => p.missing.includes("colour") && m.ready.some((l) => l.id === p.id)).length : 0;
       const first = noColour ? noColour + (noColour === 1 ? " needs" : " need") + " a colour first. " : "";
@@ -692,7 +706,7 @@
 
     let ordCount = 0;
     for (const g of m.ordered.values()) ordCount += g.lines.length;
-    const ord = laneBox("jm-l-ord", "Ordered", ordCount, "One group per PO. Overdue first.");
+    const ord = laneBox("jm-l-ord", "Ordered", ordCount, "Nothing on order.");
     const groups = [...m.ordered.entries()].sort((a, b) => (groupOver(b[1]) ? 1 : 0) - (groupOver(a[1]) ? 1 : 0) || String(a[1].supplier).localeCompare(String(b[1].supplier)));
     for (const [k, g] of groups) {
       const over = groupOver(g);
@@ -703,13 +717,15 @@
       for (const l of g.lines) ord.append(card(l));
     }
 
-    const inn = laneBox("jm-l-in", "In", m.inn.length, "Received, or covered from stock.");
+    const inn = laneBox("jm-l-in", "In", m.inn.length, "Nothing received yet.");
     for (const l of m.inn) {
       const o = orderOf(l) || {};
       inn.append(groupHead(l.supplier || o.supplier || "No supplier", o.poNumber || (o.reservedFromStock ? "From stock" : "")));
       inn.append(card(l));
     }
-    body.replaceChildren(el("div", { class: "jm-lanes" }, needs, to, ord, inn));
+    // A lane with lines gets the room; an empty one only what its words need.
+    const cols = [m.needs.length, toCount, ordCount, m.inn.length].map((n) => (n ? "minmax(0, 1fr)" : "minmax(140px, 0.4fr)")).join(" ");
+    body.replaceChildren(el("div", { class: "jm-lanes", style: "--jm-cols: " + cols }, needs, to, ord, inn));
   }
 
   // ---- drawing: added by hand, left out, filtered ----------------------------------------------------
@@ -759,7 +775,7 @@
       el(
         "section",
         { class: "jm-hand", "aria-labelledby": "jmHandH" },
-        el("div", { class: "jm-hh" }, el("h3", { id: "jmHandH", class: "jm-lt", text: "Added by hand" }), el("span", { class: "jm-sub", text: m.byHand.length + (m.byHand.length === 1 ? " order line" : " order lines") + " typed into Orders, with no material line behind " + (m.byHand.length === 1 ? "it" : "them") })),
+        el("div", { class: "hs-sectionbar" }, el("h2", { id: "jmHandH", text: "Added by hand in Orders" }), el("span", { class: "jo-barnote", text: m.byHand.length + (m.byHand.length === 1 ? " order line" : " order lines") + " with no material line behind " + (m.byHand.length === 1 ? "it" : "them") })),
         el(
           "div",
           { class: "jo-wrap" },
@@ -796,7 +812,7 @@
     if (m.filtered.length) {
       const names = [...new Set(m.filtered.map((l) => l.name))];
       const p = el("p", { class: "jm-filtered", text: names.length + (names.length === 1 ? " quote item" : " quote items") + " not ordered (catalogue filter): " + names.join(", ") + ". " });
-      if (can("catalogue.admin")) p.append(el("a", { href: "/catalogue.html", text: "Catalogue filter" }));
+      if (can("catalogue.admin")) p.append(el("a", { href: "/settings.html#catalogue", text: "Catalogue filter" }));
       kids.push(p);
     }
     box.replaceChildren(...kids);
@@ -809,7 +825,6 @@
   function render() {
     const m = model();
     const canEdit = can("jobs.edit");
-    $("jmAddBtn").hidden = !canEdit;
     if (!canEdit) $("jmForm").hidden = true;
     $("jmFill").hidden = !(canEdit && data && data.joinr.linked && !data.joinr.hasJoinrLines);
     renderSummary(m);
@@ -820,6 +835,11 @@
     restoreTyping(typed);
     renderHand(m);
     renderFoot(m);
+  }
+
+  // Project steps and Order lists sent (jobsteps.js) read the same list.
+  function listChanged() {
+    if (window.JobProject) window.JobProject.refresh();
   }
 
   // ---- loading ----------------------------------------------------------------------------------------
@@ -853,6 +873,7 @@
     data = r;
     if (!keepMsg) setLine("", "muted");
     render();
+    if (started) listChanged();
     return true;
   }
 
@@ -861,6 +882,7 @@
       data = r;
       await Promise.all([loadPreview(), loadOrders()]);
       render();
+      listChanged();
     }
   }
 
@@ -1156,12 +1178,6 @@
     $("materials").hidden = false;
     $("jmFill").addEventListener("click", onFill);
     $("jmForm").addEventListener("submit", onAdd);
-    $("jmAddBtn").addEventListener("click", () => {
-      const f = $("jmForm");
-      f.hidden = !f.hidden;
-      $("jmAddBtn").setAttribute("aria-expanded", f.hidden ? "false" : "true");
-      if (!f.hidden) $("jmName").focus();
-    });
     for (const id of ["jmBody", "jmHand", "jmFoot"]) $(id).addEventListener("click", onClick);
     $("jmCard").addEventListener("click", openCard);
     const ok = await load();

@@ -102,8 +102,10 @@ case $LN_R in *CHECK*) ok ;; *) fail "skip_reason 'whim': expected a CHECK failu
 
 echo "--- the page and the menu ---"
 req GET /catalogue.html "$ADMIN"
-expect_status 200 "the owner opens /catalogue.html"
-case $BODY in *'catalogue.js'*) ok ;; *) fail "catalogue.html does not load catalogue.js" ;; esac
+expect_status 302 "the owner opens /catalogue.html"
+expect_eq "$(hdr location)" "/settings.html#catalogue" "it is a section of Settings"
+req GET /settings.html "$ADMIN"
+case $BODY in *'data-pane="catalogue" data-needs="catalogue.admin" hidden'*'catalogue.js'*) ok ;; *) fail "settings.html has no hidden, owner-only Catalogue filter section" ;; esac
 req GET /shell/shell.js "$ADMIN"
 case $BODY in *'"/catalogue.html": "/settings.html"'*) ok ;; *) fail "shell.js: the Catalogue filter does not light up Settings" ;; esac
 req GET /jobmaterials.js "$ADMIN"
@@ -125,6 +127,23 @@ req GET /api/catalogue-items "$LN_ADM"
 expect_status 403 "a non-owner admin GET /api/catalogue-items"
 req GET /catalogue.html "$LN_ADM"
 expect_status 403 "a non-owner admin GET /catalogue.html"
+
+echo "--- automatic messages: an admin who isn't the owner sees the states and can't switch (0.2.61) ---"
+req GET /api/settings/messages "$LN_ADM"
+expect_status 200 "the second admin reads the list"
+expect_jq '.canSwitch == false and ([.messages[] | select(.id == "shift_reminder")][0].on == true)' "read only"
+req PUT /api/settings/messages/shift_reminder "$LN_ADM" '{"on":false}'
+expect_status 403 "the second admin can't switch one off"
+req PUT /api/settings/messages/task_reminder "$LN_ADM" '{"on":true}'
+expect_status 403 "or on"
+req PUT /api/settings "$LN_ADM" '{"shift":{"reminderTime":""}}'
+expect_status 403 "clearing the shift reminder's time is switching it off, so the owner's too"
+req PUT /api/settings "$LN_ADM" '{"shift":{"reminderTime":"16:05"}}'
+expect_status 200 "but any admin may change the time"
+req PUT /api/settings "$LN_ADM" '{"shift":{"reminderTime":"16:00"}}'
+expect_status 200 "back to 16:00"
+req GET /api/settings/messages "$ADMIN"
+expect_jq '[.messages[] | select(.id == "shift_reminder" or .id == "task_reminder") | .on] | sort == [false, true]' "nothing was switched"
 req GET /api/catalogue-items "$ORDR"
 expect_status 403 "ordering GET /api/catalogue-items"
 req GET /api/catalogue-items

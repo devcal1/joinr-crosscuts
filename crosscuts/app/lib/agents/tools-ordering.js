@@ -197,26 +197,26 @@ const TOOLS = [
   },
   {
     name: "board_stock",
-    description: "Boards (and older edge tape rolls) on the Board stocktake: on hand, reserved and free.",
+    description: "Boards (and older edge tape rolls) on Stock > Boards: on hand, reserved and free.",
     keys: ["stock.count", "stock.order"],
     input_schema: NONE,
     run: ({ db, req }) => boards.list(db, { withPrices: has(req, ["stock.order"]) }),
   },
   {
     name: "edge_stock",
-    description: "Edge tape rolls on the Edge stocktake (a separate list, counted in whole rolls).",
+    description: "Edge tape rolls on Stock > Edge tape (a separate list, counted in whole rolls).",
     keys: ["stock.count", "stock.order"],
     input_schema: NONE,
     run: ({ db, req }) => edges.list(db, { withPrices: has(req, ["stock.order"]) }),
   },
   {
     name: "reservations",
-    description: "Stock reserved for jobs. With jobId: that job's reservations; without: the To reserve list.",
+    description: "Stock reserved for jobs. With jobId: that job's reservations; without: the Stock > Reserved for jobs list.",
     keys: ["stock.count", "orders.mark_ordered", "jobs.view"],
     input_schema: obj({ jobId: { type: "integer" } }),
     run: ({ db, req }, i) => {
       if (i.jobId) return reservations.forJob(db, req, int(i.jobId, "jobId"));
-      if (!has(req, ["stock.count", "orders.mark_ordered"])) throw new HttpError(403, "Give a jobId: the To reserve list needs stock or ordering access");
+      if (!has(req, ["stock.count", "orders.mark_ordered"])) throw new HttpError(403, "Give a jobId: the Reserved for jobs list needs stock or ordering access");
       return reservations.page(db, req);
     },
   },

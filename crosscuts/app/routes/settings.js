@@ -200,6 +200,11 @@ r.put("/", ACCESS, (req, res) => {
       ...parseGroup("board", body.board, BOARD_FIELDS, []),
       ...parseGroup("shift", body.shift, SHIFT_FIELDS, []),
     };
+    // 0.2.61: clearing the shift reminder's time, or giving it one when it has none, switches that message off
+    // or on, which is the owner's (lib/automessages.js). Any admin may change the time itself.
+    if ("shift.reminder_time" in changes && !!changes["shift.reminder_time"] !== !!settings.get(db, "shift.reminder_time") && !req.user.isOwner) {
+      throw new HttpError(403, "Only the owner can switch the shift report reminder on or off");
+    }
     db.transaction(() => {
       // Echoing the stored value back (the panel sends the whole form) is not a change.
       if (numberLocked()) {
@@ -253,5 +258,19 @@ r.put("/progress", ACCESS, (req, res) => {
   }
   res.json(progressView());
 });
+
+// Automatic messages (0.2.61, lib/automessages.js): every message Crosscuts sends by itself and its switch.
+// Admins read the list; only the owner changes a switch (checked in setSwitch).
+const automessages = require("../lib/automessages");
+const handle = require("../lib/httperror").handler("[automatic messages]");
+
+r.get("/messages", ACCESS, handle((req, res) => {
+  res.json(automessages.list(db, req.user));
+}));
+
+r.put("/messages/:id", ACCESS, handle((req, res) => {
+  automessages.setSwitch(db, req, req.params.id, req.body);
+  res.json(automessages.list(db, req.user));
+}));
 
 module.exports = r.router;

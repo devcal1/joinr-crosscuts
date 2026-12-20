@@ -4,7 +4,7 @@ Each job has one benchtop plan: the stone pieces, drawn to scale, ready to print
 
 ## Set up the lists (admins, once)
 
-Admin > **Benchtop lists**. Add each material (supplier, range, colour, thickness in mm) and check the edge finishes (code, name, line style). Untick **Shown** to hide one from new choices; plans that already use it keep it.
+**Admin > Settings**, then **Benchtop lists**. Press **Add material** for each material (supplier, range, colour, thickness in mm) and check the edge finishes (code, name, mark, order). Press **Edit** on a row to change it. Untick **Shown** to hide one from new choices; plans that already use it keep it.
 
 ## Start a plan
 

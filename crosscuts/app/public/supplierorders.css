@@ -20,6 +20,14 @@
 .po-table tbody tr.po-row:hover, .po-table tbody tr.po-sel { background: var(--raised); }
 .po-table td.jc-sup { min-width: 110px; }
 .po-table td.jc-text { min-width: 90px; }
+.po-receive { margin-left: auto; }
+.po-singles { margin: 12px 0 0; color: var(--label); font-size: 13px; }
+.po-done { margin-top: 14px; }
+.po-done > summary { padding: 8px 0; color: var(--label); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; list-style: none; cursor: pointer; }
+.po-done > summary::-webkit-details-marker { display: none; }
+.po-done > summary::before { content: "Show "; }
+.po-done[open] > summary::before { content: "Hide "; }
+.po-done > summary:hover { color: var(--teal-tint); }
 
 .po-items tr.po-group td { background: var(--raised); color: var(--white); font-weight: 700; font-size: 13px; }
 .po-items tr.po-group .jc-jno { margin-right: 8px; font-size: 12px; }
@@ -27,6 +35,7 @@
 
 @media (max-width: 760px) {
   .po-push { margin-left: 0; width: 100%; }
+  .po-receive { flex: 1 1 100%; margin-left: 0; padding: 12px; }
   .po-push .hs-btn { flex: 1 1 auto; padding: 10px 12px; }
   .po-table tbody tr.po-row { margin: 0 10px 10px; }
   .po-table td.jc-acts { padding-top: 6px; }

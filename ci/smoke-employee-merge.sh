@@ -60,10 +60,10 @@ case $BODY in *'data-filter="archived"'*'id="emDup"'*) ok ;; *) fail "the Employ
 echo "--- one way in ---"
 req POST /api/workers "$ADMIN" "{\"name\":\"Typed $EM\"}"
 expect_status 400 "a typed worker name is refused"
-expect_jq '.error | contains("Admin > Employees")' "the Workers sentence"
+expect_jq '.error | contains("Admin > People")' "the Workers sentence"
 req POST /api/payruns/people "$ACCT" "{\"name\":\"Typed $EM\"}"
 expect_status 400 "a typed pay run name is refused"
-expect_jq '.error == "New people are added on Admin > Employees"' "the pay run sentence"
+expect_jq '.error == "New people are added on Admin > People"' "the pay run sentence"
 req POST /api/employees "$ADMIN" "{\"firstName\":\"Solo$EM\",\"onBoard\":true}"
 expect_status 400 "Also put on the board still needs a surname"
 em_add "Qzboard$EM" "Boardsur$EM" true

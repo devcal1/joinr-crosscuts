@@ -1,4 +1,4 @@
-/* Leave and availability (availability.html). Tokens come from tokens.css, hs- components
+/* Leave (availability.html; called Availability until 0.2.61). Tokens come from tokens.css, hs- components
    from components.css, and the dialog frame from the shell's cc-dialog. Page classes here
    are prefixed av-. */
 html, body { margin: 0; min-height: 100%; background: var(--ink); }
@@ -20,13 +20,13 @@ a.hs-btn:hover { text-decoration: none; }
 .av-head h1 { margin: 0; flex: 1 1 auto; font-size: 22px; font-weight: 700; color: var(--white); }
 
 .av-message { min-height: 20px; margin: 0 0 8px; }
+.av-message:empty { min-height: 0; margin: 0; }
 .av-message.err { color: var(--stop-tint); }
 .av-message.ok { color: var(--go-tint); }
 
 .av-section { margin-bottom: 26px; }
 .av-section > .hs-sectionbar { margin-bottom: 8px; }
 .av-n { font-size: 12px; color: var(--label); }
-.av-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 
 .av-wrap { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow-x: auto; }
 .av-table th { padding: 10px 12px; }
@@ -42,6 +42,11 @@ a.hs-btn:hover { text-decoration: none; }
 .av-workers { min-width: 0; }
 .av-workers td.av-acts { width: 1%; }
 .av-leave { min-width: 760px; }
+/* A heading line inside the leave list: Last 30 days, Next two weeks, Later. */
+.av-table tr.av-group th {
+  padding: 7px 12px; background: var(--raised); color: var(--label); text-align: left;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+}
 .av-archived td.av-name { color: var(--label); }
 .av-tag { margin-left: 8px; }
 .av-pattern-none { color: var(--muted); }
@@ -75,6 +80,8 @@ input[type="checkbox"] { accent-color: var(--teal); }
   .av-leave, .av-leave tbody, .av-leave tr, .av-leave td { display: block; }
   .av-leave tr { padding: 10px 12px; border-bottom: 1px solid var(--hairline); }
   .av-leave tbody tr:last-child { border-bottom: 0; }
+  .av-leave tr.av-group { padding: 0; }
+  .av-leave tr.av-group th { display: block; }
   .av-leave td { padding: 2px 0; border: 0; }
   .av-leave td[data-label]:not(:empty)::before {
     content: attr(data-label);

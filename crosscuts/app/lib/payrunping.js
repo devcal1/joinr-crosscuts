@@ -4,6 +4,7 @@
 const settings = require("./settings");
 const notify = require("./notify");
 const payroll = require("./payroll");
+const automessages = require("./automessages");
 const PayMaths = require("../public/paymaths");
 const { sydneyParts } = require("./time");
 
@@ -24,6 +25,8 @@ function run(db, { force = false, now = new Date() } = {}) {
   if (!force) {
     if (!due(db, now, settings.get(db, LAST))) return { date: day, ran: false, belled: 0 };
     settings.set(db, LAST, day, null, { audit: false });
+    // Switched off (Settings > Automatic messages): this fortnight counts as done, so it never comes late.
+    if (!automessages.allowed(db, "payrun_review")) return { date: day, ran: true, belled: 0 };
   }
   const start = payroll.currentStart(db, day);
   const pr = db.prepare("SELECT id FROM pay_runs WHERE start_date = ?").get(start);

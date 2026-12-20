@@ -38,7 +38,12 @@ req PUT /api/settings "$ADMIN" '{"board":{"leadWeeks":0}}'
 expect_status 200 "board lead 0 for the M22 and M23 suites"
 
 echo "--- pages and access ---"
-req GET /project.html "$DPM";         expect_status 200 "dpm GET /project.html"
+# 0.2.61: the project page is on the job page. The old address forwards, for those who could open it.
+req GET "/project.html?id=7" "$DPM";  expect_status 302 "dpm GET /project.html"
+expect_eq "$(hdr location)" "/job.html?id=7" "it goes to the same job"
+req GET /project.html "$DPM";         expect_eq "$(hdr location)" "/jobs.html" "with no job, to the list"
+req GET "/project.html?id=7%23x" "$DPM"; expect_eq "$(hdr location)" "/jobs.html" "a bad id goes to the list too"
+req GET /project.js "$DPM";           expect_status 404 "the old page's script is gone"
 req GET /projectorder.html "$DPM";    expect_status 200 "dpm GET /projectorder.html"
 req GET /project.html "$SHOW";        expect_status 403 "showroom GET /project.html"
 req GET /api/project-owners;          expect_status 401 "logged out GET /api/project-owners"
@@ -47,6 +52,11 @@ case $BODY in *'["projects", "Projects"]'*'["ordering", "Ordering"]'*) ok ;; *) 
 case $BODY in *'["design_ordering", "Design / ordering"]'*) fail "pipeline.js still has the Design / ordering column" ;; *) ok ;; esac
 req GET /job.html "$DPM"
 case $BODY in *'id="pjOwner"'*'projectowner.js'*) ok ;; *) fail "job.html has no project owner line" ;; esac
+case $BODY in *'id="steps"'*'id="cmForm"'*'id="orderLists"'*'id="olActs"'*'jobsteps.js'*) ok ;; *) fail "job.html has no Project steps or Order lists sent" ;; esac
+req GET /jobsteps.js "$DPM"
+case $BODY in *'/project/'*) ok ;; *) fail "jobsteps.js can't finalise or send a list" ;; esac
+req GET /jobnotes.js "$DPM"
+case $BODY in *'/project/notes'*) ok ;; *) fail "the Notes tab can't save the project notes" ;; esac
 
 echo "--- the owner list ---"
 board_worker "M22 Worker $M22_TAG"

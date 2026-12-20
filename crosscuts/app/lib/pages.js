@@ -8,7 +8,8 @@ const PAGE_ACCESS = {
   "/setup.html": "public",
   "/schedule.html": "board.view",
   "/workers.html": "workers.edit",
-  "/search.html": "photos.search",
+  // 0.2.61: photo search, or for photos.admin the Photos page with its tabs (server.js).
+  "/search.html": ["photos.search", "photos.admin"],
   "/admin.html": "photos.admin",
   "/photoapprove.html": "photos.admin",
   "/jobs.html": "jobs.view",
@@ -43,7 +44,7 @@ const PAGE_ACCESS = {
   "/tasks.html": "tasks.use",
   "/messages.html": "messages.use",
   "/reports.html": "accounts.view",
-  "/availability.html": "users.admin",
+  "/availability.html": "leave.edit", // 0.2.61 (Todd, 2026-12-21): Scheduling > Leave; was Admin > Availability.
   "/intake.html": "design.view",
   "/planner.html": "planner.view",
   "/payruns.html": "accounts.view",
@@ -52,7 +53,8 @@ const PAGE_ACCESS = {
   "/bas.html": "accounts.view",
   "/suppliers.html": "accounts.view",
   // M11 (docs/plans/m11-contracts.md section 10).
-  "/stock.html": ["stock.count", "stock.order"],
+  // 0.2.61: the three counts and To reserve are one page; it draws each list only for the keys its old page needed.
+  "/stock.html": ["stock.count", "stock.order", "orders.mark_ordered"],
   "/boards.html": ["stock.count", "stock.order"],
   "/edges.html": ["stock.count", "stock.order"], // 0.2.32: Edge stocktake, as boards.
   // 0.2.32 (Todd, 2026-12-04): Paint order page (/paint.html) removed.
@@ -80,7 +82,8 @@ const PAGE_ACCESS = {
   // 0.2.7 (docs/plans/m28-contracts.md section 1).
   "/vehicles.html": ["accounts.view", "maintenance.manage"],
   // 0.2.28 (docs/plans/employees-contracts.md section 4): read access; the page hides writes without users.admin.
-  "/employees.html": "accounts.view",
+  // 0.2.61 (docs/plans/simplify-plan.md, piece 7): People. Files for accounts.view, logins for users.admin.
+  "/employees.html": ["accounts.view", "users.admin"],
   // 0.2.48 (docs/plans/documents-plan.md): Admin > Documents.
   "/documents.html": "accounts.view",
   "/employeeprint.html": "accounts.view",
@@ -96,7 +99,8 @@ const PAGE_ACCESS = {
 // Department notes (docs/plans/notes-contracts.md): anyone holding any of the five department keys
 // may open the page; the API checks the key for the department asked for.
 // 0.2.0: design.view too, as the Projects page (dept=design) also carries the Projects dashboard.
-PAGE_ACCESS["/notes.html"] = [...require("./notes").DEPT_KEYS, "design.view"];
+// 0.2.61: board.edit too, as the Scheduling page (dept=scheduling) also carries the Morning check.
+PAGE_ACCESS["/notes.html"] = [...require("./notes").DEPT_KEYS, "design.view", "board.edit"];
 // 0.2.32 (Todd, 2026-12-04): Projects message board hidden; /projects.html holds the Projects
 // dashboard and Intake, with the old Projects home's access.
 PAGE_ACCESS["/projects.html"] = ["notes.design", "design.view"];
@@ -106,6 +110,17 @@ PAGE_ACCESS["/projects.html"] = ["notes.design", "design.view"];
 // a function of the old query that returns it; a plain string keeps the old query. The gate above has already
 // refused anyone who may not open the old page, so its PAGE_ACCESS line stays.
 const FORWARDS = {
+  // Stock (no hash here, so the browser carries over an old link's own #list or #cut).
+  "/boards.html": "/stock.html?list=boards",
+  "/edges.html": "/stock.html?list=edges",
+  "/reserve.html": "/stock.html?list=reserved",
+  // A job's project page is on the job page; the browser carries over an old link's #steps or #confirmComplete.
+  "/project.html": (q) => (/^[1-9]\d*$/.test(String(q.id)) ? "/job.html?id=" + q.id : "/jobs.html"),
+  "/admin.html": "/search.html", // the Photos page, whose file is still public/admin.html (server.js)
+  "/photoapprove.html": "/search.html#approve",
+  "/benchtopadmin.html": "/settings.html#benchtop",
+  "/catalogue.html": "/settings.html#catalogue",
+  "/users.html": "/employees.html?filter=login", // People; the page sends #backups and the like on to Settings
 };
 
 // Any .html page not listed above.

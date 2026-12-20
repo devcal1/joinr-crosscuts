@@ -565,6 +565,17 @@
           return;
         }
       }
+      // 0.2.61: the Morning check is in the menu for board.edit, so someone who holds that without the
+      // Scheduling notes still gets it, with Needs install date (morningcheck.js, schedulingdash.js).
+      if (/^Forbidden/.test(e.message) && dept === "scheduling" && window.cc && window.cc.ready) {
+        await window.cc.ready;
+        if (window.cc.can("board.edit")) {
+          titleEl.textContent = "Scheduling";
+          $("sub").textContent = "The Scheduling notes are only for the people in Scheduling.";
+          document.title = "Morning check - Crosscuts";
+          return;
+        }
+      }
       if (/^Forbidden/.test(e.message)) showMessage("These notes are only for the people in that department. You don't have access to them.");
       else if (/Unknown department/.test(e.message)) showMessage("There is no Notes page for that department. Choose one from the menu.");
       else if (/^from must be/.test(e.message)) {

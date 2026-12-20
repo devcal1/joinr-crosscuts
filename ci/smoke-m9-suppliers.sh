@@ -463,6 +463,14 @@ req GET /suppliers.js "$ACCT"
 grep -q "Not started" "$BODY_FILE" || fail "suppliers.js shows Not started for a later month"
 grep -q "return started(line.period) &&" "$BODY_FILE" || fail "suppliers.js counts nothing missing in a month not started"
 ok "a later month shows Not started and counts nothing as missing"
+# 0.2.61: a month not started opens minimised until something is entered, a person's own choice wins, and what is owed shows.
+grep -q 'chosen != null ? chosen === "1" : !started(period)' "$BODY_FILE" || fail "suppliers.js opens a month not started in full, or overrules the person's choice"
+grep -q "su-left-due" "$BODY_FILE" || fail "a minimised month not started hides its unpaid individual invoices"
+expect_eq "$(grep -c "REC = Reconciled" "$BODY_FILE")" "2" "the legend is said once (edit and view-only wording), not per month"
+req GET /suppliers.html "$ACCT"
+case $BODY in *'id="suMonthlyDlg"'*"Add to &lt;month&gt;"*) ok ;; *) fail "the Monthly suppliers popup doesn't carry the help" ;; esac
+case $BODY in *'id="suManage"'*) fail "the Suppliers help section is still under the months" ;; *) ok ;; esac
+req GET /suppliers.js "$ACCT"
 req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --arg n "$M9S_NAME_M" '{add:[($n | ascii_upcase)]}')"
 expect_status 409 "add a name already on the list"
 req PUT "/api/suppliers/months/$M9S_CUR/$M9S_M" "$ACCT" '{"state":"have","totalCents":123400,"updatedAt":null}'

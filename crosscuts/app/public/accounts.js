@@ -1,4 +1,4 @@
-// Overdue Invoices (accounts.html): the report of late invoices, with the chasing. Payments are in overduepayments.js.
+// Accounts > Invoices > Payments and overdue (accounts.html): the report of late invoices, with the chasing. Payments are in overduepayments.js.
 // Talks to /api/invoices/overdue and /api/followup. Nothing is made, issued or sent from here except reminders.
 // Money is integer cents on the wire. Everything is text content, never innerHTML.
 (function () {
@@ -117,10 +117,8 @@
     if (mine !== overdueSeq) return;
     const body = $("overdueRows");
     body.replaceChildren();
-    let sum = 0;
     for (const item of list) {
       const { invoice: inv, daysOverdue } = item;
-      sum += inv.balanceCents; // what is still owing, after part payments
       const link = "/invoices.html?invoice=" + inv.id;
       const tr = el("tr", { class: "ac-row1" });
       const numTd = el("td", { class: "ac-numcell" }, el("a", { href: link, "data-cc-badge-link": link, text: inv.number || "Open" }));
@@ -184,13 +182,9 @@
     if (REM) REM.renderStrip();
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges();
     $("overdueEmpty").hidden = list.length > 0;
-    const s = $("overdueSummary");
-    s.replaceChildren();
-    if (list.length) {
-      s.append(el("b", { class: "ac-over", text: String(list.length) }), document.createTextNode(` overdue, totalling `), el("b", { text: fmtMoney(sum) }), document.createTextNode(". Oldest first."));
-    } else {
-      s.textContent = "No overdue invoices.";
-    }
+    window.ccInvoiceTabs.set({ overdue: list.length });
+    // The count and the total are in the first tile.
+    $("overdueSummary").textContent = list.length ? "Oldest first." : "No overdue invoices.";
   }
 
   // Run a button's work with its error shown in a line.
@@ -260,10 +254,10 @@
 
   async function boot() {
     if (window.cc && window.cc.ready) await window.cc.ready;
-    $("printDate").textContent = "As at " + fmtDate(todayISO());
+    $("printDate").textContent = "Overdue invoices, as at " + fmtDate(todayISO());
     $("printBtn").addEventListener("click", () => window.print());
     if (REM) {
-      REM.init({ box: $("reminderBox"), summary: $("reminderSummary"), body: $("reminderBody"), strip: $("reminderStrip"), errLine: $("reminderErr"), canEdit, reload: () => loadOverdue() });
+      REM.init({ box: $("reminderBox"), summary: $("reminderSummary"), body: $("reminderBody"), strip: $("reminderStrip"), errLine: $("reminderErr"), line: $("reminderLine"), canEdit, reload: () => loadOverdue() });
       REM.loadSettings();
     }
     // A payment matched or undone in the panel changes what is overdue.

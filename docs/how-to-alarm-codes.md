@@ -4,7 +4,7 @@ For Todd. The **Alarms** page replaces the Alarms tab of the jobs master workboo
 
 Who can open it:
 - **The owner** (Todd). Alarms needs the owner-only key `alarms.manage`, so other admins don't see it in the menu, can't open it, and don't see its rows in the audit log.
-- Anyone the owner grants `alarms.manage` to on the Users page (see [how-to-add-user.md](how-to-add-user.md)). Only the owner can grant it.
+- Anyone the owner grants `alarms.manage` to on Admin > People (see [how-to-add-user.md](how-to-add-user.md)). Only the owner can grant it.
 
 Open **Admin**, then **Alarms**.
 

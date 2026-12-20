@@ -1,5 +1,4 @@
-// A job's Issues section (0.2.4, docs/plans/m25-contracts.md section 4), on the job page and the
-// project page: open issues first, each with who raised it, when, its photos and, for the project
+// A job's Issues section (0.2.4, docs/plans/m25-contracts.md section 4), on the job page: open issues first, each with who raised it, when, its photos and, for the project
 // owner, a board.edit holder or an admin, Resolve (with an optional note). Resolved ones below.
 // Fills <section id="issues"> (with #issuesList inside); ?id=N is the job. Text only, no icons.
 (function () {
@@ -73,7 +72,13 @@
     if (h) h.textContent = open ? `Issues (${open} open)` : "Issues";
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges(); // the heading text was replaced
     list.replaceChildren(...d.issues.map(item));
-    if (!d.issues.length) list.append(el("li", { class: "muted", text: "No issues raised." }));
+    document.getElementById("issuesNote").textContent = d.issues.length ? "" : "None raised";
+    const waiting = d.issues.filter((i) => i.status === "open");
+    document.getElementById("issues-h").parentElement.classList.toggle("hs-sectionbar-orange", waiting.length > 0);
+    if (window.JobAttention) {
+      window.JobAttention.lines("issues", waiting.map((i) => ({ tab: "workshop", text: `Open issue from ${i.raisedBy ? i.raisedBy.name : "the workshop"}, ${when(i.raisedAt)}: ${i.body}` })));
+      window.JobAttention.count("workshop", "issues", { n: waiting.length });
+    }
     sec.hidden = false;
     // The bell links to #issues; the section only exists once loaded, so scroll to it now.
     if (location.hash === "#issues" && !scrolled) {

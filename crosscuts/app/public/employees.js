@@ -1,17 +1,20 @@
-// The Employees page (0.2.28; docs/plans/employees-plan.md, employees-contracts.md section 3).
-// The list on the left (GET /api/employees), the chosen person's file on the right (GET /api/employees/:id)
-// with four tabs: Details, Qualifications, Admin log, Documents. Admins (users.admin) write; Accounts
-// (accounts.view) reads, shows masked numbers and prints. Every piece of user text is set with textContent.
+// People (0.2.61, docs/plans/simplify-plan.md piece 7): Employees and Users as one page. The list on the left,
+// the chosen person on the right. Two kinds of thing are joined here, in the browser, and only for a viewer
+// who may read both: employee files (GET /api/employees, accounts.view; writes need users.admin too) and
+// logins (GET /api/users, users.admin; drawn by peoplelogin.js). A login belongs to the file of the board
+// worker it is linked to; a login with no file has a line of its own, "Login only". What a viewer may not read
+// is never asked for, and the server refuses it. Every piece of user text is set with textContent.
 (function () {
   "use strict";
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const DOT = "•••• ";
-  const TABS = [["details", "Details"], ["quals", "Qualifications"], ["log", "Admin log"], ["docs", "Documents"]];
+  const TABS = [["details", "File"], ["quals", "Qualifications"], ["log", "Admin log"], ["docs", "Documents"], ["login", "Login and access"], ["board", "Board and leave"]];
+  const FILE_TABS = ["details", "quals", "log", "docs"];
   const STATUS = [["full_time", "Full time"], ["part_time", "Part time"], ["casual", "Casual"], ["temporary", "Temporary"], ["other", "Other (specify)"]];
   const KINDS = [["note", "Note"], ["review", "Review"], ["pay_rise", "Pay rise"], ["warning", "Warning"], ["leave", "Leave"], ["incident", "Incident"], ["training", "Training"], ["equipment", "Equipment issued"], ["hours", "Hours change"], ["paperwork", "Paperwork"]];
   const KIND_LABEL = Object.fromEntries(KINDS);
-  const FILTERS = ["current", "attention", "past", "archived"];
+  const FILTERS = ["current", "attention", "login", "past", "archived"];
   const LAST_KEY = "cc.employees.last";
 
   const $ = (id) => document.getElementById(id);
@@ -32,6 +35,17 @@
   }
   function sget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function sset(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* blocked */ } }
+  // An old Users page address can name a Settings card (/users.html#backups, in alerts already sent): the
+  // browser keeps the # when /users.html forwards here, so anything that isn't ours goes on to Settings.
+  const ownHash = (h) => !h || TABS.some((t) => t[0] === h) || /^user=\d+$/.test(h);
+  function toSettings() {
+    if (ownHash(location.hash.slice(1))) return false;
+    location.replace("/settings.html" + location.hash);
+    return true;
+  }
+  if (toSettings()) return;
+  window.addEventListener("hashchange", toSettings);
+
   function can(key) { return window.cc && typeof window.cc.can === "function" ? !!window.cc.can(key) : false; }
 
   // The server's keys are camelCase; a snake_case twin is tolerated.
@@ -83,12 +97,20 @@
   // ---------------------------------------------------------------- state
   const params = new URLSearchParams(location.search);
   const phone = window.matchMedia ? window.matchMedia("(max-width: 719px)") : { matches: false };
-  let canEdit = false;
+  let canFiles = false; // accounts.view: read the files
+  let canLogins = false; // users.admin: everything about logins
+  let canEdit = false; // both: change the files
   let filter = FILTERS.includes(params.get("filter")) ? params.get("filter") : "current";
-  let list = [];
-  let curId = null; // string: "12" or "w5"
+  let files = []; // every employee file's line, whatever the filter
+  let users = []; // every login
+  let people = []; // the two joined: {id, f, u}; id is the file's ("12" or "w5"), or "u3" for a login only
+  let meta = { roles: [], keys: [], presets: {}, ownerOnlyKeys: [], keyNames: {}, workers: [] };
+  let workers = []; // the board's workers (board.view): colour and part-time pattern
+  let alarms = null; // personId -> alarm slot numbers (alarms.manage)
+  let logins = null; // peoplelogin.js, for users.admin
+  let curId = null; // string: a people id
   let file = null;
-  let tab = "details";
+  let tab = params.get("filter") === "login" ? "login" : "details";
   let qualTypes = [];
   let listSeq = 0;
   let fileSeq = 0;
@@ -97,6 +119,7 @@
     const s = $("emStatus");
     s.textContent = msg || "";
     s.classList.toggle("is-err", !!err);
+    if (msg && s.getBoundingClientRect().top < 0) s.scrollIntoView({ block: "center" });
   }
 
   // ---------------------------------------------------------------- heights, as the Jobs page does
@@ -120,18 +143,64 @@
 
   async function loadList() {
     const mine = ++listSeq;
-    const p = new URLSearchParams({ filter });
-    const q = $("emQ").value.trim();
-    if (q) p.set("q", q);
-    let rows;
-    try { rows = arr(await api("GET", "/api/employees?" + p), "employees"); } catch (e) {
+    let f = [];
+    let u = [];
+    let w = null;
+    let m = null;
+    const quiet = (p) => p.catch(() => null);
+    try {
+      [f, u, w, m] = await Promise.all([
+        canFiles ? api("GET", "/api/employees?filter=all").then((x) => arr(x, "employees")) : [],
+        canLogins ? api("GET", "/api/users") : [],
+        can("board.view") ? quiet(api("GET", "/api/workers")) : null,
+        canLogins ? quiet(api("GET", "/api/users/meta")) : null,
+      ]);
+    } catch (e) {
       if (mine !== listSeq) return;
       $("emRows").replaceChildren(el("p", { class: "em-empty", text: "Couldn't load the list: " + e.message }));
       return;
     }
     if (mine !== listSeq) return;
-    list = rows;
+    files = f;
+    users = arr(u, "users");
+    if (w) workers = arr(w, "workers");
+    if (m) meta = m;
+    join();
     renderList();
+  }
+
+  // One line for each file, with the login linked to its board worker, then the logins left over.
+  function join() {
+    const byWorker = new Map(users.filter((u) => u.workerId != null).map((u) => [Number(u.workerId), u]));
+    const used = new Set();
+    people = files.map((f) => {
+      const u = f.workerId != null && !f.mergedInto ? byWorker.get(Number(f.workerId)) || null : null;
+      if (u) used.add(u.id);
+      return { id: String(f.id), name: str(f.name), f, u };
+    });
+    for (const u of users) if (!used.has(u.id)) people.push({ id: "u" + u.id, name: str(u.displayName), f: null, u });
+    people.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  }
+  const entry = () => people.find((p) => p.id === curId) || null;
+
+  // A login with no file is current while it works, and past once it is disabled.
+  function inFilter({ f, u }) {
+    if (filter === "login") return !!u;
+    if (!f) return filter === (u.disabled ? "past" : "current");
+    if (filter === "archived") return !!f.archived;
+    if (f.archived) return false;
+    if (filter === "past") return !!f.past;
+    return !f.past && (filter !== "attention" || !!(f.flags.expired || f.flags.dueSoon || f.flags.paperworkMissing));
+  }
+  function matches({ name, f, u }, q) {
+    return !q || [name, f && f.baseName, f && f.role, u && u.username, u && u.displayName].some((x) => str(x).toLowerCase().includes(q));
+  }
+  function subFor({ f, u }) {
+    const login = u ? u.username + (u.disabled ? " (disabled)" : "") : "";
+    if (!f) return [(canFiles ? "Login only: " : "Login: ") + login, u.isOwner ? "Owner" : ""].filter(Boolean).join(". ");
+    if (f.mergedInto) return "Merged into " + str(f.mergedInto.name);
+    return [f.archived ? "Archived" : "", str(f.role), f.finished ? "Finished " + fmt(f.finished) : "", f.onBoard ? "On the board" : "",
+      !canLogins ? "" : u ? "Login: " + login : "No login"].filter(Boolean).join(". ");
   }
 
   function renderList() {
@@ -139,22 +208,20 @@
       b.setAttribute("aria-pressed", b.dataset.filter === filter ? "true" : "false");
     }
     const box = $("emRows");
+    const q = $("emQ").value.trim().toLowerCase();
+    const list = people.filter((p) => inFilter(p) && matches(p, q));
     if (!list.length) {
-      box.replaceChildren(el("p", { class: "em-empty", text: filter === "attention" ? "Nobody needs attention." : filter === "archived" ? "Nobody is archived." : "Nobody matches." }));
+      box.replaceChildren(el("p", { class: "em-empty", text: q ? "Nobody matches." : filter === "attention" ? "Nobody needs attention." : filter === "archived" ? "Nobody is archived." : filter === "past" ? "Nobody here." : "Nobody matches." }));
       $("emCount").textContent = "";
       return;
     }
-    box.replaceChildren(...list.map((e) => {
-      const id = String(e.id);
-      const tags = e.archived ? [] : tagsFor(e.flags);
-      const sub = e.archived
-        ? (e.mergedInto ? "Merged into " + str(e.mergedInto.name) : "Archived" + (e.role ? " | " + str(e.role) : ""))
-        : str(e.role) + (e.finished ? (e.role ? " | " : "") + "Finished " + fmt(e.finished) : "");
-      const row = el("button", { type: "button", class: "em-row" + (id === curId ? " is-open" : "") + (e.archived ? " is-archived" : ""), "data-id": id, on: { click: () => openPerson(id, true) } },
-        el("span", { class: "em-rowname", text: str(e.name) }),
-        el("span", { class: "em-rowrole", text: sub }));
+    box.replaceChildren(...list.map((p) => {
+      const tags = p.f && !p.f.archived ? tagsFor(p.f.flags) : [];
+      const row = el("button", { type: "button", class: "em-row" + (p.id === curId ? " is-open" : "") + (p.f && p.f.archived ? " is-archived" : ""), "data-id": p.id, on: { click: () => openPerson(p.id, true) } },
+        el("span", { class: "em-rowname", text: p.name }),
+        el("span", { class: "em-rowrole", text: subFor(p) }));
       if (tags.length) row.append(el("span", { class: "em-tags" }, ...tags));
-      if (id === curId) row.setAttribute("aria-current", "true");
+      if (p.id === curId) row.setAttribute("aria-current", "true");
       return row;
     }));
     $("emCount").textContent = list.length + (list.length === 1 ? " person" : " people");
@@ -164,10 +231,9 @@
     const b = ev.target.closest("[data-filter]");
     if (!b) return;
     filter = b.dataset.filter;
-    loadList();
+    renderList();
   });
-  let qTimer = null;
-  $("emQ").addEventListener("input", () => { clearTimeout(qTimer); qTimer = setTimeout(loadList, 200); });
+  $("emQ").addEventListener("input", renderList);
 
   // ---------------------------------------------------------------- opening a person
   function urlFor(id, t) {
@@ -182,15 +248,17 @@
   async function openPerson(id, push) {
     curId = id ? String(id) : null;
     file = null;
+    setStatus("");
     showLayout();
     renderList();
     if (!curId) {
+      document.title = "People - Crosscuts";
       $("emFile").replaceChildren(el("p", { class: "em-pick", text: "Choose a person from the list." }));
       if (push) history.pushState(null, "", urlFor(null)); else history.replaceState(null, "", urlFor(null));
       return;
     }
     sset(LAST_KEY, curId);
-    const url = urlFor(curId, tab);
+    const url = urlFor(curId, shownTab());
     if (push) history.pushState(null, "", url); else history.replaceState(null, "", url);
     $("emFile").replaceChildren(el("p", { class: "em-pick", text: "Loading..." }));
     await loadFile();
@@ -200,6 +268,15 @@
   async function loadFile() {
     const mine = ++fileSeq;
     const id = curId;
+    if (/^u\d+$/.test(id)) { // a login, or a person found by their login
+      const p = people.find((x) => x.u && "u" + x.u.id === id);
+      if (p && p.f) { curId = p.id; remember(); return loadFile(); }
+      if (p) { file = null; renderFile(); renderList(); return; }
+    }
+    if (!canFiles || /^u/.test(id)) {
+      $("emFile").replaceChildren(backButton(), el("p", { class: "em-pick", text: "There is nobody to show here. Choose a person from the list." }));
+      return;
+    }
     let f;
     try { f = await api("GET", "/api/employees/" + encodeURIComponent(id)); } catch (e) {
       if (mine !== fileSeq) return;
@@ -210,6 +287,11 @@
     file = f;
     renderFile();
   }
+  function remember() {
+    sset(LAST_KEY, curId);
+    history.replaceState(null, "", urlFor(curId, shownTab()));
+    renderList();
+  }
 
   // After a write, a board worker's first write makes their pay row: the list then carries a numeric id for
   // their worker id, and the file moves to it.
@@ -217,19 +299,45 @@
     await loadList();
     if (/^w\d+$/.test(curId || "")) {
       const wid = Number(curId.slice(1));
-      const row = list.find((r) => Number(r.workerId) === wid && !/^w/.test(String(r.id)));
-      if (row) {
-        curId = String(row.id);
-        sset(LAST_KEY, curId);
-        history.replaceState(null, "", urlFor(curId, tab));
-      }
+      const row = files.find((r) => Number(r.workerId) === wid && !/^w/.test(String(r.id)));
+      if (row) { curId = String(row.id); remember(); }
     }
     await loadFile();
     renderList();
   }
 
+  // After a change to a login. A link to a board worker can join it to a file, or take it off one, so the
+  // open person follows the login when it is all they are, and stays on the file otherwise.
+  function usersChanged(id) {
+    join();
+    const p = entry();
+    if (id) curId = id;
+    else if (!p) { // "u3" that now belongs to a file
+      const u = people.find((x) => x.u && "u" + x.u.id === curId);
+      if (u) curId = u.id;
+    }
+    renderList();
+  }
+  async function applyUser(u) {
+    tab = shownTab(); // stay on Login and access when the login joins a file
+    const i = users.findIndex((x) => x.id === u.id);
+    if (i >= 0) users[i] = u; else users.push(u);
+    const was = curId;
+    const shown = entry();
+    const unlinked = shown && shown.f && shown.u && shown.u.id === u.id && u.workerId !== shown.u.workerId;
+    usersChanged(unlinked ? "u" + u.id : null);
+    if (curId !== was || unlinked) { await loadFile(); remember(); } else renderFile();
+  }
+  async function reloadLogins(id) {
+    tab = shownTab();
+    users = arr(await api("GET", "/api/users"), "users");
+    usersChanged(id || null);
+    await loadFile();
+    remember();
+  }
+
   function backButton() {
-    return btn("All employees", "hs-btn-quiet em-back", () => openPerson(null, true));
+    return btn("Everyone", "hs-btn-quiet em-back", () => openPerson(null, true));
   }
 
   // ---------------------------------------------------------------- the file frame
@@ -238,51 +346,141 @@
   function qualCount() {
     return arr(file && file.quals, "quals").filter((q) => q.state === "out" || q.state === "soon").length;
   }
+  function login() {
+    const p = entry();
+    if (p) return p.u;
+    const w = person().workerId;
+    return (canLogins && w != null && users.find((u) => u.workerId === w)) || null;
+  }
+  // The tabs this viewer has for this person, and the one showing: the one last picked when it is there.
+  function tabsHere() {
+    const p = entry();
+    const hasFile = !!file || (!!p && !!p.f) || /^w?\d+$/.test(curId || "");
+    const u = p && p.u;
+    const onBoard = hasFile || !!(u && u.workerId != null);
+    return TABS.filter(([k]) => (FILE_TABS.includes(k) ? hasFile && canFiles : k === "login" ? canLogins : onBoard && (can("board.view") || can("leave.edit")))).map((t) => t[0]);
+  }
+  function shownTab() {
+    const here = tabsHere();
+    return here.includes(tab) ? tab : here[0];
+  }
   function statusLabel(s) { const m = STATUS.find((x) => x[0] === s); return m ? m[1] : ""; }
 
+  function swatch(hue) {
+    const s = el("span", { class: "em-swatch", "aria-hidden": "true" });
+    s.style.background = hueChip(hue).fg;
+    return s;
+  }
+  function workerRow(id) { return id == null ? null : workers.find((w) => w.id === id) || null; }
+  function patternText(w) {
+    if (!w) return "";
+    const DAYS = { mon: "Mondays", tue: "Tuesdays", wed: "Wednesdays", thu: "Thursdays", fri: "Fridays" };
+    const off = (w.regularDaysOff || []).map((d) => DAYS[d]).filter(Boolean);
+    const parts = [];
+    if (w.daysPerWeek != null && w.daysPerWeek < 5) parts.push(w.daysPerWeek + (w.daysPerWeek === 1 ? " day a week" : " days a week"));
+    if (off.length) parts.push("off " + off.join(" and "));
+    return parts.length ? parts.join(", ") : "full time";
+  }
+  const chip = (label, strong, after, sw) => el("span", { class: "em-chip" }, sw || null, document.createTextNode(label + ": "), el("b", { text: strong }), after ? document.createTextNode(after) : null);
+
+  function chips(u) {
+    const out = [];
+    const wid = file ? person().workerId : u ? u.workerId : null;
+    const w = workerRow(wid);
+    if (file || wid != null) {
+      if (wid == null) out.push(chip("Board", "no"));
+      else if (w) out.push(chip("Board", w.archived ? "no longer" : w.name, w.archived ? "" : ", " + patternText(w), swatch(w.hue)));
+      else if (file) out.push(chip("Board", str(person().baseName)));
+    }
+    if (canLogins) out.push(u ? chip("Login", u.username, u.disabled ? ", disabled" : ", active") : chip("Login", "none"));
+    if (file) {
+      const pay = [str(g(det(), "payPeriod")).toLowerCase(), str(g(det(), "payMethod"))].filter(Boolean).join(", ");
+      out.push(chip("Pay", pay || "not set"));
+      if (alarms) {
+        const slots = alarms.get(Number(person().id)) || [];
+        const c = chip("Alarm code", slots.length ? "slot " + slots.join(", ") : "none");
+        c.append(" ", el("span", { class: "hs-badge hs-badge-na", text: "Owner only" }));
+        out.push(c);
+      }
+    }
+    return out.length ? el("div", { class: "em-chips" }, ...out) : null;
+  }
+
+  function moreMenu(p) {
+    const items = [];
+    const item = (node) => { node.addEventListener("click", () => { menu.open = false; }); items.push(node); };
+    const menu = el("details", { class: "em-more" }, el("summary", { class: "hs-btn hs-btn-quiet hs-btn-sm", text: "More" }));
+    if (canEdit && !p.mergedInto && !p.archived) {
+      item(btn("Merge into another file", "hs-btn-sm", () => openMerge(currentRef(), null)));
+      item(btn("Archive", "hs-btn-sm", () => archivePerson()));
+    }
+    item(el("a", { class: "hs-btn hs-btn-sm", href: "/employeeprint.html?id=" + encodeURIComponent(curId), target: "_blank", rel: "noopener", text: "Print as details form" }));
+    item(el("a", { class: "hs-btn hs-btn-sm", href: "/employeeprint.html?blank=1", target: "_blank", rel: "noopener", text: "Blank form for a new starter" }));
+    menu.append(el("div", { class: "em-morelist" }, ...items,
+      el("p", { class: "em-blank", text: "Printing shows the full numbers and is logged. The signed paper form is kept under Documents." })));
+    return menu;
+  }
+  document.addEventListener("click", (ev) => {
+    for (const m of document.querySelectorAll(".em-more[open]")) if (!m.contains(ev.target)) m.open = false;
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape") return;
+    for (const m of document.querySelectorAll(".em-more[open]")) { m.open = false; m.querySelector("summary").focus(); }
+  });
+
+  // The person: their file, their login, or both.
   function renderFile() {
+    const u = login();
+    if (!file && !u) return;
     const p = person();
     const d = det();
+    const name = file ? str(p.name || (g(p, "firstName") + " " + g(p, "surname")).trim()) : u.displayName;
     const started = g(d, "commenced");
     const st = g(d, "status");
     const stText = st === "other" ? str(g(d, "statusOther")) || "Other" : statusLabel(st);
     const sub = [str(g(d, "role")), stText, started ? "started " + fmt(started) : ""].filter(Boolean).join(" | ");
-    const quals = arr(file.quals, "quals");
-    const flags = { expired: quals.some((q) => q.state === "out"), dueSoon: quals.some((q) => q.state === "soon") };
-    const tags = tagsFor(flags);
+    const quals = arr(file && file.quals, "quals");
+    const tags = file ? tagsFor({ expired: quals.some((q) => q.state === "out"), dueSoon: quals.some((q) => q.state === "soon") }) : [];
     if (g(d, "finished")) tags.push(el("span", { class: "hs-badge hs-badge-na", text: "Finished " + fmt(g(d, "finished")) }));
     if (p.mergedInto) tags.push(el("span", { class: "hs-badge hs-badge-na", text: "Merged into " + str(p.mergedInto.name) }));
     else if (p.archived) tags.push(el("span", { class: "hs-badge hs-badge-na", text: "Archived" }));
-    const head = el("div", { class: "em-fhead" },
-      el("h2", { text: str(p.name || (g(p, "firstName") + " " + g(p, "surname")).trim()) }),
-      el("p", { text: sub || "No role set" }));
+    const title = el("h2", { text: name });
+    if (u && u.isOwner && logins) title.append(" ", logins.ownerMark());
+    const top = el("div", { class: "em-ftop" },
+      el("div", {}, title, el("p", { text: file ? sub || "No role set" : canFiles ? "Login only" : "Login" })),
+      file ? moreMenu(p) : null);
+    const head = el("div", { class: "em-fhead" }, top);
     if (tags.length) head.append(el("div", { class: "em-tags" }, ...tags));
     if (p.mergedInto) {
       head.append(el("p", { class: "em-merged" }, document.createTextNode("This file was merged into "),
         el("a", { href: urlFor(String(p.mergedInto.id)), text: str(p.mergedInto.name), on: { click: (ev) => { ev.preventDefault(); openPerson(String(p.mergedInto.id), true); } } }),
         document.createTextNode(". Merges can't be undone.")));
-    } else if (canEdit) {
-      const acts = el("div", { class: "em-factions" });
-      if (p.archived) acts.append(btn("Restore", "hs-btn-sm", () => restorePerson()));
-      else {
-        acts.append(btn("Merge into another file", "hs-btn-sm", () => openMerge(currentRef(), null)));
-        acts.append(btn("Archive", "hs-btn-sm", () => archivePerson()));
-      }
-      head.append(acts);
-    }
-    const n = qualCount();
-    const tabs = el("div", { class: "em-tabs", role: "tablist" }, ...TABS.map(([k, label]) => {
-      const t = el("button", { type: "button", class: "em-tab", role: "tab", "data-tab": k, "aria-selected": k === tab ? "true" : "false", on: { click: () => switchTab(k) } }, document.createTextNode(label));
+    } else if (canEdit && p.archived) head.append(el("div", { class: "em-factions" }, btn("Restore", "hs-btn-sm", () => restorePerson())));
+    const cs = chips(u);
+    if (cs) head.append(cs);
+    const n = file ? qualCount() : 0;
+    const missing = file && paperworkMissing() ? countDetails().missing : 0;
+    const now = shownTab();
+    const here = tabsHere();
+    const tabs = el("div", { class: "em-tabs", role: "tablist" }, ...TABS.filter(([k]) => here.includes(k)).map(([k, label]) => {
+      const t = el("button", { type: "button", class: "em-tab", role: "tab", "data-tab": k, "aria-selected": k === now ? "true" : "false", on: { click: () => switchTab(k) } }, document.createTextNode(label));
       if (k === "quals" && n) t.append(el("span", { class: "em-n", text: " (" + n + ")" }));
+      if (k === "details" && missing) t.append(" ", el("span", { class: "hs-badge hs-badge-check", text: missing + " missing" }));
       return t;
     }));
+    const old = $("emFile").querySelector(".em-tabs");
+    const left = old ? old.scrollLeft : 0;
     $("emFile").replaceChildren(backButton(), head, tabs, el("div", { class: "em-body", id: "emBody" }));
-    document.title = (p.name || "Employees") + " - Crosscuts";
+    tabs.scrollLeft = left;
+    const on = tabs.querySelector('[aria-selected="true"]'); // a phone scrolls the tabs: keep the open one in sight
+    if (on && (on.offsetLeft - tabs.offsetLeft < tabs.scrollLeft || on.offsetLeft - tabs.offsetLeft + on.offsetWidth > tabs.scrollLeft + tabs.clientWidth)) tabs.scrollLeft = on.offsetLeft - tabs.offsetLeft - 14;
+    document.title = (name || "People") + " - Crosscuts";
     renderTab();
   }
 
   function switchTab(k) {
     tab = k;
+    setStatus("");
     history.replaceState(null, "", urlFor(curId, tab));
     renderFile();
   }
@@ -290,10 +488,54 @@
   function renderTab() {
     const body = $("emBody");
     if (!body) return;
-    if (tab === "details") body.replaceChildren(...detailsNodes());
-    else if (tab === "quals") renderQuals(body);
-    else if (tab === "log") renderLog(body);
-    else renderDocs(body);
+    const t = shownTab();
+    if (t === "details") body.replaceChildren(...detailsNodes());
+    else if (t === "quals") renderQuals(body);
+    else if (t === "log") renderLog(body);
+    else if (t === "docs") renderDocs(body);
+    else if (t === "login") logins.render(body, login(), file ? person() : null, g(det(), "email"));
+    else if (t === "board") renderBoard(body);
+  }
+
+  // ---------------------------------------------------------------- Board and leave: read only, each row from a
+  // list this viewer may already read (the workers with board.view, leave with leave.edit)
+  function line(label, text, ...acts) {
+    return el("div", { class: "em-line" }, el("b", { text: label }), typeof text === "string" ? el("span", { text }) : text, ...acts);
+  }
+  const go = (text, href) => el("a", { class: "hs-btn hs-btn-sm hs-btn-quiet", href, text });
+
+  function renderBoard(body) {
+    const u = login();
+    const wid = file ? person().workerId : u ? u.workerId : null;
+    if (wid == null) {
+      body.replaceChildren(line("On the board", "No", can("workers.edit") ? go("Open Workers", "/workers.html") : null));
+      return;
+    }
+    const w = workerRow(wid);
+    const nodes = [line("On the board",
+      w ? (w.archived ? "No longer. They were " + w.name : "Yes, as " + w.name + (u ? ". Their login is linked to that worker" : "")) : "Yes, as " + str(person().baseName),
+      can("workers.edit") ? go("Open Workers", "/workers.html") : null,
+      u && canLogins ? btn("Change link", "hs-btn-sm hs-btn-quiet", () => switchTab("login")) : null)];
+    if (w) {
+      const pat = patternText(w);
+      nodes.push(line("Working pattern", pat.charAt(0).toUpperCase() + pat.slice(1), can("leave.edit") ? go("Edit pattern", "/availability.html") : null));
+    }
+    const box = el("div", {});
+    if (can("leave.edit")) nodes.push(box);
+    body.replaceChildren(...nodes);
+    if (!can("leave.edit")) return;
+    const mine = fileSeq;
+    const add = go("Add leave", "/availability.html");
+    box.replaceChildren(line("Leave", "Loading...", add));
+    const from = today();
+    const to = new Date(Date.parse(from) + 365 * 864e5).toISOString().slice(0, 10);
+    api("GET", "/api/availability?" + new URLSearchParams({ workerId: String(wid), from, to })).then((d) => {
+      if (mine !== fileSeq || !box.isConnected) return;
+      const rows = arr(d, "leave").filter((l) => l.worker && Number(l.worker.id) === Number(wid));
+      const KIND = { leave: "Leave", sick: "Sick", other: "Other" };
+      box.replaceChildren(line("Leave", rows.length ? el("ul", { class: "em-leave" }, ...rows.map((l) =>
+        el("li", { text: (KIND[l.kind] || str(l.kind)) + ", " + (l.from === l.to ? fmt(l.from) : fmt(l.from) + " to " + fmt(l.to)) + (l.note ? ": " + l.note : "") }))) : "None coming up", add));
+    }, (e) => { if (box.isConnected) box.replaceChildren(line("Leave", "Couldn't load it: " + e.message, add)); });
   }
 
   // ---------------------------------------------------------------- dialogs
@@ -307,8 +549,26 @@
     form.append(el("h2", { class: "cc-dialog-title", text: opts.title }));
     if (opts.note) form.append(el("p", { class: "cc-dialog-note", text: opts.note }));
     for (const f of opts.fields) {
-      const wrap = el("label", { class: "em-field" });
+      if (f.type === "heading") {
+        f.wrap = el("h3", { class: "em-h3", text: f.label });
+        form.append(f.wrap);
+        continue;
+      }
+      const wrap = el(f.type === "checks" ? "div" : "label", { class: "em-field" });
+      f.wrap = wrap;
       let input;
+      if (f.type === "checks") {
+        const ticks = f.options.map(([v, l]) => {
+          const cb = el("input", { type: "checkbox", value: v });
+          cb.checked = (f.value || []).includes(v);
+          return [cb, el("label", {}, cb, document.createTextNode(l))];
+        });
+        wrap.append(el("span", { class: "hs-label", text: f.label }), el("div", { class: "em-roles", role: "group", "aria-label": f.label }, ...ticks.map((t) => t[1])));
+        if (f.hint) wrap.append(el("p", { class: "em-fhint", text: f.hint }));
+        getters[f.key] = () => ticks.filter(([cb]) => cb.checked).map(([cb]) => cb.value);
+        form.append(wrap);
+        continue;
+      }
       if (f.type === "check") {
         wrap.className = "em-checkrow";
         input = el("input", { type: "checkbox" });
@@ -326,11 +586,14 @@
         getters[f.key] = () => input.value;
       } else if (f.type === "select") {
         input = el("select", { class: "hs-input" }, ...f.options.map(([v, l]) => el("option", { value: v, text: l })));
+        for (const [label, opts2] of f.groups || []) input.append(el("optgroup", { label }, ...opts2.map(([v, l, off]) => el("option", { value: v, text: l, disabled: !!off }))));
         input.value = str(f.value);
+        if (f.onChange) input.addEventListener("change", () => f.onChange(input.value));
         getters[f.key] = () => input.value;
       } else if (f.type === "secret") {
         let cleared = false;
         input = el("input", { class: "hs-input", type: "text", maxlength: 200, autocomplete: "off", placeholder: f.set ? DOT + f.last3 + " (leave empty to keep)" : "Not given" });
+        input.dataset.key = f.key;
         const clear = btn("Clear", "hs-btn-sm hs-btn-stop", () => {
           cleared = !cleared;
           input.value = "";
@@ -351,10 +614,13 @@
         if (f.type === "number") { input.step = f.step || "any"; input.min = "0"; }
         if (f.maxDate) input.max = f.maxDate;
         if (f.list) input.setAttribute("list", f.list);
+        if (f.plain) { input.autocomplete = "off"; input.autocapitalize = "none"; input.spellcheck = false; }
+        if (f.autocomplete) input.autocomplete = f.autocomplete;
         input.value = str(f.value);
         getters[f.key] = () => input.value;
       }
       if (f.required) input.required = true;
+      if (f.key) input.dataset.key = f.key;
       f.input = input;
       wrap.append(input);
       if (f.hint) wrap.append(el("p", { class: "em-fhint", text: f.hint }));
@@ -362,7 +628,7 @@
     }
     if (opts.datalist) form.append(opts.datalist);
     form.append(errBox);
-    const save = el("button", { type: "submit", class: "hs-btn hs-btn-primary", text: opts.submit || "Save" });
+    const save = el("button", { type: "submit", class: "hs-btn " + (opts.submitClass || "hs-btn-primary"), text: opts.submit || "Save" });
     const actions = el("div", { class: "cc-dialog-actions" }, btn("Cancel", "hs-btn-quiet", () => dlg.close()));
     const extraBtn = opts.extra ? opts.extra(dlg, errBox) : null;
     if (extraBtn) actions.append(extraBtn);
@@ -387,7 +653,7 @@
         save.disabled = false;
       }
     });
-    dlg.addEventListener("close", () => dlg.remove());
+    dlg.addEventListener("close", () => { dlg.remove(); if (opts.onClose) opts.onClose(); });
     document.body.append(dlg);
     dlg.showModal();
     const first = dlg.querySelector("input:not([type=checkbox]):not(:disabled), textarea, select");
@@ -395,14 +661,14 @@
     return dlg;
   }
 
-  // ---------------------------------------------------------------- Details
-  function blank() { return el("span", { class: "em-blank", text: "Not given" }); }
-  function textVal(v) { const s = str(v).trim(); return s ? document.createTextNode(s) : blank(); }
-  function dateVal(v) { const s = fmt(v); return s ? document.createTextNode(s) : blank(); }
+  // ---------------------------------------------------------------- File
+  // A value to show, or null when nothing is given (the card then names it in its "Not given" line).
+  function textVal(v) { const s = str(v).trim(); return s ? document.createTextNode(s) : null; }
+  function dateVal(v) { const s = fmt(v); return s ? document.createTextNode(s) : null; }
 
   // A sensitive value: "•••• 781" with Show / Hide. Show asks the server (audited); Hide masks it again.
   function secretVal(m, field) {
-    if (!m || !m.set) return blank();
+    if (!m || !m.set) return null;
     const span = el("span", { class: "em-mask", text: DOT + str(m.last3) });
     const b = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", text: "Show" });
     let shown = false;
@@ -434,7 +700,7 @@
     return dl;
   }
   function box(title, body, onEdit, sub, wide) {
-    const h = el("h3", {}, document.createTextNode(title));
+    const h = el("h3", {}, el("span", { text: title }));
     if (sub) h.append(el("span", { class: "em-sub", text: sub }));
     if (canEdit && onEdit) h.append(btn("Edit", "hs-btn-sm", onEdit, "Edit " + title));
     return el("section", { class: "em-box" + (wide ? " em-wide" : "") }, h, ...(Array.isArray(body) ? body : [body]));
@@ -451,33 +717,46 @@
   function editSection(title, section, fields, note) {
     openDialog({ title: "Edit " + title.toLowerCase(), note, fields, onSubmit: (v) => save(section, v) });
   }
+  // One card, {title, section?, edit, sub?, rows: [[label, node or null, its name in "Not given", optional]]}.
+  // What is given shows; what is not is one line at the foot, with Add. An optional row is never asked for.
+  function card(c) {
+    const given = c.rows.filter((r) => r[1]);
+    const gaps = c.rows.filter((r) => !r[1] && r[2] && !r[3]).map((r) => r[2]);
+    if (!given.length) return null;
+    const body = [kv(given)];
+    if (gaps.length) {
+      const p = el("p", { class: "em-gaps" }, document.createTextNode("Not given: " + gaps.join(", ") + ". "));
+      if (canEdit) p.append(el("button", { type: "button", class: "em-link", text: "Add", "aria-label": "Add to " + c.title, on: { click: c.edit } }));
+      body.push(p);
+    }
+    return box(c.title, body, c.edit, c.sub);
+  }
+  // A card with nothing in it is one line.
+  function emptyLine(title, text, edit) {
+    return line(title, text, canEdit && edit ? btn("Add", "hs-btn-sm hs-btn-quiet", edit, "Add " + title) : null);
+  }
+  // How much of the details form is filled in: every detail the cards ask for, health notes left out.
+  function countDetails() {
+    const asked = fileCards().flatMap((c) => c.rows.filter((r) => !r[3]));
+    return { asked: asked.length, missing: asked.filter((r) => !r[1]).length };
+  }
+  function mainBank() { return arr(file && file.bank, "bank").find((b) => b && !b.slot) || null; }
+  // The list's own rule (lib/employees.js): no tax file number, or no main bank account number.
+  function noTfn() { const t = g(det(), "tfn"); return !(t && t.set); }
+  function noBank() { const a = g(mainBank() || {}, "accountNumber"); return !(a && a.set); }
+  function paperworkMissing() { return !person().archived && (noTfn() || noBank()); }
   function sv(k) { return str(g(det(), k)); }
   function secretField(key, label, m) {
     return { key, label, type: "secret", set: !!(m && m.set), last3: m ? str(m.last3) : "" };
   }
 
-  function detailsNodes() {
+  // The form's fields for each section: what Edit opens, and what the one-button fill-in asks for.
+  function formFields(section) {
     const p = person();
     const d = det();
-    const boxes = [];
-    const personName = str(p.name);
-    const first = str(g(p, "firstName") || g(d, "firstName"));
-    const sur = str(g(p, "surname") || g(d, "surname"));
-
-    boxes.push(box("Employee", kv([
-      ["Name", personName ? el("span", {}, document.createTextNode(personName), sur ? null : el("span", { class: "em-blank", text: " (pay surname not set)" })) : blank()],
-      ["Role", textVal(g(d, "role"))],
-      ["Address", textVal(g(d, "address"))],
-      ["Date of birth", dateVal(g(d, "dob"))],
-      ["Date of commencement", (() => { const c = g(d, "commenced"); return c ? document.createTextNode(fmt(c) + (years(c) ? " (" + years(c) + ")" : "")) : blank(); })()],
-      ["Mobile", textVal(g(d, "mobile"))],
-      ["Phone", textVal(g(d, "phone"))],
-      ["Email", textVal(g(d, "email"))],
-      ["Finish date", dateVal(g(d, "finished"))],
-      ["Tax file no.", secretVal(g(d, "tfn"), "tfn")],
-    ]), () => editSection("Employee", "employee", [
-      { key: "firstName", label: "First name", value: first, required: true, hint: "The name and surname are the pay run's, so they change there too." },
-      { key: "surname", label: "Surname", value: sur },
+    if (section === "employee") return [
+      { key: "firstName", label: "First name", value: str(g(p, "firstName") || g(d, "firstName")), required: true, hint: "The name and surname are the pay run's, so they change there too." },
+      { key: "surname", label: "Surname", value: str(g(p, "surname") || g(d, "surname")) },
       { key: "role", label: "Role", value: sv("role") },
       { key: "address", label: "Address", type: "textarea", rows: 2, value: sv("address") },
       { key: "dob", label: "Date of birth", type: "date", value: sv("dob") },
@@ -487,110 +766,207 @@
       { key: "email", label: "Email", type: "email", value: sv("email") },
       { key: "finished", label: "Finish date", type: "date", value: sv("finished"), hint: "Setting one moves this person to Past. It doesn't change the pay run's On pay run switch." },
       secretField("tfn", "Tax file no.", g(d, "tfn")),
-    ])));
-
-    const status = str(g(d, "status"));
-    const statusRow = el("span", {}, ...STATUS.map(([v, l]) => el("span", { class: "em-opt" + (v === status ? " is-on" : ""), text: l })));
-    const hours = g(d, "ordinaryHours");
-    boxes.push(box("Employment", kv([
-      ["Employment status", status ? statusRow : blank()],
-      ["Other (specify)", textVal(g(d, "statusOther"))],
-      ["Ordinary hours of work", hours != null && hours !== "" ? document.createTextNode(hours + " hours a week") : blank()],
-      ["Payment method", textVal(g(d, "payMethod"))],
-      ["Payment period", textVal(g(d, "payPeriod"))],
-      ["Board worker", document.createTextNode(p.workerId != null || p.onBoard ? "Yes" : "No (pay only)")],
-    ]), () => editSection("Employment", "employment", [
-      { key: "status", label: "Employment status", type: "select", options: [["", "Not set"], ...STATUS], value: status },
+    ];
+    if (section === "employment") return [
+      { key: "status", label: "Employment status", type: "select", options: [["", "Not set"], ...STATUS], value: sv("status") },
       { key: "statusOther", label: "Other (specify)", value: sv("statusOther") },
       { key: "ordinaryHours", label: "Ordinary hours of work (a week)", type: "number", step: "0.1", value: sv("ordinaryHours") },
       { key: "payMethod", label: "Payment method", value: sv("payMethod") || "EFT" },
       { key: "payPeriod", label: "Payment period", value: sv("payPeriod") || "Fortnightly" },
-    ])));
-
-    for (const [title, section, pre] of [["Next of kin details", "kin", "kin"], ["Emergency contact", "emergency", "emg"]]) {
-      boxes.push(box(title, kv([
-        ["Name", textVal(g(d, pre + "Name"))],
-        ["Relationship", textVal(g(d, pre + "Relationship"))],
-        ["Mobile", textVal(g(d, pre + "Mobile"))],
-        ["Phone", textVal(g(d, pre + "Phone"))],
-        ["Address", textVal(g(d, pre + "Address"))],
-      ]), () => editSection(title, section, [
-        { key: pre + "Name", label: "Name", value: sv(pre + "Name") },
-        { key: pre + "Relationship", label: "Relationship", value: sv(pre + "Relationship") },
-        { key: pre + "Mobile", label: "Mobile", value: sv(pre + "Mobile") },
-        { key: pre + "Phone", label: "Phone", value: sv(pre + "Phone") },
-        { key: pre + "Address", label: "Address", type: "textarea", rows: 2, value: sv(pre + "Address") },
-      ])));
-    }
-
-    boxes.push(box("Superannuation details", kv([
-      ["Superannuation fund", textVal(g(d, "superFund"))],
-      ["Membership number", secretVal(g(d, "superMember"), "super_member")],
-      ["USI number", textVal(g(d, "superUsi"))],
-      ["Super fund ABN", textVal(g(d, "superAbn"))],
-    ]), () => editSection("Superannuation details", "super", [
+    ];
+    if (section === "super") return [
       { key: "superFund", label: "Superannuation fund", value: sv("superFund") },
       secretField("superMember", "Membership number", g(d, "superMember")),
       { key: "superUsi", label: "USI number", value: sv("superUsi") },
       { key: "superAbn", label: "Super fund ABN", value: sv("superAbn") },
-    ])));
+    ];
+    const pre = section === "kin" ? "kin" : "emg";
+    return [
+      { key: pre + "Name", label: "Name", value: sv(pre + "Name") },
+      { key: pre + "Relationship", label: "Relationship", value: sv(pre + "Relationship") },
+      { key: pre + "Mobile", label: "Mobile", value: sv(pre + "Mobile") },
+      { key: pre + "Phone", label: "Phone", value: sv(pre + "Phone") },
+      { key: pre + "Address", label: "Address", type: "textarea", rows: 2, value: sv(pre + "Address") },
+    ];
+  }
 
-    // Bank details: the main account (slot 0) and up to two other accounts, each its own box.
-    const banks = arr(file.bank, "bank").filter(Boolean);
+  // The form's cards, in its order, as rows for card().
+  function fileCards() {
+    const p = person();
+    const d = det();
+    const name = str(p.name);
+    const noSurname = !str(g(p, "surname") || g(d, "surname"));
+    const began = g(d, "commenced");
+    const status = str(g(d, "status"));
+    const hours = g(d, "ordinaryHours");
+    const t = (k) => textVal(g(d, k));
+    const make = (title, section, rows) => ({ title, rows, edit: () => editSection(title, section, formFields(section)) });
+    const contact = (title, section, pre) => make(title, section, [
+      ["Name", t(pre + "Name"), "name"], ["Relationship", t(pre + "Relationship"), "relationship"],
+      ["Mobile", t(pre + "Mobile"), "mobile"], ["Phone", t(pre + "Phone"), "phone"], ["Address", t(pre + "Address"), "address"]]);
+    const b = mainBank() || {};
+    return [
+      make("Employee", "employee", [
+        ["Name", name ? el("span", {}, document.createTextNode(name), noSurname ? el("span", { class: "em-blank", text: " (pay surname not set)" }) : null) : null, "name"],
+        ["Role", t("role"), "role"],
+        ["Address", t("address"), "address"],
+        ["Date of birth", dateVal(g(d, "dob")), "date of birth"],
+        ["Date of commencement", began ? document.createTextNode(fmt(began) + (years(began) ? " (" + years(began) + ")" : "")) : null, "start date"],
+        ["Mobile", t("mobile"), "mobile"],
+        ["Phone", t("phone"), "phone"],
+        ["Email", t("email"), "email"],
+        ["Finish date", dateVal(g(d, "finished")), "", true],
+        ["Tax file no.", secretVal(g(d, "tfn"), "tfn"), "tax file number"],
+      ]),
+      make("Employment", "employment", [
+        ["Employment status", status ? el("span", {}, ...STATUS.map(([v, l]) => el("span", { class: "em-opt" + (v === status ? " is-on" : ""), text: l }))) : null, "employment status"],
+        ["Other (specify)", t("statusOther"), "what the other status is", status !== "other"],
+        ["Ordinary hours of work", hours != null && hours !== "" ? document.createTextNode(hours + " hours a week") : null, "ordinary hours of work"],
+        ["Payment method", t("payMethod"), "payment method"],
+        ["Payment period", t("payPeriod"), "payment period"],
+        ["Board worker", document.createTextNode(p.workerId != null || p.onBoard ? "Yes" : "No (pay only)"), "", true],
+      ]),
+      contact("Next of kin details", "kin", "kin"),
+      contact("Emergency contact", "emergency", "emg"),
+      make("Superannuation details", "super", [
+        ["Superannuation fund", t("superFund"), "fund"],
+        ["Membership number", secretVal(g(d, "superMember"), "super_member"), "membership number"],
+        ["USI number", t("superUsi"), "USI number"],
+        ["Super fund ABN", t("superAbn"), "fund ABN"],
+      ]),
+      { title: "Bank details", sub: "Main account", rows: bankRows(0, b), edit: () => editBank(0, mainBank()) },
+    ];
+  }
+
+  const NOTES = [
+    ["Health", "health", "Any health or medical condition(s) we should be aware of as your employer, including treatment required."],
+    ["WorkCover", "workcover", "Any current or previous WorkCover claims (workplace, injury and date of injury)."],
+    ["Comments or other information", "comments", ""],
+  ];
+
+  function detailsNodes() {
+    const out = [];
+    const lines = [];
+    const grid = el("div", { class: "em-grid" });
+    if (paperworkMissing()) {
+      const n = countDetails();
+      const what = [noTfn() ? "tax file number" : "", noBank() ? "main bank account" : ""].filter(Boolean).join(" and no ");
+      out.push(el("div", { class: "em-attn" },
+        el("div", {}, el("h3", { text: "Paperwork missing" }),
+          el("p", { text: "No " + what + ". " + (n.asked - n.missing) + " of " + n.asked + " details are filled in; the rest are named below." })),
+        canEdit ? btn("Fill in the details form", "hs-btn-sm hs-btn-primary", fillForm) : null));
+    }
+    for (const c of fileCards()) {
+      const node = card(c);
+      if (node) grid.append(node); else lines.push(emptyLine(c.title, "Not given", c.edit));
+    }
+
+    // Up to two other bank accounts, each its own card.
     const bySlot = {};
-    banks.forEach((b, i) => { bySlot[b.slot != null ? b.slot : i] = b; });
-    boxes.push(bankBox(0, bySlot[0]));
-    for (const s of [1, 2]) if (bySlot[s]) boxes.push(bankBox(s, bySlot[s]));
-
-    const grid = el("div", { class: "em-grid" }, ...boxes);
-    const out = [grid];
-    const free = [1, 2].find((s) => !bySlot[s]);
+    arr(file.bank, "bank").filter(Boolean).forEach((b, i) => { bySlot[b.slot != null ? b.slot : i] = b; });
+    for (const n of [1, 2]) {
+      if (bySlot[n]) grid.append(card({ title: "Bank details", sub: "Other account", rows: bankRows(n, bySlot[n]), edit: () => editBank(n, bySlot[n]) })
+        || box("Bank details", el("p", { class: "em-blank", text: "Nothing written" }), () => editBank(n, bySlot[n]), "Other account"));
+    }
+    out.push(grid, ...lines);
+    const free = [1, 2].find((n) => !bySlot[n]);
     if (canEdit && free) {
       out.push(el("p", { class: "em-tools" }, btn("Add other account", "hs-btn-sm", () => editBank(free, null)),
         el("span", { class: "em-blank", text: "Up to two other accounts, each with an amount and description, as on the form." })));
     }
 
-    const text = (title, question, key, section) => box(title, [
-      question ? el("p", { class: "em-q", text: question }) : null,
-      el("p", { class: "em-ans" }, str(g(d, key)).trim() ? document.createTextNode(str(g(d, key))) : el("span", { class: "em-blank", text: "Nothing written" })),
-    ], () => editSection(title, section, [{ key, label: title, type: "textarea", rows: 6, value: sv(key) }]));
-    out.push(el("div", { class: "em-grid is-one" },
-      text("Health", "Any health or medical condition(s) we should be aware of as your employer, including treatment required.", "health", "health"),
-      text("WorkCover", "Any current or previous WorkCover claims (workplace, injury and date of injury).", "workcover", "workcover"),
-      text("Comments or other information", "", "comments", "comments")));
-
-    const idForPrint = encodeURIComponent(curId);
-    out.push(el("p", { class: "em-tools" },
-      el("a", { class: "hs-btn", href: "/employeeprint.html?id=" + idForPrint, target: "_blank", rel: "noopener", text: "Print as Employee Details form" }),
-      el("a", { class: "hs-btn", href: "/employeeprint.html?blank=1", target: "_blank", rel: "noopener", text: "Blank form for a new starter" }),
-      el("span", { class: "em-blank", text: "Printing shows the full numbers and is logged. The signed paper form is kept under Documents." })));
+    const d = det();
+    const has = (k) => !!str(g(d, k)).trim();
+    const area = ([label, key]) => ({ key, label, type: "textarea", rows: 6, value: sv(key) });
+    const told = NOTES.filter((n) => has(n[1]));
+    const quiet = NOTES.filter((n) => !has(n[1]));
+    if (told.length) {
+      out.push(el("div", { class: "em-grid is-one" }, ...told.map((n) => box(n[0], [
+        n[2] ? el("p", { class: "em-q", text: n[2] }) : null,
+        el("p", { class: "em-ans", text: str(g(d, n[1])) }),
+      ].filter(Boolean), () => editSection(n[0], n[1], [area(n)])))));
+    }
+    if (quiet.length) {
+      const title = quiet.length === 3 ? "Health, WorkCover and comments" : quiet.map((n, i) => (i ? n[0].replace("Comments or other information", "comments") : n[0])).join(" and ");
+      out.push(el("div", { class: "em-after" }, emptyLine(title, "Nothing written", () => {
+        fillDialog("Add " + title, "", quiet.map((n) => ({ name: n[0], section: n[1], fields: [{ ...area(n), rows: 3, hint: n[2] }] })));
+      })));
+    }
     return out;
   }
 
-  function bankBox(slot, b) {
-    b = b || {};
-    const other = slot > 0;
-    const rows = [
-      ["Account name", textVal(g(b, "accountName"))],
-      ["Bank name", textVal(g(b, "bankName"))],
-      ["Branch", textVal(g(b, "branch"))],
-      ["BSB", secretVal(g(b, "bsb"), "bank." + slot + ".bsb")],
-      ["Account number", secretVal(g(b, "accountNumber"), "bank." + slot + ".account_number")],
-    ];
-    if (other) rows.push(["Amount", textVal(g(b, "amount"))], ["Description", textVal(g(b, "description"))]);
-    return box("Bank details", kv(rows), () => editBank(slot, b), other ? "Other account" : "Main account");
+  // Several sections in one box. Only what was typed is sent, one section at a time (the server's own saves), so
+  // a refusal part way keeps what went before it and says which did.
+  function fillDialog(title, note, groups) {
+    let stamp = file.updatedAt;
+    let id = curId;
+    const saved = [];
+    const left = groups.slice();
+    openDialog({
+      title, note,
+      fields: groups.length > 1 && groups[0].fields.length > 1 ? groups.flatMap((x) => [{ type: "heading", label: x.name }, ...x.fields]) : groups.flatMap((x) => x.fields),
+      onSubmit: async (v) => {
+        while (left.length) {
+          const x = left[0];
+          const values = {};
+          for (const f of x.fields) if (v[f.key] !== undefined && str(v[f.key]).trim() !== str(f.value).trim()) values[f.key] = v[f.key];
+          if (Object.keys(values).length) {
+            try {
+              const f = x.section === "bank"
+                ? await api("PUT", "/api/employees/" + encodeURIComponent(id) + "/bank/0", values)
+                : await api("PUT", "/api/employees/" + encodeURIComponent(id) + "/details", { section: x.section, values: nullEmpty(values), updatedAt: stamp });
+              stamp = f.updatedAt;
+              id = String(f.person.id);
+              saved.push(x.name);
+            } catch (e) {
+              if (!saved.length) throw e;
+              throw new Error("Saved: " + saved.join(", ") + ". " + x.name + " wasn't: " + e.message);
+            }
+          }
+          left.shift();
+        }
+        if (!saved.length) throw new Error("Nothing typed yet.");
+      },
+      onClose: () => { if (saved.length) afterWrite(); },
+    });
+  }
+  // Everything the form asks for that isn't given yet, in one box.
+  function fillForm() {
+    const d = det();
+    const b = mainBank() || {};
+    const empty = (o, f) => { const x = g(o, f.key); return f.type === "secret" ? !(x && x.set) : !str(x).trim(); };
+    const groups = [["Employee", "employee"], ["Employment", "employment"], ["Next of kin details", "kin"], ["Emergency contact", "emergency"], ["Superannuation details", "super"]]
+      .map(([name, section]) => ({ name, section, fields: formFields(section).filter((f) => !["firstName", "finished", "statusOther"].includes(f.key) && empty(f.key === "surname" ? person() : d, f)) }));
+    groups.push({ name: "Bank details (main account)", section: "bank", fields: bankFields(b).filter((f) => empty(b, f)) });
+    fillDialog("Fill in the details form", "Only what isn't given yet. Leave anything you don't have; it can be added later.", groups.filter((x) => x.fields.length));
   }
 
-  function editBank(slot, b) {
-    const other = slot > 0;
+  function bankRows(slot, b) {
+    const rows = [
+      ["Account name", textVal(g(b, "accountName")), "account name"],
+      ["Bank name", textVal(g(b, "bankName")), "bank name"],
+      ["Branch", textVal(g(b, "branch")), "branch"],
+      ["BSB", secretVal(g(b, "bsb"), "bank." + slot + ".bsb"), "BSB"],
+      ["Account number", secretVal(g(b, "accountNumber"), "bank." + slot + ".account_number"), "account number"],
+    ];
+    if (slot > 0) rows.push(["Amount", textVal(g(b, "amount")), "amount"], ["Description", textVal(g(b, "description")), "description"]);
+    return rows;
+  }
+  function bankFields(b) {
     const v = (k) => str(g(b || {}, k));
-    const fields = [
+    return [
       { key: "accountName", label: "Account name", value: v("accountName") },
       { key: "bankName", label: "Bank name", value: v("bankName") },
       { key: "branch", label: "Branch", value: v("branch") },
       secretField("bsb", "BSB", g(b || {}, "bsb")),
       secretField("accountNumber", "Account number", g(b || {}, "accountNumber")),
     ];
+  }
+
+  function editBank(slot, b) {
+    const other = slot > 0;
+    const v = (k) => str(g(b || {}, k));
+    const fields = bankFields(b);
     if (other) fields.push({ key: "amount", label: "Amount", value: v("amount"), hint: 'As written, for example "$200" or "10%".' }, { key: "description", label: "Description", value: v("description") });
     openDialog({
       title: (b ? "Edit " : "Add ") + (other ? "other account" : "main account"),
@@ -625,7 +1001,7 @@
     body.replaceChildren(el("p", { class: "em-loading", text: "Loading..." }));
     const mine = fileSeq;
     await loadTypes();
-    if (mine !== fileSeq || tab !== "quals" || !$("emBody")) return;
+    if (mine !== fileSeq || shownTab() !== "quals" || !$("emBody")) return;
     const quals = arr(file.quals, "quals");
     const rows = quals.map((q) => {
       const held = q.held !== false;
@@ -834,7 +1210,7 @@
         body.replaceChildren(el("p", { class: "em-note is-err", text: "Couldn't load the documents: " + e.message }));
         return;
       }
-      if (curId !== id || tab !== "docs" || !body.isConnected) return;
+      if (curId !== id || shownTab() !== "docs" || !body.isConnected) return;
       const nodes = [];
       if (!rows.length) nodes.push(el("p", { class: "em-note", text: "No documents yet." }));
       else nodes.push(el("table", { class: "em-tbl" },
@@ -884,71 +1260,113 @@
     await fill();
   }
 
-  // ---------------------------------------------------------------- Add employee
-  function addEmployee() {
-    openAddDialog();
-  }
+  // ---------------------------------------------------------------- Add person: a file, a login, or both
+  // Two saves when it is both (the file, then the login), so a refused login says the file was made, keeps the
+  // box open on the login alone, and never makes the file twice.
   async function openAddDialog() {
-    let unlinked = [];
-    try {
-      const rows = arr(await api("GET", "/api/employees?filter=current"), "employees");
-      unlinked = rows.filter((r) => /^w\d+$/.test(String(r.id)));
-    } catch (e) { /* the typed-name way still works */ }
-    const fields = [];
-    if (unlinked.length) {
-      fields.push({ key: "workerId", label: "Board worker", type: "select", options: [["", "Someone new (type the name below)"], ...unlinked.map((r) => [r.workerId != null ? String(r.workerId) : String(r.id).slice(1), str(r.name)])], value: "", hint: "A board worker who has no employee file yet." });
+    const unlinked = files.filter((r) => !r.archived && !r.past && /^w\d+$/.test(r.id));
+    const onFile = [];
+    const onLogin = [];
+    const what = { key: "what", label: "What to add", type: "select", value: canFiles ? "file" : "login", options: canFiles ? [["file", "An employee file"], ["login", "A login"], ["both", "An employee file and a login"]] : [["login", "A login"]], onChange: show };
+    if (canFiles) {
+      if (unlinked.length) {
+        onFile.push({ key: "workerId", label: "Board worker", type: "select", options: [["", "Someone new (type the name below)"], ...unlinked.map((r) => [String(r.workerId), str(r.name)])], value: "", hint: "A board worker who has no employee file yet." });
+      }
+      onFile.push(
+        { key: "firstName", label: "First name" },
+        { key: "surname", label: "Surname" },
+        { key: "onBoard", label: "Also put on the board", type: "check", value: false });
     }
-    fields.push(
-      { key: "firstName", label: "First name" },
-      { key: "surname", label: "Surname" },
-      { key: "onBoard", label: "Also put on the board", type: "check", value: false });
-    // 0.2.34 (docs/plans/employee-merge-plan.md): a name that looks like someone already here is warned
-    // about once; Add anyway goes ahead.
-    let warned = "";
+    onLogin.push({ type: "heading", label: "Their login" }, ...logins.loginFields({ displayHint: canFiles ? "Leave empty to use the name above when you add both." : "" }));
+    const note = el("p", { class: "cc-dialog-note" });
     let dlg = null;
+    let warned = "";
+    let made = null; // {id, name, workerId}: the file, once it is made
+    let done = null; // {out}: every part went through
+    function show(v) {
+      for (const f of onFile) f.wrap.hidden = v === "login";
+      for (const f of onLogin) f.wrap.hidden = v === "file";
+      note.textContent = v === "file" ? "For the pay run and their details. Tick Also put on the board for someone who works on the board; the board shows their first name."
+        : v === "login" ? "To sign in to Crosscuts. It shows in the list marked Login only until it is linked to a board worker."
+          : "Two things are made: the file first, then the login. Someone on the board shows as one person. Anyone else has a line for the file and a line for the login, as a login can only be linked through the board.";
+      if (dlg) submitText(v === "file" ? "Add employee" : v === "login" ? "Add login" : "Add both");
+    }
+    const submitText = (t) => { const b = dlg.querySelector("button[type=submit]"); if (b) b.textContent = t; };
     const warnBox = el("div", { class: "em-alike", role: "alert", hidden: true });
+
+    // A name that looks like someone already here is warned about once; Add anyway goes ahead.
+    async function lookAlike(first, sur) {
+      const key = first.toLowerCase() + "|" + sur.toLowerCase();
+      if (warned === key) return;
+      let hits = [];
+      try { hits = arr(await api("GET", "/api/employees/lookalike?" + new URLSearchParams({ firstName: first, surname: sur })), "matches"); } catch (e) { hits = []; }
+      if (!hits.length) return;
+      warned = key;
+      const m = hits[0];
+      const more = hits.length > 1 ? " (and " + (hits.length - 1) + " more)" : "";
+      warnBox.replaceChildren(
+        el("p", { text: first + " " + sur + " may already be here as " + str(m.name) + (m.onBoard ? " (board)" : "") + more + ". Open that file instead?" }),
+        el("div", { class: "em-alike-acts" }, btn("Open that file", "hs-btn-sm", () => { dlg.close(); filter = "current"; openPerson(String(m.id), true); })));
+      warnBox.hidden = false;
+      submitText("Add anyway");
+      throw new Error("");
+    }
+
     dlg = openDialog({
-      title: "Add employee",
-      note: "New people are added here only. Tick Also put on the board for someone who works on the board; the board shows their first name.",
-      fields,
+      title: "Add person",
+      fields: [what, ...onFile, ...onLogin],
       conflict: false,
-      submit: "Add employee",
+      submit: "Add",
       onSubmit: async (v) => {
-        let body;
-        if (v.workerId) body = { workerId: Number(v.workerId) };
-        else {
-          const first = str(v.firstName).trim();
-          const sur = str(v.surname).trim();
-          if (!first || !sur) throw new Error("Type a first name and a surname, or pick a board worker.");
-          body = { firstName: first, surname: sur, onBoard: !!v.onBoard };
-          const key = first.toLowerCase() + "|" + sur.toLowerCase();
-          if (warned !== key) {
-            let matches = [];
-            try { matches = arr(await api("GET", "/api/employees/lookalike?" + new URLSearchParams({ firstName: first, surname: sur })), "matches"); } catch (e) { matches = []; }
-            if (matches.length) {
-              warned = key;
-              const m = matches[0];
-              const more = matches.length > 1 ? " (and " + (matches.length - 1) + " more)" : "";
-              warnBox.replaceChildren(
-                el("p", { text: first + " " + sur + " may already be here as " + str(m.name) + (m.onBoard ? " (board)" : "") + more + ". Open that file instead?" }),
-                el("div", { class: "em-alike-acts" }, btn("Open that file", "hs-btn-sm", () => { dlg.close(); filter = "current"; openPerson(String(m.id), true).then(loadList); })));
-              warnBox.hidden = false;
-              const save = dlg.querySelector("button[type=submit]");
-              if (save) save.textContent = "Add anyway";
-              throw new Error("");
-            }
+        const wantFile = v.what !== "login" && !made;
+        const wantLogin = v.what !== "file";
+        const first = str(v.firstName).trim();
+        const sur = str(v.surname).trim();
+        const picked = v.workerId ? unlinked.find((r) => String(r.workerId) === v.workerId) : null;
+        // Everything that can be checked is, before anything is made.
+        if (wantFile && !picked && (!first || !sur)) throw new Error("Type a first name and a surname" + (unlinked.length ? ", or pick a board worker." : "."));
+        if (wantFile && wantLogin && picked) {
+          const has = users.find((u) => Number(u.workerId) === Number(picked.workerId));
+          if (has) throw new Error(str(picked.name) + " already has a login (" + has.username + "). Add only the employee file.");
+        }
+        const body = wantLogin ? logins.loginBody(v, made ? made.name : picked ? str(picked.name) : v.what === "both" ? (first + " " + sur).trim() : "") : null;
+        if (wantFile) {
+          if (!picked) await lookAlike(first, sur);
+          const res = await api("POST", "/api/employees", picked ? { workerId: Number(picked.workerId) } : { firstName: first, surname: sur, onBoard: !!v.onBoard });
+          made = { id: String(res.id), name: picked ? str(picked.name) : first + " " + sur, workerId: res.workerId };
+          warnBox.hidden = true;
+        }
+        let out = null;
+        if (wantLogin) {
+          try { out = await logins.makeLogin(body, made ? made.workerId : null); } catch (e) {
+            if (!made) throw e;
+            for (const f of [what, ...onFile]) if (f.input) f.input.disabled = true;
+            for (const f of onFile) f.wrap.hidden = true;
+            note.textContent = "";
+            submitText("Add login");
+            throw new Error("The employee file for " + made.name + " was made. The login wasn't: " + e.message.replace(/\.?$/, ".") + " Fix it and press Add login, or press Cancel to keep just the file.");
           }
         }
-        const res = await api("POST", "/api/employees", body);
+        done = { out };
+      },
+      onClose: async () => {
+        if (!made && !done) return;
         filter = "current";
         $("emQ").value = "";
         await loadList();
         loadDuplicates();
-        if (res && res.id != null) await openPerson(String(res.id), true);
+        const out = done && done.out;
+        const id = made ? made.id : "u" + out.user.id;
+        await openPerson(id, true);
+        if (out && out.linkError) setStatus("The file and the login were both made, but they aren't linked: " + out.linkError + " Open the login (marked Login only) and pick their board worker.", true);
+        else if (made && out) setStatus("The file and the login for " + made.name + " were both made." + (made.workerId == null ? " The login has its own line, marked Login only." : ""));
+        else if (made && made.name && !done) setStatus("The employee file for " + made.name + " was made. No login was.");
+        else if (out) setStatus("Login made for " + out.user.displayName + ".");
       },
     });
-    const err = dlg.querySelector(".cc-dialog-error");
-    if (err) err.before(warnBox);
+    what.input.closest("label").after(note);
+    dlg.querySelector(".cc-dialog-error").before(warnBox);
+    show(what.value);
   }
 
   // ---------------------------------------------------------------- Archive, Restore (0.2.34)
@@ -1072,7 +1490,7 @@
         const done = await api("POST", "/api/employees/" + encodeURIComponent(dup.id) + "/merge", { into: keep.id });
         dlg.close();
         filter = "current";
-        await loadList();
+        await loadList(); // a login on the duplicate moves with it
         loadDuplicates();
         await openPerson(String(done.kept), true);
         setStatus(pv.dup.name + " was merged into " + pv.keep.name + ".");
@@ -1127,37 +1545,62 @@
     box.open = open || rows.length <= 3;
   }
 
-  $("emAdd").addEventListener("click", addEmployee);
+  $("emAdd").addEventListener("click", openAddDialog);
 
   // ---------------------------------------------------------------- start, back button
   window.addEventListener("popstate", () => {
-    const p = new URLSearchParams(location.search);
-    const id = p.get("id");
+    if (!ownHash(location.hash.slice(1))) return; // on its way to Settings
+    const id = new URLSearchParams(location.search).get("id");
     const t = location.hash.replace("#", "");
     if (TABS.some((x) => x[0] === t)) tab = t;
     if (id !== curId) {
       // An open dialog belongs to the person being left: its Save would write to the next one's file.
       for (const d of document.querySelectorAll("dialog.em-dialog[open]")) d.close();
       openPerson(id, false);
-    } else if (file) renderFile();
+    } else if (curId) renderFile();
   });
 
   async function start() {
     if (window.cc && window.cc.ready) { try { await window.cc.ready; } catch (e) { /* shell failed */ } }
-    canEdit = can("users.admin");
-    $("emAdd").hidden = !canEdit;
+    canFiles = can("accounts.view");
+    canLogins = can("users.admin");
+    canEdit = canFiles && canLogins;
+    const me = (window.cc && window.cc.me) || {};
+    // Filters about files are for those who read them, and Has a login for those who see logins.
+    for (const b of $("emFilters").querySelectorAll("[data-filter]")) {
+      b.hidden = b.dataset.filter === "login" ? !canLogins : ["attention", "archived"].includes(b.dataset.filter) && !canFiles;
+      if (b.hidden && filter === b.dataset.filter) filter = "current";
+    }
+    $("emAdd").hidden = !canLogins;
+    const al = can("alarms.manage") && canFiles ? await api("GET", "/api/alarms").catch(() => null) : null;
+    if (al) {
+      alarms = new Map();
+      for (const s of arr(al, "slots")) if (s.personId != null && !s.removedDate) alarms.set(Number(s.personId), [...(alarms.get(Number(s.personId)) || []), s.slot]);
+    }
+    if (canLogins) {
+      logins = window.PeopleLogin({
+        el, btn, api, openDialog, kv, box, swatch, setStatus, applyUser,
+        reload: reloadLogins,
+        users: () => users,
+        meta: () => meta,
+        me: () => me,
+        canFiles: () => canFiles,
+      });
+    }
     loadDuplicates();
     const h = location.hash.replace("#", "");
     if (TABS.some((x) => x[0] === h)) tab = h;
-    const idParam = params.get("id");
+    const byUser = /^user=(\d+)$/.exec(h); // an old Users page address: /users.html#user=3
+    if (byUser) tab = "login";
     showLayout();
     await loadList();
-    let id = idParam;
+    let id = byUser ? "u" + byUser[1] : params.get("id");
     if (!id && !phone.matches) {
+      const shown = [...$("emRows").querySelectorAll("[data-id]")].map((b) => b.dataset.id);
       const last = sget(LAST_KEY);
-      if (last && list.some((r) => String(r.id) === last)) id = last;
+      if (last && shown.includes(last)) id = last;
       // As the Jobs page: with no remembered person, open the first one (desktop only).
-      else if (list.length) id = String(list[0].id);
+      else if (shown.length) id = shown[0];
     }
     if (id) await openPerson(id, false);
     else { curId = null; showLayout(); }

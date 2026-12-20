@@ -46,7 +46,7 @@ req GET "/api/job-records/$M26_J" "$DPM"
 expect_jq ".stage != \"complete\" and .installedDate == \"$M26_TODAY\" and .awaitingConfirm == true and .completedDate == null" "installed today, awaiting confirm"
 expect_eq "$(m26_q "SELECT COUNT(*) AS n FROM invoices WHERE job_id = ? AND kind = 'final'" "$M26_J" | jq -r '.[0].n')" "0" "no final yet"
 req GET "/api/notifications?limit=50" "$DPM"
-expect_jq "[.rows[] | select(.kind == \"job.installed\" and .title == \"$M26_TAG fitted installed: confirm complete\" and .link == \"/project.html?id=$M26_J#confirmComplete\")] | length == 1" "the owner is asked to confirm"
+expect_jq "[.rows[] | select(.kind == \"job.installed\" and .title == \"$M26_TAG fitted installed: confirm complete\" and .link == \"/job.html?id=$M26_J#confirmComplete\")] | length == 1" "the owner is asked to confirm"
 req POST /api/rows/finish-week "$SCHED" "{\"weekStart\":\"$M26_MON\",\"results\":[{\"jobId\":$M26_J,\"outcome\":\"complete\"}]}"
 expect_jq '.installed == []' "a repeat records nothing new"
 req GET "/api/audit?action=job.installed&entityId=$M26_J&limit=5" "$ADMIN"
@@ -72,8 +72,6 @@ M26_ISS=$(jqr '[.items[] | select(.key == "myIssues")][0].count // 0')
 expect_jq "[.items[] | select(.key == \"toConfirm\")] | length == 1" "waiting on the owner: an install to confirm"
 req GET /job.html "$DPM"
 case $BODY in *'id="confirmComplete"'*'confirmcomplete.js'*) ok ;; *) fail "the job page has no Confirm complete line" ;; esac
-req GET /project.html "$DPM"
-case $BODY in *'id="confirmComplete"'*'confirmcomplete.js'*) ok ;; *) fail "the project page has no Confirm complete line" ;; esac
 req POST "/api/job-records/$M26_J/confirm-complete" "$DPM" '{}'
 expect_status 200 "the owner confirms"
 expect_jq '.awaitingConfirm == false and .completedDate != null' "complete"
@@ -161,6 +159,21 @@ req GET /api/morning-check "$SCHED"
 expect_jq "[.installsNoPromised[] | select(.id == $M26_E)] | length == 0" "a promised date takes it off"
 req GET "/notes.html?dept=scheduling" "$SCHED"
 case $BODY in *'id="morningCheck"'*'morningcheck.js'*) ok ;; *) fail "the Scheduling notes page has no Morning check" ;; esac
+# 0.2.61: Scheduling > Morning check. Both lists sit above the note wall.
+case $BODY in *'id="morningCheck"'*'id="needsInstall"'*'id="board"'*'id="wall"'*) ok ;; *) fail "the Morning check and Needs install date are not above the note wall" ;; esac
+# board.edit opens the page for the Morning check; the notes themselves still need notes.scheduling.
+req GET /api/auth/me "$SHOW"; M26_SHOW_ID=$(jqr ".user.id")
+req PUT "/api/users/$M26_SHOW_ID/overrides/board.edit" "$ADMIN" '{"effect":"grant"}'
+expect_status 200 "grant show board.edit"
+req GET "/notes.html?dept=scheduling" "$SHOW"
+expect_status 200 "board.edit alone opens the page"
+req GET /api/morning-check "$SHOW"
+expect_status 200 "and the morning check"
+req GET "/api/notes?dept=scheduling" "$SHOW"
+expect_status 403 "but not the Scheduling notes"
+req DELETE "/api/users/$M26_SHOW_ID/overrides/board.edit" "$ADMIN"
+req GET "/notes.html?dept=scheduling" "$SHOW"
+expect_status 403 "and neither without it"
 
 echo "--- Done for today and Waiting on you ---"
 req GET /api/my-work "$SCHED"

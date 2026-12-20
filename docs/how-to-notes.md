@@ -4,11 +4,11 @@ For everyone in Scheduling, Projects, Ordering, Accounts and Admin. Each departm
 
 ## Open it
 
-Open your department's menu (Scheduling, Projects, Ordering, Accounts or Admin). **Notes** is the first item. The page title says which department it is, for example **Accounts notes**.
+Open your department's menu (Scheduling, Accounts, Workshop or Admin). **Notes** is the last item. (Projects and Ordering notes are not in the menu.) The page title says which department it is, for example **Accounts notes**.
 
 Only the people in that department can open and use its notes. If you open another department's Notes page you get a short message and no notes.
 
-Each department's notes have their own permission: `notes.scheduling`, `notes.design`, `notes.ordering`, `notes.accounts` and `notes.admin`. People get theirs with their role (Scheduling, Projects, Ordering and Workshop Manager, Accounts; admins have all five). To give someone another department's notes, or take theirs away, an admin opens them on the Users page and grants or revokes the key. Showroom and Workshop logins have none.
+Each department's notes have their own permission: `notes.scheduling`, `notes.design`, `notes.ordering`, `notes.accounts` and `notes.admin`. People get theirs with their role (Scheduling, Projects, Ordering and Workshop Manager, Accounts; admins have all five). To give someone another department's notes, or take theirs away, an admin opens their **Login and access** on **Admin > People** and grants or revokes the key. Showroom and Workshop logins have none.
 
 ## The wall
 

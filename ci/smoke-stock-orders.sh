@@ -206,7 +206,7 @@ req GET "/api/notifications?limit=100" "$ORDR"
 SKO_P1_LABEL=$(LC_ALL=C date -u -d "$SKO_P1-01" '+%B %Y')
 expect_jq "[.rows[] | select(.kind == \"stock.counted\" and .link == \"/orders.html?stock=$SKO_THIS\" and .title == \"Stock counted: $SKO_P1_LABEL\") | .body] == [\"2 lines added or changed on the $SKO_THIS_LABEL stock order.\"]" "the notice names the count and says how many lines were added or changed"
 req GET /api/stock-lines/months "$ORDR"
-expect_jq ".current == \"$SKO_THIS\" and .first <= .current and .last >= \"$SKO_NEXT\" and ([.months[] | select(.month == \"$SKO_THIS\")][0] | .toOrder >= 2 and (.ordered | type) == \"number\" and (.received | type) == \"number\")" "the months list has this month's counts"
+expect_jq ".current == \"$SKO_THIS\" and .first <= .current and .last >= \"$SKO_NEXT\" and ([.months[] | select(.month == \"$SKO_THIS\")][0] | .toOrder >= 2 and (.ordered | type) == \"number\" and (.received | type) == \"number\" and (.late | type) == \"number\")" "the months list has this month's counts"
 expect_jq "(.months | length) >= 2 and ([.months[].month] | . == sort) and .months[0].month == .first and .months[-1].month == .last" "from first to last, oldest first"
 
 echo "--- adding, editing and deleting by hand ---"

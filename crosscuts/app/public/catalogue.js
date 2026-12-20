@@ -1,4 +1,5 @@
-// Admin > Catalogue filter (0.2.43, docs/plans/orders-materials-plan.md, Todd 2026-12-09). Owner only.
+// Settings > Catalogue filter (/settings.html#catalogue; 0.2.43, docs/plans/orders-materials-plan.md, Todd
+// 2026-12-09). Owner only: nothing is loaded for anyone without catalogue.admin, and the API refuses them.
 // Lists the Joinr catalogue items seen on won quotes by Joinr section, each with a switch: Order line or
 // Not ordered. Switching one off asks first, saying how many not-yet-ordered lines will drop off how many
 // jobs (ordered and received lines stay); switching on says how many lines came back. A section's All on /
@@ -269,7 +270,7 @@
 
   document.addEventListener("click", function (ev) {
     var t = ev.target.closest && ev.target.closest("button");
-    if (!t || t.disabled) return;
+    if (!t || t.disabled || !t.closest('[data-pane="catalogue"]')) return;
     if (t.classList.contains("ct-sw")) {
       var it = items.find(function (x) { return x.id === Number(t.getAttribute("data-id")); });
       if (it) setItems([it], !it.orderable, it.name, t);
@@ -290,5 +291,9 @@
   $("ctFind").addEventListener("input", render);
   $("ctSection").addEventListener("change", render);
 
-  load().then(render, function (e) { status(e.message, "err"); });
+  if (window.cc && window.cc.ready) {
+    window.cc.ready.then(function () {
+      if (window.cc.can("catalogue.admin")) load().then(render, function (e) { status(e.message, "err"); });
+    });
+  }
 })();

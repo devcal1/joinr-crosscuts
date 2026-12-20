@@ -65,7 +65,7 @@ Since 0.1.21 a quote won in Joinr becomes a **Won job by itself** (or links to t
 - **Do not press Import before or on cutover day unless you want a Won job, and a team task, for every past win.** On a live Joinr that can be dozens of jobs, each alerting the Design/PM team. The jobs then sit on the Pipeline and the job lists; nothing Joinr does later deletes them.
 - The jobs you already loaded from the old app are not touched, except that a won quote whose **quote number matches exactly one** of them is linked to it (a Quoted job moves to Won; a job further along keeps its stage). Two or more jobs with the same number: a new job is made and neither is touched.
 - Normal running needs no import: with a key set, new wins arrive every five minutes and are made into jobs as they come. The first sync with a key starts from now and brings in no history.
-- Before pressing Import on the live system, take a backup (Users page, **Back up now**), and tell the Design/PM team to expect a burst of alerts. There is no undo: remove unwanted jobs by hand (archive or mark lost).
+- Before pressing Import on the live system, take a backup (Admin > Settings > Backups, **Back up now**), and tell the Design/PM team to expect a burst of alerts. There is no undo: remove unwanted jobs by hand (archive or mark lost).
 
 ## Rehearsal (a throwaway copy; touches nothing live)
 
@@ -174,13 +174,13 @@ ls -la $SNAP; du -sh $SNAP/uploads $OLD/uploads
 3. **Set up access** (option A):
    - Open `http://umbrel.local:4933/setup.html` and create Todd's admin. **This first login becomes the owner** (M13: the only login with Bonuses, Alarms and Loans), so it must be Todd's own, not a shared or throwaway one.
    - Add the users per brief §3.1: Chloe, Tracy and Jill (accounts); Aaron and Jordan (design_pm + scheduling); Sam and Michael (scheduling); Showroom (showroom).
-   - Fill in **Business details and invoicing** on the Users page.
+   - Fill in **Business and invoices** on Admin > Settings.
    - With option B, run the tool instead and check that Todd can log in.
 4. **Compare the board.** Put the old app (`umbrel.local:4090`) and Crosscuts side by side, for this week and next week. ☐ Same rows, the same order in each panel, the same worker chips and the same flags. ☐ "To start" matches. ☐ The worker roster matches. ☐ A showroom photo search returns photos.
 
 If any check fails and can't be explained, **stop and roll back** (below). Nothing has changed in the old app.
 
-5. **Backups.** ☐ Users page, Backups: press **Back up now**. The snapshot succeeds and, with the NAS set up, the copy says "proved on the NAS". This first copy also sends the `crosscuts-premigrate-002-….7z` archive and the loaded photos. A backup failure doesn't stop the cutover: fix it from the sentence on the Users page ([restore.md](restore.md)). It must be working before the decommission.
+5. **Backups.** ☐ Admin > Settings > Backups: press **Back up now**. The snapshot succeeds and, with the NAS set up, the copy says "proved on the NAS". This first copy also sends the `crosscuts-premigrate-002-….7z` archive and the loaded photos. A backup failure doesn't stop the cutover: fix it from the sentence on the Users page ([restore.md](restore.md)). It must be working before the decommission.
 
 ### 5. Switch
 ☐ Sam's Chromebook logs in to Crosscuts with "remember this device", and the TV shows the Crosscuts board. ☐ Bookmarks on the office machines and the showroom device point at `umbrel.local:4933`. ☐ Office staff log in. ☐ The first board edit in Crosscuts shows up in the audit log.

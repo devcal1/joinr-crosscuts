@@ -1,4 +1,4 @@
-// The Morning check (0.2.5, docs/plans/m26-contracts.md section 2), under the Scheduling notes wall
+// The Morning check (0.2.5, docs/plans/m26-contracts.md section 2), above the Scheduling notes wall
 // (/notes.html?dept=scheduling), for board.edit: the previous working day's jobs with a production
 // stage pick and a short note (each saved as it changes), then what needs attention (rows with
 // nobody on them, Ready to cut jobs not placed, installs this week without a promised date, open
@@ -29,6 +29,7 @@
     return a;
   }
   var data = null;
+  var goHere = location.hash === "#morningCheck"; // read now: notes.js rewrites the address
 
   function save(j, stageSel, noteIn, msg) {
     msg.textContent = "Saving...";
@@ -121,7 +122,8 @@
       .then(function (d) {
         data = d;
         render();
-        if (location.hash === "#morningCheck") document.getElementById("morningCheck").scrollIntoView({ block: "start" });
+        if (goHere) document.getElementById("morningCheck").scrollIntoView({ block: "start" });
+        goHere = false;
       })
       .catch(function (e) {
         document.getElementById("mcStatus").textContent = "The morning check could not be loaded: " + e.message;

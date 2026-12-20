@@ -228,7 +228,7 @@
 
   // ---------------------------------------------------------------- the block ---
 
-  // opts: {canEdit, canPay, onChange(info)}. Returns {root, load(), data, leftCents(), missing()}.
+  // opts: {canEdit, canPay, onChange(info)}. Returns {root, load(), data, lines(), failed, leftCents(), missing()}.
   function block(period, opts) {
     const o = opts || {};
     const b = { period, data: null };
@@ -334,14 +334,17 @@
     b.load = async () => {
       try {
         b.data = await call("GET", `/api/payables/months/${period}`);
+        b.failed = false;
         status.textContent = "";
       } catch (e) {
         b.data = null;
+        b.failed = true;
         status.textContent = `Couldn't load the individual invoices: ${e.message}`;
       }
       render();
       if (o.onLoad) o.onLoad();
     };
+    b.lines = () => (b.data ? b.data.lines : []);
     b.leftCents = () => (b.data ? b.data.leftCents : 0);
     b.missing = () => (b.data ? b.data.counts.missing : 0);
     b.listed = () => (b.data ? b.data.counts.listed : 0);

@@ -1,6 +1,7 @@
 // Accounts > Invoices (0.2.49, docs/plans/invoice-lanes-plan.md; Todd chose mockup B, lanes, on 2026-12-16).
 // One source of truth (docs/plans/invoice-one-source-plan.md): this page is the only place invoices are made, issued,
-// sent and resent. Two views: Lanes (this file) and All invoices (invoicesall.js), and the full invoice dialog
+// sent and resent. Two views here, Lanes (this file) and All invoices (invoicesall.js); the third, Payments and overdue,
+// is accounts.html under the same row of tabs (invoicetabs.js, 0.2.61). The full invoice dialog
 // (invoicedialog.js) opens from either. The address remembers the view: ?view=all, ?filter=due, ?job=ID, ?invoice=ID.
 // One card per job in the lane of its most urgent invoice: Not raised, To send, Sent (waiting), Overdue.
 // Talks to GET /api/invoices/lanes (the cards), GET /api/invoices/queue (stage names only), the split routes,
@@ -77,6 +78,7 @@
     }
     $("msg").textContent = "";
     if (view === "all" && ALL()) ALL().load();
+    window.ccInvoiceTabs.refresh(can("invoices.edit"));
     if (can("invoices.edit")) {
       api("/api/invoices/catch-up")
         .then((c) => { catchCount = c.parts.length; drawCatch(); })
@@ -117,6 +119,8 @@
         el("span", { text: t.count + " · " + money(t.cents) })
       );
       const sec = el("section", { class: "iv-lane", "aria-label": L.title }, bar);
+      const valueless = list.filter((j) => waitsOnValue(j, L.key)).length;
+      if (valueless) sec.append(el("p", { class: "iv-waiting" }, el("b", { text: "Waiting on a job value" }), el("span", { text: plural(valueless, "job", "jobs") })));
       for (const j of list) sec.append(card(j, L.key));
       if (!list.length) sec.append(el("p", { class: "iv-empty", text: search || jobFilter ? "No match." : L.empty }));
       box.append(sec);
@@ -143,9 +147,7 @@
     $("lanesView").hidden = v !== "lanes";
     $("allView").hidden = v !== "all";
     for (const [id, name] of [["viewLanes", "lanes"], ["viewAll", "all"]]) {
-      const b = $(id);
-      b.setAttribute("aria-pressed", name === v ? "true" : "false");
-      b.classList.toggle("hs-btn-primary", name === v);
+      $(id).setAttribute("aria-pressed", name === v ? "true" : "false");
     }
     setUrl({ view: v === "all" ? "all" : null, filter: v === "all" && ALL().getFilter() !== "all" ? ALL().getFilter() : null });
     if (v === "all") ALL().load();

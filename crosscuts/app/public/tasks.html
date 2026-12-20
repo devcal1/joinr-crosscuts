@@ -19,27 +19,26 @@
       <button type="button" id="newTask" class="hs-btn hs-btn-primary">New task</button>
     </div>
 
-    <div class="tk-views" id="views" role="group" aria-label="Task views"></div>
+    <!-- 0.2.61: taskviews.js fills the views, each with its count -->
+    <div class="tk-bar">
+      <nav class="tk-views" id="views" aria-label="Task views"></nav>
+      <details class="tk-help">
+        <summary>How tasks work</summary>
+        <p>A task is one thing one person has asked another to do. Yours also show on your dashboard, under the day they are due. A name is shown only when it isn't you. Repeats of one recurring task that are due sit on one row: Done ticks the oldest, and opening the row shows them all.</p>
+      </details>
+    </div>
 
     <p id="count" class="tk-count" role="status" aria-live="polite">Loading...</p>
     <p id="message" class="tk-pagemsg" role="status"></p>
 
-    <div class="tk-wrap">
-      <table class="hs-table tk-table">
-        <thead>
-          <tr>
-            <th>Task</th><th>Assignee</th><th>Due</th><th>Job</th><th>Raised by</th><th id="statusHead" hidden>Status</th><th id="doneHead"><span class="tk-sr">Done</span></th>
-          </tr>
-        </thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <div id="empty" class="tk-empty" hidden></div>
-    </div>
+    <div id="rows"></div>
+    <div id="empty" class="tk-empty" hidden></div>
   </main>
 
   <script src="shared.js"></script>
   <script src="comments.js"></script>
   <script src="taskui.js"></script>
+  <script src="taskviews.js"></script>
   <script src="tasks.js"></script>
   <script src="/shell/shell.js"></script>
 </body>

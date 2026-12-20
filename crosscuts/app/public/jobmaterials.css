@@ -6,40 +6,27 @@
 .jm-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .jm-gap { margin-left: 4px; }
 
-/* The summary strip */
-.jm-summary { margin: 0 0 10px; }
-.jm-top { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); }
-.jm-cell { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 14px; border-right: 1px solid var(--hairline); }
-.jm-cell:last-child { border-right: 0; }
-.jm-big { font-size: 20px; font-weight: 700; color: var(--white); line-height: 1.1; font-variant-numeric: tabular-nums; }
-.jm-big.jm-o { color: var(--orange-tint); }
-.jm-big.jm-t { color: var(--teal-tint); }
-.jm-big.jm-g { color: var(--go-tint); }
-.jm-big.jm-r { color: var(--stop-tint); }
-.jm-install .hs-input { width: 160px; padding: 4px 8px; color-scheme: dark; }
-.jm-sumacts { flex: 1 1 260px; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
-.jm-prog { display: flex; height: 5px; border-radius: 3px; overflow: hidden; background: var(--raised); margin: 8px 0 0; }
-.jm-prog i { display: block; }
-.jm-p-in { background: var(--go); }
-.jm-p-ord { background: var(--teal); }
-.jm-p-to { background: var(--na); }
-.jm-p-need { background: var(--orange); }
-#ordersSummary { margin: 0 0 4px; }
-
-.jm-tools { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-.jm-toolsnote { flex: 1; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
+/* One line of facts: the list (jobmaterials.js), then materials ordered and in (job.js) */
+.jm-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin: 0 0 10px; font-size: 14px; }
+.jm-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; }
+.jm-line .jo-summary { margin: 0; gap: 4px 24px; }
+.jm-summary .hs-input { width: 150px; padding: 4px 8px; color-scheme: dark; }
 
 /* The four lanes */
-.jm-lanes { display: grid; grid-template-columns: 0.85fr 1.1fr 1.1fr 0.95fr; gap: 10px; align-items: start; }
+.jm-lanes { display: grid; grid-template-columns: var(--jm-cols, repeat(4, minmax(0, 1fr))); gap: 10px; align-items: start; }
 .jm-lane { min-width: 0; background: var(--surface); border: 1px solid var(--hairline); border-top: 3px solid var(--na); border-radius: var(--r-card); padding-bottom: 4px; }
-.jm-l-need { border-top-color: var(--orange); }
+.jm-line ~ #jmForm { margin: 0 0 12px; }
+.jm-add { display: flex; justify-content: flex-end; padding: 4px 6px 6px; }
+.jm-none { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.jm-none p { margin: 0; font-size: 14px; }
+.jm-l-need { container-type: inline-size; border-top-color: var(--orange); }
 .jm-l-to { border-top-color: var(--label); }
 .jm-l-ord { border-top-color: var(--teal); }
 .jm-l-in { border-top-color: var(--go); }
 .jm-lh { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 10px 2px; }
 .jm-lt { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--white); }
 .jm-lc { font-size: 18px; font-weight: 700; color: var(--white); }
-.jm-l-need .jm-lc { color: var(--orange-tint); }
+.jm-l-need:not(.is-empty) .jm-lc { color: var(--orange-tint); }
 .jm-l-ord .jm-lc { color: var(--teal-tint); }
 .jm-l-in .jm-lc { color: var(--go-tint); }
 .jm-lsub { margin: 0; padding: 0 10px 6px; font-size: 11px; color: var(--label); }
@@ -68,10 +55,21 @@
 .jm-marks { display: flex; gap: 4px; padding: 0 8px 6px; }
 .jm-mark { display: inline-block; margin-left: 6px; padding: 0 4px; border: 1px solid var(--na); border-radius: var(--r-badge); font-size: 9px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--label); }
 .jm-marks .jm-mark { margin-left: 0; }
+.jm-marks-in { padding: 0; flex: none; }
+.jm-card-row .jm-cd { flex-wrap: wrap; justify-content: flex-start; align-items: center; }
+.jm-card-row .jm-cd > span:empty { display: none; }
 .jm-mark-o { border-color: var(--orange); color: var(--orange-tint); }
 .jm-quick { display: flex; gap: 6px; padding: 0 8px 8px; }
 .jm-quick .hs-input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12px; }
 .jm-quick .hs-input[type=number] { flex: 0 0 70px; }
+
+/* With room, a line that needs a person is one row: item, quantity, the missing field */
+@container (min-width: 420px) {
+  .jm-card-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .jm-card-row .jm-cardhead { grid-column: 1; padding-top: 7px; }
+  .jm-card-row .jm-cd { grid-column: 1; }
+  .jm-card-row .jm-quick { grid-column: 2; grid-row: 1 / span 2; width: 170px; padding: 6px 8px; }
+}
 
 /* An open card */
 .jm-more { padding: 4px 8px 8px; border-top: 1px solid var(--hairline); }
@@ -91,8 +89,8 @@
 .jm-moacts { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 6px; }
 
 /* Added by hand */
-.jm-hand { margin-top: 12px; background: var(--surface); border: 1px solid var(--hairline); border-left: 3px solid var(--label); border-radius: var(--r-card); }
-.jm-hh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 8px 12px; }
+.jm-hand { margin-top: 16px; }
+.jm-hand .hs-sectionbar { margin-bottom: 6px; }
 .jm-htable { width: 100%; min-width: 0; }
 .jm-htable td { vertical-align: middle; padding: 6px 10px; font-size: 13px; }
 .jm-htable td.jm-hs { color: var(--white); font-weight: 700; white-space: nowrap; }
@@ -115,6 +113,7 @@
 
 @media (max-width: 1100px) {
   .jm-lanes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .jm-lanes:has(.is-empty) .jm-l-need:not(.is-empty) { grid-column: 1 / -1; }
 }
 @media (max-width: 720px) {
   .jm-lanes { grid-template-columns: minmax(0, 1fr); }
@@ -124,17 +123,17 @@
 }
 
 @media print {
-  #jmUpdate, #jmAddBtn, #jmFill, .jm-acts, .jm-hacts, .jm-sg .hs-btn, .jm-mo, .jm-quick, .jm-prog { display: none !important; }
+  #jmUpdate, #jmAddBtn, #jmFill, .jm-acts, .jm-hacts, .jm-sg .hs-btn, .jm-mo, .jm-quick { display: none !important; }
   .jm-lanes { grid-template-columns: minmax(0, 1fr); }
   /* style-check: print-start */
-  .jm-lane, .jm-card, .jm-top, .jm-hand { background: #fff; color: #000; border-color: #000; }
-  .jm-cardhead, .jm-cq, .jm-lt, .jm-lc, .jm-sg b, .jm-big { color: #000; }
+  .jm-lane, .jm-card { background: #fff; color: #000; border-color: #000; }
+  .jm-cardhead, .jm-cq, .jm-lt, .jm-lc, .jm-sg b { color: #000; }
   /* style-check: print-end */
 }
 
 /* Light mode: native controls follow the light scheme. */
 @media screen {
-  :root:is([data-theme="light"], [data-theme="teal"]) .jm-install .hs-input,
+  :root:is([data-theme="light"], [data-theme="teal"]) .jm-summary .hs-input,
   :root:is([data-theme="light"], [data-theme="teal"]) .jm-f .hs-input,
   :root:is([data-theme="light"], [data-theme="teal"]) .jm-mo .hs-input,
   :root:is([data-theme="light"], [data-theme="teal"]) .jm-addgrid .hs-input { color-scheme: light; }

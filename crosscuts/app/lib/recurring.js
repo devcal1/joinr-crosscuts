@@ -10,6 +10,7 @@
 // worked out here on read (plannerItems), so nothing is written to planner_events.
 const audit = require("./audit");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const people = require("./people");
 const teamTasks = require("./team-tasks");
 const events = require("./planner/events");
@@ -348,10 +349,13 @@ function remove(db, req, id, opts) {
 
 // One occurrence: the task (person or department), the occurrence row, follows and the alert, all
 // in one transaction. Returns the task id, or null when it was already made or can't be made.
+// 0.2.61: the alert has a switch on Settings > Automatic messages (one for maintenance items, one for the
+// rest); the task is made either way, and a task made while it is Off is never alerted later.
 function makeOccurrence(db, r, due) {
   return db.transaction(() => {
     if (db.prepare("SELECT 1 FROM recurring_occurrences WHERE recurring_id = ? AND due_date = ?").get(r.id, due)) return null;
     const when = `Due ${dMon(due)}.`;
+    const tell = automessages.allowed(db, r.kind === "maintenance" ? "maintenance_due" : "recurring_due");
     let taskId;
     if (r.assignee_id != null) {
       // A person who has left (disabled) or lost tasks.use gets nothing; the rule waits.
@@ -366,7 +370,7 @@ function makeOccurrence(db, r, due) {
         .run(r.title, r.notes || "", r.assignee_id, creator, due, ts, ts);
       taskId = Number(info.lastInsertRowid);
       db.prepare("INSERT OR IGNORE INTO follows (user_id, entity_type, entity_id) VALUES (?, 'task', ?)").run(r.assignee_id, taskId);
-      notify.toUser(db, r.assignee_id, {
+      if (tell) notify.toUser(db, r.assignee_id, {
         kind: "task.assigned",
         title: `Recurring task: ${r.title}`,
         body: when,
@@ -378,7 +382,7 @@ function makeOccurrence(db, r, due) {
       taskId = teamTasks.insertDept(db, { team: r.dept, title: r.title, notes: r.notes, dueDate: due, createdLabel: SYSTEM_LABEL });
       const members = teamTasks.memberIds(db, r.dept);
       for (const m of members) db.prepare("INSERT OR IGNORE INTO follows (user_id, entity_type, entity_id) VALUES (?, 'task', ?)").run(m, taskId);
-      notify.toUsers(db, members, {
+      if (tell) notify.toUsers(db, members, {
         kind: "task.assigned",
         title: `Recurring task for the ${teamTasks.teamLabel(r.dept)}: ${r.title}`,
         body: when,

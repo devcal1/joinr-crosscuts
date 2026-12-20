@@ -8,17 +8,19 @@
 
   // [key, label, top-level section ids in order]
   const TABS = [
-    ["overview", "Overview", ["meta", "form", "people", "jobMerge"]],
+    ["overview", "Overview", ["attention", "form", "stageLine", "steps"]],
     ["quote", "Quote", ["quotepdf", "fullquote", "joinr"]],
-    ["notes", "Notes", ["jobNotes"]],
+    ["notes", "Notes", ["jobNotes", "comments"]],
     ["photos", "Photos", ["photos", "jnPhotos"]],
+    ["orders", "Orders & materials", ["materials", "orderLists", "orders"]],
     ["invoices", "Invoices", ["invoices"]],
-    ["orders", "Orders & materials", ["materials", "orders"]],
-    ["planner", "Planner & tasks", ["planner", "tasks", "comments"]],
-    ["workshop", "Workshop", ["benchtops", "reservations", "issues", "inspection"]],
+    ["planner", "Planner & tasks", ["tasks", "planner"]],
+    ["workshop", "Workshop", ["benchtops", "issues", "reservations", "inspection"]],
   ];
   const KEY = "cc.job.tab";
   const ALWAYS = new Set(["overview"]);
+  // 0.2.61: the sections of the old project page (project.html), by the ids its links used.
+  const OLD_IDS = { pjNotes: "jobNotes", pjMaterials: "materials", pjHardware: "materials", pjOrder: "orderLists", pjHours: "steps" };
 
   const STAGE_LABEL = {
     lead: "Quoted", quoted: "Quoted", won: "Won", projects: "Projects", ordering: "Ordering",
@@ -93,8 +95,12 @@
       t.btn.classList.toggle("is-on", on);
     }
     if (opts && opts.remember) store(false, key);
-    const b = tabs.get(key).btn;
-    if (b.scrollIntoView && strip.scrollWidth > strip.clientWidth) {
+    centre();
+  }
+  // On a phone the strip scrolls: keep the open tab in sight.
+  function centre() {
+    const b = active && tabs.get(active).btn;
+    if (b && strip.scrollWidth > strip.clientWidth) {
       strip.scrollLeft = Math.max(0, b.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2);
     }
   }
@@ -104,6 +110,7 @@
   function refresh() {
     for (const [k, t] of tabs) t.btn.hidden = !visible(k);
     if (settled && active && !visible(active)) select("overview");
+    else if (!settled) centre();
   }
   const mo = new MutationObserver(refresh);
   for (const t of tabs.values()) for (const s of t.sections) mo.observe(s, { attributes: true, attributeFilter: ["hidden"] });
@@ -121,10 +128,14 @@
   }
   function hashId() {
     if (location.hash.length < 2) return null;
-    try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return location.hash.slice(1); }
+    let id = location.hash.slice(1);
+    try { id = decodeURIComponent(id); } catch (e) { /* use as is */ }
+    return Object.prototype.hasOwnProperty.call(OLD_IDS, id) ? OLD_IDS[id] : id;
   }
 
   const fromHash = tabOf(hashId());
+  // A link to a whole tab (#tab-notes) opens it at the top: without this the browser scrolls to the tab button.
+  if (/^tab-/.test(hashId() || "")) history.replaceState(null, "", location.pathname + location.search);
   const saved = store(true);
   select(fromHash || (saved && tabs.has(saved) ? saved : "overview"));
   // The tab buttons exist now: the shell puts the red new-count discs on them (0.2.24).
@@ -166,32 +177,41 @@
   }
   settle();
 
-  // ---- the sticky header sits under the menu bar ----
+  // ---- the sticky header sits under the menu bar (on a phone only the tab strip stays) ----
   function shellHeight() {
     const sh = $("cc-shell");
     const h = sh ? Math.round(sh.getBoundingClientRect().height) : 0;
     document.documentElement.style.setProperty("--shell-h", `${h}px`);
-    // Jumps to a section (deep links) land below the sticky header.
-    document.documentElement.style.setProperty("--jo-head-h", `${Math.round(head.getBoundingClientRect().height)}px`);
+    // Jumps to a section (deep links) land below whichever of the two stays on screen.
+    const stuck = head.getBoundingClientRect().height || strip.getBoundingClientRect().height;
+    document.documentElement.style.setProperty("--jo-head-h", `${Math.round(stuck)}px`);
   }
   shellHeight();
   if (window.ResizeObserver) {
     const ro = new ResizeObserver(shellHeight);
     if ($("cc-shell")) ro.observe($("cc-shell"));
     ro.observe(head);
+    ro.observe(strip);
   }
   window.addEventListener("resize", shellHeight);
 
-  // ---- phone: the header folds; More shows client, site and project manager ----
+  // ---- More: the rare tools ----
   const moreBtn = $("joMoreBtn");
-  if (moreBtn) {
-    moreBtn.addEventListener("click", () => {
-      const open = !head.classList.contains("is-open");
-      head.classList.toggle("is-open", open);
-      moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
-      moreBtn.textContent = open ? "Less" : "More";
-    });
+  const menu = $("joMenu");
+  function openMenu(open) {
+    menu.hidden = !open;
+    moreBtn.setAttribute("aria-expanded", open ? "true" : "false");
   }
+  moreBtn.hidden = false;
+  moreBtn.addEventListener("click", () => openMenu(menu.hidden));
+  document.addEventListener("click", (ev) => {
+    if (!menu.hidden && !menu.contains(ev.target) && !moreBtn.contains(ev.target)) openMenu(false);
+  });
+  document.addEventListener("keydown", (ev) => {
+    if (ev.key !== "Escape" || menu.hidden) return;
+    openMenu(false);
+    moreBtn.focus();
+  });
 
   // ---- header facts: job number, stage, client, site ----
   async function facts() {
@@ -203,26 +223,41 @@
     badge.className = "hs-badge " + (STAGE_BADGE[st] || "hs-badge-na") + " jo-stage";
     badge.textContent = ((window.JobProgress && window.JobProgress.stageName(j, st, STAGE_LABEL[st])) || STAGE_LABEL[st] || "No stage") + (j.boardOrdering ? " (ordering)" : "");
     if (j.cancelledAt && window.JobProgress) badge.title = window.JobProgress.cancelledNote(j);
+    $("joPct").textContent = typeof j.percentComplete === "number" ? Math.round(j.percentComplete) + "% complete" : "";
     const f = $("joFacts");
     f.replaceChildren();
-    const add = (label, value) => {
+    const add = (label, ...values) => {
       const span = document.createElement("span");
       span.className = "jo-fact";
       const l = document.createElement("span");
       l.className = "hs-label";
       l.textContent = label;
-      const v = document.createElement("span");
-      v.textContent = value;
-      span.append(l, " ", v);
+      span.append(l);
+      for (const v of values) span.append(" ", v);
       f.append(span);
     };
-    add("Client", j.clientName || "None");
-    add("Site", j.siteAddress || "None");
+    const value = (text) => {
+      const v = document.createElement("span");
+      v.className = "jo-factv";
+      v.textContent = text;
+      return v;
+    };
+    if (j.clientName || j.clientPhone) {
+      const parts = j.clientName ? [value(j.clientName)] : [];
+      if (j.clientPhone) {
+        const a = document.createElement("a");
+        a.href = "tel:" + String(j.clientPhone).replace(/[^\d+]/g, "");
+        a.textContent = j.clientPhone;
+        parts.push(a);
+      }
+      add("Client", ...parts);
+    }
+    if (j.siteAddress) add("Site", value(j.siteAddress));
   }
   facts();
   // job.js rewrites the title after a save: refresh the facts then.
   const title = $("title");
   if (title) new MutationObserver(() => facts()).observe(title, { childList: true, characterData: true, subtree: true });
 
-  window.JobTabs = { open: (key) => select(key, { remember: true }), refreshFacts: facts };
+  window.JobTabs = { open: (key) => select(key, { remember: true }), refreshFacts: facts, hashId, closeMenu: () => openMenu(false) };
 })();

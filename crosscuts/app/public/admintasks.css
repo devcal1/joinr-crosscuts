@@ -1,13 +1,13 @@
-/* Admin > Tasks, recurring tasks (admintasks.html). Tokens from tokens.css, hs- components from
+/* Tasks > Recurring (admintasks.html). The row of views comes from tasks.css. Tokens from tokens.css, hs- components from
    components.css, the dialog frame from the shell's cc-dialog. Page classes are prefixed rt-. */
 html, body { margin: 0; background: var(--ink); }
 body { color: var(--body); font-family: var(--font); font-size: 14px; line-height: 1.5; }
 [hidden] { display: none !important; }
 
-.rt-page { max-width: 1100px; margin: 0 auto; padding: 22px 24px 40px; }
-.rt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
+.rt-page { max-width: 1040px; margin: 0 auto; padding: 22px 16px 40px; }
+.rt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
 .rt-head h1 { margin: 0; font-size: 22px; font-weight: 700; color: var(--white); }
-.rt-intro { margin: 0 0 16px; color: var(--label); max-width: 760px; }
+.rt-page .tk-bar { margin-bottom: 14px; }
 .rt-status { margin: 0 0 12px; color: var(--label); }
 .rt-status:empty { display: none; }
 .rt-empty { color: var(--label); }
@@ -25,6 +25,8 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 .rt-field { display: flex; flex-direction: column; gap: 4px; }
 .rt-row > .rt-field { flex: 1 1 140px; min-width: 0; }
 .rt-row { display: flex; flex-wrap: wrap; gap: 12px; }
+.rt-dialog .cc-dialog-actions { justify-content: flex-end; }
+.rt-manage { display: flex; gap: 8px; margin-right: auto; }
 .rt-num { max-width: 120px; }
 
 @media (max-width: 640px) {

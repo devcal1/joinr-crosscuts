@@ -251,13 +251,13 @@ function installEvents(db, user, from, to, out) {
 // Who's away (Company-wide): one item per run of weekdays inside both the leave and the range.
 // Board workers only (leave is per board worker), archived workers left out, never kind or note.
 function leaveEvents(db, user, from, to, out) {
-  const link = has(user, "users.admin") ? "/availability.html" : null;
+  const link = has(user, "leave.edit") ? "/availability.html" : null;
   for (const r of stmt(db, "leave").all(from, to)) {
     const lo = r.date_from > from ? r.date_from : from;
     const hi = r.date_to < to ? r.date_to : to;
     for (const run of weekdayRuns(lo, hi)) {
       out.push(item({
-        id: `a:leave:${r.id}:${run.start}`, source: "leave", sourceLabel: "Availability", layer: "company",
+        id: `a:leave:${r.id}:${run.start}`, source: "leave", sourceLabel: "Leave", layer: "company",
         title: `${cut(r.name)} away`, start: run.start, end: run.end, link,
       }));
     }
@@ -360,7 +360,7 @@ function listAuto(db, user, { from, to, today, layers } = {}) {
       events.push(item({
         id: `a:check_measure:${r.id}`, source: "check_measure", sourceLabel: "Projects", layer: "design_pm",
         title: `Check measure: ${cut(r.name)}`, start: r.date, allDay: !time, startTime: time,
-        job: { id: Number(r.job_id), name: r.name }, link: jobs ? `/project.html?id=${r.job_id}#steps` : null,
+        job: { id: Number(r.job_id), name: r.name }, link: jobs ? `/job.html?id=${r.job_id}#steps` : null,
       }));
     }
   }

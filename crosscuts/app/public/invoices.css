@@ -12,10 +12,9 @@ a.hs-btn:hover { text-decoration: none; }
 .iv-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
 .iv-head h1 { margin: 0; flex: 1 1 auto; font-size: 22px; font-weight: 700; color: var(--white); }
 .iv-search { width: 260px; max-width: 100%; }
-.iv-views { display: flex; gap: 6px; }
 .iv-jobline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--hairline); border-left: 4px solid var(--teal); border-radius: var(--r-card); color: var(--white); }
-.iv-intro { margin: 0 0 12px; color: var(--label); max-width: 820px; }
-.iv-msg { min-height: 20px; margin: 0 0 8px; color: var(--label); }
+.iv-msg { margin: 0 0 8px; color: var(--label); }
+.iv-msg:empty { margin: 0; }
 .iv-sm { font-size: 12px; color: var(--label); overflow-wrap: anywhere; }
 .iv-empty { margin: 8px 0; color: var(--muted); font-size: 13px; }
 
@@ -70,6 +69,8 @@ a.hs-btn:hover { text-decoration: none; }
 .iv-problem { margin: 6px 0 0; color: var(--orange-tint); font-size: 12px; font-weight: 700; }
 
 /* a job that only waits on its value: one line, and More for the rest of the card */
+.iv-waiting { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 10px 2px 6px; color: var(--label); font-size: 12px; }
+.iv-waiting b { color: var(--orange-tint); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; }
 .iv-line { padding: 7px 8px 7px 12px; margin-bottom: 6px; }
 .iv-line-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .iv-line-name { flex: 1 1 120px; min-width: 0; }

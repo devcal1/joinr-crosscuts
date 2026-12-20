@@ -265,6 +265,54 @@ expect_jq "any(.[]; .id == $M3C_P4) | not" "nor does the showroom's search"
 req DELETE "/api/photos/$M3C_P4" "$ADMIN"
 expect_status 204 "delete the waiting photo"
 
+echo "--- delete many photos at once (0.2.61) ---"
+m3c_files
+M3C_FILES_BEFORE=$M3C_FILES
+m3c_upload "$ADMIN" "m3 gone" "$M3C_JOB"
+M3C_D1=$(jqr '.created[0].id')
+m3c_upload "$ADMIN" "m3 gone"
+M3C_D2=$(jqr '.created[0].id')
+m3c_files
+M3C_FILES_FULL=$M3C_FILES
+expect_eq "$M3C_FILES_FULL" "$((M3C_FILES_BEFORE + 4))" "two photos, each with its thumbnail"
+m3c_audit photo.delete M3C_DEL_ROWS
+for jar in "$SHOW" "$SCHED" "$ACCT"; do
+  req POST /api/photos/bulk-delete "$jar" "{\"ids\":[$M3C_D1,$M3C_D2]}"
+  expect_status 403 "no photos.admin: bulk delete"
+done
+for m3c_body in '{}' '{"ids":[]}' '{"ids":["1"]}' "{\"ids\":$M3C_D1}" "{\"ids\":[$(seq -s, 1 501)]}"; do
+  req POST /api/photos/bulk-delete "$DPM" "$m3c_body"
+  expect_status 400 "bulk delete ${m3c_body:0:30}"
+done
+req POST /api/photos/bulk-delete "$DPM" "{\"ids\":[$M3C_D1,$M3C_D2,999999]}"
+expect_status 404 "an unknown id refuses the whole delete"
+sleep 1
+m3c_files
+expect_eq "$M3C_FILES" "$M3C_FILES_FULL" "no file was removed"
+audit_total photo.delete
+expect_eq "$AUDIT_TOTAL" "$M3C_DEL_ROWS" "and no audit row was written"
+req GET /api/photos "$DPM"
+expect_jq "map(select(.id == $M3C_D1 or .id == $M3C_D2)) | length == 2" "both photos are still there"
+req POST /api/photos/bulk-delete "$DPM" "{\"ids\":[$M3C_D1,$M3C_D2,$M3C_D2]}"
+expect_status 200 "dpm deletes two photos, one named twice"
+expect_jq '.deleted == 2' "two deleted"
+req GET /api/photos "$DPM"
+expect_jq "map(select(.id == $M3C_D1 or .id == $M3C_D2)) | length == 0" "both are gone"
+audit_total photo.delete
+expect_eq "$AUDIT_TOTAL" "$((M3C_DEL_ROWS + 2))" "one photo.delete audit row for each"
+req GET "/api/audit?action=photo.delete&limit=2" "$ADMIN"
+expect_jq "[.rows[] | {id: .entityId, job: .before.jobId, tags: .before.tags}] | sort_by(.id | tonumber) == [{id: \"$M3C_D1\", job: $M3C_JOB, tags: \"m3 gone\"}, {id: \"$M3C_D2\", job: null, tags: \"m3 gone\"}]" "saying what each photo was"
+sleep 1
+m3c_files
+expect_eq "$M3C_FILES" "$M3C_FILES_BEFORE" "and their files went too"
+
+echo "--- the Photos page opens with photos.admin alone (0.2.61) ---"
+req PUT "/api/users/$M3C_USER/overrides/photos.search" "$ADMIN" '{"effect":"revoke"}'
+expect_status 200 "admin takes photos.search from the m3cphoto user"
+req GET /search.html "$M3C_JAR"
+expect_status 200 "photos.admin without photos.search GET /search.html"
+case $BODY in *'data-tab="approve"'*) ok ;; *) fail "it isn't the Photos page" ;; esac
+
 echo "--- audit rows ---"
 audit_total photo.upload
 [ "$AUDIT_TOTAL" -ge 3 ] || fail "expected at least 3 photo.upload audit rows, got $AUDIT_TOTAL"

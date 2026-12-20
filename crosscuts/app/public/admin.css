@@ -1,188 +1,96 @@
-@import url('tokens.css');
+/* Photos, for people with photos.admin (admin.html, sent at /search.html). Over search.css, which holds the grid,
+   the slider and the tags that photo search shares. p- page, sel- the Select bar. The To approve and Kept off
+   search tabs are photoapprove.css. */
 
-:root {
-  --space-2: 5.6px;
-  --space-3: 8.4px;
-  --space-4: 11.2px;
-  --space-6: 16.8px;
-  --space-8: 22.4px;
-}
-
-html, body { margin: 0; background: var(--ink); }
-body {
-  color: var(--body);
-  font-family: var(--font);
-  font-size: 15px;
-  line-height: 1.55;
-}
-
-.page {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: var(--space-8);
-}
-
-h1 { font-size: 25px; font-weight: 700; color: var(--white); margin: 0 0 4px; }
-.text-muted { color: var(--muted); font-size: 14px; }
-
-/* hs-card supplies surface, border and corners; this adds the stacked layout. */
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  margin-top: var(--space-6);
-}
-
-.field label {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-bottom: 5px;
-  color: var(--label);
-}
-.field input[type="file"] { padding: 6px 8px; }
-
-code { font-family: var(--mono); font-size: 13px; color: var(--body); }
-input[type="checkbox"] { accent-color: var(--teal); }
-
-.upload-row {
-  display: flex;
-  gap: var(--space-4);
-  align-items: flex-end;
-  flex-wrap: wrap;
-}
-.upload-row .field { flex: 1; min-width: 220px; }
-
-.status { font-size: 13px; min-height: 18px; }
-.status.error { color: var(--stop-tint); }
-.status.ok { color: var(--go-tint); }
-
-.table-wrap { overflow-x: auto; margin-top: var(--space-6); }
-.table { min-width: 620px; font-size: 14px; }
-.table td { vertical-align: middle; }
-.hs-table td.text-muted { color: var(--label); }
-.table tbody tr:hover { background: var(--teal-8); }
-.table img {
-  width: 192px;
-  height: 192px;
-  object-fit: cover;
-  border-radius: var(--r-control);
-  display: block;
-}
-.table .tags-input { min-width: 220px; }
-.row-actions { display: flex; gap: var(--space-2); align-items: center; }
-
-.file-preview {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-3);
-  margin-top: 8px;
-}
-.file-preview img {
-  max-width: 240px;
-  max-height: 240px;
-  width: auto;
-  height: auto;
-  display: block;
-  border-radius: var(--r-control);
-  border: 1px solid var(--hairline);
-}
-
-.add-tag-row {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
-.add-tag-row .hs-input {
-  padding: 5px 8px;
-  font-size: 13px;
-}
-.add-tag-row .hs-btn { padding: 0 12px; }
-
-.row-suggest-btn { margin-top: 6px; }
-
-.tag-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.tag-chip {
-  cursor: pointer;
-  background: none;
-  font-family: var(--font);
-}
-.tag-chip:hover { background: var(--teal-16); }
-
-/* — job picker, filters and tag chips (tg-) — */
-[hidden] { display: none !important; }
-
-select.hs-input { min-width: 160px; }
-select.wip-select { min-width: 110px; padding: 5px 8px; font-size: 13px; }
-.job-link { margin-bottom: 6px; font-size: 14px; }
-.job-link a { color: var(--teal-tint); }
-.job-select { max-width: 220px; padding: 5px 8px; font-size: 13px; }
-
-.tg-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-4);
-  margin-top: var(--space-6);
-}
-.tg-filter-tags { flex: 1; min-width: 260px; }
-.tg-label {
-  display: block;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-bottom: 5px;
-  color: var(--label);
-}
-.tg-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-6); flex-basis: 100%; }
-.tg-summary { margin: 0; font-size: 13px; }
-
-.tg-chips {
+/* — heading and tabs — */
+.p-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 10px 24px;
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-8) 0;
 }
-.tg-chips .tg-chip {
-  cursor: pointer;
+.p-head h1 { margin: 0; color: var(--white); font-size: 22px; font-weight: 700; line-height: 1.2; }
+.p-tabs, .p-right { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-right { margin-left: auto; gap: 8px; }
+.p-tabs [aria-pressed="true"], .p-right [aria-pressed="true"] { border-color: var(--teal); color: var(--teal-tint); }
+.p-n { margin-left: 4px; color: var(--label); font-weight: 400; letter-spacing: 0; }
+.p-n.p-attn { color: var(--orange-tint); font-weight: 700; }
+
+/* — library — */
+.p-page .hero { padding-top: var(--space-6); }
+.p-filter { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; margin-bottom: var(--space-6); }
+.p-filter .pw-slider { margin: 0; }
+.p-filter select { width: 190px; height: 38px; }
+.p-wait { visibility: hidden; } /* its place is kept until we know whether this login sees jobs */
+.p-page .tile-cap { opacity: 1; } /* tags show without hovering here */
+.tile .p-tick { position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; margin: 0; accent-color: var(--teal); pointer-events: none; }
+.tile.p-on { border-color: var(--teal); outline: 2px solid var(--teal); outline-offset: -2px; }
+.tile.p-on:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: 2px; }
+
+/* — shared by the dialogs and the cards — */
+.status { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
+.status:empty { display: none; }
+.status.error { color: var(--stop-tint); }
+.status.ok { color: var(--go-tint); }
+.p-sub { margin: 0; color: var(--label); font-size: 13px; }
+.p-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.p-two { display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border: 1px solid var(--na); border-radius: var(--r-control); }
+.p-two button {
+  padding: 9px 4px;
+  border: 0;
   background: none;
-  font-family: var(--font);
-  border-color: var(--na);
   color: var(--label);
+  font: 700 11px/1 var(--font);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
-.tg-chips .tg-chip:hover { border-color: var(--teal); color: var(--teal-tint); }
-.tg-chips .tg-chip[aria-pressed="true"] {
-  border-color: var(--teal);
-  background: var(--teal-16);
-  color: var(--white);
-  font-weight: 700;
-}
-.tg-chips .tg-chip:focus-visible,
-.tg-chips .hs-btn:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: 2px; }
-.tg-count { margin-left: 5px; color: var(--muted); font-weight: 400; }
-.tg-chips .tg-chip[aria-pressed="true"] .tg-count { color: var(--teal-tint); }
-.tg-chips .hs-btn { padding: 4px 10px; }
+.p-two button:hover { color: var(--teal-tint); }
+.p-two button[aria-pressed="true"] { background: var(--teal-16); color: var(--white); }
+.p-two button:focus-visible { outline: 2px solid var(--teal-tint); outline-offset: -2px; }
+.p-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.p-acts .hs-btn { justify-content: center; padding: 6px 8px; font-size: 11px; }
+.p-acts .hs-btn-primary { flex: 1 1 auto; }
+.tag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag-chips:empty { display: none; }
+.tag-chip { cursor: pointer; background: none; font-family: var(--font); }
+.tag-chip:hover { background: var(--teal-16); }
 
-/* — ticking photos, and the bar for changing many at once (sel-) — */
-.sel-all { display: inline-flex; align-items: center; gap: 8px; padding: 6px 0; color: var(--body); font-size: 14px; cursor: pointer; }
-.sel-all input { width: 18px; height: 18px; margin: 0; }
-/* The label fills its cell, so a near miss still ticks the photo. */
-.table .sel-cell { width: 44px; padding: 0; height: 1px; }
-.sel-cell label { display: flex; align-items: center; justify-content: center; width: 44px; height: 100%; min-height: 44px; cursor: pointer; }
-.sel-cell input { width: 18px; height: 18px; margin: 0; }
-.table tbody tr.sel-on { background: var(--teal-16); }
-.sel-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* — one photo — */
+.cc-dialog.p-dlg { width: min(94vw, 1040px); max-height: 92vh; overflow: auto; }
+.p-dlg-in { display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
+.p-dlg-pic { display: block; background: var(--ink); }
+.p-dlg-pic img { display: block; width: 100%; height: min(78vh, 700px); object-fit: contain; }
+.p-side { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.p-side label, .p-add label { display: grid; gap: 4px; }
+.p-side .hs-input, .p-add .hs-input { width: 100%; min-width: 0; }
+.p-side textarea { min-height: 78px; field-sizing: content; resize: vertical; font-family: var(--font); }
+.p-side .p-two { margin-top: 4px; }
+.p-side > .hs-btn { justify-content: center; }
+.p-joblink { display: inline-block; margin-top: 6px; color: var(--teal-tint); font-size: 13px; overflow-wrap: anywhere; }
+.p-side-foot { display: flex; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--hairline); }
 
-/* Sits on the shell's foot rule. Buttons start from the left, so the helper panel doesn't cover them. */
+/* — Add photos — */
+.cc-dialog.p-add { width: min(92vw, 560px); max-height: 92vh; overflow: auto; }
+.p-choice, .p-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.p-choice .hs-btn { justify-content: center; }
+.p-choice [aria-pressed="true"] { border-color: var(--teal); color: var(--teal-tint); }
+.p-pane { display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.p-add input[type="file"] { padding: 6px 8px; }
+.p-start { align-self: flex-start; }
+.p-add .table-wrap { max-height: 40vh; overflow: auto; }
+.p-add .table-wrap table { min-width: 420px; }
+.p-tickcol { width: 28px; }
+.p-add input[type="checkbox"] { accent-color: var(--teal); }
+.file-preview { display: flex; flex-wrap: wrap; gap: 6px; max-height: 190px; overflow: auto; }
+.file-preview:empty { display: none; }
+.file-preview img { display: block; width: auto; height: 84px; border: 1px solid var(--hairline); border-radius: var(--r-control); }
+
+/* — Select: the bar for changing many at once, on the shell's foot rule — */
 .sel-bar {
   position: fixed;
   left: 0;
@@ -192,14 +100,23 @@ select.wip-select { min-width: 110px; padding: 5px 8px; font-size: 13px; }
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px var(--space-4);
+  gap: 8px;
   padding: 10px var(--space-8);
   background: var(--surface);
   border-top: 1px solid var(--na);
 }
-.sel-count { color: var(--white); font-size: 15px; }
+.sel-count { margin-right: 6px; color: var(--white); font-size: 15px; }
 .sel-group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.sel-right { margin-left: auto; }
 .sel-group .hs-input { width: auto; min-width: 220px; max-width: 320px; }
-.sel-status { min-height: 0; }
-.sel-status:empty { display: none; }
-body:has(> .sel-bar:not([hidden])) .page { padding-bottom: 140px; }
+body:has(> .sel-bar:not([hidden])) .results { padding-bottom: 140px; }
+
+@media (max-width: 760px) {
+  .p-head { gap: 10px; padding: 16px 16px 0; }
+  .p-right { margin-left: 0; }
+  .p-page .hero, .p-page .results { padding-left: 16px; padding-right: 16px; }
+  .p-dlg-in { grid-template-columns: 1fr; }
+  .p-dlg-pic img { height: auto; max-height: 45vh; }
+  .sel-bar { padding: 10px 16px; }
+  .sel-right { margin-left: 0; }
+}

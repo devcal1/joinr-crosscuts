@@ -9,6 +9,7 @@
 // 4xx.
 const audit = require("./audit");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const settings = require("./settings");
 const split = require("./invoicesplit");
 const { DATE_RE, sydneyToday, addDays, parseDateUTC, formatDateUTC, nowIso } = require("./time");
@@ -173,7 +174,7 @@ function isOverdue(inv, today) {
 // bank_allocations (lib/bankpayments.js) spread a typed bank payment over invoices. An invoice stays
 // 'issued' while it is part paid and becomes 'paid' when the allocations reach its total.
 
-const UNDO_FIRST = "Undo the payment on Overdue Invoices first";
+const UNDO_FIRST = "Undo the payment on Invoices > Payments and overdue first";
 
 function allocatedCents(db, invoiceId) {
   return db.prepare("SELECT COALESCE(SUM(cents), 0) AS s FROM bank_allocations WHERE invoice_id = ?").get(invoiceId).s;
@@ -313,7 +314,8 @@ function announceDue(db, invoiceId, req) {
     entityId: invoiceId,
     after: { jobId: inv.job_id, kind: inv.kind, status: "due", dueReason: inv.due_reason, dueTrigger: inv.due_trigger || null, amountCents: hasAmount ? total : null },
   });
-  notify.toKey(db, "invoices.edit", {
+  // Made by the Joinr pull, not a person: its switch is on Settings > Automatic messages (0.2.61).
+  if (automessages.allowedFor(db, "joinr_invoice", req)) notify.toKey(db, "invoices.edit", {
     kind: "invoice.due",
     title: `${KIND_LABEL[inv.kind]} due: ${job ? job.name : "job " + inv.job_id}${hasAmount ? ", " + money(total) : ""}`,
     body: inv.ready_stage
@@ -355,7 +357,7 @@ function raise(db, jobId, kind, reason, req, trigger = null, partNo = null, read
       after: { jobId, kind, status: "pending", dueReason: reason, ...(trigger ? { dueTrigger: trigger } : {}) },
     });
     const ids = [...notify.usersWithKey(db, "jobs.value"), ...notify.usersWithKey(db, "invoices.edit")];
-    notify.toUsers(db, ids, {
+    if (automessages.allowedFor(db, "joinr_invoice", req)) notify.toUsers(db, ids, {
       kind: "invoice.waiting",
       title: `${KIND_LABEL[kind]} waiting for a job value: ${job.name}`,
       body: "Set the job's value and the invoice falls due straight away.",
@@ -818,7 +820,7 @@ function markPaid(db, id, paidDate, req) {
   return db.transaction(() => {
     const inv = getInvoice(db, id);
     if (inv.status !== "issued") throw conflict(`Only an issued invoice can be marked paid (this one is ${inv.status})`);
-    if (allocatedCents(db, id) > 0) throw conflict("This invoice has bank payments against it. Match the rest of it on Overdue Invoices");
+    if (allocatedCents(db, id) > 0) throw conflict("This invoice has bank payments against it. Match the rest of it on Invoices > Payments and overdue");
     const date = paidDate || sydneyToday();
     // BAS sales go by paid date (m9-contracts.md section 3), so it must be a real day of payment.
     if (inv.issue_date && date < inv.issue_date) {

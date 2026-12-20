@@ -1,4 +1,4 @@
-/* Overdue Invoices > payments (overduepayments.js, 0.2.59). Tokens from tokens.css, hs- components from components.css.
+/* Accounts > Invoices > Payments and overdue, the payments side (overduepayments.js, 0.2.59). Tokens from tokens.css, hs- components from components.css.
    Page classes are prefixed op-. The old Bank feeds page (0.2.49) is merged in here. */
 .op-panel { min-width: 0; display: grid; gap: 14px; }
 .op-card { min-width: 0; padding: 14px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); }

@@ -15,8 +15,9 @@
   <div id="cc-shell"></div>
 
   <!-- 0.2.35 (docs/plans/dashboard-plan.md): routines on the left, then Yesterday, Today and Tomorrow,
-       then Waiting on you, Notifications and Messages. index.js fills everything; each part stays
-       hidden until it has loaded. -->
+       then Waiting on you and New (messages and alerts). index.js fills everything; each part stays
+       hidden until it has loaded. 0.2.61 (docs/plans/simplify-plan.md): nothing is cut short, an empty
+       yesterday narrows and an empty board half is one line. -->
   <main class="dash dash-home">
     <header class="dash-head">
       <h1 id="greeting">Hello</h1>
@@ -30,7 +31,7 @@
     <div class="dash-grid" id="dash-grid" hidden>
       <aside class="dash-rail" id="dash-rail" aria-label="Routines" hidden>
         <section class="dash-panel" aria-labelledby="rt-h">
-          <div class="dash-ph"><h2 id="rt-h">Routines</h2><span class="dash-meta">Same every day</span></div>
+          <div class="dash-ph"><h2 id="rt-h">Routines</h2><span class="dash-meta" id="rt-n"></span></div>
           <div class="dash-pb"><div class="dash-rlist" id="rt-list"></div></div>
         </section>
       </aside>
@@ -42,38 +43,31 @@
       </section>
 
       <section class="dash-panel dash-day dash-now" id="day-today" aria-labelledby="day-today-h" hidden>
-        <div class="dash-ph"><h2 id="day-today-h">Today</h2><span class="dash-links" id="day-today-links"></span><span class="dash-meta" id="day-today-n"></span></div>
+        <div class="dash-ph"><h2 id="day-today-h">Today</h2><span class="dash-meta" id="day-today-n"></span></div>
         <div class="dash-pb" id="day-today-body"></div>
         <p class="dash-note" id="dash-note" role="status" aria-live="polite" hidden></p>
         <div class="dash-half" id="day-today-board" hidden></div>
       </section>
 
       <section class="dash-panel dash-day dash-tom" id="day-tom" aria-labelledby="day-tom-h" hidden>
-        <div class="dash-ph"><h2 id="day-tom-h">Tomorrow</h2></div>
+        <div class="dash-ph"><h2 id="day-tom-h">Tomorrow</h2><span class="dash-meta" id="day-tom-n"></span></div>
         <div class="dash-pb" id="day-tom-body"></div>
         <div class="dash-half" id="day-tom-board" hidden></div>
       </section>
 
-      <aside class="dash-side" id="dash-side" aria-label="Waiting, alerts and messages" hidden>
+      <aside class="dash-side" id="dash-side" aria-label="Waiting on you, and what is new" hidden>
         <section class="dash-panel" id="waiting" aria-labelledby="waiting-h" hidden>
           <div class="dash-ph"><h2 id="waiting-h">Waiting on you</h2><span class="dash-meta" id="waiting-n"></span></div>
           <div class="dash-pb"><ul class="dash-rows" id="waiting-list"></ul></div>
         </section>
-        <section class="dash-panel" id="alerts-section" aria-labelledby="alerts-h" hidden>
-          <div class="dash-ph">
-            <h2 id="alerts-h">Alerts</h2>
-            <button class="hs-btn hs-btn-quiet hs-btn-sm" type="button" id="alerts-all">See all</button>
-          </div>
-          <div class="dash-pb">
-            <ul class="dash-rows" id="alerts-list"></ul>
-            <p class="dash-empty" id="alerts-empty" hidden>No alerts</p>
-          </div>
-        </section>
-        <section class="dash-panel" id="messages" aria-labelledby="messages-h" hidden>
-          <div class="dash-ph"><h2 id="messages-h">Messages</h2><span class="dash-meta" id="messages-n"></span></div>
+        <section class="dash-panel" id="new" aria-labelledby="new-h" hidden>
+          <div class="dash-ph"><h2 id="new-h">New</h2></div>
           <div class="dash-pb">
             <ul class="dash-rows" id="messages-list"></ul>
-            <p class="dash-empty" id="messages-empty" hidden>No channels to show.</p>
+            <div class="dash-row dash-alerts" id="alerts-section" hidden>
+              <span class="dash-m">Alerts</span><span class="dash-s" id="alerts-n"></span>
+              <button class="hs-btn hs-btn-quiet dash-b" type="button" id="alerts-all" aria-label="See all alerts">See all</button>
+            </div>
           </div>
         </section>
       </aside>

@@ -1,4 +1,4 @@
-/* Intake (the section at the foot of notes.html?dept=design; it was intake.html): the inbox of won quotes. Tokens come from tokens.css, hs-
+/* New from Joinr (Intake until 0.2.61; a section of projects.html): the inbox of won quotes. Tokens come from tokens.css, hs-
    components from components.css, and the dialog frame from the shell's cc-dialog. Page
    classes here are prefixed in-. */
 #intake a { color: var(--teal-tint); text-decoration: none; }
@@ -7,16 +7,21 @@
 
 .in-sync-line { margin: 0 0 14px; color: var(--label); }
 .in-sync-line .in-err { color: var(--orange-tint); }
+.in-sync-line.in-warn { padding: 9px 12px; background: var(--surface); border-left: var(--accent-border) solid var(--orange); color: var(--white); font-size: 13px; }
 
 .in-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.in-tabs[hidden] { display: none; }
+.in-tabbar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 8px; }
+.in-done { justify-content: flex-end; }
+#in-doneBtn { margin-bottom: 10px; }
 .in-tab { gap: 8px; }
 .in-tab[aria-pressed="true"] { border-color: var(--teal); color: var(--teal-tint); background: var(--teal-16); }
 .in-tab-n { color: var(--label); font-variant-numeric: tabular-nums; }
 .in-tab[aria-pressed="true"] .in-tab-n { color: var(--teal-tint); }
 .in-tab-n.in-attn { color: var(--orange-tint); }
 
-.in-intro { margin: 0 0 12px; color: var(--body); max-width: 70ch; }
-.in-message { min-height: 20px; margin: 0 0 8px; }
+.in-message { margin: 0 0 8px; }
+.in-message:empty { margin: 0; }
 .in-message.err { color: var(--stop-tint); }
 .in-message.ok { color: var(--go-tint); }
 

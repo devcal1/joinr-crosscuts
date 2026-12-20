@@ -83,7 +83,7 @@ req GET /schedule.js "$SCHED"
 case $BODY in *'"list", "jobNamesList"'*) fail "schedule.js still sets the native datalist on the Add job inputs" ;; *) ok ;; esac
 case $BODY in *JobPicker.attach*) ok ;; *) fail "schedule.js does not attach the job picker" ;; esac
 req GET /job.html "$DPM"
-case $BODY in *'id="jobMerge"'*jobmerge.js*) ok ;; *) fail "job.html has no Merge and link block" ;; esac
+case $BODY in *'id="jobMerge"'*jobmerge.js*) ok ;; *) fail "job.html has no Merge and Link under More" ;; esac
 req GET /jobs.html "$DPM"
 case $BODY in *jobmerge.js*jobs.js*) ok ;; *) fail "jobs.html does not load jobmerge.js before jobs.js" ;; esac
 

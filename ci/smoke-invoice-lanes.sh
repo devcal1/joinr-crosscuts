@@ -126,6 +126,9 @@ req GET /invoices.html "$IVLV"
 expect_status 200 "accounts.view alone opens /invoices.html"
 # 0.2.60: Settings on the Invoices page only ever held the default split, so it says so.
 case $BODY in *'id="settingsBtn"'*'>Default split</button>'*) ok ;; *) fail "the Invoices page has no Default split button" ;; esac
+# 0.2.61: three views under one row of tabs; the third is /accounts.html, and the intro is gone.
+case $BODY in *'id="viewLanes"'*'id="viewAll"'*'href="/accounts.html">Payments and overdue'*) ok ;; *) fail "the Invoices page has no row of three views" ;; esac
+case $BODY in *iv-intro*) fail "the Invoices page still has its intro" ;; *) ok ;; esac
 req GET /invoices.js "$IVLV"
 case $BODY in *"function waitsOnValue"*) ok ;; *) fail "a job waiting on a value is not one line" ;; esac
 req POST /api/bank-payments "$IVLV" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":100,\"reference\":\"x\"}"
@@ -539,7 +542,7 @@ req POST "/api/invoices/$IVL_IL/paid" "$ACCT" '{}'
 expect_status 409 "no manual Mark paid on a part-paid invoice"
 req POST "/api/invoices/$IVL_IL/void" "$ACCT" '{"reason":"test"}'
 expect_status 409 "no void while payments exist"
-expect_jq '(.error | test("Undo the payment on Overdue Invoices first"))' "void says to undo the payment first"
+expect_jq '(.error | test("Undo the payment on Invoices > Payments and overdue first"))' "void says to undo the payment first"
 req POST "/api/bank-payments/$IVL_PP1/not-client" "$ACCT" '{"notClient":true}'
 expect_status 409 "a matched payment can't be set aside"
 req DELETE "/api/bank-payments/$IVL_PP1" "$ACCT"
@@ -557,7 +560,7 @@ req GET "/api/invoices/$IVL_IL" "$ACCT"
 expect_jq ".invoice.status == \"paid\" and .invoice.paidDate == \"$IVL_P5\" and .invoice.paidCents == 100000 and .invoice.balanceCents == 0 and (.payments | length) == 2" "paid, with the latest payment's date"
 req POST "/api/invoices/$IVL_IL/unpaid" "$ACCT" '{}'
 expect_status 409 "no manual Mark unpaid on a bank-paid invoice"
-expect_jq '(.error | test("Undo the payment on Overdue Invoices first"))' "unpaid says to undo the payment first"
+expect_jq '(.error | test("Undo the payment on Invoices > Payments and overdue first"))' "unpaid says to undo the payment first"
 req POST "/api/invoices/$IVL_IL/void" "$ACCT" '{"reason":"test"}'
 expect_status 409 "a paid invoice can't be voided"
 # Undo the earlier payment while the later one stays: back to part paid, no paid date.
@@ -834,6 +837,16 @@ ivl_moved "/bankfeeds.html" "/accounts.html"
 ivl_moved "/bankfeeds.html?invoice=$IVL_IT" "/accounts.html?match=$IVL_IT"
 req GET "/accounts.html?view=overdue" "$IVLV"
 expect_status 200 "the overdue link stays, for accounts.view alone"
+case $BODY in *'href="/invoices.html">Lanes'*'href="/invoices.html?view=all">All invoices'*'aria-current="page">Payments and overdue'*) ok ;; *) fail "Payments and overdue has no row of three views" ;; esac
+for IVL_U in "/accounts.html?match=$IVL_IT" "/invoices.html?invoice=$IVL_IT" "/invoices.html?view=all&filter=due" "/invoices.html?job=$IVL_JA"; do
+  req GET "$IVL_U" "$ACCT"
+  expect_status 200 "$IVL_U opens"
+done
+# The counts on the tab: both lists are read with accounts.view.
+req GET /api/invoices/overdue "$IVLV"
+expect_jq 'type == "array"' "the overdue count reads the report's own list"
+req GET "/api/bank-payments?state=open" "$IVLV"
+expect_jq '(.counts.open | type) == "number"' "the payments to match are counted"
 
 echo "--- audit ---"
 for action in bank.payment_create bank.payment_update bank.payment_remove bank.payment_not_client bank.reconcile bank.undo invoice.catchup invoice.catchup_undo invoice.raise job.no_invoice; do

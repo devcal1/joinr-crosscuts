@@ -1,9 +1,8 @@
-/* Job cards and the New supplier order view on the Orders page (jobcards.js, supplierorder.js;
-   docs/plans/jobcards-plan.md). Tokens from tokens.css, hs- components from components.css, the
+/* Job cards, an open supplier's tick list and the Add an item dialog on the Orders page (jobcards.js,
+   supplierorder.js, additem.js; docs/plans/jobcards-plan.md). Tokens from tokens.css, hs- components from components.css, the
    dialog frame from the shell's cc-dialog, page chrome from orders.css (or-). Classes here are
-   prefixed jc- (job cards) or so- (supplier order). */
+   prefixed jc- (job cards), so- (supplier order) or ai- (Add an item). */
 
-.jc-headbtns { display: flex; flex-wrap: wrap; gap: 8px; }
 .jc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 
@@ -21,7 +20,6 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 .jc-find { flex: 0 1 320px; }
 .jc-find .hs-input { color-scheme: dark; }
 .jc-check { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; color: var(--body); font-size: 13px; cursor: pointer; }
-.so-supfield { flex: 0 1 340px; }
 .or-filter .hs-input[type="date"] { color-scheme: dark; }
 
 /* ---------- the cards ---------- */
@@ -29,6 +27,7 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 .jc-card { padding: 14px; min-width: 0; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); cursor: pointer; }
 .jc-card:hover, .jc-card.jc-sel { border-color: var(--teal); }
 .jc-jno { color: var(--teal-tint); font-weight: 700; font-size: 12px; }
+.jc-late { float: right; margin-left: 8px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--orange-tint); }
 .jc-jname { margin: 2px 0; color: var(--white); font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
 .jc-client { color: var(--label); font-size: 12px; overflow-wrap: anywhere; }
 .jc-counts { display: flex; gap: 14px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); font-size: 12px; }
@@ -61,12 +60,16 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 .jc-overdue-tag { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--orange-tint); }
 .jc-table td.jc-acts { white-space: nowrap; }
 
+@media (min-width: 761px) { .jc-table td.jc-sup { min-width: 92px; } }
+
 /* ---------- supplier order ---------- */
-.so-panel { margin-top: 0; }
+.so-panel { background: var(--ink); border-bottom: 1px solid var(--hairline); }
+.so-panel .or-message { margin: 0; padding: 10px 16px; }
+.so-panel .or-message:empty { padding: 0; }
+.or-sup:last-child > .so-panel { border-bottom: 0; }
 .so-table th.so-tick, .so-table td.so-tick { width: 36px; padding-right: 0; }
-.so-table tr.so-group td { background: var(--raised); color: var(--white); font-weight: 700; font-size: 13px; }
-.so-table tr.so-group .jc-jno { margin-right: 8px; font-size: 12px; }
-.so-groupclient { color: var(--label); font-weight: 400; }
+.so-table td.so-for, .so-client { color: var(--label); }
+.so-note { white-space: pre-line; }
 .so-table tr.so-line td.jc-sup { min-width: 160px; }
 .jc-foot { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 16px; padding: 14px 16px; border-top: 1px solid var(--hairline); }
 .so-date { flex: 0 1 170px; }
@@ -78,7 +81,6 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 /* ---------- dialogs ---------- */
 .cc-dialog.jc-dialog { width: min(94vw, 460px); max-height: 92vh; overflow-y: auto; }
 .cc-dialog.jc-dialog-wide { width: min(96vw, 820px); }
-.jc-pickfield { position: relative; }
 .jc-sugg { position: absolute; left: 0; right: 0; top: 100%; z-index: 40; max-height: 40vh; overflow-y: auto; margin: 2px 0 0; padding: 0; list-style: none; background: var(--ink); border: 1px solid var(--hairline); }
 .jc-sugg.jc-sugg-flow { position: static; max-width: 100%; max-height: 38vh; margin: 4px 0 0; }
 .jc-sugg li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 8px 10px; border-bottom: 1px solid var(--hairline); cursor: pointer; font-size: 13px; color: var(--body); overflow-wrap: anywhere; }
@@ -90,15 +92,17 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 .jc-sclient { color: var(--label); }
 .jc-has { margin-left: auto; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
 
-.jc-itemswrap { max-width: 100%; }
-.jc-items { width: 100%; border-collapse: collapse; }
-.jc-items th { padding: 4px 8px; text-align: left; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
-.jc-items th.jc-num, .jc-items td .jc-qty { text-align: right; }
-.jc-items td { padding: 4px 8px; vertical-align: top; }
-.jc-c-sup { width: 30%; }
-.jc-c-qty { width: 90px; }
-.jc-c-x { width: 30px; }
-.jc-ta-cell { position: relative; }
+/* Add an item: what it is for, then a row per item */
+.ai-for { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ai-seg { padding: 7px 10px; background: none; border: 1px solid var(--na); border-radius: var(--r-control); color: var(--body); font: 700 10.5px var(--font); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.ai-seg:hover { border-color: var(--teal); }
+.ai-seg[aria-pressed="true"] { background: var(--teal-16); border-color: var(--teal); color: var(--teal-tint); }
+.ai-find { position: relative; flex: 1 1 240px; min-width: 0; }
+.ai-find .hs-input, .ai-row .hs-input { box-sizing: border-box; width: 100%; min-width: 0; }
+.ai-rows { display: grid; gap: 8px; }
+.ai-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) 80px 28px; gap: 10px; }
+.ai-row > div { position: relative; min-width: 0; }
+.ai-row .jc-qty { text-align: right; }
 .jc-x { width: 28px; height: 32px; padding: 0; background: none; border: 0; color: var(--stop-tint); font-family: var(--font); font-size: 18px; font-weight: 700; line-height: 1; cursor: pointer; }
 .jc-x:hover { color: var(--stop); }
 .jc-dfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
@@ -106,9 +110,7 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
 
 /* ---------- narrow screens: lines become cards ---------- */
 @media (max-width: 760px) {
-  .jc-find, .so-supfield { flex: 1 1 100%; }
-  .jc-headbtns { width: 100%; }
-  .jc-headbtns .hs-btn { flex: 1 1 auto; padding: 10px 12px; }
+  .jc-find { flex: 1 1 100%; }
   .jc-pbtns { margin-left: 0; width: 100%; }
   .jc-pbtns .hs-btn { flex: 1 1 auto; padding: 10px 12px; }
   .jc-pwrap, .so-wrap { overflow: visible; }
@@ -127,10 +129,7 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
   .jc-table td > .hs-badge { justify-self: start; }
   .jc-table td.jc-overdue .jc-overdue-tag { grid-column: 2; }
 
-  /* supplier order: a job's name is a heading, each line a card with its tick */
-  .so-table tbody tr.so-group { margin: 12px 10px 6px; padding: 0; background: none; border: 0; }
-  .so-table tr.so-group td { display: block; padding: 8px 10px; background: var(--raised); border-radius: var(--r-callout); }
-  .so-table tr.so-group td:first-child { display: none; }
+  /* supplier order: each line a card with its tick */
   .so-table tbody tr.so-line { position: relative; padding-left: 40px; }
   .so-table tr.so-line td.so-tick { position: absolute; left: 12px; top: 10px; display: block; width: auto; padding: 0; }
   .so-table tr.so-line td.so-tick::before { content: none; }
@@ -144,15 +143,13 @@ input[type="checkbox"] { accent-color: var(--teal); width: 16px; height: 16px; }
   .jc-footpush .hs-btn { flex: 1 1 auto; padding: 10px 12px; }
   .so-date, .so-ref { flex: 1 1 100%; }
 
-  /* Add items: each row is a small block */
-  .jc-items, .jc-items tbody, .jc-items tr, .jc-items td { display: block; width: auto; }
-  .jc-items thead { display: none; }
-  .jc-items tr { position: relative; margin-bottom: 10px; padding: 8px 36px 8px 8px; border: 1px solid var(--hairline); border-radius: var(--r-card); }
-  .jc-items td { padding: 3px 0; }
-  .jc-items td::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label); }
-  .jc-items td.jc-xcell { position: absolute; right: 4px; top: 4px; padding: 0; }
-  .jc-items td.jc-xcell::before { content: none; }
-  .jc-items td .jc-qty { text-align: left; }
+  /* Add an item: the supplier on its own line, then the item and its quantity */
+  .ai-row { grid-template-columns: minmax(0, 1fr) 80px 28px; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--hairline); }
+  .ai-row .ai-sup { grid-column: 1 / 3; }
+  .ai-row .ai-x { grid-column: 3; grid-row: 1; }
+  .ai-row .jc-qty { text-align: left; }
+  .ai-row .hs-input, .ai-find .hs-input { font-size: 16px; }
+  .jc-dfoot .cc-dialog-actions { flex: 1 1 100%; }
   .jc-sugg { right: 0; }
 }
 

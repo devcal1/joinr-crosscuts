@@ -18,18 +18,19 @@ The **Orders** page (**Ordering**, then **Orders**) lists every open line across
 
 ## Receiving deliveries (Workshop Manager)
 
-Open **Ordering**, then **Deliveries** (the dashboard's **Deliveries** line goes there too). Every ordered line is listed by when it's expected: **Overdue**, **Today**, **Next 7 days**, **Later** and **No date yet**.
+Open **Ordering**, then **Deliveries** (the dashboard's **Deliveries** line goes there too). What is on order is listed by when it's expected: **Late**, **Today**, **Next 7 days**, **Later** and **No date yet**. Inside each, the lines of one supplier order sit together (0.2.61): the supplier, the PO number, the expected date and the supplier's reference are at the top of the block, and each line shows the quantity, the item and the job. Lines ordered without a supplier order are grouped under their supplier.
 
 - **When everything on a line has arrived,** press **Received**. The date is today; change it if it came earlier (not before it was ordered). Add a delivery note if something is worth recording, then **Mark received**.
-- **If part of it is short or damaged,** don't mark it received: press **Delivery note**, write what's wrong ("2 of 3 boxes", "side panel damaged"), and save. The line stays ordered. Ordering is told straight away.
+- **When a whole supplier order has arrived,** press **All N received** at the top of its block, check the date, and press **Mark all N received**. It is all or nothing: if one line can't be received (someone else has just done it, say), none is, and the message names the line. An order can also have lines elsewhere on the page (another date, or Stock and paint); the block says so, and the button marks only the lines in its own block.
+- **If part of it is short or damaged,** don't mark it received: press **Short or damaged**, write what's wrong ("2 of 3 boxes", "side panel damaged"), and save. This is the line's delivery note. The line stays ordered. Ordering is told straight away.
 - **When the rest arrives,** press **Received** then.
-- **Marked one received by mistake?** It's under **Received recently** (the last 14 days): press **Undo**. Its delivery note stays.
-- **Print** prints Overdue, Today and Next 7 days as a checklist to take round the workshop.
-- Lines now show a **quantity** (for example 24 or 2.4) when one was entered; older lines have none. See `how-to-job-cards.md`.
+- **Marked received by mistake?** Open **Received in the last 14 days** at the foot of the page: press **Undo** on a line, or **Undo all N** for lines of one order received on the same day. Delivery notes stay.
+- **Print** prints Late, Today and Next 7 days as a checklist to take round the workshop.
+- Lines show a **quantity** (for example 24 or 2.4) when one was entered; older lines have none. See `how-to-job-cards.md`.
 
 ### Stock and paint
 
-Below the job groups, **Stock and paint** lists what's on order for the workshop rather than for one job: each supplier group of the monthly stock order, each paint order, and drawer stock. Receive each with **Received** as above; its dialog takes a delivery note. There's no separate Delivery note button on these rows, so if something is short, receive it when it's all in. Recent receipts join **Received recently** with **Undo**.
+Below the date groups, **Stock and paint** lists what's on order for the workshop rather than for one job: the items of the monthly stock order, under their supplier order, each old paint order, and drawer stock. Receive each with **Received** as above; its dialog takes a delivery note. There's no Short or damaged button on these lines, so if something is short, receive it when it's all in. Recent receipts join **Received in the last 14 days** with **Undo**.
 
 - **A paint order is received as a whole.** Receiving it receives its job lines too, so those jobs' materials follow. Paint lines don't appear in the job groups.
 - **A job's drawer line** stays in the job groups, labelled DRAWERS. It's ordered from the Drawer order page, not with **Mark ordered**, but you receive it here like any other line.

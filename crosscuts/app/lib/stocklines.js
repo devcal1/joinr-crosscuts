@@ -78,7 +78,7 @@ function monthOr400(v, label = "month") {
   return v;
 }
 
-// GET /api/stock-lines/months -> {current, first, last, months: [{month, toOrder, ordered, received}]}.
+// GET /api/stock-lines/months -> {current, first, last, months: [{month, toOrder, ordered, received, late}]}.
 // A continuous run from the earlier of the first month with a line and this month, to the later of next
 // month and the latest month with a line. Deleted lines are in no count.
 function months(db, today = sydneyToday()) {
@@ -88,10 +88,11 @@ function months(db, today = sydneyToday()) {
       `SELECT month,
               SUM(CASE WHEN status = 'to_order' THEN 1 ELSE 0 END) AS to_order,
               SUM(CASE WHEN status = 'ordered' THEN 1 ELSE 0 END) AS ordered,
-              SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS received
+              SUM(CASE WHEN status = 'received' THEN 1 ELSE 0 END) AS received,
+              SUM(CASE WHEN status IN ('to_order','ordered') AND expected_date < ? THEN 1 ELSE 0 END) AS late
          FROM stock_lines WHERE deleted_at IS NULL GROUP BY month`
     )
-    .all();
+    .all(today);
   const by = new Map(rows.map((r) => [r.month, r]));
   const keys = [...by.keys()].sort();
   const first = keys.length && keys[0] < current ? keys[0] : current;
@@ -105,6 +106,7 @@ function months(db, today = sydneyToday()) {
       toOrder: r ? Number(r.to_order) || 0 : 0,
       ordered: r ? Number(r.ordered) || 0 : 0,
       received: r ? Number(r.received) || 0 : 0,
+      late: r ? Number(r.late) || 0 : 0, // 0.2.61
     });
   }
   return { current, first, last, months: out };
@@ -254,7 +256,7 @@ function update(db, req, id, patch, today = sydneyToday()) {
   let transition = null;
   if (statusChange) {
     const key = `${line.status}>${statusChange}`;
-    if (key === "to_order>ordered") throw conflict("Stock is ordered on a supplier order. Use Order on the Stock section.");
+    if (key === "to_order>ordered") throw conflict("Stock is ordered on a supplier order. Use Orders, To order.");
     if (key === "to_order>received") throw conflict("Mark it ordered first");
     if (key === "received>to_order") throw conflict("A line can't go from received to to_order. Undo received first.");
     const needs = {

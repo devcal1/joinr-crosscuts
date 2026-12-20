@@ -328,6 +328,7 @@
         }
       }
       await reloadAfter(said(act, o, r), "ok", r);
+      reloadOthers("lines");
       focusAfter(id, act, before);
     } finally {
       busy = false;
@@ -350,29 +351,68 @@
   });
 
   // ---------------------------------------------------------------------- views ---
-  // 0.2.22 (job cards): the page opens on Job cards (jobcards.js); All order lines is the list
-  // above, unchanged; New supplier order (supplierorder.js) replaces both while it is open.
+  // 0.2.61 (docs/plans/simplify-plan.md, piece 3). People who place orders (orders.mark_ordered) open on
+  // To order (supplierorder.js); everyone else on Asked for (stockorders.js). On order is
+  // supplierorders.js, By job is jobcards.js and stockorders.js, All lines is the list above, for
+  // everyone (the buttons on each line by permission). The server decides every action.
+  // The address names the tab: ?tab=order|asked|pos|cards|lines, ?po=N, ?stock=YYYY-MM, ?job=N.
   const $ = (id) => document.getElementById(id);
-  const VIEWS = { cards: $("viewCards"), pos: $("viewPos"), lines: $("viewLines"), supplier: $("viewSupplier") };
-  const TABS = { cards: $("tabCards"), pos: $("tabPos"), lines: $("tabLines") };
-  const hooks = { cards: [], pos: [], lines: [], supplier: [] }; // several files may hook one view (stockorders.js and jobcards.js both reload on cards)
-  let view = "cards";
+  const VIEWS = { order: $("viewOrder"), asked: $("viewAsked"), pos: $("viewPos"), cards: $("viewCards"), lines: $("viewLines") };
+  const TABS = { order: $("tabOrder"), asked: $("tabAsked"), pos: $("tabPos"), cards: $("tabCards"), lines: $("tabLines") };
+  const NAMES = Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t.textContent]));
+  const hooks = { order: [], asked: [], pos: [], cards: [], lines: [load] }; // each tab's loaders
+  let view = "";
+  let home = "asked";
+
+  const allowed = () => Object.keys(TABS).filter((k) => !TABS[k].hidden);
+
+  // The page's own line, under the heading: what an Add an item did, whatever tab is open.
+  function say(text, kind) {
+    $("orSay").textContent = text || "";
+    $("orSay").className = "or-message or-say " + (kind || "");
+  }
+
+  // "To order 24", "On order 3 1 LATE".
+  function setTab(name, count, late) {
+    TABS[name].replaceChildren(
+      document.createTextNode(NAMES[name]),
+      ...(count == null ? [] : [document.createTextNode(" "), el("b", { text: String(count) })]),
+      ...(late ? [document.createTextNode(" "), el("span", { class: "or-tab-late", text: late + " late" })] : [])
+    );
+  }
+
+  // Keeps the address on what is open, so Back and a reload return to it.
+  function setUrl(params) {
+    const q = new URLSearchParams(params || {});
+    if (jobFilter && !q.has("job")) q.set("job", String(jobFilter));
+    const s = q.toString();
+    try {
+      history.replaceState(null, "", location.pathname + (s ? "?" + s : ""));
+    } catch (e) {
+      /* the address bar is a nicety */
+    }
+  }
 
   function showView(name) {
-    if (!VIEWS[name]) return;
+    if (!VIEWS[name] || TABS[name].hidden) return;
+    const moved = view !== "" && name !== view;
     view = name;
-    $("poSaved").hidden = true; // the "PO saved" message goes with the next action
+    if (moved) {
+      $("poSaved").hidden = true; // the "PO saved" message goes with the next tab
+      say("", "");
+      setUrl(name === home ? {} : { tab: name });
+    }
     for (const [k, node] of Object.entries(VIEWS)) node.hidden = k !== name;
     for (const [k, tab] of Object.entries(TABS)) {
       tab.setAttribute("aria-selected", k === name ? "true" : "false");
       tab.tabIndex = k === name ? 0 : -1;
     }
-    const inSupplier = name === "supplier";
-    $("jcTabs").hidden = inSupplier;
-    $("jcHeadBtns").hidden = inSupplier;
-    $("orTitle").textContent = inSupplier ? "New supplier order" : "Orders";
-    if (name === "lines") load();
     for (const fn of hooks[name]) fn();
+  }
+
+  // Every tab but `except`, so the lists and the counts agree after a change made on one of them.
+  function reloadOthers(except) {
+    return Promise.all(allowed().filter((k) => k !== except).flatMap((k) => hooks[k].map((fn) => fn())));
   }
 
   for (const [name, tab] of Object.entries(TABS)) {
@@ -380,7 +420,7 @@
     tab.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       e.preventDefault();
-      const order = Object.keys(TABS);
+      const order = allowed();
       const at = order.indexOf(name) + (e.key === "ArrowRight" ? 1 : -1);
       const next = order[(at + order.length) % order.length];
       showView(next);
@@ -388,31 +428,66 @@
     });
   }
 
+  // "8 Dec", with the year only when it isn't this one; weekday adds "Mon".
+  function shortDate(s, weekday) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    if (!m) return "";
+    const day = weekday ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).getUTCDay()] + " " : "";
+    return day + Number(m[3]) + " " + MONTHS[Number(m[2]) - 1] + (m[1] === window.OrderUI.ui.todayISO().slice(0, 4) ? "" : " " + m[1]);
+  }
+  // A UTC timestamp as its Sydney YYYY-MM-DD day.
+  function dayOf(iso) {
+    const t = Date.parse(iso || "");
+    return Number.isFinite(t) ? new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date(t)) : "";
+  }
+  // "5 days late" for a date before today.
+  function daysLate(s) {
+    const n = Math.round((Date.parse(window.OrderUI.ui.todayISO()) - Date.parse(s)) / 86400000);
+    return n + (n === 1 ? " day late" : " days late");
+  }
+
   window.OrdersPage = {
-    el, can, fmtDate, ORDER_STATUS, jobFilter, showView, confirmDialog,
+    el, can, fmtDate, ORDER_STATUS, jobFilter, showView, confirmDialog, say, setTab, setUrl, reloadOthers, shortDate, dayOf, daysLate,
     currentView: () => view,
     onShow: (name, fn) => { hooks[name].push(fn); },
-    reloadLines: () => load(),
   };
 
   // --------------------------------------------------------------------- start ---
-  // Job links and buttons depend on the user's keys, so the first render waits for the shell.
+  // Tabs, job links and buttons depend on the user's keys, so everything waits for the shell.
   (async () => {
-    const ready = window.cc && window.cc.ready ? window.cc.ready : Promise.resolve();
+    await (window.cc && window.cc.ready ? window.cc.ready : Promise.resolve());
     loadSuppliers();
-    await ready;
     if (can("users.admin")) {
       const d = $("statusDeleted");
       d.hidden = false;
       d.disabled = false;
     }
-    load();
+    const mark = can("orders.mark_ordered");
+    TABS.order.hidden = !mark;
+    TABS.asked.hidden = mark;
+    TABS.pos.hidden = TABS.cards.hidden = false;
+    TABS.lines.hidden = false;
+    home = mark ? "order" : "asked";
+    const q = new URLSearchParams(location.search);
+    const po = Number(q.get("po"));
+    const tab = q.get("tab");
+    let first = home;
+    if (Number.isInteger(po) && po > 0) first = "pos";
+    else if (q.get("stock")) first = "cards";
+    else if (TABS[tab] && !TABS[tab].hidden) first = tab;
+    else if (jobFilter) first = "cards";
+    if (first === "lines" && [...statusEl.options].some((x) => x.value === q.get("status") && !x.disabled)) statusEl.value = q.get("status");
+    showView(first);
+    reloadOthers(first); // the other tabs' counts
+    if (first === "pos" && po > 0) window.SupplierOrders.open(po);
+    else if (first === "cards" && q.get("stock")) window.StockOrders.open(q.get("stock"));
+    else if (first === "cards" && jobFilter && tab !== "cards") window.JobCards.startWithJob(jobFilter);
   })();
   // The one-job filter: "Showing <job> only" and a way back to every job.
   if (jobFilter) {
     const box = document.getElementById("jobFilter");
     const label = el("span", { text: "Showing one job only " });
-    box.replaceChildren(label, el("a", { class: "hs-btn hs-btn-quiet", href: "/orders.html", text: "Show all jobs" }));
+    box.replaceChildren(label, el("a", { class: "hs-btn hs-btn-quiet", href: "/orders.html?tab=lines", text: "Show all jobs" }));
     box.hidden = false;
     api("/api/job-records/" + jobFilter)
       .then((j) => { if (j && j.name) label.textContent = "Showing " + j.name + " only "; })

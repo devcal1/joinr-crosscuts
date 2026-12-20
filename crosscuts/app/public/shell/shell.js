@@ -117,7 +117,7 @@
       id: "photos",
       label: "Photos",
       items: [
-        { label: "Photos", href: "/search.html", key: "photos.search" },
+        { label: "Photos", href: "/search.html", key: ["photos.search", "photos.admin"] },
         // 0.2.61: Photo admin and To approve are tabs of this page. The count of photos waiting is added by photoCount().
       ],
     },
@@ -639,9 +639,12 @@
       .catch(function () { /* offline: try again next time */ });
   }
   // A count button: a link with a badge. attend = orange (an overdue task).
+  // 0.2.61: Recurring tasks is a tab of Tasks, so someone who holds only users.admin gets the button too.
+  function canTasks() { return cc.can("tasks.use") || cc.can("users.admin"); }
+  function tasksHref() { return cc.can("tasks.use") ? "/tasks.html" : "/admintasks.html"; }
   function buildCount(label, href, noun, cls) {
     var badge = h("span", { class: "cc-bell-badge", hidden: true, "aria-hidden": "true", text: "0" });
-    var link = h("a", { class: cls || "cc-btn cc-count", href: href, "aria-label": label, "aria-current": path === href ? "page" : false }, [label, badge]);
+    var link = h("a", { class: cls || "cc-btn cc-count", href: href, "aria-label": label, "aria-current": path === href || (path === "/admintasks.html" && label === "Tasks") ? "page" : false }, [label, badge]);
     return { link: link, badge: badge, label: label, noun: noun };
   }
   function setCount(c, n, attend) {
@@ -885,11 +888,16 @@
     }
     // 0.2.60: backups and the helpers moved from the Users page to Settings; their stored alerts count there.
     if (u.pathname === "/users.html" && /^#(backups|helpersCard)$/.test(u.hash)) u.pathname = "/settings.html";
+    // 0.2.61: a job's project page is on the job page, and To reserve is one of the Stock page's lists,
+    // which counts as a place of its own: opening another list must not mark its alerts read.
+    if (u.pathname === "/project.html") u.pathname = "/job.html";
+    var part = "";
+    if (u.pathname === "/reserve.html" || (u.pathname === "/stock.html" && /^#reserved/.test(u.hash))) { u.pathname = "/stock.html"; part = "#reserved"; }
     var pairs = [];
     u.searchParams.forEach(function (v, k) { pairs.push([k, v]); });
     pairs.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0; });
     var q = pairs.map(function (p) { return encodeURIComponent(p[0]) + "=" + encodeURIComponent(p[1]); }).join("&");
-    return { path: u.pathname, params: u.searchParams, key: u.pathname + (q ? "?" + q : "") };
+    return { path: u.pathname, params: u.searchParams, key: u.pathname + (q ? "?" + q : "") + part };
   }
   function bareLink(link) {
     var s = String(link || "");
@@ -904,7 +912,7 @@
   // marking it read (the discs drawn for the opening visit still count it).
   function hereKeys(withLanding) {
     var keys = [];
-    [withLanding ? window.ccLandingUrl : null, location.pathname + location.search].forEach(function (u) {
+    [withLanding ? window.ccLandingUrl : null, location.pathname + location.search + location.hash].forEach(function (u) {
       if (!u) return;
       var k = linkParts(u).key;
       if (keys.indexOf(k) < 0) keys.push(k);
@@ -1242,7 +1250,7 @@
     var nav = h("nav", { class: "cc-nav", id: "cc-nav", "aria-label": "Main" });
     // Phones only (shell.css): the common features come first in the Menu panel, together.
     var withCounts = !devMode && !onAuthPage;
-    var wantEveryday = cc.can("planner.view") || (withCounts && (cc.can("tasks.use") || cc.can("messages.use")));
+    var wantEveryday = cc.can("planner.view") || (withCounts && (canTasks() || cc.can("messages.use")));
     if (wantEveryday) {
       var cg = h("ul", { class: "cc-group cc-group-counts", "aria-labelledby": "cc-gl-counts" });
       var cl = h("li", { class: "cc-group-label", id: "cc-gl-counts", text: "Everyday" });
@@ -1253,8 +1261,8 @@
           h("a", { class: "cc-link cc-count-link", href: "/planner.html", "aria-current": path === "/planner.html" ? "page" : false, text: "Planner" }),
         ]));
       }
-      if (withCounts && cc.can("tasks.use")) {
-        counts.tasksNav = buildCount("Tasks", "/tasks.html", "open", "cc-link cc-count-link");
+      if (withCounts && canTasks()) {
+        counts.tasksNav = buildCount("Tasks", tasksHref(), "open", "cc-link cc-count-link");
         cg.appendChild(h("li", null, [counts.tasksNav.link]));
       }
       if (withCounts && cc.can("messages.use")) {
@@ -1304,8 +1312,8 @@
     }
     if (!devMode && !onAuthPage) {
       // M4: Tasks and Messages (each only with its key), then Alerts.
-      if (cc.can("tasks.use")) {
-        counts.tasks = buildCount("Tasks", "/tasks.html", "open");
+      if (canTasks()) {
+        counts.tasks = buildCount("Tasks", tasksHref(), "open");
         right.appendChild(counts.tasks.link);
       }
       if (cc.can("messages.use")) {
@@ -1352,7 +1360,6 @@
       });
     };
     document.addEventListener("cc:photo-count", function (e) { show(Number(e.detail) || 0); });
-    if (path === "/photoapprove.html") return;
     getJson("/api/photo-approval/count", true)
       .then(function (r) { if (r.ok) show(Number(r.body.pending) || 0); })
       .catch(function () { /* offline: the link still works */ });

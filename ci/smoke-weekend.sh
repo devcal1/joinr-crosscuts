@@ -281,6 +281,39 @@ expect_status 204 "remove the Weekend booking"
 echo "--- the page ---"
 req GET /schedule.js "$ADMIN"
 expect_status 200 "GET /schedule.js"
+# 0.2.61, board exception 11 (docs/plans/board-exceptions.md): without board.edit the controls are not
+# drawn, on screen only and never in TV mode; the first render waits for the permissions.
+case $BODY in *'classList.toggle("board-view", !canEdit())'*'loadSchedule(), accessKnown]'*) ok ;; *) fail "schedule.js doesn't set the view-only board before it draws" ;; esac
+req GET /schedule.css "$ADMIN"
+WE_VIEW=$(printf '%s' "$BODY" | tr -d '\r' | grep 'body.board-view' | grep -vc 'body.board-view:not(.tv-mode)' || true)
+expect_eq "$WE_VIEW" "0" "every view-only rule leaves TV mode alone"
+WE_PRINT=$(printf '%s' "$BODY" | tr -d '\r' | sed -n '/style-check: print-start/,/style-check: print-end/p' | grep -c 'board-view' || true)
+expect_eq "$WE_PRINT" "0" "print has no view-only rule"
+echo "--- view-only logins: the server still refuses every board edit and the Leave page ---"
+for j in "$WSHOP" "$WSMGR" "$ORDR" "$ACCT" "$DPM"; do
+  req GET "/api/schedule?week=2035-04-02" "$j"
+  expect_status 200 "a view-only login reads the board"
+  req POST "/api/rows/$WE_ROW/assignments" "$j" "{\"day\":\"mon\",\"workerId\":$WE_W}"
+  expect_status 403 "a view-only login can't add a worker"
+  req POST "/api/rows/$WE_ROW/flags" "$j" '{"day":"mon"}'
+  expect_status 403 "a view-only login can't flag a day"
+  req DELETE "/api/rows/$WE_ROW" "$j"
+  expect_status 403 "a view-only login can't remove a row"
+  req POST /api/rows/finish-week "$j" '{}'
+  expect_status 403 "a view-only login can't finish the week"
+  req GET /availability.html "$j"
+  expect_status 403 "no Leave page without leave.edit"
+  req POST /api/availability/leave "$j" "{\"workerId\":$WE_W,\"from\":\"2035-04-02\",\"to\":\"2035-04-02\",\"kind\":\"leave\"}"
+  expect_status 403 "no leave written without leave.edit"
+done
+# Renaming a job and its notes on the board: jobs.edit keeps both, the workshop has neither.
+req GET "/api/schedule?week=2035-04-02" "$ADMIN"
+WE_JOB=$(jqr "[.weeks[] | (.manufacturing + .installing)[] | select(.rowId == $WE_ROW) | .jobId][0]")
+[ "$WE_JOB" != "null" ] || fail "the weekend row is not on the board week"
+req PATCH "/api/jobs/$WE_JOB" "$WSHOP" '{"notes":"CI view-only"}'
+expect_status 403 "the workshop can't write row notes"
+req PATCH "/api/jobs/$WE_JOB" "$DPM" '{"notes":"CI PM note"}'
+expect_status 200 "a project manager (jobs.edit) still writes row notes"
 req DELETE "/api/rows/$WE_DUP" "$ADMIN"
 expect_status 204 "tidy the copy"
 req DELETE "/api/rows/$WE_ROW" "$ADMIN"

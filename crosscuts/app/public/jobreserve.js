@@ -81,12 +81,12 @@
   function render() {
     if (!data) return;
     const any = data.lines.length || data.reservations.length || data.cut;
-    sec.hidden = !any;
-    if (!any) return;
+    sec.hidden = false;
+    document.getElementById("rsNote").textContent = any ? "" : "Nothing reserved";
     cutEl.hidden = !data.cut;
     if (data.cut) cutEl.textContent = `Cut 100% on ${day(data.cut.date)}, recorded by ${data.cut.by.name}.`;
     if (!data.lines.length) {
-      body.replaceChildren(el("p", { class: "jr-sub", text: "No boards or edging lines on the order list." }));
+      body.replaceChildren(any ? el("p", { class: "jr-sub", text: "No boards or edging lines on the order list." }) : "");
       return;
     }
     const rows = data.lines.map((l) => {

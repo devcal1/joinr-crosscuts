@@ -4,158 +4,200 @@
   <script src="/shell/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TH Cabinets — Photo Admin</title>
+<title>Photos - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="search.css">
 <link rel="stylesheet" href="admin.css">
+<link rel="stylesheet" href="photoapprove.css">
   <script src="/shell/busy.js"></script>
 </head>
-<body>
+<!-- Photos (0.2.61, docs/plans/simplify-plan.md, piece 6). Sent at /search.html to people with photos.admin
+     (server.js); everyone else gets search.html there. The Library's grid is search.js, shared with photo
+     search; admin.js adds Select, Add photos and the photo's details; photoapprove.js is the other two tabs. -->
+<body class="p-page">
   <div id="cc-shell"></div>
-  <div class="page">
-    <h1>Photo Admin</h1>
-    <p class="text-muted">Upload job photos and tag them so they show up in the search page.</p>
 
-    <form class="card hs-card" id="upload-form">
-      <div class="upload-row">
-        <div class="field" style="flex:2">
-          <label for="files">Photos</label>
-          <input class="hs-input" type="file" id="files" name="photos" accept="image/jpeg,image/png,image/webp" multiple required>
-          <div class="file-preview" id="file-preview"></div>
-          <button class="hs-btn" type="button" id="suggest-tags-btn" style="margin-top:8px">Suggest tags from photos</button>
-        </div>
-        <div class="field" style="flex:2">
-          <label for="tags">Tags (comma-separated, applied to all selected photos)</label>
-          <input class="hs-input" type="text" id="tags" name="tags" placeholder="kitchen, farmhouse, oak, matte black hardware">
-          <div class="tag-chips" id="suggest-chips"></div>
-        </div>
-        <div class="field">
-          <label for="wip">Finished or WIP</label>
-          <select class="hs-input" id="wip">
-            <option value="0">Finished</option>
-            <option value="1">WIP</option>
-          </select>
-        </div>
-        <div class="field" id="job-field" hidden>
-          <label for="job-id">Job</label>
-          <select class="hs-input" id="job-id" name="jobId">
-            <option value="">No job</option>
-          </select>
-        </div>
-        <button class="hs-btn hs-btn-primary" type="submit" id="upload-btn">Upload</button>
-      </div>
-      <div class="status" id="upload-status"></div>
-    </form>
-
-    <div class="card hs-card" id="bulk-card">
-      <div class="field">
-        <label for="bulk-folder">Bulk import from a folder</label>
-        <input class="hs-input" type="file" id="bulk-folder" webkitdirectory directory multiple>
-      </div>
-      <p class="text-muted" style="margin:0">
-        Pick a folder containing one subfolder per category (e.g. <code>Hamptons Kitchen/</code>,
-        <code>Laundry/</code>). Each subfolder becomes a tag you can edit below before importing.
-      </p>
-      <div id="bulk-review" style="display:none">
-        <div class="table-wrap">
-          <table class="table hs-table" id="bulk-review-table">
-            <thead>
-              <tr>
-                <th style="width:28px"></th>
-                <th>Folder</th>
-                <th>Tag</th>
-                <th>Photos</th>
-              </tr>
-            </thead>
-            <tbody id="bulk-review-tbody"></tbody>
-          </table>
-        </div>
-        <div id="bulk-skipped" class="text-muted" style="font-size:13px;margin-top:8px"></div>
-        <div class="upload-row" style="margin-top:12px">
-          <div class="field">
-            <label for="bulk-wip">Finished or WIP</label>
-            <select class="hs-input" id="bulk-wip">
-              <option value="0">Finished</option>
-              <option value="1">WIP</option>
-            </select>
-          </div>
-          <button class="hs-btn hs-btn-primary" type="button" id="bulk-import-btn">Import selected</button>
-          <button class="hs-btn hs-btn-quiet" type="button" id="bulk-cancel-btn">Cancel</button>
-        </div>
-        <div class="status" id="bulk-status"></div>
-      </div>
+  <div class="p-head">
+    <h1>Photos</h1>
+    <div class="p-tabs" id="p-tabs" role="group" aria-label="Which photos">
+      <button class="hs-btn" type="button" data-tab="library" aria-pressed="true">Library <span class="p-n" id="n-library"></span></button>
+      <button class="hs-btn" type="button" data-tab="approve" aria-pressed="false">To approve <span class="p-n" id="n-approve"></span></button>
+      <button class="hs-btn" type="button" data-tab="off" aria-pressed="false">Kept off search <span class="p-n" id="n-off"></span></button>
     </div>
-
-    <div class="tg-filters" id="photo-filters">
-      <div class="field" id="job-filter-field" hidden>
-        <label for="job-filter">Show photos for</label>
-        <select class="hs-input" id="job-filter">
-          <option value="all">All jobs</option>
-          <option value="none">Unlinked</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="wip-filter">Show</label>
-        <select class="hs-input" id="wip-filter">
-          <option value="all">Finished and WIP</option>
-          <option value="0">Finished only</option>
-          <option value="1">WIP only</option>
-        </select>
-      </div>
-      <div class="field tg-filter-tags">
-        <span class="tg-label" id="tg-label">Tags</span>
-        <div class="tg-chips" id="tg-chips" role="group" aria-label="Filter by tag"></div>
-      </div>
-      <div class="tg-foot">
-        <label class="sel-all" for="select-all"><input type="checkbox" id="select-all" disabled> Select all shown</label>
-        <p class="text-muted tg-summary" id="filter-summary" role="status"></p>
-      </div>
+    <div class="p-right">
+      <button class="hs-btn" type="button" id="sel-start" aria-pressed="false">Select</button>
+      <button class="hs-btn hs-btn-primary" type="button" id="add-open">Add photos</button>
     </div>
-
-    <div class="table-wrap">
-      <table class="table hs-table" id="photo-table">
-        <thead>
-          <tr>
-            <th class="sel-cell"><span class="sel-sr">Select</span></th>
-            <th>Photo</th>
-            <th>Tags</th>
-            <th>Finished or WIP</th>
-            <th id="job-th" hidden>Job</th>
-            <th>Uploaded</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody id="photo-tbody">
-          <tr><td colspan="6" class="text-muted">Loading…</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div id="photo-more" aria-hidden="true"></div>
   </div>
 
-  <!-- Change many photos at once: shown while any photo is ticked (docs/plans/simplify-plan.md, piece A). -->
+  <section id="tab-library" aria-label="Library">
+    <div class="hero">
+      <div class="search-wrap">
+        <input class="hs-input" id="search-input" type="text" placeholder="Dream in oak, ask in words..." autocomplete="off" aria-label="Search photos">
+      </div>
+      <div class="p-filter">
+        <div class="pw-slider" id="pw-slider" role="group" aria-label="Which photos to show" data-show="finished">
+          <span class="pw-thumb" aria-hidden="true"></span>
+          <button type="button" data-show="finished" aria-pressed="true">Finished <span class="pw-n"></span></button>
+          <button type="button" data-show="all" aria-pressed="false">All <span class="pw-n"></span></button>
+          <button type="button" data-show="wip" aria-pressed="false">WIP <span class="pw-n"></span></button>
+        </div>
+        <select class="hs-input p-wait" id="job-filter" aria-label="Show photos for">
+          <option value="all">All jobs</option>
+        </select>
+      </div>
+      <div class="tg-chips" id="tg-chips" role="group" aria-label="Filter by tag" hidden></div>
+    </div>
+    <div class="results">
+      <div class="result-count">
+        <span class="text-muted" id="result-count" role="status">Loading…</span>
+      </div>
+      <div class="grid" id="grid"></div>
+      <div id="grid-more" aria-hidden="true"></div>
+      <div class="empty-state" id="empty-state" style="display:none">
+        No photos match those filters.
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-review" class="pa-page" aria-label="Photos to approve" hidden>
+    <p class="pa-intro"><span id="paIntro"></span> <span id="paTagging" role="status"></span> <a id="paSettings" href="/settings.html#connections" hidden>Automatic tagging settings</a></p>
+    <p id="paStatus" class="pa-status" role="status">Loading…</p>
+    <div id="paGroups"></div>
+    <div id="pa-more" aria-hidden="true"></div>
+  </section>
+
+  <!-- Change many photos at once: shown while Select is on. -->
   <div class="sel-bar" id="sel-bar" role="region" aria-label="Selected photos" hidden>
     <strong class="sel-count" id="sel-count"></strong>
-    <div class="sel-group" id="sel-actions">
+    <div class="sel-group" id="sel-picks">
+      <button class="hs-btn" type="button" id="select-all">Select all shown</button>
+      <button class="hs-btn hs-btn-quiet" type="button" id="sel-clear">Clear</button>
+    </div>
+    <span class="status" id="sel-status" role="status"></span>
+    <div class="sel-group sel-right" id="sel-actions">
       <button class="hs-btn hs-btn-primary" type="button" id="sel-finished">Mark Finished</button>
       <button class="hs-btn" type="button" id="sel-wip">Mark WIP</button>
       <button class="hs-btn" type="button" id="sel-tag">Add a tag</button>
       <button class="hs-btn" type="button" id="sel-job" hidden>Link to a job</button>
+      <button class="hs-btn" type="button" id="sel-off">Keep off search</button>
+      <button class="hs-btn hs-btn-stop" type="button" id="sel-delete">Delete</button>
     </div>
-    <form class="sel-group" id="sel-tag-form" hidden>
+    <form class="sel-group sel-right" id="sel-tag-form" hidden>
       <input class="hs-input" type="text" id="sel-tag-input" list="sel-tag-list" placeholder="Tag to add" aria-label="Tag to add" autocomplete="off">
       <datalist id="sel-tag-list"></datalist>
       <button class="hs-btn hs-btn-primary" type="submit">Add tag</button>
       <button class="hs-btn" type="button" data-sel-back>Cancel</button>
     </form>
-    <form class="sel-group" id="sel-job-form" hidden>
+    <form class="sel-group sel-right" id="sel-job-form" hidden>
       <select class="hs-input" id="sel-job-select" aria-label="Job to link to"></select>
       <button class="hs-btn hs-btn-primary" type="submit">Link</button>
       <button class="hs-btn" type="button" data-sel-back>Cancel</button>
     </form>
-    <button class="hs-btn hs-btn-quiet" type="button" id="sel-clear">Clear</button>
-    <span class="status sel-status" id="sel-status" role="status"></span>
+    <button class="hs-btn hs-btn-quiet" type="button" id="sel-done">Done</button>
   </div>
 
+  <!-- One photo: the picture with its details beside it. -->
+  <dialog class="cc-dialog p-dlg" id="photo-dlg" aria-label="Photo details">
+    <div class="p-dlg-in">
+      <a class="p-dlg-pic" id="d-full" target="_blank" rel="noopener" title="Open the full photo"><img id="d-img" alt=""></a>
+      <div class="p-side">
+        <label><span class="hs-label">Tags, separated by commas</span><textarea class="hs-input" id="d-tags" rows="3"></textarea></label>
+        <button class="hs-btn" type="button" id="d-suggest">Suggest tags</button>
+        <div class="tag-chips" id="d-chips"></div>
+        <div>
+          <span class="hs-label">Finished or WIP</span>
+          <div class="p-two" id="d-wip" role="group" aria-label="Finished or WIP">
+            <button type="button" data-wip="0">Finished</button><button type="button" data-wip="1">WIP</button>
+          </div>
+        </div>
+        <div id="d-job-field" hidden>
+          <label><span class="hs-label">Job</span><select class="hs-input" id="d-job"></select></label>
+          <a class="p-joblink" id="d-job-link" hidden></a>
+        </div>
+        <p class="p-sub" id="d-meta"></p>
+        <div class="p-acts" id="d-review" hidden>
+          <button class="hs-btn hs-btn-primary" type="button" id="d-approve">Approve</button>
+          <button class="hs-btn" type="button" id="d-off">Keep off search</button>
+        </div>
+        <p class="status" id="d-status" role="status"></p>
+        <div class="p-side-foot">
+          <button class="hs-btn hs-btn-stop" type="button" id="d-delete">Delete</button>
+          <button class="hs-btn hs-btn-quiet" type="button" id="d-close">Close</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Add photos: from files, or from a folder with a subfolder for each tag. -->
+  <dialog class="cc-dialog p-add" id="add-dlg" aria-labelledby="add-title">
+    <div class="cc-dialog-form">
+      <h2 class="cc-dialog-title" id="add-title">Add photos</h2>
+      <div class="p-choice" role="group" aria-label="Where the photos are">
+        <button class="hs-btn" type="button" data-add="upload-form" aria-pressed="true">Photos</button>
+        <button class="hs-btn" type="button" data-add="bulk-card" aria-pressed="false">A folder of folders</button>
+      </div>
+
+      <form class="p-pane" id="upload-form">
+        <label><span class="hs-label">Photos</span><input class="hs-input" type="file" id="files" name="photos" accept="image/jpeg,image/png,image/webp" multiple required></label>
+        <div class="file-preview" id="file-preview"></div>
+        <label><span class="hs-label">Tags for all of them, separated by commas</span><input class="hs-input" type="text" id="tags" name="tags" placeholder="kitchen, farmhouse, oak, matte black hardware"></label>
+        <button class="hs-btn p-start" type="button" id="suggest-tags-btn">Suggest tags from photos</button>
+        <div class="tag-chips" id="suggest-chips"></div>
+        <div class="p-pair">
+          <label><span class="hs-label">Finished or WIP</span><select class="hs-input" id="wip">
+            <option value="0">Finished</option>
+            <option value="1">WIP</option>
+          </select></label>
+          <label id="job-field" hidden><span class="hs-label">Job</span><select class="hs-input" id="job-id" name="jobId">
+            <option value="">No job</option>
+          </select></label>
+        </div>
+        <p class="cc-dialog-note">These go straight to photo search.</p>
+        <p class="status" id="upload-status" role="status"></p>
+        <div class="cc-dialog-actions">
+          <button class="hs-btn hs-btn-quiet" type="button" data-add-close>Close</button>
+          <button class="hs-btn hs-btn-primary" type="submit" id="upload-btn">Upload</button>
+        </div>
+      </form>
+
+      <div class="p-pane" id="bulk-card" hidden>
+        <label><span class="hs-label">Folder</span><input class="hs-input" type="file" id="bulk-folder" webkitdirectory directory multiple></label>
+        <p class="cc-dialog-note">Pick a folder containing one subfolder per category (e.g. Hamptons Kitchen, Laundry). Each subfolder becomes a tag you can edit below before importing. These go straight to photo search.</p>
+        <div class="p-pane" id="bulk-review" hidden>
+          <div class="table-wrap">
+            <table class="hs-table" id="bulk-review-table">
+              <thead>
+                <tr>
+                  <th class="p-tickcol"><span class="p-sr">Import</span></th>
+                  <th>Folder</th>
+                  <th>Tag</th>
+                  <th>Photos</th>
+                </tr>
+              </thead>
+              <tbody id="bulk-review-tbody"></tbody>
+            </table>
+          </div>
+          <p class="cc-dialog-note" id="bulk-skipped"></p>
+          <label class="p-start"><span class="hs-label">Finished or WIP</span><select class="hs-input" id="bulk-wip">
+            <option value="0">Finished</option>
+            <option value="1">WIP</option>
+          </select></label>
+        </div>
+        <p class="status" id="bulk-status" role="status"></p>
+        <div class="cc-dialog-actions">
+          <button class="hs-btn hs-btn-quiet" type="button" id="bulk-cancel-btn" data-add-close>Close</button>
+          <button class="hs-btn hs-btn-primary" type="button" id="bulk-import-btn" disabled>Import selected</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
   <script src="/shell/shell.js"></script>
+  <script src="shared.js"></script>
+  <script src="vendor/fuse.min.js"></script>
   <script src="admin.js"></script>
+  <script src="search.js"></script>
+  <script src="photoapprove.js"></script>
 </body>
 </html>

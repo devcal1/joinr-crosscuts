@@ -57,12 +57,12 @@ In the `data/config` folder on the Umbrel (a file called `resend-api-key`), next
 
 ## Overdue reminders (0.2.19)
 
-Crosscuts can email a reminder, with the invoice PDF attached again, when an invoice is 7, 14 and 30 days overdue. Reminders are off until someone turns them on.
+Crosscuts can email a reminder, with the invoice PDF attached again, when an invoice is 7, 14 and 30 days overdue. Reminders are off until someone turns them on. Admin > Settings, Automatic messages, shows whether they are on, but they are changed only as below.
 
-1. Open **Accounts > Overdue Invoices**, and open **Reminder emails** below the table.
+1. Open **Accounts > Invoices > Payments and overdue**, and press **Reminder settings** on the line across the top. That line always says whether reminders are Off, Ready for approval or Automatic.
 2. Check the **BCC** address (it starts as chloe@thcabinets.com.au; empty means no copy), the days, the time (10:00 on weekdays) and the wording of each reminder. The preview shows it filled in.
 3. Choose **Ready for approval** and press **Save**. From today, invoices that fall overdue get reminders. Invoices already overdue never get them automatically. Turning reminders Off and on again moves that date to the new day.
-4. Each weekday at 10:00 the reminders that are due appear on Overdue Invoices with an orange "ready" mark and a strip at the top. Press **Send** on one, **Send N reminders** for all of them, or **Skip**.
+4. Each weekday at 10:00 the reminders that are due appear on Payments and overdue with an orange "ready" mark and a strip at the top. Press **Send** on one, **Send N reminders** for all of them, or **Skip**.
 5. **Automatic** sends them at 10:00 without waiting for anyone. Use it once you trust the wording.
 
 Only invoices that were sent, are overdue, have a client email and haven't bounced get reminders. If Crosscuts was off for a few days, only the latest reminder due goes, never two at once.

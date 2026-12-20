@@ -241,6 +241,8 @@ r.get("/meta", ACCESS, (req, res) => {
     // 0.2.7: ordinary keys the admin preset leaves out (lib/permissions.js ADMIN_EXCLUDED_KEYS).
     adminExcludedKeys: permissions.ADMIN_EXCLUDED_KEYS,
     ownerId: ownerId(),
+    // 0.2.61: {department: {key: plain words}}, for People > Login and access.
+    keyNames: permissions.KEY_NAMES,
     // The board workers a login can be linked to (033): name and hue for the picker.
     workers: db
       .prepare("SELECT id, name, hue, archived FROM workers ORDER BY archived ASC, sort_order ASC, id ASC")

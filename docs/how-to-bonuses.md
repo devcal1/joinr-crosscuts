@@ -4,7 +4,7 @@ For Todd. The **Bonuses** page replaces the Bonuses tab of the jobs master workb
 
 Who can open it:
 - **The owner** (Todd). Bonuses needs the owner-only key `bonuses.manage`, so other admins don't see it in the menu, can't open it, and don't see its rows in the audit log.
-- Anyone the owner grants `bonuses.manage` to on the Users page (see [how-to-add-user.md](how-to-add-user.md)). Only the owner can grant it.
+- Anyone the owner grants `bonuses.manage` to on Admin > People (see [how-to-add-user.md](how-to-add-user.md)). Only the owner can grant it.
 
 Open **Admin**, then **Bonuses**. The page has three tabs: **Jobs**, **Owed** and **Settings**.
 

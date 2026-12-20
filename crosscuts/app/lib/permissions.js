@@ -126,6 +126,71 @@ const PRESETS = {
   ],
 };
 
+// 0.2.61 (docs/plans/simplify-plan.md, piece 7): what each key lets someone do, in plain words, under the
+// department it belongs to. People > Login and access shows these; nothing else names a key on screen.
+// Every key needs a line here: ci/smoke-employees.sh fails if one has none.
+const KEY_NAMES = {
+  Scheduling: {
+    "board.view": "See the board",
+    "board.edit": "Change the board",
+    "workers.edit": "Change the board's workers",
+    "scheduling.view": "See inspections and get materials alerts",
+    "leave.edit": "Enter leave and part-time patterns",
+    "notes.scheduling": "Scheduling notes",
+  },
+  Projects: {
+    "jobs.view": "See jobs and the pipeline",
+    "jobs.edit": "Change jobs",
+    "jobs.value": "See and set job values",
+    "design.view": "See Projects, Tools and new jobs from Joinr",
+    "inspections.edit": "Book inspections",
+    "notes.design": "Projects notes",
+  },
+  Ordering: {
+    "orders.view": "See orders",
+    "orders.edit": "Add and change orders",
+    "orders.mark_ordered": "Mark orders as ordered",
+    "orders.receive": "Receive deliveries",
+    "stock.count": "Count stock and boards",
+    "stock.order": "Order stock and keep the stock lists",
+    "agent.ordering": "Use the Ordering helper",
+    "notes.ordering": "Ordering notes",
+  },
+  Accounts: {
+    "accounts.view": "See invoices, pay runs and employee files",
+    "invoices.edit": "Raise and change invoices",
+    "reports.upload": "Upload reports",
+    "loans.maintain": "See loans and AMEX, and record payments",
+    "loans.manage": "Set up loans and AMEX",
+    "bonuses.manage": "Run bonuses",
+    "notes.accounts": "Accounts notes",
+  },
+  Workshop: {
+    "shift.report": "Send end of shift reports",
+    "maintenance.manage": "Run maintenance",
+    "notes.workshop": "Workshop notes",
+  },
+  Photos: {
+    "photos.search": "Search photos",
+    "photos.admin": "Add, change and approve photos",
+  },
+  Admin: {
+    "users.admin": "Manage logins, employee files and settings",
+    "audit.view": "See the audit log",
+    "agent.manage": "Set up the helpers",
+    "agent.owner": "Approve what the helpers suggest",
+    "alarms.manage": "Alarm codes",
+    "catalogue.admin": "Set the catalogue filter",
+    "notes.admin": "Admin notes",
+  },
+  Everyone: {
+    "planner.view": "See the Planner",
+    "planner.edit": "Add and change Planner events",
+    "tasks.use": "Use Tasks",
+    "messages.use": "Use Messages",
+  },
+};
+
 const KEY_SET = new Set(KEYS);
 
 // roles: array of role names. overrides: array of {feature_key, effect} where
@@ -146,4 +211,4 @@ function computeEffective(roles, overrides, isOwner = false) {
   return effective;
 }
 
-module.exports = { KEYS, ROLES, PRESETS, OWNER_ONLY_KEYS, ADMIN_EXCLUDED_KEYS, computeEffective };
+module.exports = { KEYS, ROLES, PRESETS, OWNER_ONLY_KEYS, ADMIN_EXCLUDED_KEYS, KEY_NAMES, computeEffective };

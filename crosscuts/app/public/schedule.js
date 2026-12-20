@@ -46,6 +46,28 @@
   const finishDialog = document.getElementById("finishDialog");
   const backlogEl = document.getElementById("backlogPanel");
 
+  // Board exception 11, view-only board (Todd, 2026-12-21): a login without board.edit gets the same
+  // board with the controls it can't use not drawn (schedule.css, body.board-view; screen only, never
+  // in TV mode). jobs.edit alone still renames a job and writes its notes. The server refuses the rest
+  // whatever is drawn. Until the shell knows the login it counts as view-only, and the first render
+  // waits for the answer (4 seconds at most), so the controls never flash up or vanish.
+  const shell = window.cc && window.cc.ready ? window.cc : null;
+  const can = (key) => !!shell && shell.can(key);
+  const canEdit = () => can("board.edit");
+  const canEditJob = () => canEdit() || can("jobs.edit");
+  function applyAccess() {
+    document.body.classList.toggle("board-view", !canEdit());
+    document.body.classList.toggle("board-view-jobs", !canEdit() && canEditJob());
+  }
+  applyAccess();
+  if (shell) {
+    shell.ready.then(() => {
+      applyAccess();
+      if (weeksContainer.querySelector(".week-section")) repaintChips(); // drawn before the answer came
+    });
+  }
+  const accessKnown = shell ? Promise.race([shell.ready, new Promise((r) => setTimeout(r, 4000))]) : null;
+
   const state = {
     workers: [],
     jobs: [],
@@ -423,6 +445,7 @@
     nameInput.className = "job-name";
     nameInput.value = row.jobName;
     nameInput.spellcheck = false;
+    nameInput.readOnly = !canEditJob(); // exception 11
     nameInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") nameInput.blur();
     });
@@ -467,6 +490,7 @@
     actions.appendChild(grip);
 
     const notesBtn = iconBtn("ph-note-pencil", "Notes", () => toggleNotes(row.rowId));
+    notesBtn.classList.add("notes-btn"); // exception 11 keeps this one for a view-only login
     if (row.notes && row.notes.trim()) {
       notesBtn.classList.add("has-notes");
       rowDiv.classList.add("has-notes-row"); // drives the print-only marker
@@ -538,8 +562,9 @@
         flagBtn.type = "button";
         flagBtn.className = "cell-flag" + (flagged ? " active" : "");
         flagBtn.title = flagged
-          ? "Locked in with client — click to unflag"
+          ? (canEdit() ? "Locked in with client — click to unflag" : "Locked in with client")
           : "Flag as locked in with client";
+        flagBtn.disabled = !canEdit(); // exception 11: a set flag is a mark, not a button
         // The vendored Phosphor build is regular weight only — it has no
         // -fill variants, so the old ph-flag-fill drew an empty glyph on
         // exactly the flagged cells it was meant to emphasise. The active
@@ -571,6 +596,7 @@
     textarea.placeholder = "Notes for this job…";
     textarea.value = row.notes || "";
     textarea.dataset.loaded = textarea.value; // what it held before any typing (see renderWeeks)
+    textarea.readOnly = !canEditJob(); // exception 11
     notes.appendChild(textarea);
     const saveBtn = document.createElement("button");
     saveBtn.type = "button";
@@ -1345,7 +1371,7 @@
     // weekend's sleep can't mark Monday rendered while the board still shows last week.
     const now = localTodayStr();
     if (now !== renderedToday && state.weekStart === mondayOf(renderedToday)) state.weekStart = mondayOf(now);
-    await Promise.all([loadWorkers(), loadJobs(), loadSchedule()]);
+    await Promise.all([loadWorkers(), loadJobs(), loadSchedule(), accessKnown]);
     renderedToday = now;
     renderLegend();
     renderWeeks();
@@ -1373,6 +1399,17 @@
     if (!window.ccPrinting) return;
     window.ccPrinting = false;
     repaintChips();
+  });
+  // Exception 11 is screen only: a view-only login's print keeps the row heights every print has, so
+  // they are measured with the controls drawn (nothing is painted in between), then put back.
+  window.addEventListener("beforeprint", () => {
+    if (!document.body.classList.contains("board-view") || tvActive) return;
+    document.body.classList.remove("board-view");
+    syncRowHeights();
+    document.body.classList.add("board-view");
+  });
+  window.addEventListener("afterprint", () => {
+    if (document.body.classList.contains("board-view") && !tvActive) syncRowHeights();
   });
 
   // --- nav controls ---

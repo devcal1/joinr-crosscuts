@@ -101,7 +101,7 @@
   }
 
   async function load() {
-    $("poBack").href = Number.isInteger(jobId) && jobId > 0 ? `/project.html?id=${jobId}` : "/pipeline.html";
+    $("poBack").href = Number.isInteger(jobId) && jobId > 0 ? `/job.html?id=${jobId}#orderLists` : "/jobs.html";
     try {
       const d = await api(`/api/job-records/${jobId}/project/order-lists/${encodeURIComponent(rev)}`);
       document.title = `${d.job.name} order list ${d.revision} - Crosscuts`;

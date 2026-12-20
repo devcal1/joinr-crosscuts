@@ -1,5 +1,5 @@
-// Admin > Tasks: recurring tasks (0.2.0, docs/plans/m20-recurring-tasks.md). Lists the rules from
-// /api/recurring; Add and Edit open one dialog; Pause, Resume and Delete act straight away (Delete
+// Tasks > Recurring: recurring tasks (0.2.0, docs/plans/m20-recurring-tasks.md). Lists the rules from
+// /api/recurring; Add and Edit open one dialog, and Edit also holds Pause, Resume and Delete (Delete
 // asks first). Every piece of user text is set with textContent.
 (function () {
   "use strict";
@@ -72,14 +72,7 @@
         el("span", { class: r.active ? "hs-badge hs-badge-teal" : "hs-badge hs-badge-na", text: r.active ? "Active" : "Paused" }));
       var edit = el("button", { type: "button", class: "hs-btn", text: "Edit", "aria-label": "Edit " + r.title });
       edit.addEventListener("click", function () { openDialog(r); });
-      var toggle = el("button", { type: "button", class: "hs-btn", text: r.active ? "Pause" : "Resume", "aria-label": (r.active ? "Pause " : "Resume ") + r.title });
-      toggle.addEventListener("click", function () { act(function () { return api("POST", "/api/recurring/" + r.id + (r.active ? "/pause" : "/resume"), { updatedAt: r.updatedAt }); }, r.active ? "Paused." : "Resumed: it starts again from today."); });
-      var del = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: "Delete", "aria-label": "Delete " + r.title });
-      del.addEventListener("click", function () {
-        if (!confirm("Delete “" + r.title + "”? No more tasks will be made from it. Tasks it has already made stay.")) return;
-        act(function () { return api("DELETE", "/api/recurring/" + r.id); }, "Deleted. Tasks it already made stay.");
-      });
-      var actions = el("td", null, el("div", { class: "rt-actions" }, edit, toggle, del));
+      var actions = el("td", null, el("div", { class: "rt-actions" }, edit));
       rowsEl.append(el("tr", { class: r.active ? "" : "rt-paused" }, task,
         el("td", { "data-label": "For", text: forText(r) }), rep, next, st, actions));
     });
@@ -123,6 +116,26 @@
   }
   $("fRepeat").addEventListener("change", showCustom);
 
+  // Pause, Resume and Delete act on the saved rule, so what is typed but not saved comes first.
+  var before = "";
+  function formText() {
+    return JSON.stringify(Array.prototype.map.call(form.querySelectorAll("input, select, textarea"), function (n) { return n.value; }));
+  }
+  function manage(fn, msg) {
+    var r = editing;
+    dlg.close();
+    act(function () { return fn(r); }, msg).then(function () { $("rtTitle").focus(); });
+  }
+  $("fToggle").addEventListener("click", function () {
+    if (formText() !== before) { errEl.textContent = "You have changes that aren't saved. Save them, or Cancel, then " + $("fToggle").textContent.toLowerCase() + " it."; return; }
+    manage(function (r) { return api("POST", "/api/recurring/" + r.id + (r.active ? "/pause" : "/resume"), { updatedAt: r.updatedAt }); },
+      editing.active ? "Paused." : "Resumed: it starts again from today.");
+  });
+  $("fDelete").addEventListener("click", function () {
+    if (!confirm("Delete \u201c" + editing.title + "\u201d? No more tasks will be made from it. Tasks it has already made stay.")) return;
+    manage(function (r) { return api("DELETE", "/api/recurring/" + r.id); }, "Deleted. Tasks it already made stay.");
+  });
+
   function openDialog(r) {
     editing = r || null;
     fillFor();
@@ -138,6 +151,9 @@
     $("fLead").value = r ? r.leadDays : 0;
     errEl.textContent = "";
     showCustom();
+    $("fManage").hidden = !r;
+    $("fToggle").textContent = r && !r.active ? "Resume" : "Pause";
+    before = formText();
     dlg.showModal();
     $("fTitle").focus();
   }
@@ -180,6 +196,16 @@
       save.disabled = false;
     }
   });
+
+  // The same row of views as the Tasks page, with its counts (for someone who has tasks too).
+  function drawViews() {
+    var views = $("views");
+    window.ccTaskViews.draw(views, "recurring", null);
+    if (!window.cc.can("tasks.use")) return;
+    api("GET", "/api/tasks?view=mine&limit=1").then(function (d) { window.ccTaskViews.draw(views, "recurring", d.counts); }).catch(function () { /* the links still work */ });
+  }
+  if (window.cc && window.cc.loaded) drawViews();
+  else document.addEventListener("cc:ready", drawViews, { once: true });
 
   load();
 })();

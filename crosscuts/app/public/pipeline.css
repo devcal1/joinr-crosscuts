@@ -196,7 +196,7 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
   padding: 4px 6px 6px 8px;
 }
 .pl-foot-row .hs-btn { padding: 3px 7px; font-size: 10px; letter-spacing: 0.06em; }
-.pl-foot-row .pl-moveto, .pl-foot-row .pl-project { margin-left: auto; }
+.pl-foot-row .pl-moveto { margin-left: auto; }
 
 /* The ghost follows the pointer. It is a clone of the card, so it needs no card rules
    of its own beyond these. */

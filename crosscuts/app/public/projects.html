@@ -14,7 +14,8 @@
 </head>
 <body class="nt-body">
   <!-- 0.2.32 (Todd, 2026-12-04): Projects message board hidden. The Projects home: the Projects
-       dashboard (projectsdash.js) and Intake (intake.js), lifted from notes.html, no notes wall. -->
+       dashboard (projectsdash.js) and Intake (intake.js), lifted from notes.html, no notes wall.
+       0.2.61: they read Jobs in progress and New from Joinr (the intake ids and links stay). -->
   <div id="cc-shell"></div>
 
   <main class="nt-page">
@@ -24,13 +25,16 @@
 
     <section id="pjMine" class="pj-dash" aria-labelledby="pjMineH" hidden>
       <div class="hs-sectionbar">
-        <h2 id="pjMineH">My projects</h2>
-        <button id="pjMineAll" class="hs-btn" type="button" aria-pressed="false" hidden>Show all owners</button>
+        <h2 id="pjMineH">Jobs in progress</h2>
+        <div id="pjMineWho" class="pj-who" role="group" aria-label="Whose jobs" hidden>
+          <button id="pjMineOnly" class="hs-btn hs-btn-sm" type="button" aria-pressed="true">Mine</button>
+          <button id="pjMineAll" class="hs-btn hs-btn-sm" type="button" aria-pressed="false">Everyone's</button>
+        </div>
       </div>
       <p id="pjMineStatus" class="pj-tile-stat" role="status"></p>
       <div class="pj-mine-wrap">
         <table class="hs-table pj-mine" hidden>
-          <thead><tr><th scope="col">Job</th><th scope="col" class="pj-mine-owner" hidden>Owner</th><th scope="col">Steps</th><th scope="col">Requested install</th><th scope="col">Revision</th><th scope="col">Ordering</th><th scope="col">Waiting on</th><th scope="col" class="co-col" id="pjCloseTh" hidden>Close out</th></tr></thead>
+          <thead><tr><th scope="col">Job</th><th scope="col" class="pj-mine-owner" hidden>Project manager</th><th scope="col">Steps</th><th scope="col">Requested install</th><th scope="col">Ordering</th><th scope="col">Waiting on</th><th scope="col" class="co-col" id="pjCloseTh" hidden>Close out</th></tr></thead>
           <tbody id="pjMineRows"></tbody>
         </table>
       </div>
@@ -38,12 +42,15 @@
 
     <section id="intake" class="pj-dash" aria-labelledby="inH" hidden>
       <div class="hs-sectionbar">
-        <h2 id="inH" data-cc-badge="intake">Intake</h2>
+        <h2 id="inH" data-cc-badge="intake">New from Joinr</h2>
         <button id="in-syncBtn" class="hs-btn" type="button" hidden>Sync now</button>
       </div>
-      <p class="in-intro">Quotes won in Joinr become jobs by themselves. Only the exceptions wait here.</p>
       <p id="in-syncLine" class="in-sync-line" role="status" aria-live="polite">Checking...</p>
-      <div id="in-tabs" class="in-tabs" role="group" aria-label="Show"></div>
+      <div class="in-tabbar">
+        <div id="in-tabs" class="in-tabs" role="group" aria-label="Show"></div>
+        <button id="in-doneBtn" class="hs-btn hs-btn-quiet" type="button" aria-expanded="false" aria-controls="in-done">Already dealt with</button>
+      </div>
+      <div id="in-done" class="in-tabs in-done" role="group" aria-label="Already dealt with" hidden></div>
       <p id="in-message" class="in-message" role="status" aria-live="polite"></p>
       <div id="in-list" class="in-list"></div>
       <div id="in-empty" class="in-empty" hidden></div>

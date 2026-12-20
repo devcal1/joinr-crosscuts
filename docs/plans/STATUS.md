@@ -5,7 +5,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-20)
 
 - **Released: 0.2.59** (no migration): app `cc1ee5b`, store `253f1d6`, 2026-12-20. Todd to click Update. Still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **091**.
-- **Built, not pushed: 0.2.60**, simplify stage 1 (`simplify-plan.md`; no migration). **Next action:** Todd looks at the real pages, then says push. Then the 12 simplify decisions on `review/simplify/index.html`, one at a time, menu first; two or three staff to try the mockups before stage 3.
+- **Built, not pushed: 0.2.60 and 0.2.61**, simpler pages, every approved before/after (`simplify-plan.md`; no migration). **Next action:** Todd looks at the demo, then says push. Todd to say: CLAUDE.md rule 7 to name board exception 11; the 43 permission names; Maintenance coming due On or Off; TV mode's row icons.
 - **Automated sends:** all off until Todd turns them on himself.
 - **Discord photos:** done 2026-12-20, 2,774 uploaded as WIP. Todd can remove its Discord bot. Check the next NAS copy (+1.6 GB).
 - **One source of truth for invoices** is done (`invoice-one-source-plan.md`). Todd's MYOB catch-up comes before any real invoice is sent.

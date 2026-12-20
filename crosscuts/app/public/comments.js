@@ -2,6 +2,8 @@
 //
 //   ccComments.mount(container, "task" | "job", entityId, { canWrite, onChange, heading })
 //   heading: false leaves out the widget's own "Comments (n)" title (the job page has a section bar).
+//   bar: that section bar's element. The count, Follow and a "Write a comment" button go in it, and the
+//   writing box opens from the button.
 //     -> { reload() }
 //   ccComments.renderText(parent, text)    // plain text with http(s) links, line breaks as <br>
 //
@@ -125,14 +127,28 @@
     var head = el("div", { class: "cm-head" }, title, followBtn);
     var msg = el("p", { class: "cm-msg", role: "status", "aria-live": "polite" });
     var listEl = el("div", { class: "cm-list" });
-    container.append(head, listEl, msg);
+    var countEl = null;
+    var writeBtn = null;
+    var compose = null;
+    if (o.bar) {
+      countEl = el("span", { class: "jo-barnote" });
+      followBtn.classList.add("hs-btn-sm");
+      o.bar.replaceChildren(countEl, followBtn);
+      container.append(listEl, msg);
+    } else container.append(head, listEl, msg);
 
     var input = null;
     var postBtn = null;
     if (canWrite) {
       input = el("textarea", { class: "hs-input cm-input", rows: "3", maxlength: "4000", placeholder: "Write a comment", "aria-label": "Write a comment" });
       postBtn = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Post" });
-      container.append(el("div", { class: "cm-compose" }, input, el("div", { class: "cm-compose-row" }, el("span", { class: "cm-hint", text: "Ctrl+Enter posts" }), postBtn)));
+      container.append(compose = el("div", { class: "cm-compose" }, input, el("div", { class: "cm-compose-row" }, el("span", { class: "cm-hint", text: "Ctrl+Enter posts" }), postBtn)));
+      if (o.bar) {
+        compose.hidden = true;
+        writeBtn = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Write a comment", "aria-expanded": "false" });
+        writeBtn.addEventListener("click", function () { openCompose(compose.hidden); });
+        o.bar.append(writeBtn);
+      }
     } else {
       container.append(el("p", { class: "cm-note", text: "You can read comments here, but not write them." }));
     }
@@ -142,13 +158,20 @@
       msg.className = "cm-msg" + (bad ? " cm-err" : "");
     }
 
+    function openCompose(open) {
+      compose.hidden = !open;
+      writeBtn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (open) input.focus();
+    }
+
     function render() {
       var live = rows.filter(function (r) { return !r.removed; }).length;
       title.textContent = "Comments" + (live ? " (" + live + ")" : "");
       followBtn.textContent = following ? "Stop following" : "Follow";
       followBtn.title = following ? "Stop getting alerts about new comments" : "Get an alert when someone comments";
       listEl.replaceChildren();
-      if (!rows.length) listEl.append(el("p", { class: "cm-empty", text: "No comments yet." }));
+      if (countEl) countEl.textContent = live ? live + (live === 1 ? " comment" : " comments") : "No comments yet";
+      else if (!rows.length) listEl.append(el("p", { class: "cm-empty", text: "No comments yet." }));
       rows.forEach(function (c) {
         var item = el("div", { class: "cm-item" + (c.removed ? " cm-gone" : "") });
         var meta = el("div", { class: "cm-meta" }, el("span", { class: "cm-author", text: c.author.name }), el("span", { class: "cm-time", text: ago(c.createdAt), title: fullTime(c.createdAt) }));
@@ -237,6 +260,7 @@
         say("");
         await load();
         following = true;
+        if (writeBtn) openCompose(false);
         render();
         changed();
       } catch (e) {

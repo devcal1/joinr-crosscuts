@@ -1,6 +1,7 @@
 // Deliveries (/deliveries.html, orders.receive): every ordered line waiting on delivery, grouped by
-// the date it's expected, with Received and Delivery note on each line, the last 14 days received
-// with Undo, and a printed checklist. docs/plans/m10-contracts.md sections 4.4 and 9.1. The dialogs
+// the date it's expected and, inside that, by supplier order (0.2.61), with Received and Short or
+// damaged (the delivery note) on each line, All N received on an order of several lines, the last 14
+// days received with Undo, and a printed checklist. docs/plans/m10-contracts.md sections 4.4 and 9.1. The dialogs
 // are OrderUI's (orderui.js); the server decides who may do what (lib/orders.js).
 //
 // M11 (docs/plans/m11-contracts.md sections 9 and 11.7): a "Stock and paint" section after the five
@@ -62,6 +63,14 @@
     return `${wd} ${p.d} ${LONG_MONTHS[p.m - 1]}${withYear ? " " + p.y : ""}`;
   }
 
+  // "Wed 16 Dec", with the year when it isn't this one.
+  function shortDay(s) {
+    const p = parts(s);
+    if (!p) return "";
+    const year = data && data.date.slice(0, 4) !== String(p.y) ? " " + p.y : "";
+    return `${DAYS[new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay()].slice(0, 3)} ${p.d} ${MONTHS[p.m - 1]}${year}`;
+  }
+
   function plural(n, one, many) {
     return `${n} ${n === 1 ? one : many}`;
   }
@@ -89,69 +98,16 @@
 
   // ------------------------------------------------------------------ rendering ---
 
-  // A cell with its column name, which the narrow layout shows beside the value.
-  function td(label, cls, ...kids) {
-    return el("td", { class: cls || null, "data-label": label || null }, ...kids);
-  }
-
+  // A line's job: a link for people who may open jobs (the workshop manager may not).
   function jobNode(l) {
     if (!can("jobs.view")) return el("span", { class: "dl-job", text: l.jobName });
     return el("a", { class: "dl-job", href: "/job.html?id=" + encodeURIComponent(l.jobId) + "#orders", text: l.jobName });
   }
 
-  // "Qty 24" under a line's description (blank when the line has no quantity).
+  // "Qty 24", for the printed sheet (blank when the line has no quantity).
   function qtyText(l) {
-    const q = window.OrderUI && window.OrderUI.fmtQty ? window.OrderUI.fmtQty(l.quantity) : "";
+    const q = window.OrderUI.fmtQty(l.quantity);
     return q ? "Qty " + q : "";
-  }
-  function qtyTag(l) {
-    const t = qtyText(l);
-    return t ? el("span", { class: "dl-qty", text: t }) : null;
-  }
-
-  function headRow(cols) {
-    return el("thead", null, el("tr", null, ...cols.map(([label, cls]) =>
-      el("th", { scope: "col", class: cls }, label ? label : el("span", { class: "dl-sr", text: "Actions" })))));
-  }
-
-  const LINE_COLS = [
-    ["Expected", "dl-c-date"], ["Job", "dl-c-job"], ["Supplier", "dl-c-sup"], ["Description", "dl-c-desc"],
-    ["Notes", "dl-c-notes"], ["Delivery note", "dl-c-note"], ["", "dl-c-acts"],
-  ];
-
-  function lineRow(l, group) {
-    const acts = window.OrderUI.actions(l);
-    const exp = td("Expected", "dl-c-date" + (group.id === "overdue" ? " dl-overdue" : ""),
-      el("span", { text: l.expectedDate ? fmtDate(l.expectedDate) : "No date yet" }));
-    const cell = td("", "dl-c-acts");
-    const box = el("div", { class: "dl-acts" });
-    if (acts.receive) {
-      box.append(el("button", { type: "button", class: "hs-btn hs-btn-primary", "data-act": "receive", "data-id": String(l.id), text: "Received",
-        "aria-label": "Received: " + lineName(l) }));
-    }
-    if (acts.note) {
-      box.append(el("button", { type: "button", class: "hs-btn", "data-act": "note", "data-id": String(l.id), text: "Delivery note",
-        "aria-label": "Delivery note: " + lineName(l) }));
-    }
-    cell.append(box);
-    const note = window.OrderUI.noteBlock(l);
-    // "DRAWERS" / "PAINT ORDER <id>" under the description, as on the Orders page and the job page.
-    const kind = window.OrderUI.kindLabel(l);
-    const desc = td("Description", "dl-c-desc" + (l.description ? "" : " dl-blank"), el("span", { text: l.description || "" }));
-    if (kind) desc.append(kind);
-    const qt = qtyTag(l);
-    if (qt) {
-      desc.append(qt);
-      desc.classList.remove("dl-blank");
-    }
-    return el("tr", { "data-id": String(l.id) },
-      exp,
-      td("Job", "dl-c-job", jobNode(l)),
-      td("Supplier", "dl-c-sup", el("span", { text: l.supplier || "No supplier yet" })),
-      desc,
-      td("Notes", "dl-c-notes" + (l.notes ? "" : " dl-blank"), el("span", { text: l.notes || "" })),
-      td("Delivery note", "dl-c-note" + (note ? "" : " dl-blank"), note),
-      cell);
   }
 
   // ------------------------------------------------- stock and paint (M11) ---
@@ -172,8 +128,6 @@
   function mayOpen(it) {
     if (it.type === "stock") return can("stock.count") || can("stock.order");
     if (it.type === "stock_line") return can("orders.view");
-    if (it.type === "paint") return can("stock.order") || can("orders.receive");
-    if (it.type === "drawer_stock") return can("stock.order");
     return false;
   }
 
@@ -183,23 +137,10 @@
 
   const itemName = (it) => window.OrderUI.stockName(it);
 
-  // "Qty 24" for a stock line (quantities may have decimals).
-  function lineQty(it) {
-    const q = window.OrderUI && window.OrderUI.fmtQty ? window.OrderUI.fmtQty(it.quantity) : "";
-    return q ? "Qty " + q : "";
-  }
-
-  // What a stock line is, under its order's label: the item, its code and the quantity.
-  function stockWhat(it) {
-    if (it.type !== "stock_line") return null;
-    const bits = [it.item, it.code ? "(" + it.code + ")" : "", lineQty(it) ? "· " + lineQty(it) : ""].filter(Boolean);
-    return el("span", { class: "dl-qty", text: bits.join(" ") });
-  }
-
   // Printed: the item for a stock line, else the order's label.
   function printLabel(it) {
     if (it.type !== "stock_line") return it.label;
-    return it.label + ": " + it.item + (it.code ? " (" + it.code + ")" : "") + (lineQty(it) ? ", " + lineQty(it) : "");
+    return it.label + ": " + it.item + (it.code ? " (" + it.code + ")" : "") + (qtyText(it) ? ", " + qtyText(it) : "");
   }
 
   function itemNode(it) {
@@ -208,94 +149,129 @@
     return el("span", { class: "dl-job", text: it.label });
   }
 
-  // The delivery-note block as an order line's (still waiting: the "attend to this" edge).
-  function itemNote(it, waiting) {
-    return window.OrderUI.noteBlock({ deliveryNote: it.deliveryNote || "", status: waiting ? "ordered" : "received" });
+  // ---------------------------------------------------- one block per order ---
+  // 0.2.61 (docs/plans/simplify-plan.md, piece 4): the lines of one saved supplier order sit together, so
+  // its supplier, PO number, reference and date are said once. A line with no saved order is grouped with
+  // the same supplier's others. Every line keeps its own buttons.
+
+  // An order line or a stock item as the block shows it.
+  function asRow(kind, v) {
+    return { kind, v, key: kind === "line" ? String(v.id) : sid(v), supplier: String(v.supplier || "").trim(), poId: v.poId || null, poNumber: v.poNumber || null };
+  }
+  // Received and undone together: an order line, or an item of a monthly stock order.
+  const canJoin = (r) => r.kind === "line" || r.v.type === "stock_line";
+
+  function blocksOf(rows, keyOf) {
+    const at = new Map();
+    for (const r of rows) {
+      const own = r.poId ? "po:" + r.poId : canJoin(r) ? "sup:" + r.supplier.toLowerCase() : "one:" + r.key;
+      const key = own + "|" + (keyOf ? keyOf(r) : "");
+      if (!at.has(key)) at.set(key, { key, supplier: r.supplier, poId: r.poId, poNumber: r.poNumber, rows: [] });
+      at.get(key).rows.push(r);
+    }
+    return [...at.values()];
   }
 
-  const STOCK_COLS = [
-    ["Expected", "dl-c-date"], ["Order", "dl-c-what"], ["Supplier", "dl-c-sup"], ["Ordered", "dl-c-date"],
-    ["Delivery note", "dl-c-note"], ["", "dl-c-acts"],
-  ];
+  // Every row waiting, with where it shows: the date groups' lines, then Stock and paint.
+  const waitingRows = () => data.groups.flatMap((g) => g.lines.map((l) => asRow("line", l))).concat(stockItems().map((it) => asRow("stock", it)));
 
-  function stockRow(it) {
-    // One child, so the narrow card layout keeps the tag beside its label.
-    const exp = td("Expected", "dl-c-date" + (it.overdue ? " dl-overdue" : ""),
-      el("span", { text: it.expectedDate ? fmtDate(it.expectedDate) : "No date yet" },
-        it.overdue ? el("span", { class: "dl-overdue-tag", text: "Overdue" }) : null));
+  const refOf = (b) => (b.poId && data.poRefs && data.poRefs[b.poId]) || "";
+
+  // The line's notes without the PO line its order wrote there, which the heading already says.
+  function ownNotes(r, b) {
+    const said = [b.poNumber, b.poNumber + " · Ref: " + refOf(b)];
+    return String(r.v.notes || "").split("\n").filter((t) => !(b.poNumber && said.includes(t.trim()))).join("\n").trim();
+  }
+
+  function expectedText(date) {
+    if (!date) return "no expected date";
+    if (date === data.date) return "expected today";
+    const late = Math.round((Date.parse(data.date) - Date.parse(date)) / 86400000);
+    return "expected " + shortDay(date) + (late > 0 ? `, ${plural(late, "day", "days")} late` : "");
+  }
+
+  function actButton(act, id, text, label, primary) {
+    return el("button", { type: "button", class: "hs-btn" + (primary ? " hs-btn-primary" : ""), "data-act": act, "data-id": id, text, "aria-label": label });
+  }
+
+  // recent: a received line (Undo), else one waiting (Received, and Short or damaged).
+  function rowNode(r, b, recent, ownDate) {
+    const v = r.v;
+    const line = r.kind === "line";
+    const acts = line ? window.OrderUI.actions(v) : { receive: can("orders.receive"), undoReceived: can("orders.receive") };
+    const title = line ? v.description || "No description" : v.type === "stock_line" ? v.item + (v.code ? " (" + v.code + ")" : "") : v.label;
+    const what = el("div", { class: "dl-what" }, el("span", { class: "dl-item", text: title }));
+    if (line) what.append(jobNode(v));
+    else if (v.type === "stock_line" || (safeLink(v) && mayOpen(v))) what.append(itemNode(v));
+    if (ownDate) what.append(el("span", { class: "dl-small" + (v.overdue ? " dl-late" : ""), text: expectedText(v.expectedDate).replace(/^./, (c) => c.toUpperCase()) }));
+    // "DRAWERS" under the description, as on the Orders page and the job page.
+    const kind = line ? window.OrderUI.kindLabel(v) : null;
+    if (kind) what.append(kind);
+    const notes = line ? ownNotes(r, b) : "";
+    if (notes) what.append(el("span", { class: "dl-small dl-notes", text: notes }));
+    const note = window.OrderUI.noteBlock(line ? v : { deliveryNote: v.deliveryNote || "", status: recent ? "received" : "ordered" });
+    if (note) what.append(note);
+    const name = line ? lineName(v) : itemName(v);
     const box = el("div", { class: "dl-acts" });
-    const key = sid(it);
-    if (can("orders.receive")) {
-      box.append(el("button", { type: "button", class: "hs-btn hs-btn-primary", "data-act": "sReceive", "data-id": key, text: "Received",
-        "aria-label": "Received: " + itemName(it) }));
+    if (recent) {
+      if (acts.undoReceived) box.append(actButton(line ? "undoReceived" : "sUndo", r.key, "Undo", "Undo received: " + name));
+    } else {
+      if (acts.note) box.append(el("button", { type: "button", class: "dl-link", "data-act": "note", "data-id": r.key, text: "Short or damaged", "aria-label": "Short or damaged: " + name }));
+      if (acts.receive) box.append(actButton(line ? "receive" : "sReceive", r.key, "Received", "Received: " + name, true));
     }
-    const href = safeLink(it);
-    if (href && mayOpen(it)) {
-      box.append(el("a", { class: "hs-btn", href, text: "Open", "aria-label": "Open " + it.label }));
-    }
-    const note = itemNote(it, true);
-    return el("tr", { "data-sid": key },
-      exp,
-      td("Order", "dl-c-what", itemNode(it), stockWhat(it)),
-      td("Supplier", "dl-c-sup", el("span", { text: it.supplier || "" })),
-      td("Ordered", "dl-c-date" + (it.orderedDate ? "" : " dl-blank"), el("span", { text: fmtDate(it.orderedDate) })),
-      td("Delivery note", "dl-c-note" + (note ? "" : " dl-blank"), note),
-      td("", "dl-c-acts", box));
+    return el("div", { class: "dl-line", "data-row": r.key },
+      el("span", { class: "dl-qty", text: window.OrderUI.fmtQty(v.quantity) }), what, box);
   }
 
-  function stockSection() {
-    const items = stockItems();
-    if (!items.length) return null;
-    const overdue = items.some((it) => it.overdue);
-    return el("section", { class: "dl-group dl-stock", id: "dl-g-stock", "aria-labelledby": "dl-h-stock" },
-      el("div", { class: "hs-sectionbar dl-bar" + (overdue ? " hs-sectionbar-orange" : "") },
-        el("h2", { id: "dl-h-stock", tabindex: "-1" }, "Stock and paint ",
-          el("span", { class: "dl-count" + (overdue ? " dl-count-overdue" : ""), text: String(items.length) })),
-        el("span", { class: "dl-bar-note", text: "Workshop stock, paint orders and drawer stock" })),
-      el("div", { class: "dl-wrap" }, el("table", { class: "dl-table dl-table-stock" }, headRow(STOCK_COLS),
-        el("tbody", null, ...items.map(stockRow)))));
+  // where: the block's place on the page, so its All button finds it again after a click.
+  const blocks = new Map();
+  function blockNode(b, where, recent) {
+    const id = where + "|" + b.key;
+    blocks.set(id, b);
+    const n = b.rows.length;
+    const first = b.rows[0].v;
+    const dates = new Set(b.rows.map((r) => r.v.expectedDate || ""));
+    const bits = [b.poNumber];
+    let late = false;
+    if (recent) {
+      bits.push(`received ${shortDay(first.receivedDate)}${first.receivedBy && first.receivedBy.name ? " by " + first.receivedBy.name : ""}`);
+    } else {
+      late = b.rows.some((r) => r.v.overdue);
+      bits.push(dates.size === 1 ? expectedText(first.expectedDate) : "more than one date");
+      if (b.rows[0].kind === "stock" && !canJoin(b.rows[0]) && first.orderedDate) bits.push("ordered " + shortDay(first.orderedDate));
+      const more = b.poId ? waitingRows().filter((r) => r.poId === b.poId).length - n : 0;
+      if (more > 0) bits.push(`${plural(more, "more line", "more lines")} of this order elsewhere on this page`);
+    }
+    if (refOf(b)) bits.push("Ref " + refOf(b));
+    const all = b.poId && n > 1 && can("orders.receive")
+      ? actButton(recent ? "undoAll" : "receiveAll", id, recent ? `Undo all ${n}` : `All ${n} received`, `${recent ? `Undo all ${n} received` : `All ${n} received`}: ${b.supplier}, ${b.poNumber}`) : null;
+    return el("div", { class: "dl-block" },
+      el("div", { class: "dl-block-head" },
+        el("span", { class: "dl-sup", text: b.supplier || "No supplier yet" }),
+        el("span", { class: "dl-meta" + (late ? " dl-late" : ""), text: bits.filter(Boolean).join(" · ") }), all),
+      ...b.rows.map((r) => rowNode(r, b, recent, !recent && dates.size > 1)));
+  }
+
+  const groupLabel = (g) => (g.id === "overdue" ? "Late" : g.label);
+
+  function groupNode(id, label, rows, late, note) {
+    return el("section", { class: "dl-group", id: "dl-g-" + id, "aria-labelledby": "dl-h-" + id },
+      el("div", { class: "hs-sectionbar dl-bar" + (late ? " hs-sectionbar-orange" : "") },
+        el("h2", { id: "dl-h-" + id, tabindex: "-1" }, label + " ",
+          el("span", { class: "dl-count" + (late ? " dl-count-overdue" : ""), text: String(rows.length) })),
+        note ? el("span", { class: "dl-bar-note", text: note }) : null),
+      ...blocksOf(rows).map((b) => blockNode(b, id, false)));
   }
 
   function renderGroups() {
-    const host = $("dlGroups");
     const shown = data.groups.filter((g) => g.lines.length);
-    const stock = stockSection();
-    if (!shown.length) {
-      host.replaceChildren(stock ? el("p", { class: "dl-empty dl-nothing", text: "No job lines on order." })
-        : el("p", { class: "dl-empty dl-nothing", text: "Nothing on order." }));
-      if (stock) host.append(stock);
-      return;
+    const stock = stockItems();
+    const out = shown.map((g) => groupNode(g.id, groupLabel(g), g.lines.map((l) => asRow("line", l)), g.id === "overdue"));
+    if (!shown.length) out.push(el("p", { class: "dl-empty dl-nothing", text: stock.length ? "No job lines on order." : "Nothing on order." }));
+    if (stock.length) {
+      out.push(groupNode("stock", "Stock and paint", stock.map((it) => asRow("stock", it)), stock.some((it) => it.overdue), "Workshop stock, paint orders and drawer stock"));
     }
-    host.replaceChildren(...shown.map((g) => {
-      const overdue = g.id === "overdue";
-      const hid = "dl-h-" + g.id;
-      const tbody = el("tbody", null, ...g.lines.map((l) => lineRow(l, g)));
-      return el("section", { class: "dl-group", id: "dl-g-" + g.id, "aria-labelledby": hid },
-        el("div", { class: "hs-sectionbar dl-bar" + (overdue ? " hs-sectionbar-orange" : "") },
-          el("h2", { id: hid, tabindex: "-1" }, g.label + " ",
-            el("span", { class: "dl-count" + (overdue ? " dl-count-overdue" : ""), text: String(g.lines.length) }))),
-        el("div", { class: "dl-wrap" }, el("table", { class: "dl-table" }, headRow(LINE_COLS), tbody)));
-    }));
-    if (stock) host.append(stock);
-  }
-
-  // A stock, paint or drawer-stock receipt in Received recently: its label in the Job column.
-  function stockRecentRow(it) {
-    const key = sid(it);
-    const cell = td("", "dl-c-acts");
-    if (can("orders.receive")) {
-      cell.append(el("div", { class: "dl-acts" }, el("button", { type: "button", class: "hs-btn", "data-act": "sUndo", "data-id": key,
-        text: "Undo", "aria-label": "Undo received: " + itemName(it) })));
-    }
-    const note = itemNote(it, false);
-    return el("tr", { "data-sid": key },
-      td("Received", "dl-c-date", el("span", { text: fmtDate(it.receivedDate) })),
-      td("By", "dl-c-by" + (it.receivedBy ? "" : " dl-blank"), el("span", { text: it.receivedBy ? it.receivedBy.name || "" : "" })),
-      td("Order", "dl-c-job", itemNode(it), stockWhat(it)),
-      td("Supplier", "dl-c-sup", el("span", { text: it.supplier || "" })),
-      td("Description", "dl-c-desc dl-blank", el("span", { text: "" })),
-      td("Delivery note", "dl-c-note" + (note ? "" : " dl-blank"), note),
-      cell);
+    $("dlGroups").replaceChildren(...out);
   }
 
   // Job lines and stock receipts together, newest first (each list already is).
@@ -306,35 +282,17 @@
   }
 
   function renderRecent() {
-    const rows = $("dlRecentRows");
     const all = recentAll();
     $("dlRecent").hidden = false;
-    $("dlRecentCount").textContent = String(all.length);
+    $("dlRecentCount").textContent = `(${all.length})`;
     $("dlRecentEmpty").hidden = all.length > 0;
-    $("dlRecentWrap").hidden = all.length === 0;
-    rows.replaceChildren(...all.map((r) => {
-      if (r.kind === "stock") return stockRecentRow(r.v);
-      const l = r.v;
-      const acts = window.OrderUI.actions(l);
-      const cell = td("", "dl-c-acts");
-      if (acts.undoReceived) {
-        cell.append(el("div", { class: "dl-acts" }, el("button", { type: "button", class: "hs-btn", "data-act": "undoReceived", "data-id": String(l.id),
-          text: "Undo", "aria-label": "Undo received: " + lineName(l) })));
-      }
-      const note = window.OrderUI.noteBlock(l);
-      return el("tr", { "data-id": String(l.id) },
-        td("Received", "dl-c-date", el("span", { text: fmtDate(l.receivedDate) })),
-        td("By", "dl-c-by" + (l.receivedBy ? "" : " dl-blank"), el("span", { text: l.receivedBy ? l.receivedBy.name : "" })),
-        td("Job", "dl-c-job", jobNode(l)),
-        td("Supplier", "dl-c-sup", el("span", { text: l.supplier || "No supplier yet" })),
-        td("Description", "dl-c-desc" + (l.description || l.quantity != null ? "" : " dl-blank"), el("span", { text: l.description || "" }), qtyTag(l)),
-        td("Delivery note", "dl-c-note" + (note ? "" : " dl-blank"), note),
-        cell);
-    }));
+    const rows = all.map((r) => asRow(r.kind, r.v));
+    $("dlRecentRows").replaceChildren(...blocksOf(rows, (r) => `${r.v.receivedDate}|${r.v.receivedBy ? r.v.receivedBy.id : ""}`).map((b) => blockNode(b, "recent", true)));
   }
 
   function render() {
     $("dlDate").textContent = dayName(data.date);
+    blocks.clear();
     renderGroups();
     renderRecent();
   }
@@ -525,12 +483,63 @@
     }
   }
 
+  // --- a whole supplier order at once (0.2.61) ---
+  // POST /api/orders/receive: every line by its own rule, all or nothing (lib/receivemany.js).
+
+  async function runAll(undo, id) {
+    const b = blocks.get(id);
+    if (busy || !data || !b) return;
+    const ui = window.OrderUI.ui;
+    const n = b.rows.length;
+    const name = `${b.supplier}, ${b.poNumber}`;
+    const listed = b.rows.map((r) => [window.OrderUI.fmtQty(r.v.quantity), r.v.description || r.v.item].filter(Boolean).join(" x ")).join("; ");
+    const send = { orderIds: b.rows.filter((r) => r.kind === "line").map((r) => r.v.id), stockLineIds: b.rows.filter((r) => r.kind === "stock").map((r) => r.v.id) };
+    const post = (more) => ui.sendVia((d) => api("/api/orders/receive", { method: "POST", body: JSON.stringify(d) }), { ...send, ...more });
+    const today = todayISO();
+    const ordered = b.rows.map((r) => r.v.orderedDate || "").sort().pop();
+    const date = ui.dateInput(today, ordered || null, today);
+    busy = true;
+    try {
+      const res = await ui.dialog(undo ? {
+        title: `Undo all ${n} received?`,
+        note: `${name}: ${listed}.`,
+        hint: "They all go back to ordered and wait for delivery again. Any delivery notes stay.",
+        submit: `Undo all ${n}`,
+        cancel: "Keep received",
+        focus: "cancel",
+        run: () => post({ undo: true }),
+      } : {
+        title: `All ${n} received`,
+        note: `${name}: ${listed}.`,
+        fields: [ui.field("Date received", date)],
+        hint: "Only if every line has arrived in full. If something is short or damaged, close this and mark the lines one at a time.",
+        submit: `Mark all ${n} received`,
+        focus: date,
+        run: () => {
+          if (!ui.validDate(date.value)) throw new Error("Choose the date it arrived");
+          return post({ receivedDate: date.value });
+        },
+      });
+      if (!res) return; // cancelled: the dialog puts focus back on the button
+      await load();
+      if (res.refused) return;
+      setStatus(undo ? `All ${n} back to ordered: ${name}.` : `All ${n} received: ${name}. To undo, open Received in the last 14 days.`, "ok");
+      if (!focusNode($("dlRecentTitle"))) focusNode($("dlTitle"));
+    } finally {
+      busy = false;
+    }
+  }
+
   document.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button[data-act]");
     if (!b || !b.closest(".dl-page")) return;
     const act = b.getAttribute("data-act");
     if (act === "sReceive" || act === "sUndo") {
       runItem(act, b.getAttribute("data-id"));
+      return;
+    }
+    if (act === "receiveAll" || act === "undoAll") {
+      runAll(act === "undoAll", b.getAttribute("data-id"));
       return;
     }
     run(act, Number(b.getAttribute("data-id")));
@@ -602,7 +611,7 @@
         el("td", { text: (l.description || "") + (qtyText(l) ? (l.description ? ", " : "") + qtyText(l) : "") }),
         el("td", { class: "dl-p-note", text: (l.deliveryNote || "").trim() }))));
       out.push(el("section", { class: "dl-p-group" },
-        el("h2", { class: "dl-p-h2", text: `${g.label} (${g.lines.length})` }),
+        el("h2", { class: "dl-p-h2", text: `${groupLabel(g)} (${g.lines.length})` }),
         el("table", { class: "dl-p-table" }, cols, el("thead", null, hr), tb)));
     }
     if (dueItems.length) {

@@ -4,10 +4,11 @@
   <script src="/shell/theme.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Overdue Invoices - Crosscuts</title>
+<title>Invoices: Payments and overdue - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="accounts.css">
+<link rel="stylesheet" href="invoicetabs.css">
 <link rel="stylesheet" href="overduepayments.css">
 <link rel="stylesheet" href="invoicesend.css">
 <link rel="stylesheet" href="invoicereminders.css">
@@ -17,13 +18,22 @@
   <div id="cc-shell"></div>
 
   <!-- 0.2.59 (docs/plans/invoice-one-source-plan.md): a report of late invoices with the chasing, and the payments
-       received, typed in and matched. Invoices are made, issued and sent from Accounts > Invoices. -->
+       received, typed in and matched. Invoices are made, issued and sent from Accounts > Invoices.
+       0.2.61: the third view of Invoices, under the same row of tabs; the address stays. -->
   <main class="ac-page">
     <div class="ac-head">
-      <h1>Overdue Invoices</h1>
+      <h1>Invoices</h1>
       <button id="printBtn" class="hs-btn" type="button">Print</button>
     </div>
+    <div class="iv-tabs" role="group" aria-label="View">
+      <a class="iv-tab" href="/invoices.html">Lanes</a>
+      <a class="iv-tab" href="/invoices.html?view=all">All invoices</a>
+      <a class="iv-tab" href="/accounts.html" aria-current="page">Payments and overdue<span id="tabPayCounts"></span></a>
+    </div>
     <p id="printDate" class="ac-printdate"></p>
+
+    <!-- 0.2.61: whether reminder emails go to clients. It only shows the saved setting; changing it is the form below. -->
+    <div id="reminderLine" class="ac-remline" role="status" hidden></div>
 
     <div id="cols" class="ac-cols">
       <section id="report" class="ac-report" aria-label="Overdue invoices">
@@ -65,6 +75,7 @@
   <script src="invoicesend.js"></script>
   <script src="invoicereminders.js"></script>
   <script src="overduereminders.js"></script>
+  <script src="invoicetabs.js"></script>
   <script src="overduepayments.js"></script>
   <script src="accounts.js"></script>
   <script src="/shell/shell.js"></script>

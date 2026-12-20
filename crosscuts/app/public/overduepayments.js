@@ -1,4 +1,4 @@
-// Overdue Invoices > payments (0.2.59, docs/plans/invoice-one-source-plan.md). This is what Bank feeds was: payments
+// Accounts > Invoices > Payments and overdue, the payments side (0.2.59, docs/plans/invoice-one-source-plan.md). This is what Bank feeds was: payments
 // are typed in by hand as they show on the bank statement, then matched to issued invoices. Typing an amount suggests
 // the invoices that match it; picking one asks for a confirmation first. Talks to /api/bank-payments and
 // GET /api/invoices/lanes. Everything is text content, never innerHTML.
@@ -133,6 +133,7 @@
     state.loadError = null;
     state.payments = pay.payments;
     state.counts = pay.counts;
+    window.ccInvoiceTabs.set({ toMatch: pay.counts.open });
     state.today = lanes.today;
     state.cands = candidatesOf(lanes);
     if (state.pinId && !state.cands.some((c) => c.id === state.pinId) && !state.pinInfo) {

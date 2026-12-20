@@ -181,3 +181,13 @@ req POST "/api/job-records/$PCO_F/close/$PCO_C6/undo" "$DPM" '{}'
 expect_status 200 "the owner undoes it"
 req GET /projects.html "$DPM"
 case $BODY in *closeout.css*pjCloseTh*) ok ;; *) fail "the Projects page has no Close out column" ;; esac
+# 0.2.61: Jobs in progress with Mine and Everyone's; the steps are words. Everyone's is still for administrators only.
+case $BODY in *'>Jobs in progress</h2>'*'id="pjMineWho"'*hidden*">Mine<"*">Everyone's<"*) ok ;; *) fail "the Projects page has no Jobs in progress switch" ;; esac
+case $BODY in *'>Project manager</th>'*) ok ;; *) fail "the list still says Owner" ;; esac
+req GET /projectsdash.js "$DPM"
+case $BODY in *'D: "Drawn", CM: "Measured", N: "Nested", O: "List"'*) ok ;; *) fail "the steps are not words" ;; esac
+for PCO_B in '"Cancel job"' '"Complete"' '"Archive"'; do case $BODY in *"$PCO_B"*) ok ;; *) fail "no $PCO_B button" ;; esac; done
+req GET "/api/my-projects?all=1" "$DPM"
+expect_jq '.all == false and .canAll == false' "someone who isn't an administrator gets only their own jobs"
+req GET "/api/my-projects?all=1" "$ADMIN"
+expect_jq '.all == true and .canAll == true' "an administrator gets everyone's"

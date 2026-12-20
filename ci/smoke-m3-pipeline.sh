@@ -62,11 +62,9 @@ expect_status 200 "dpm GET /pipeline.html"
 req GET /pipeline.js "$DPM"
 case $BODY in *'Final invoice to come'*) ok ;; *) fail "pipeline.js has no finished and closed stack" ;; esac
 case $BODY in *'pl-card-link'*'"/job.html?id="'*) ok ;; *) fail "a pipeline card is not a link to its job" ;; esac
-# The card no longer carries Open and + Me: the job page has Add me, and the link to the project page.
+# The card no longer carries Open and + Me: the job page has Add me (and, since 0.2.61, the project page's parts).
 req GET /job.html "$DPM"
 case $BODY in *'id="people"'*'jobpeople.js'*'jobnotes.js'*) ok ;; *) fail "job.html lacks the people block or the notes tab" ;; esac
-req GET /jobnotes.js "$DPM"
-case $BODY in *'/project.html?id='*) ok ;; *) fail "the job page has no link to the project page" ;; esac
 req GET /pipeline.html "$SCHED"
 expect_status 200 "sched GET /pipeline.html"
 req GET /pipeline.html "$SHOW"

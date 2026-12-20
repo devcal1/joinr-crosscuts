@@ -1,16 +1,15 @@
-// Job cards on the Orders page (/orders.html, orders.view), 0.2.22 (docs/plans/jobcards-plan.md).
-// A job card is a job's existing order lines (the `orders` table). This file builds the Job cards
-// tab (GET /api/orders/cards), the open card below it (GET /api/orders?status=all&jobId=N), the
-// New job card picker and the Add items dialog (POST /api/job-records/:id/orders/batch). The
-// Edit dialog is OrderUI's (orderui.js), so every line rule stays where it was. Who may do what
-// is decided by the server; the page only hides what a user can't use. Everything is set as text.
+// The By job tab of the Orders page (/orders.html, orders.view), 0.2.22 (docs/plans/jobcards-plan.md).
+// A job card is a job's existing order lines (the `orders` table). This file builds the cards
+// (GET /api/orders/cards) and the open card below them (GET /api/orders?status=all&jobId=N). Adding
+// items is additem.js, for every way in; the Workshop stock card is stockorders.js. The Edit dialog is
+// OrderUI's (orderui.js), so every line rule stays where it was. Who may do what is decided by the
+// server; the page only hides what a user can't use. Everything is set as text.
 (function () {
   "use strict";
   const P = window.OrdersPage;
   if (!P) return;
   const { el, can, fmtDate, ORDER_STATUS, confirmDialog } = P;
   const $ = (id) => document.getElementById(id);
-  const QTY_SENTENCE = "Quantity must be a number above 0 and up to 99999, with at most 2 decimals";
 
   const findEl = $("jcFind");
   const supEl = $("jcSupplier");
@@ -21,6 +20,7 @@
   const msgEl = $("jcMessage");
 
   let cards = [];
+  let loaded = false;
   let seq = 0;
   let lineSeq = 0;
   let open = null; // the open card: {jobId, jobNumber, name, client, archived}
@@ -199,197 +199,6 @@
     return el("div", { class: "cc-field " + (cls || "") }, el("label", { class: "cc-field-label", for: id, text: label }), input);
   }
 
-  // ------------------------------------------------------ Add items (rows) ---
-
-  function addItems(job) {
-    const title = "Add items" + (job.jobNumber ? " · " + job.jobNumber : "") + " " + job.name;
-    return modal(title, true, (dlg, form, ctl) => {
-      const rows = [];
-      const tbody = el("tbody");
-      const sum = el("span", { class: "jc-sum" });
-      const err = el("p", { class: "cc-dialog-error", role: "alert" });
-      const cancel = el("button", { type: "button", class: "hs-btn", text: "Cancel" });
-      const go = el("button", { type: "submit", class: "hs-btn hs-btn-primary", text: "Add items" });
-      go.disabled = true;
-
-      const isFilled = (r) => !!(r.sup.value.trim() || r.desc.value.trim() || r.qty.value.trim());
-      const supplierLoad = (text) => api("/api/orders/suppliers?q=" + encodeURIComponent(text));
-
-      function addRow() {
-        const sup = el("input", { class: "hs-input", type: "text", maxlength: "200", autocomplete: "off", placeholder: "Supplier", "aria-label": "Supplier" });
-        const desc = el("input", { class: "hs-input", type: "text", maxlength: "500", autocomplete: "off", placeholder: "Hardware name", "aria-label": "Hardware" });
-        const qty = el("input", { class: "hs-input jc-qty", type: "text", inputmode: "decimal", maxlength: "9", autocomplete: "off", placeholder: "1", "aria-label": "Qty" });
-        const x = el("button", { type: "button", class: "jc-x", text: "×", "aria-label": "Remove row" });
-        const tdSup = el("td", { class: "jc-ta-cell", "data-label": "Supplier" }, sup);
-        const tr = el("tr", {}, tdSup, el("td", { "data-label": "Hardware" }, desc), el("td", { "data-label": "Qty" }, qty), el("td", { class: "jc-xcell" }, x));
-        const r = { tr, sup, desc, qty, x };
-        rows.push(r);
-        tbody.append(tr);
-        typeahead(sup, {
-          openOnFocus: true,
-          load: supplierLoad,
-          render: (li, name) => (li.textContent = name),
-          pick: (name) => {
-            sup.value = name;
-            desc.focus();
-            update();
-          },
-        });
-        x.addEventListener("click", () => {
-          const at = rows.indexOf(r);
-          rows.splice(at, 1);
-          tr.remove();
-          update();
-          const next = rows[Math.min(at, rows.length - 1)];
-          if (next) next.sup.focus();
-        });
-        return r;
-      }
-
-      function update() {
-        if (!rows.length || isFilled(rows[rows.length - 1])) addRow();
-        const last = rows[rows.length - 1];
-        for (const r of rows) r.x.hidden = r === last;
-        const n = rows.filter(isFilled).length;
-        go.disabled = n === 0;
-        go.textContent = n === 1 ? "Add 1 item" : n ? "Add " + n + " items" : "Add items";
-        sum.replaceChildren(el("b", { text: n + (n === 1 ? " item" : " items") }), document.createTextNode(" to add, all To order"));
-      }
-
-      tbody.addEventListener("input", () => {
-        err.textContent = "";
-        for (const r of rows) for (const i of [r.sup, r.desc, r.qty]) i.removeAttribute("aria-invalid");
-        update();
-      });
-      // Enter moves along the row instead of sending the form.
-      tbody.addEventListener("keydown", (e) => {
-        if (e.key !== "Enter" || e.defaultPrevented || !(e.target instanceof HTMLInputElement)) return;
-        e.preventDefault();
-        const inputs = rows.flatMap((r) => [r.sup, r.desc, r.qty]);
-        const next = inputs[inputs.indexOf(e.target) + 1];
-        if (next) next.focus();
-      });
-
-      const table = el(
-        "table",
-        { class: "jc-items" },
-        el("thead", {}, el("tr", {}, el("th", { class: "jc-c-sup", text: "Supplier" }), el("th", { text: "Hardware" }), el("th", { class: "jc-c-qty jc-num", text: "Qty" }), el("th", { class: "jc-c-x" }, el("span", { class: "jc-sr", text: "Remove" })))),
-        tbody
-      );
-      form.append(
-        el("div", { class: "jc-itemswrap" }, table),
-        el("p", { class: "cc-dialog-note" }, "A fresh row appears as you fill the last one. Supplier suggests names already used on orders and in Supplier accounts; a new name is fine and is kept for next time. Quantity is a number, whole or decimal (2.4 for metres)."),
-        err,
-        el("div", { class: "jc-dfoot" }, sum, el("div", { class: "cc-dialog-actions" }, cancel, go))
-      );
-      cancel.addEventListener("click", () => dlg.close());
-
-      function bad(msg, input, rowNo) {
-        err.textContent = (rowNo ? "Row " + rowNo + ": " : "") + msg;
-        if (input) {
-          input.setAttribute("aria-invalid", "true");
-          input.focus();
-        }
-      }
-
-      let sending = false;
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (sending) return;
-        err.textContent = "";
-        const filled = rows.filter(isFilled);
-        if (!filled.length) return bad("Add at least one item");
-        const lines = [];
-        for (let i = 0; i < filled.length; i++) {
-          const r = filled[i];
-          const supplier = r.sup.value.trim();
-          const description = r.desc.value.trim();
-          const q = r.qty.value.trim();
-          if (!supplier) return bad("Type the supplier", r.sup, i + 1);
-          if (!description) return bad("Type the hardware name", r.desc, i + 1);
-          if (!q) return bad("Type the quantity", r.qty, i + 1);
-          if (!(/^\d+(\.\d{1,2})?$/.test(q) && Number(q) > 0 && Number(q) <= 99999)) return bad(QTY_SENTENCE, r.qty, i + 1);
-          lines.push({ supplier, description, quantity: Number(q) });
-        }
-        sending = true;
-        ctl.busy(true);
-        for (const n of form.querySelectorAll("button, input")) n.disabled = true;
-        let res;
-        try {
-          res = await api("/api/job-records/" + encodeURIComponent(job.jobId) + "/orders/batch", { method: "POST", body: JSON.stringify({ lines }) });
-        } catch (ex) {
-          sending = false;
-          ctl.busy(false);
-          for (const n of form.querySelectorAll("button, input")) n.disabled = false;
-          go.disabled = false;
-          err.textContent = ex instanceof TypeError ? "Couldn't reach the server. Try again." : ex.message;
-          const m = /^Row (\d+)/.exec(err.textContent);
-          const hit = m && filled[Number(m[1]) - 1];
-          (hit ? hit.sup : go).focus();
-          return;
-        }
-        ctl.finish({ count: lines.length, res });
-      });
-
-      addRow();
-      update();
-      setTimeout(() => rows[0].sup.focus(), 0);
-    });
-  }
-
-  // After the Add items dialog: reload the cards and open this job's card.
-  async function addItemsFlow(job) {
-    const r = await addItems(job);
-    if (!r) return;
-    setMessage(r.count === 1 ? "1 item added to " + job.name + "." : r.count + " items added to " + job.name + ".", "ok");
-    await loadCards();
-    openCard(cardFor(job.jobId) || job);
-    P.reloadLines();
-  }
-
-  // ---------------------------------------------------------- New job card ---
-
-  async function newJobCard() {
-    let has = new Set();
-    try {
-      const r = await api("/api/orders/cards?finished=1");
-      has = new Set((r.cards || []).map((c) => c.jobId));
-    } catch (e) {
-      /* "Has a card" is a convenience */
-    }
-    const picked = await modal("New job card", false, (dlg, form, ctl) => {
-      const input = el("input", { class: "hs-input", type: "text", autocomplete: "off", placeholder: "Job number, name or client" });
-      const cancel = el("button", { type: "button", class: "hs-btn", text: "Cancel" });
-      const box = field("Job", input, "jc-pickfield");
-      form.append(
-        box,
-        el("p", { class: "cc-dialog-note", text: 'Type the job number, name or client and pick from our jobs. A job that already has a card shows "Has a card": picking it adds to that card.' }),
-        el("div", { class: "cc-dialog-actions" }, cancel)
-      );
-      cancel.addEventListener("click", () => dlg.close());
-      typeahead(input, {
-        flow: true,
-        firstActive: true,
-        minChars: 1,
-        noneText: "No open jobs match.",
-        load: async (text) => {
-          const res = await api("/api/job-records?q=" + encodeURIComponent(text));
-          return (Array.isArray(res) ? res : []).filter((j) => !j.archived).slice(0, 10);
-        },
-        render: (li, j) => {
-          if (j.jobNumber) li.append(el("span", { class: "jc-jno", text: j.jobNumber }));
-          li.append(el("span", { class: "jc-sname", text: j.name }));
-          if (j.clientName) li.append(el("span", { class: "jc-sclient", text: j.clientName }));
-          if (has.has(j.id)) li.append(el("span", { class: "jc-has", text: "Has a card" }));
-        },
-        pick: (j) => ctl.finish({ jobId: j.id, jobNumber: j.jobNumber || null, name: j.name, client: j.clientName || null }),
-      });
-      form.addEventListener("submit", (e) => e.preventDefault());
-      setTimeout(() => input.focus(), 0);
-    });
-    if (picked) addItemsFlow(picked);
-  }
-
   // ----------------------------------------------------------------- the cards ---
 
   function cardFor(jobId) {
@@ -399,7 +208,8 @@
   function fillSuppliers() {
     const keep = supEl.value;
     const seen = new Map();
-    for (const c of cards) for (const s of c.suppliers || []) if (!seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
+    const stock = window.StockOrders ? window.StockOrders.suppliers() : [];
+    for (const c of [{ suppliers: stock }, ...cards]) for (const s of c.suppliers || []) if (!seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
     const names = [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
     supEl.replaceChildren(el("option", { value: "", text: "All suppliers" }), ...names.map((s) => el("option", { value: s, text: s })));
     supEl.value = names.includes(keep) ? keep : "";
@@ -419,8 +229,8 @@
     const node = el(
       "div",
       { class: "jc-card" + (selected ? " jc-sel" : ""), role: "button", tabindex: "0", "data-job": String(c.jobId), "aria-pressed": selected ? "true" : "false",
-        "aria-label": "Open the card for " + (c.jobNumber ? c.jobNumber + " " : "") + c.name },
-      c.jobNumber ? el("div", { class: "jc-jno", text: c.jobNumber + (c.archived ? " (archived)" : "") }) : c.archived ? el("div", { class: "jc-jno", text: "Archived" }) : null,
+        "aria-label": "Open the card for " + (c.jobNumber ? c.jobNumber + " " : "") + c.name + (c.late ? ", late" : "") },
+      el("div", { class: "jc-jno" }, c.late ? el("span", { class: "jc-late", text: "Late" }) : null, c.jobNumber ? c.jobNumber + (c.archived ? " (archived)" : "") : c.archived ? "Archived" : ""),
       el("div", { class: "jc-jname", text: c.name }),
       c.client ? el("div", { class: "jc-client", text: c.client }) : null,
       el(
@@ -437,8 +247,12 @@
 
   function renderCards() {
     const shown = visibleCards();
-    gridEl.replaceChildren(...shown.map(cardNode));
-    if (!cards.length) countEl.textContent = finEl.checked ? "No job cards yet." : "Nothing is waiting to be ordered or delivered. Use New job card to start one.";
+    // Workshop stock is the first card (stockorders.js), under the same Find and Supplier boxes.
+    const stock = window.StockOrders ? window.StockOrders.card(findEl.value, supEl.value) : null;
+    gridEl.replaceChildren(...(stock ? [stock] : []), ...shown.map(cardNode));
+    if (!loaded) return;
+    P.setTab("cards", cards.filter((c) => !c.finished && !c.archived).length);
+    if (!cards.length) countEl.textContent = finEl.checked ? "No job cards yet." : "Nothing is waiting to be ordered or delivered for a job." + (can("orders.edit") ? " Use Add an item to start a card." : "");
     else if (!shown.length) countEl.textContent = "No job cards match.";
     else countEl.textContent = shown.length + (shown.length === 1 ? " job card" : " job cards");
   }
@@ -456,6 +270,7 @@
     }
     if (mine !== seq) return null;
     cards = Array.isArray(res && res.cards) ? res.cards : [];
+    loaded = true;
     fillSuppliers();
     renderCards();
     if (open) {
@@ -469,6 +284,11 @@
   gridEl.addEventListener("click", (e) => {
     const n = e.target.closest && e.target.closest(".jc-card");
     if (!n) return;
+    if (n.hasAttribute("data-stock")) {
+      if (open) closeCard(true);
+      window.StockOrders.open();
+      return;
+    }
     const c = cardFor(Number(n.getAttribute("data-job")));
     if (c) openCard(c);
   });
@@ -632,10 +452,11 @@
   }
 
   async function openCard(job, opts) {
+    if (window.StockOrders) window.StockOrders.close(true); // one open card at a time
     open = { jobId: job.jobId, jobNumber: job.jobNumber || null, name: job.name || "", client: job.client || null, archived: !!job.archived };
     panelLines = null;
     panelError = "";
-    for (const n of gridEl.children) {
+    for (const n of gridEl.querySelectorAll("[data-job]")) {
       const on = Number(n.getAttribute("data-job")) === open.jobId;
       n.classList.toggle("jc-sel", on);
       n.setAttribute("aria-pressed", on ? "true" : "false");
@@ -649,12 +470,13 @@
     await loadPanelLines();
   }
 
-  function closeCard() {
+  function closeCard(quiet) {
     const was = open;
     open = null;
     panelLines = null;
     renderPanel();
     renderCards();
+    if (quiet) return;
     const n = was && gridEl.querySelector('.jc-card[data-job="' + was.jobId + '"]');
     if (n) n.focus();
   }
@@ -684,7 +506,7 @@
       }
       setMessage("Deleted: " + lineName(line) + ".", "ok");
       await Promise.all([loadPanelLines(), loadCards()]);
-      P.reloadLines();
+      P.reloadOthers("cards");
       const first = panelEl.querySelector("button[data-act]");
       if (first) first.focus();
       else {
@@ -743,7 +565,7 @@
       panelLines = null;
       renderPanel();
       await loadCards();
-      P.reloadLines();
+      P.reloadOthers("cards");
       const h = $("jcCount");
       if (h) h.scrollIntoView({ block: "start" });
     } finally {
@@ -762,7 +584,7 @@
       return;
     }
     if (jc === "add") {
-      addItemsFlow(open);
+      window.AddItem.open({ job: open });
       return;
     }
     if (jc === "delcard") return deleteCard(b);
@@ -778,7 +600,7 @@
         if (!r) return;
         if (!r.refused) setMessage("Saved: " + lineName(line) + ".", "ok");
         await Promise.all([loadPanelLines(), loadCards()]);
-        P.reloadLines();
+        P.reloadOthers("cards");
         const again = panelEl.querySelector('button[data-act="edit"][data-id="' + id + '"]');
         if (again) again.focus();
       } finally {
@@ -793,7 +615,7 @@
     return loadCards().then(() => loadPanelLines());
   }
 
-  // ?job=N: that job's card on this tab when it has one, else today's filtered line list.
+  // ?job=N: that job's card on this tab when it has one, else the filtered list on All lines.
   async function startWithJob(jobId) {
     let found = null;
     try {
@@ -808,16 +630,7 @@
     else P.showView("lines");
   }
 
-  // typeahead, modal and field are shared with stockorders.js (the Stock section above the cards).
-  window.JobCards = { reload, setMessage, openCard, cardFor, ui: { typeahead, modal, field } };
+  // typeahead, modal and field are shared with stockorders.js and additem.js.
+  window.JobCards = { reload, setMessage, openCard, cardFor, startWithJob, render: () => { fillSuppliers(); renderCards(); }, ui: { typeahead, modal, field } };
   P.onShow("cards", reload);
-
-  $("jcNew").addEventListener("click", newJobCard);
-
-  (async () => {
-    await (window.cc && window.cc.ready ? window.cc.ready : Promise.resolve());
-    $("jcNew").hidden = !(can("orders.edit") && can("jobs.view")); // the job picker needs jobs.view (GET /api/job-records?q=)
-    if (P.jobFilter) await startWithJob(P.jobFilter);
-    else await loadCards();
-  })();
 })();

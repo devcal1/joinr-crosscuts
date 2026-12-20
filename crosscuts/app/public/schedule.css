@@ -647,6 +647,20 @@ main {
   border-radius: var(--r-control);
 }
 
+/* — view-only board (Todd, 2026-12-21; docs/plans/board-exceptions.md, exception 11) —
+   A login without board.edit (schedule.js puts board-view on the body): the controls it can't use are not
+   drawn. Set flags, materials and stage marks stay, and so does the Notes icon of a row with notes;
+   a jobs.edit login (board-view-jobs) keeps every Notes icon and Save. Screen only, and never in TV
+   mode, so TV mode, print and the JPG are the same for everyone. */
+@media screen {
+  body.board-view:not(.tv-mode) :is(.cell-add, .chip-x, .cell-flag:not(.active), .add-row, .finish-week-bar,
+    .backlog-item > .btn, .job-actions > .btn:not(.notes-btn)),
+  body.board-view:not(.tv-mode):not(.board-view-jobs) :is(.notes-btn:not(.has-notes), .job-notes > .btn) { display: none; }
+  body.board-view:not(.tv-mode) .cell-flag.active { cursor: default; }
+  body.board-view:not(.tv-mode) .backlog-item { padding-left: var(--space-2); }
+  body.board-view:not(.tv-mode):not(.board-view-jobs) .job-name { cursor: default; }
+}
+
 /* — TV mode (Todd, 2026-11-11; CLAUDE.md non-negotiable 7, TV mode exception) —
    Screen only. A separate display state layered on the normal board: the menu bar,
    week strip and edit controls are hidden and schedule.js scales the whole board

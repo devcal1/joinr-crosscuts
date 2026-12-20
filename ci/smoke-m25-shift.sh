@@ -132,8 +132,6 @@ req GET "/api/job-records/$M25_J/issues" "$DPM"
 expect_jq "(.issues | length) == 1 and .issues[0].canResolve == true" "the owner can resolve"
 req GET /job.html "$DPM"
 case $BODY in *'id="issues"'*'jobissues.js'*) ok ;; *) fail "the job page has no Issues section" ;; esac
-req GET /project.html "$DPM"
-case $BODY in *'id="issues"'*'jobissues.js'*) ok ;; *) fail "the project page has no Issues section" ;; esac
 req GET /api/my-projects "$DPM"
 expect_jq "[.jobs[] | select(.id == $M25_J)][0].openIssues == 1" "My projects counts it"
 req GET "/api/shift/today?add=$M25_ADD" "$WSHOP"

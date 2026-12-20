@@ -274,7 +274,8 @@ function fileOnLiveDocument(db, fileId) {
 // expiry date, bells once to its uploader and every enabled admin (role admin or the owner). Then
 // `alerted_for_expiry` takes the expiry, so a second run does nothing until the expiry changes.
 // Returns how many documents were belled.
-function bellExpiries(db, today = sydneyToday()) {
+// send false (lib/automessages.js: switched off): marked as told, and nobody is belled.
+function bellExpiries(db, today = sydneyToday(), { send = true } = {}) {
   const limit = formatDateUTC(new Date(parseDateUTC(today).getTime() + SOON_DAYS * 86400000));
   const due = db
     .prepare(
@@ -296,7 +297,10 @@ function bellExpiries(db, today = sydneyToday()) {
   const enabled = db.prepare("SELECT 1 FROM users WHERE id = ? AND disabled = 0");
   let n = 0;
   db.transaction(() => {
+    const told = db.prepare("UPDATE admin_documents SET alerted_for_expiry = ? WHERE id = ?");
     for (const d of due) {
+      told.run(d.expiry, d.id);
+      if (!send) continue;
       const days = daysBetween(today, d.expiry);
       const ids = new Set(admins);
       if (d.uploaded_by != null && enabled.get(d.uploaded_by)) ids.add(d.uploaded_by);
@@ -311,7 +315,6 @@ function bellExpiries(db, today = sydneyToday()) {
         entityType: "admin_document",
         entityId: d.id,
       });
-      db.prepare("UPDATE admin_documents SET alerted_for_expiry = ? WHERE id = ?").run(d.expiry, d.id);
       n++;
     }
   })();

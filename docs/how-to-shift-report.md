@@ -4,7 +4,7 @@ For workshop staff, and for whoever sets up their logins. From 0.2.4. The detail
 
 ## Setting up a workshop person
 
-1. On **Admin > Users**, add a login for them with the **Workshop** role.
+1. On **Admin > People**, add a login for them with the **Workshop** role.
 2. Pick their board name in the **Worker** picker on their row. Without it, their jobs for the day can't be listed (they can still search for a job).
 3. They sign in on their own phone, at the Crosscuts address over Tailscale, and open **Workshop > End of shift**.
 
@@ -22,8 +22,8 @@ If you're booked in the board's Weekend column, your Weekend jobs show in **End 
 
 ## The reminder
 
-On weekdays at 4:00 pm, anyone on an install that day who hasn't sent their report gets a reminder in the bell. An admin can change the time, or clear it to turn the reminder off, under **Admin > Settings**, Jobs and the board, **Shift report reminder**.
+On weekdays at 4:00 pm, anyone on an install that day who hasn't sent their report gets a reminder in the bell. An admin can change the time under **Admin > Settings**, Automatic messages, **End-of-shift report reminder**. Only the owner can switch it off or on.
 
 ## Dealing with issues
 
-Issues show on the job page and the project page (in **Issues**), on **My projects**, and on the Scheduling **Needs install date** list. The project owner, scheduling or an admin taps **Resolve**, with a note about what was done.
+Issues show on the job page (the **Workshop** tab, and in **Needs attention** while open), on **My projects**, and on the Scheduling **Needs install date** list. The project manager, scheduling or an admin taps **Resolve**, with a note about what was done.

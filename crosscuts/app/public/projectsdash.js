@@ -14,7 +14,8 @@
       .catch(function () { return null; });
   }
 
-  // My projects (0.2.2, docs/plans/m23-contracts.md section 8): one line per owned job. Text only.
+  // Jobs in progress (My projects until 0.2.61; docs/plans/m23-contracts.md section 8): one line per job the person is
+  // project manager of, or everyone's for an administrator. Text only.
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var STAGE = { won: "Won", projects: "Projects", ordering: "Ordering", ready_to_cut: "Ready to cut", on_board: "On board" };
   function day(s) {
@@ -27,6 +28,8 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  // The step marks in words, by their letter; the full name stays on hover.
+  var STEP_WORD = { D: "Drawn", CM: "Measured", N: "Nested", O: "List" };
   var showAll = false;
   var loadSeq = 0; // the newest list request wins
   var closed = {}; // job id -> {job, index, action, closeoutId}: closed on this page, Undo still offered
@@ -35,12 +38,12 @@
   var COPY = {
     cancel: {
       title: function (n) { return "Cancel " + n + "?"; },
-      lead: "The customer has pulled out. The job is marked Cancelled and leaves My projects. The record, orders, invoices and files stay.",
+      lead: "The customer has pulled out. The job is marked Cancelled and leaves this list. The record, orders, invoices and files stay.",
       keep: "Keep job", go: "Cancel job", cls: "hs-btn hs-btn-stop", state: "Cancelled",
     },
     complete: {
       title: function (n) { return "Mark " + n + " complete?"; },
-      lead: "The work is finished. The job moves to Complete and leaves My projects.",
+      lead: "The work is finished. The job moves to Complete and leaves this list.",
       keep: "Not yet", go: "Mark complete", cls: "hs-btn hs-btn-primary", state: "Complete",
     },
     archive: {
@@ -153,13 +156,13 @@
     get("/api/my-projects" + (showAll ? "?all=1" : "")).then(function (d) {
       if (mine !== loadSeq) return;
       if (!d || !Array.isArray(d.jobs)) {
-        status.textContent = "My projects could not be loaded.";
+        status.textContent = "The jobs could not be loaded. Reload the page to try again.";
         table.hidden = true;
         return;
       }
-      var allBtn = document.getElementById("pjMineAll");
-      allBtn.hidden = !d.canAll;
-      document.getElementById("pjMineH").textContent = d.all ? "All projects" : "My projects";
+      document.getElementById("pjMineWho").hidden = !d.canAll;
+      // Without the switch the list only ever holds your own, so the heading says whose they are.
+      document.getElementById("pjMineH").textContent = d.canAll ? "Jobs in progress" : "My jobs in progress";
       document.querySelector("#pjMine .pj-mine-owner").hidden = !d.all;
       var rows = document.getElementById("pjMineRows");
       rows.replaceChildren();
@@ -174,7 +177,7 @@
         var tr = document.createElement("tr");
         var name = el("td");
         var a = el("a", null, j.name);
-        a.href = "/project.html?id=" + j.id;
+        a.href = "/job.html?id=" + j.id + "#tab-overview";
         name.append(a, el("span", "pj-sub", (STAGE[j.pipelineStage] || j.pipelineStage) + (j.clientName ? " · " + j.clientName : "")));
         // 0.2.4: open issues raised from the shift page.
         if (j.openIssues) {
@@ -185,11 +188,14 @@
         tr.append(name);
         if (d.all) tr.append(el("td", null, j.owner ? j.owner.name : ""));
         var marks = el("td");
+        var steps = el("div", "pj-steps");
+        var next = j.marks.filter(function (m) { return !m.done; })[0];
         j.marks.forEach(function (m) {
-          var s = el("span", "pj-mk" + (m.done ? " pj-mk-done" : ""), m.mark);
-          s.title = m.label + (m.done ? ": done" : ": not yet");
-          marks.append(s);
+          var s = el("span", "pj-step" + (m.done ? " pj-step-done" : m === next ? " pj-step-next" : ""), STEP_WORD[m.mark] || m.label);
+          s.title = m.label + (m.done ? ": done" : m === next ? ": next" : ": not yet");
+          steps.append(s);
         });
+        marks.append(steps);
         // Job % complete (look C, jobprogress.js), under the step marks.
         var pct = window.JobProgress ? window.JobProgress.pips(j) : null;
         if (pct) { var pbox = el("div", "pj-pct"); pbox.append(pct); marks.append(pbox); }
@@ -197,10 +203,11 @@
         var req = el("td", null, j.requestedInstallDate ? day(j.requestedInstallDate) : "Not set");
         if (j.promisedInstallDate) req.append(el("span", "pj-sub", "Promised " + day(j.promisedInstallDate)));
         tr.append(req);
-        tr.append(el("td", null, j.revision ? j.revision + (j.revisionChanged ? " (changed)" : "") : "None"));
         var o = j.ordering;
         var ord = el("td", null, o ? (o.total ? o.ordered + " of " + o.total + " ordered" : "No order lines") : "");
         if (o && o.latestEta) ord.append(el("span", "pj-sub", "Latest ETA " + day(o.latestEta)));
+        // The order list's revision (its own column until 0.2.61).
+        ord.append(el("span", "pj-sub", j.revision ? "Order list " + j.revision + (j.revisionChanged ? " (changed)" : "") : "Order list not sent yet"));
         tr.append(ord);
         var mine = j.pipelineStage === "won" || j.pipelineStage === "projects";
         tr.append(el("td", mine ? "pj-wait" : null, j.waitingOn));
@@ -214,20 +221,23 @@
       th.hidden = !anyClose;
       if (!anyClose) rows.querySelectorAll("td.co-col").forEach(function (c) { c.remove(); });
       table.hidden = !jobs.length;
-      status.textContent = jobs.length ? "" : d.all ? "No owned jobs in progress." : "You own no jobs in progress.";
+      status.textContent = jobs.length ? "" : d.all ? "No job with a project manager is in progress." : "You are not the project manager of any job in progress.";
     });
   }
 
   window.cc.ready.then(function () {
     if (!window.cc.can("design.view")) return;
     document.getElementById("pjMine").hidden = false;
-    document.getElementById("pjMineAll").addEventListener("click", function () {
-      showAll = !showAll;
-      this.setAttribute("aria-pressed", showAll ? "true" : "false");
-      this.classList.toggle("hs-btn-primary", showAll);
-      this.textContent = showAll ? "Show mine only" : "Show all owners";
+    var only = document.getElementById("pjMineOnly"), all = document.getElementById("pjMineAll");
+    function show(everyone) {
+      if (showAll === everyone) return;
+      showAll = everyone;
+      only.setAttribute("aria-pressed", String(!everyone));
+      all.setAttribute("aria-pressed", String(everyone));
       loadMine();
-    });
+    }
+    only.addEventListener("click", function () { show(false); });
+    all.addEventListener("click", function () { show(true); });
     loadMine();
   });
 })();

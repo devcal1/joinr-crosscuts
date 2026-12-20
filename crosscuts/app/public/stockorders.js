@@ -1,9 +1,10 @@
-// The Stock section on the Orders page (/orders.html, Job cards tab), 0.2.27
-// (docs/plans/stock-orders-plan.md and stock-orders-contracts.md). One stock order per calendar month,
-// with no job attached: three month cards (last, this, next), the middle month open underneath with
-// its items in blocks by supplier, an Add item row, and an Order button per supplier that opens
-// New supplier order with that month's stock items ticked (supplierorder.js). Talks to
-// /api/stock-lines (routes/stocklines.js). The server decides who may do what; this page only
+// Workshop stock on the Orders page (/orders.html), 0.2.27 (docs/plans/stock-orders-plan.md and
+// stock-orders-contracts.md): one stock order per calendar month, with no job attached. Since 0.2.61
+// (docs/plans/simplify-plan.md, piece 3) it is one card, first on the By job tab, that opens a month's
+// items in blocks by supplier (Previous, This and Next month and Print month inside it), and the Asked
+// for tab, which people who don't place orders open on. An Order button per supplier opens that
+// supplier on To order with that month's stock items ticked (supplierorder.js); adding is additem.js.
+// Talks to /api/stock-lines (routes/stocklines.js). The server decides who may do what; this page only
 // hides what a user can't use. Every value is set as text. Classes are sk-.
 (function () {
   "use strict";
@@ -20,37 +21,39 @@
   const prevBtn = $("skPrev");
   const nowBtn = $("skNow");
   const nextBtn = $("skNext");
+  const addBtn = $("skAdd");
   const printBtn = $("skPrint");
   const msgEl = $("skMessage");
+  const askMsgEl = $("askMessage");
   const countEl = $("skCount");
-  const cardsEl = $("skCards");
-  const openEl = $("skOpen");
+  const othersEl = $("skOthers");
   const titleEl = $("skOpenTitle");
-  const tagEl = $("skTag");
   const groupsEl = $("skGroups");
-  const addForm = $("skAddForm");
-  const addSup = $("skAddSupplier");
-  const addItem = $("skAddItem");
-  const addQty = $("skAddQty");
-  const addBtn = $("skAddBtn");
-  const addErr = $("skAddError");
+  const askEl = $("askRows");
+  const olderEl = $("askOlderRows");
 
   let info = null; // {current, first, last, months}
-  let month = ""; // the month open now
+  let thisMonth = null; // this month's items (the card and Asked for); null while loading
+  let waiting = []; // every month's items still to order
+  let baseError = "";
+  let isOpen = false; // the card is open
+  let month = ""; // the month open in the card
   let lines = null; // null while the open month loads
   let loadError = "";
-  let monthsSeq = 0;
+  let baseSeq = 0;
   let linesSeq = 0;
-  let picked = null; // the stock list item chosen in the Add item row: {id, supplier, item, code}
-  let adding = false;
   let stockItems = null; // GET /api/stock-lines/items, loaded when first needed
   let stockItemsLoading = null;
 
   const longLabel = (m) => Per.longLabel(m);
 
+  // Said where the item was changed: the open card, or Asked for.
   function setMessage(text, kind) {
-    msgEl.textContent = text || "";
-    msgEl.className = "or-message " + (kind || "");
+    const here = P.currentView() === "asked" ? askMsgEl : msgEl;
+    for (const n of [askMsgEl, msgEl]) {
+      n.textContent = n === here ? text || "" : "";
+      n.className = "or-message " + (kind || "");
+    }
   }
 
   function fail(e) {
@@ -97,26 +100,39 @@
 
   // ------------------------------------------------------------------ data ---
 
-  async function loadMonths() {
-    const mine = ++monthsSeq;
-    let r;
+  // What the card and Asked for show: the months' counts, this month's items and everything still to order.
+  async function loadBase() {
+    const mine = ++baseSeq;
+    let m, cur, todo;
     try {
-      r = await api("/api/stock-lines/months");
+      m = await api("/api/stock-lines/months");
+      if (mine !== baseSeq) return null;
+      if (m && Per.validPeriod(m.current) && Per.validPeriod(m.first) && Per.validPeriod(m.last)) info = m;
+      [cur, todo] = await Promise.all([api("/api/stock-lines?month=" + encodeURIComponent(range().current)), api("/api/stock-lines?status=to_order")]);
     } catch (e) {
-      if (mine !== monthsSeq) return false;
-      setMessage(fail(e), "err");
-      renderAll();
+      if (mine !== baseSeq) return false;
+      baseError = fail(e);
+      renderBase();
       return false;
     }
-    if (mine !== monthsSeq) return null;
-    if (r && Per.validPeriod(r.current) && Per.validPeriod(r.first) && Per.validPeriod(r.last)) info = r;
-    renderAll();
+    if (mine !== baseSeq) return null;
+    baseError = "";
+    thisMonth = Array.isArray(cur && cur.lines) ? cur.lines : [];
+    waiting = Array.isArray(todo && todo.lines) ? todo.lines : [];
+    renderBase();
     return true;
+  }
+
+  function renderBase() {
+    renderAsked();
+    J.render();
+    if (isOpen) renderOpen();
   }
 
   // blank: show "Loading" at once (a month change), so the old month's items are never shown under
   // the new month's name. A reload after an edit keeps what is there until the new list arrives.
   async function loadLines(blank) {
+    if (!isOpen) return null;
     const mine = ++linesSeq;
     const m = month;
     if (blank) {
@@ -137,12 +153,18 @@
     if (mine !== linesSeq || m !== month || !r || r.month !== m) return null; // a newer month or request won
     lines = Array.isArray(r.lines) ? r.lines : [];
     loadError = "";
-    renderAll();
+    renderOpen();
     return true;
   }
 
   function reload() {
-    return Promise.all([loadMonths(), loadLines(false)]);
+    return Promise.all([loadBase(), loadLines(false)]);
+  }
+
+  // After a change made here: this file's own lists, then the other tabs.
+  async function changed() {
+    await reload();
+    await P.reloadOthers(P.currentView()); // before the caller puts focus back: these lists are drawn again
   }
 
   async function loadStockItems() {
@@ -160,49 +182,91 @@
     return stockItemsLoading;
   }
 
-  // ---------------------------------------------------------------- counts ---
+  // -------------------------------------------------------------- the card ---
 
-  function countsFor(m) {
-    if (m === month && Array.isArray(lines)) {
-      const f = (s) => lines.filter((l) => l.status === s).length;
-      return { toOrder: f("to_order"), ordered: f("ordered"), received: f("received") };
+  const monthInfo = (m) => ((info && info.months) || []).find((x) => x.month === m) || {};
+  // Other months with items still to order: [{month, toOrder, late}].
+  const otherMonths = (than) => ((info && info.months) || []).filter((x) => x.month !== than && (x.toOrder || x.late));
+
+  function suppliers() {
+    const seen = new Map();
+    for (const l of [...(thisMonth || []), ...waiting]) {
+      const s = (l.supplier || "").trim();
+      if (s && !seen.has(s.toLowerCase())) seen.set(s.toLowerCase(), s);
     }
-    const hit = ((info && info.months) || []).find((x) => x.month === m);
-    return hit ? { toOrder: hit.toOrder || 0, ordered: hit.ordered || 0, received: hit.received || 0 } : { toOrder: 0, ordered: 0, received: 0 };
+    return [...seen.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
   }
 
-  // ------------------------------------------------------------- the cards ---
-
-  function renderCards() {
+  // The Workshop stock card, the first on By job, or null when the Find and Supplier boxes rule it out.
+  function card(find, supplier) {
+    const words = (find || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const names = suppliers();
+    if (!words.every((w) => "workshop stock".includes(w))) return null;
+    if (supplier && !names.some((s) => s.toLowerCase() === supplier.toLowerCase())) return null;
     const r = range();
-    const cards = [Per.addMonths(month, -1), month, Per.addMonths(month, 1)].map((p) => {
-      const inRange = Per.compare(p, r.first) >= 0 && Per.compare(p, r.last) <= 0;
-      const here = p === month;
-      const k = countsFor(p);
-      const head = el("div", { class: "sk-h" }, el("h3", { text: longLabel(p) }));
-      if (p === r.current) head.append(el("span", { class: "sk-tag", text: "This month" }));
-      const counts = el(
+    const k = monthInfo(r.current);
+    const others = otherMonths(r.current).filter((x) => x.toOrder);
+    const late = ((info && info.months) || []).some((x) => x.late);
+    return el(
+      "div",
+      { class: "jc-card" + (isOpen ? " jc-sel" : ""), role: "button", tabindex: "0", "data-stock": true, "aria-pressed": isOpen ? "true" : "false",
+        "aria-label": "Open workshop stock, " + longLabel(r.current) + (late ? ", late" : "") },
+      el("div", { class: "jc-jno" }, late ? el("span", { class: "jc-late", text: "Late" }) : null, "STOCK"),
+      el("div", { class: "jc-jname", text: "Workshop stock" }),
+      el("div", { class: "jc-client", text: longLabel(r.current) }),
+      el(
         "div",
         { class: "jc-counts" },
-        el("span", { class: k.toOrder ? "jc-att" : "" }, el("b", { text: String(k.toOrder) }), document.createTextNode("to order")),
-        el("span", {}, el("b", { text: String(k.ordered) }), document.createTextNode("ordered")),
-        el("span", {}, el("b", { text: String(k.received) }), document.createTextNode("received"))
-      );
-      const b = el("button", {
-        type: "button",
-        class: "jc-card" + (here ? " sk-cur" : ""),
-        "data-month": p,
-        "data-pos": here ? "mid" : p < month ? "prev" : "next",
-        "aria-current": here ? "true" : false,
-        "aria-label": longLabel(p) + (here ? ", open" : "") + ": " + k.toOrder + " to order, " + k.ordered + " ordered, " + k.received + " received",
-        disabled: !inRange,
-      }, head, counts);
-      return b;
-    });
-    cardsEl.replaceChildren(...cards);
-    prevBtn.disabled = Per.compare(month, r.first) <= 0;
-    nextBtn.disabled = Per.compare(month, r.last) >= 0;
-    nowBtn.disabled = month === r.current;
+        el("span", { class: k.toOrder ? "jc-att" : "" }, el("b", { text: String(k.toOrder || 0) }), "to order"),
+        el("span", {}, el("b", { text: String(k.ordered || 0) }), "ordered"),
+        el("span", {}, el("b", { text: String(k.received || 0) }), "received")
+      ),
+      others.length ? el("div", { class: "sk-more", text: "Also to order: " + others.map((x) => x.toOrder + " from " + longLabel(x.month)).join(", ") }) : null,
+      names.length ? el("div", { class: "jc-sups", text: names.join(", ") }) : null
+    );
+  }
+
+  // ------------------------------------------------------------- Asked for ---
+
+  function askRow(l, withMonth) {
+    const small = el("small", { text: [
+      withMonth ? longLabel(l.month) : "",
+      (l.source === "count" ? "From a stock count" : "Added") + (l.createdBy && l.createdBy.name ? " by " + l.createdBy.name : "") + ", " + P.shortDate(P.dayOf(l.createdAt)),
+      l.status === "ordered" && l.orderedDate ? "ordered " + P.shortDate(l.orderedDate) : "",
+      l.status === "ordered" && l.expectedDate ? "expected " + P.shortDate(l.expectedDate) : "",
+      l.status === "received" && l.receivedDate ? "in " + P.shortDate(l.receivedDate) : "",
+      l.notes || "",
+    ].filter(Boolean).join(", ") });
+    const po = poLink(l);
+    if (po) small.append(" ", po);
+    const name = actionable(l)
+      ? el("button", { type: "button", class: "sk-item", "data-act": "edit", "data-id": String(l.id), "aria-label": "Edit " + l.item + ", " + qtyText(l.quantity), text: l.item })
+      : el("span", { text: l.item });
+    return el("div", { class: "or-row or-ask" }, el("span", { class: "or-name", text: l.supplier }), el("span", { class: "or-what" }, name, small), el("span", { class: "or-qty", text: qtyText(l.quantity) }), statusBadge(l));
+  }
+
+  function renderAsked() {
+    const cur = range().current;
+    const older = waiting.filter((l) => l.month !== cur);
+    $("askTitle").textContent = "Workshop stock asked for, " + longLabel(cur);
+    $("askOlder").hidden = !older.length;
+    $("askOlderCount").textContent = plural(older.length, "item", "items");
+    olderEl.replaceChildren(...older.map((l) => askRow(l, true)));
+    $("askCount").hidden = !thisMonth;
+    if (baseError) {
+      askEl.replaceChildren(el("p", { class: "or-empty sk-err", text: baseError }));
+      return;
+    }
+    if (!thisMonth) {
+      askEl.replaceChildren(el("p", { class: "or-empty", text: "Loading..." }));
+      return;
+    }
+    $("askCount").textContent = plural(thisMonth.length, "item", "items");
+    P.setTab("asked", thisMonth.length + older.length);
+    // Still to order first: that is what would be asked for twice.
+    const rank = { to_order: 0, ordered: 1, received: 2 };
+    const sorted = thisMonth.map((l, i) => [l, i]).sort((a, b) => rank[a[0].status] - rank[b[0].status] || a[1] - b[1]).map((x) => x[0]);
+    askEl.replaceChildren(...(sorted.length ? sorted.map((l) => askRow(l)) : [el("p", { class: "or-empty", text: "Nothing has been asked for this month yet." })]));
   }
 
   // -------------------------------------------------------------- the month ---
@@ -271,15 +335,23 @@
     return [...by.values()];
   }
 
+  // The other months with something still to order, each a way there.
+  function renderOthers() {
+    const list = otherMonths(month).filter((x) => x.toOrder);
+    othersEl.hidden = !list.length;
+    othersEl.replaceChildren("Also to order: ", ...list.map((x) => el("button", { type: "button", class: "sk-item", "data-month": x.month, text: x.toOrder + " in " + longLabel(x.month) })));
+  }
+
   function renderOpen() {
-    titleEl.textContent = longLabel(month);
-    tagEl.textContent = month === range().current ? "This month" : "";
-    openEl.hidden = false;
+    section.hidden = !isOpen;
+    if (!isOpen) return;
     const r = range();
-    const canAdd = Per.compare(month, r.current) >= 0 && Per.compare(month, Per.addMonths(r.current, 1)) <= 0;
-    addForm.hidden = !canAdd;
-    addForm.setAttribute("aria-label", "Add an item to the " + longLabel(month) + " stock order");
-    printBtn.disabled = false;
+    titleEl.textContent = "Workshop stock, " + longLabel(month);
+    prevBtn.disabled = Per.compare(month, r.first) <= 0;
+    nextBtn.disabled = Per.compare(month, r.last) >= 0;
+    nowBtn.disabled = month === r.current;
+    addBtn.hidden = !(Per.compare(month, r.current) >= 0 && Per.compare(month, Per.addMonths(r.current, 1)) <= 0); // the server takes no other month
+    renderOthers();
     if (loadError) {
       countEl.textContent = "";
       groupsEl.replaceChildren(el("p", { class: "sk-none sk-err", text: loadError }));
@@ -292,8 +364,8 @@
     }
     const f = (s) => lines.filter((l) => l.status === s).length;
     countEl.textContent = lines.length
-      ? longLabel(month) + ": " + plural(lines.length, "item", "items") + ", " + f("to_order") + " to order, " + f("ordered") + " ordered, " + f("received") + " received"
-      : longLabel(month) + ": nothing on the stock order yet";
+      ? plural(lines.length, "item", "items") + ": " + f("to_order") + " to order, " + f("ordered") + " ordered, " + f("received") + " received"
+      : "Nothing on this month's stock order yet";
     if (!lines.length) {
       groupsEl.replaceChildren(el("p", { class: "sk-none", text: "Nothing on the stock order for this month yet." }));
       return;
@@ -321,23 +393,35 @@
     groupsEl.replaceChildren(el("div", { class: "sk-groups" }, ...blocks));
   }
 
-  function renderAll() {
-    renderCards();
-    renderOpen();
-  }
-
   // ------------------------------------------------------------- navigation ---
 
-  function setUrl() {
-    try {
-      const q = new URLSearchParams(location.search);
-      if (month && month !== range().current) q.set("stock", month);
-      else q.delete("stock");
-      const s = q.toString();
-      history.replaceState(null, "", location.pathname + (s ? "?" + s : ""));
-    } catch (e) {
-      /* the address bar is a nicety */
-    }
+  // Open the card, at a month (default this one). The address keeps it.
+  function open(m) {
+    const r = range();
+    const want = m && Per.validPeriod(m) ? m : r.current;
+    const go1 = () => {
+      const x = range();
+      go(Per.compare(want, x.first) >= 0 && Per.compare(want, x.last) <= 0 ? want : x.current);
+      section.scrollIntoView({ block: "start" });
+      titleEl.focus({ preventScroll: true });
+    };
+    isOpen = true;
+    J.render();
+    if (info || want === r.current) go1();
+    else loadBase().then(go1); // an older month is known only once the months are in
+  }
+
+  function close(quiet) {
+    if (!isOpen) return;
+    isOpen = false;
+    linesSeq++;
+    lines = null;
+    setMessage("", "");
+    renderOpen();
+    J.render();
+    if (P.currentView() === "cards") P.setUrl({ tab: "cards" });
+    const c = !quiet && document.querySelector("#jcGrid [data-stock]");
+    if (c) c.focus();
   }
 
   // Open another month. Everything for the old month is dropped first so no stale items show.
@@ -346,27 +430,22 @@
     const r = range();
     if (Per.compare(m, r.first) < 0 || Per.compare(m, r.last) > 0) return;
     month = m;
-    setUrl();
+    P.setUrl({ stock: m });
     setMessage("", "");
-    addErr.textContent = "";
-    renderCards();
     loadLines(true);
-    if (focus) {
-      const t = focus === "mid" ? cardsEl.querySelector('[data-pos="mid"]') : $(focus);
-      if (t && !t.disabled) t.focus();
-      else cardsEl.querySelector('[data-pos="mid"]').focus();
-    }
+    const t = focus && $(focus);
+    if (focus) (t && !t.disabled ? t : titleEl).focus();
   }
 
-  cardsEl.addEventListener("click", (e) => {
+  othersEl.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button[data-month]");
-    if (!b || b.disabled) return;
-    if (b.getAttribute("data-pos") === "mid") return;
-    go(b.getAttribute("data-month"), "mid");
+    if (b) go(b.getAttribute("data-month"), "skOpenTitle");
   });
   prevBtn.addEventListener("click", () => go(Per.addMonths(month, -1), "skPrev"));
   nextBtn.addEventListener("click", () => go(Per.addMonths(month, 1), "skNext"));
   nowBtn.addEventListener("click", () => go(range().current, "skNow"));
+  $("skClose").addEventListener("click", () => close());
+  addBtn.addEventListener("click", () => window.AddItem.open({ month }));
   printBtn.addEventListener("click", () => {
     window.open("/orderprint.html?mode=stock&month=" + encodeURIComponent(month), "_blank");
   });
@@ -407,7 +486,7 @@
     li.append(el("span", { class: "jc-has", text: i.supplier }));
   }
 
-  // Wire a supplier + item pair of inputs (the Add item row, or the edit dialog's supplier).
+  // Wire the edit dialog's supplier.
   function wireSupplier(input, after) {
     return typeahead(input, {
       openOnFocus: true,
@@ -419,80 +498,6 @@
       },
     });
   }
-
-  wireSupplier(addSup, () => {
-    if (picked && picked.supplier.toLowerCase() !== addSup.value.trim().toLowerCase()) picked = null;
-    addItem.focus();
-  });
-  typeahead(addItem, {
-    openOnFocus: true,
-    load: (text) => itemLoad(text, addSup),
-    render: renderItem,
-    pick: (i) => {
-      picked = i;
-      addSup.value = i.supplier;
-      addItem.value = i.item;
-      addQty.focus();
-    },
-  });
-  addItem.addEventListener("input", () => {
-    if (picked && picked.item !== addItem.value.trim()) picked = null;
-  });
-  addSup.addEventListener("input", () => {
-    if (picked && picked.supplier.toLowerCase() !== addSup.value.trim().toLowerCase()) picked = null;
-  });
-
-  // ------------------------------------------------------------- add item ---
-
-  function setAddBusy(on) {
-    adding = on;
-    for (const n of [addSup, addItem, addQty, addBtn]) n.disabled = on;
-  }
-
-  function addBad(msg, input) {
-    addErr.textContent = msg;
-    if (input) {
-      input.setAttribute("aria-invalid", "true");
-      input.focus();
-    }
-  }
-
-  addForm.addEventListener("input", () => {
-    addErr.textContent = "";
-    for (const i of [addSup, addItem, addQty]) i.removeAttribute("aria-invalid");
-  });
-
-  addForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    if (adding) return;
-    addErr.textContent = "";
-    const supplier = addSup.value.trim();
-    const item = addItem.value.trim();
-    const q = addQty.value.trim();
-    if (!supplier) return addBad("Type the supplier", addSup);
-    if (!item) return addBad("Type the item", addItem);
-    if (!q) return addBad("Type the quantity", addQty);
-    if (!(/^\d+(\.\d{1,2})?$/.test(q) && Number(q) > 0 && Number(q) <= 99999)) return addBad(QTY_SENTENCE, addQty);
-    const m = month;
-    const body = { month: m, supplier, item, quantity: Number(q) };
-    if (picked && picked.supplier.toLowerCase() === supplier.toLowerCase() && picked.item === item) body.stockItemId = picked.id;
-    setAddBusy(true);
-    try {
-      await api("/api/stock-lines", { method: "POST", body: JSON.stringify(body) });
-    } catch (ex) {
-      setAddBusy(false);
-      addErr.textContent = fail(ex);
-      addItem.focus();
-      return;
-    }
-    setAddBusy(false);
-    addItem.value = "";
-    addQty.value = "";
-    picked = null;
-    setMessage(item + " added to the " + longLabel(m) + " stock order.", "ok");
-    await reload();
-    addItem.focus();
-  });
 
   // ------------------------------------------------------------ edit / delete ---
 
@@ -529,7 +534,7 @@
         field("Item", item),
         field("Quantity", qty, "sk-qtyfield"),
         field("Notes", notes),
-        note ? el("p", { class: "cc-dialog-note", text: note }) : null,
+        ...(note ? [el("p", { class: "cc-dialog-note", text: note })] : []),
         err,
         actions
       );
@@ -578,13 +583,13 @@
     if (!r) return;
     if (r.saved) {
       setMessage("Saved: " + line.item + ".", "ok");
-      await reload();
+      await changed();
     } else if (r.del) {
       await deleteLine(line);
     } else if (r.undo) {
       await undoLine(line);
     }
-    const again = groupsEl.querySelector('button[data-act="edit"][data-id="' + line.id + '"]');
+    const again = (P.currentView() === "asked" ? $("viewAsked") : groupsEl).querySelector('button[data-act="edit"][data-id="' + line.id + '"]');
     if (again) again.focus();
     else if (opener && opener.isConnected) opener.focus();
   }
@@ -596,11 +601,11 @@
       await api("/api/stock-lines/" + encodeURIComponent(line.id), { method: "DELETE" });
     } catch (e) {
       setMessage(fail(e), "err");
-      await reload();
+      await changed();
       return;
     }
     setMessage("Deleted: " + line.item + ".", "ok");
-    await reload();
+    await changed();
   }
 
   async function undoLine(line) {
@@ -610,14 +615,21 @@
       await api("/api/stock-lines/" + encodeURIComponent(line.id), { method: "PATCH", body: JSON.stringify({ status: "to_order" }) });
     } catch (e) {
       setMessage(fail(e), "err");
-      await reload();
+      await changed();
       return;
     }
     setMessage(line.item + " is back to To order.", "ok");
-    await reload();
+    await changed();
   }
 
   // ------------------------------------------------------------ the open month ---
+
+  $("viewAsked").addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest('button[data-act="edit"]');
+    const id = b && Number(b.getAttribute("data-id"));
+    const line = b && [...(thisMonth || []), ...waiting].find((l) => l.id === id);
+    if (line) editLine(line, b);
+  });
 
   groupsEl.addEventListener("click", (e) => {
     const b = e.target.closest && e.target.closest("button[data-act]");
@@ -628,7 +640,7 @@
       if (line) editLine(line, b);
     } else if (act === "order") {
       if (!window.SupplierOrder || typeof window.SupplierOrder.open !== "function") {
-        setMessage("New supplier order isn't available. Reload the page.", "err");
+        setMessage("To order isn't available. Reload the page.", "err");
         return;
       }
       const ids = b.getAttribute("data-ids").split(",").map(Number).filter((n) => Number.isInteger(n) && n > 0);
@@ -636,23 +648,13 @@
     }
   });
 
-  window.StockOrders = { reload, setMessage };
+  // monthName: "December"; monthLabel: "December 2026".
+  window.StockOrders = {
+    reload, setMessage, open, close, card, suppliers, supplierLoad, itemLoad, renderItem,
+    currentMonth: () => range().current,
+    monthLabel: longLabel,
+    monthName: (m) => longLabel(m).replace(/ \d{4}$/, ""),
+  };
+  P.onShow("asked", loadBase);
   P.onShow("cards", reload);
-
-  // ------------------------------------------------------------------ start ---
-
-  (async () => {
-    await (window.cc && window.cc.ready ? window.cc.ready : Promise.resolve());
-    if (!can("orders.view")) return;
-    section.hidden = false;
-    const want = new URLSearchParams(location.search).get("stock");
-    month = range().current;
-    renderAll();
-    await loadMonths();
-    const r = range();
-    month = want && Per.validPeriod(want) && Per.compare(want, r.first) >= 0 && Per.compare(want, r.last) <= 0 ? want : r.current;
-    if (want && month !== want) setUrl();
-    renderAll();
-    loadLines(true);
-  })();
 })();

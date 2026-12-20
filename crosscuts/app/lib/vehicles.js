@@ -340,7 +340,8 @@ function cancelBooking(db, req, id) {
 // Bells invoices.edit holders when an active vehicle's rego or insurance is 30 or fewer, and again
 // 7 or fewer, days from expiring (once per vehicle, kind, threshold and expiry date). An expiry
 // already past bells nothing new. Returns how many bells were made.
-function bellExpiries(db, today = sydneyToday()) {
+// send false (lib/automessages.js: switched off): marked as told, and nobody is belled.
+function bellExpiries(db, today = sydneyToday(), { send = true } = {}) {
   const rows = db.prepare("SELECT * FROM vehicles WHERE active = 1").all();
   const had = db.prepare("SELECT 1 FROM vehicle_bells WHERE vehicle_id = ? AND what = ? AND threshold = ? AND expiry = ?");
   const mark = db.prepare("INSERT INTO vehicle_bells (vehicle_id, what, threshold, expiry, belled_at) VALUES (?, ?, ?, ?, ?)");
@@ -357,6 +358,7 @@ function bellExpiries(db, today = sydneyToday()) {
         const t = Math.min(...reached);
         if (had.get(v.id, what, t, date)) continue;
         for (const x of reached) if (!had.get(v.id, what, x, date)) mark.run(v.id, what, x, date, nowIso());
+        if (!send) continue;
         n += notify.toKey(db, "invoices.edit", {
           kind: "vehicle.expiry",
           title: `${WHAT_LABEL[what]} due: ${v.name}${v.rego ? ` (${v.rego})` : ""}`,
@@ -385,15 +387,14 @@ function dueSoonCount(db, today = sydneyToday()) {
 }
 
 // Open bookings due today or before (the workshop manager's Waiting on you).
-function bookingsDueCount(db, today = sydneyToday()) {
-  return Number(
-    db
-      .prepare(
-        `SELECT COUNT(*) AS n FROM vehicle_bookings b JOIN vehicles v ON v.id = b.vehicle_id
-          WHERE b.cancelled_at IS NULL AND b.done_at IS NULL AND b.date <= ? AND v.active = 1`
-      )
-      .get(today).n
-  ) || 0;
+function bookingsDueIds(db, today = sydneyToday()) {
+  return db
+    .prepare(
+      `SELECT b.id FROM vehicle_bookings b JOIN vehicles v ON v.id = b.vehicle_id
+        WHERE b.cancelled_at IS NULL AND b.done_at IS NULL AND b.date <= ? AND v.active = 1 ORDER BY b.date, b.id`
+    )
+    .all(today)
+    .map((b) => Number(b.id));
 }
 
 module.exports = {
@@ -409,5 +410,5 @@ module.exports = {
   cancelBooking,
   bellExpiries,
   dueSoonCount,
-  bookingsDueCount,
+  bookingsDueIds,
 };

@@ -3,7 +3,8 @@
 // docs/plans/invoice-reminders-plan.md sections 9 and 12. Text content only, never innerHTML.
 //
 // accounts.js calls (after window.cc is ready):
-//   ccOverdueReminders.init({ box, summary, body, strip, errLine, canEdit, reload })
+//   ccOverdueReminders.init({ box, summary, body, strip, errLine, line, canEdit, reload })
+//                                                  line: the status line on top; it only shows the saved mode
 //   await ccOverdueReminders.loadSettings()       settings box (once, and after Save)
 //   await ccOverdueReminders.loadQueue()          the waiting reminders, before drawing rows
 //   ccOverdueReminders.setList(list)              the overdue list, for the live preview
@@ -15,6 +16,12 @@
 
   var R = { settings: null, queue: { mode: "off", queued: [] }, byId: {}, list: [], opts: null };
   var MODE_LABEL = { off: "Off", approval: "Ready for approval", auto: "Automatic" };
+  // The status line's words (0.2.61).
+  var MODE_LINE = {
+    off: ["Nothing is emailed.", "The list still shows which reminder is due, so you can phone instead."],
+    approval: ["Nothing goes until you press Send.", "On weekdays the reminders that are due wait for you on the list."],
+    auto: ["Crosscuts emails clients itself", "at the set time, Monday to Friday."],
+  };
   var MODE_HELP = {
     off: "Nothing is emailed. The overdue list still shows which reminder is due, so you can phone instead.",
     approval: "Each weekday at the set time the reminders that are due wait for you on the overdue list. Nothing goes until you press Send.",
@@ -126,9 +133,44 @@
         R.settings = s;
         o.box.hidden = false;
         drawBox();
+        drawLine();
       },
-      function () { /* no access to accounts: the box stays hidden */ }
+      function () { drawLine(true); /* the box stays as it was */ }
     );
+  }
+
+  // The state at the top of the page. It shows the mode as saved (never the form's unsaved choice) and writes nothing.
+  // A mode that could not be read is never shown as Off.
+  function drawLine(unread) {
+    var line = R.opts.line;
+    var s = unread ? null : R.settings;
+    if (!line) return;
+    line.hidden = false;
+    line.className = "ac-remline" + (!s ? " unknown" : s.mode === "off" ? "" : " on");
+    var label = el("span", "hs-label", "Client reminder emails");
+    if (!s) {
+      line.replaceChildren(label, el("span", "ac-remnote", "Could not check whether these are on. Reload the page to try again."));
+      return;
+    }
+    var modes = el("span", "ac-modes");
+    Object.keys(MODE_LABEL).forEach(function (m) {
+      var on = m === s.mode;
+      var b = el("span", on ? "on" : "", MODE_LABEL[m]);
+      if (!on) b.setAttribute("aria-hidden", "true"); // read out: only the mode it is in
+      modes.appendChild(b);
+    });
+    var words = MODE_LINE[s.mode] || ["", ""];
+    var note = add(el("span", "ac-remnote"), el("b", null, words[0]), document.createTextNode(" " + words[1]));
+    if (s.mode !== "off" && s.dryRun) note.append(" This server is in dry-run mode, so nothing is emailed.");
+    else if (s.mode !== "off" && !s.configured) note.append(" Email sending isn't set up yet, so none can go.");
+    var open = el("button", "hs-btn hs-btn-sm", "Reminder settings");
+    open.type = "button";
+    open.addEventListener("click", function () {
+      R.opts.box.open = true;
+      R.opts.box.scrollIntoView({ block: "start" });
+      R.opts.summary.focus();
+    });
+    line.replaceChildren(label, modes, note, open);
   }
 
   // ---- the settings box ---------------------------------------------------------------------------

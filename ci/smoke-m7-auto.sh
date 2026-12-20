@@ -168,7 +168,7 @@ m7a_one "a:inspection:$M7A_I1" \
   ".layer == \"install\" and .sourceLabel == \"Inspection\" and .title == \"Inspection: CI M7A Alpha kitchen\" and .allDay == false and .start == \"2035-06-06\" and .startTime == \"10:30\" and .endTime == null and .link == \"/job.html?id=$M7A_JA#inspection\" and $M7A_RO" \
   "timed inspection"
 m7a_one "a:inspection:$M7A_I2" '.allDay == true and .startTime == null and .start == "2035-06-07"' "inspection without a time is all-day"
-expect_jq "[.events[] | select(.source == \"leave\" and (.id | startswith(\"a:leave:$M7A_LEAVE:\")))] | map([.id, .start, .end, .title, .layer, .sourceLabel, .allDay]) == [[\"a:leave:$M7A_LEAVE:2035-06-07\",\"2035-06-07\",\"2035-06-08\",\"CI M7A Sam away\",\"company\",\"Availability\",true],[\"a:leave:$M7A_LEAVE:2035-06-11\",\"2035-06-11\",\"2035-06-12\",\"CI M7A Sam away\",\"company\",\"Availability\",true]]" \
+expect_jq "[.events[] | select(.source == \"leave\" and (.id | startswith(\"a:leave:$M7A_LEAVE:\")))] | map([.id, .start, .end, .title, .layer, .sourceLabel, .allDay]) == [[\"a:leave:$M7A_LEAVE:2035-06-07\",\"2035-06-07\",\"2035-06-08\",\"CI M7A Sam away\",\"company\",\"Leave\",true],[\"a:leave:$M7A_LEAVE:2035-06-11\",\"2035-06-11\",\"2035-06-12\",\"CI M7A Sam away\",\"company\",\"Leave\",true]]" \
   "leave over a weekend comes back as two weekday runs"
 expect_jq '[.events[] | select(.title == "CI M7A Retired away")] | length == 0' "an archived worker's leave is left out"
 m7a_one "a:invoice_due:$M7A_INVC" \
@@ -227,19 +227,19 @@ echo "--- links per viewer ---"
 m7a_get "$SCHED" "$M7A_FROM" "$M7A_TO"
 m7a_one "a:materials_due:$M7A_JA:2035-06-07" ".link == \"/job.html?id=$M7A_JA#orders\"" "sched: materials link to the job's orders"
 m7a_one "a:materials_ordered:$M7A_JA" ".link == \"/job.html?id=$M7A_JA#orders\"" "sched: materials ordered link"
-m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "sched (no users.admin since 2026-10-16): no Availability link"
+m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == "/availability.html"' "sched (leave.edit, 0.2.61): who's away links to Leave"
 m7a_get "$ADMIN" "$M7A_FROM" "$M7A_TO"
-m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == "/availability.html"' "admin: who's away links to Availability"
+m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == "/availability.html"' "admin: who's away links to Leave"
 m7a_get "$WSHOP" "$M7A_FROM" "$M7A_TO"
 for id in "a:promised_install:$M7A_JA" "a:materials_ordered:$M7A_JA" "a:materials_due:$M7A_JA:2035-06-07" "a:inspection:$M7A_I1"; do
   m7a_one "$id" '.link == null' "wshop: no link on $id"
 done
 expect_jq "[.weeks[] | select(.weekStart == \"$M7A_MON\") | (.manufacturing + .installing)[] | select(.jobId == $M7A_JA or .jobId == $M7A_JB) | .link] == [\"/schedule.html\",\"/schedule.html\"]" \
   "wshop: the band links to the board"
-m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "wshop: no Availability link"
+m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "wshop: no Leave link"
 m7a_get "$ACCT" "$M7A_FROM" "$M7A_TO"
 m7a_one "a:invoice_due:$M7A_INVC" ".link == \"/invoices.html?invoice=$M7A_INVC\"" "acct: the invoice link"
-m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "acct (no users.admin): no Availability link"
+m7a_one "a:leave:$M7A_LEAVE:2035-06-07" '.link == null' "acct (no leave.edit): no Leave link"
 
 echo "--- layers= narrows ---"
 m7a_get "$ADMIN" "$M7A_FROM" "$M7A_TO" "company"

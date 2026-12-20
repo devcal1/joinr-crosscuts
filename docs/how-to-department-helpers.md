@@ -20,7 +20,7 @@ Owner-only areas (payroll, pay runs, bonuses, employees, alarm codes, loans) are
 
 ## 3. Asking a question
 
-1. On **Orders**, **Deliveries** or **Stock order**, press **ASK ORDERING** in the page header. The button only shows once the helper is set up (step 1: key saved, both ticks on, Save) and while the month is under the cap; reload the page after setting it up.
+1. On **Orders**, **Deliveries** or **Stock**, press **ASK ORDERING** in the page header. The button only shows once the helper is set up (step 1: key saved, both ticks on, Save) and while the month is under the cap; reload the page after setting it up.
 2. Type a question, for example "What's still to order for the Nguyen kitchen?" or "Which Polytec orders are late?".
 3. The answer appears as it is written. The helper looks things up in Crosscuts as it goes; it only sees what you yourself could see (prices only if you can see prices).
 4. **Past chats** lists your earlier conversations. They are kept for 90 days, then deleted.
@@ -69,7 +69,8 @@ When nothing goes out:
 
 - Every figure is zero.
 - The helpers (or the Ordering helper) are switched off on the Settings page: then there's no digest at all (Todd, 2026-12-08).
+- The digest's own switch is Off (**Admin > Settings**, Automatic messages; owner only). A week missed while it is Off is not sent later. **Send digest now** still works.
 - If the server was off at 7:00 on Monday, the digest goes when it starts, any time up to the next Monday. It never goes twice for the same week.
 
-**Testing it (owner and admins, Settings > Connections > Department helpers > Monday Ordering digest):** **Preview digest** builds one and shows it without storing or sending it. **Send digest now** sends one straight away (bells, channel post and page); Monday's still goes out as usual. **Past digests** opens the list.
+**Testing it (owner and admins, Settings > Automatic messages > Monday Ordering digest):** **Preview digest** builds one and shows it without storing or sending it. **Send digest now** sends one straight away (bells, channel post and page); Monday's still goes out as usual. **Past digests** opens the list.
 

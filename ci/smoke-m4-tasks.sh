@@ -107,6 +107,15 @@ m4a_notifs "$ACCT" task.assigned "/tasks.html?task=$M4A_TASK"
 expect_eq "$M4A_N" 0 "assigning to yourself sends no alert"
 
 echo "--- visibility and views ---"
+# 0.2.61: each view of the Tasks page carries its count, the same for every view asked for.
+for M4A_V in mine raised open; do
+  for M4A_J in "$ADMIN" "$ACCT" "$SCHED"; do
+    req GET "/api/tasks?view=$M4A_V&limit=500" "$M4A_J"
+    expect_jq "(.rows | length) == .counts.$M4A_V" "the $M4A_V count is the number of tasks in it"
+  done
+done
+req GET "/api/tasks?view=mine&limit=1" "$ADMIN"
+expect_jq '(.rows | length) <= 1 and .counts.open >= .counts.mine' "the counts are not cut by the limit"
 req GET "/api/tasks?view=open" "$SCHED"
 expect_status 200 "sched GET /api/tasks?view=open"
 expect_jq "[.rows[] | select(.id == $M4A_T1)] | length == 1" "sched sees every open task"

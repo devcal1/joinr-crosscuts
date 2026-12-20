@@ -246,7 +246,7 @@ function setWorkerOnPayRun(db, req, workerId, on) {
 // 0.2.34 (docs/plans/employee-merge-plan.md): Add person on the pay run brings back a current
 // employee who was taken off it ({personId} or {workerId}); new people are made on Admin > Employees
 // only, so a typed name is refused.
-const NEW_PEOPLE_MSG = "New people are added on Admin > Employees";
+const NEW_PEOPLE_MSG = "New people are added on Admin > People";
 function bringBack(db, req, body) {
   const b = body && typeof body === "object" ? body : {};
   if (b.name !== undefined) throw bad(NEW_PEOPLE_MSG);
@@ -260,7 +260,7 @@ function bringBack(db, req, body) {
   const row = db.prepare("SELECT * FROM pay_people WHERE id = ?").get(pid);
   if (!row) throw notFound();
   if (row.worker_id != null) return setWorkerOnPayRun(db, req, row.worker_id, true);
-  if (row.archived) throw conflict("That person is archived. Restore them on Admin > Employees first.");
+  if (row.archived) throw conflict("That person is archived. Restore them on Admin > People first.");
   return updatePerson(db, req, pid, { onPayRun: true });
 }
 

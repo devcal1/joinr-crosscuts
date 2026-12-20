@@ -1,4 +1,5 @@
-// Leave and availability: /api/availability. See docs/plans/m5-contracts.md section 3.
+// Leave and part-time days: /api/availability. See docs/plans/m5-contracts.md section 3.
+// Every route is leave.edit, Scheduling and admin (Todd, 2026-12-21; it was users.admin from 2026-10-16).
 // The rules (dates, kinds, patterns) live in lib/availability.js.
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
@@ -32,7 +33,7 @@ function dateParam(q, name, fallback) {
   return v;
 }
 
-r.get("/", "users.admin", handle((req, res) => {
+r.get("/", "leave.edit", handle((req, res) => {
   const q = req.query;
   const today = sydneyToday();
   const from = dateParam(q, "from", addDays(today, -30));
@@ -48,16 +49,16 @@ r.get("/", "users.admin", handle((req, res) => {
   });
 }));
 
-r.post("/leave", "users.admin", handle((req, res) => {
+r.post("/leave", "leave.edit", handle((req, res) => {
   res.status(201).json(availability.addLeave(db, req, body(req)));
 }));
 
-r.delete("/leave/:id", "users.admin", handle((req, res) => {
+r.delete("/leave/:id", "leave.edit", handle((req, res) => {
   availability.removeLeave(db, req, idOr404(req));
   res.status(204).end();
 }));
 
-r.patch("/workers/:id", "users.admin", handle((req, res) => {
+r.patch("/workers/:id", "leave.edit", handle((req, res) => {
   res.json(availability.setPattern(db, req, idOr404(req), body(req)));
 }));
 

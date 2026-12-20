@@ -39,14 +39,6 @@
       </div>
       <p id="suLive" class="su-sr" role="status" aria-live="polite"></p>
 
-      <!-- Monthly suppliers (Todd 2026-12-18) replaced the old Suppliers list here: this is a pointer. -->
-      <section id="suManage" class="su-manage" aria-labelledby="suManageTitle" hidden>
-        <div class="hs-sectionbar">
-          <h2 id="suManageTitle">Suppliers</h2>
-        </div>
-        <p class="su-pointer">The list every month starts with is kept under <b>Monthly suppliers</b> (top right): add, rename and remove suppliers there. To add someone for one month only, use <b>Add to &lt;month&gt;</b> under that month; to take a line off one month, open its name and choose <b>Remove from &lt;month&gt;</b>.</p>
-      </section>
-
       <p id="suAuditBox" class="su-audit" hidden><a id="suAudit" href="/audit.html">Audit log: supplier accounts changes</a> <span class="su-audit-note">(admins only)</span></p>
 
       <!-- Print of the month (hidden on screen, built from the saved lines) -->
@@ -93,6 +85,7 @@
     <form id="suMonthlyForm" class="cc-dialog-form" method="dialog">
       <h2 id="suMonthlyTitle" class="cc-dialog-title">Monthly suppliers</h2>
       <p id="suMonthlyNote" class="cc-dialog-note"></p>
+      <p class="cc-dialog-note">To add someone for one month only, use <b>Add to &lt;month&gt;</b> under that month. To take a line off one month, open its name and choose <b>Remove from &lt;month&gt;</b>.</p>
       <ul id="suMonthlyList" class="su-mlist" aria-label="On the monthly list"></ul>
       <div class="su-maddrow">
         <label class="su-sr" for="suMonthlyNew">New supplier's name</label>

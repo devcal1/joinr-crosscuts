@@ -66,6 +66,18 @@
     return [f.supplier || "No supplier yet", [f.brand, f.colour].filter(Boolean).join(" ")].filter(Boolean).join(", ");
   }
 
+  // On Needs attention and the Workshop tab's count (jobattention.js leaves a finished job alone).
+  function attend(live) {
+    if (!window.JobAttention) return;
+    const out = [];
+    if (data.job && data.job.benchtop === "stone" && !live.length) out.push({ tab: "workshop", text: "Stone benchtop: no stone order yet" });
+    for (const o of live.filter((x) => x.changedSinceSent)) {
+      out.push({ tab: "workshop", text: `Stone order for ${orderName(o)} changed since revision ${o.revision} was sent` });
+    }
+    window.JobAttention.lines("stone", out);
+    window.JobAttention.count("workshop", "stone", { n: out.length });
+  }
+
   function render() {
     const body = $("jtBody");
     const tools = $("jtTools");
@@ -79,6 +91,7 @@
     const cancelled = all.length - live.length;
     const shown = showCancelled ? all : live;
     const nodes = [];
+    attend(live);
 
     if (data.job && data.job.benchtop === "stone" && !live.length) {
       nodes.push(el("p", { class: "jt-attend", text: "Stone benchtop: no stone order yet" }));
@@ -117,11 +130,11 @@
 
     const btns = [];
     if (can("jobs.edit") && can("design.view") && data.job && !data.job.archived) {
-      btns.push(el("a", { class: "hs-btn hs-btn-primary", href: "/stone.html?job=" + encodeURIComponent(jobId), text: "New stone order" }));
+      btns.push(el("a", { class: "hs-btn hs-btn-sm hs-btn-primary", href: "/stone.html?job=" + encodeURIComponent(jobId), text: "New stone order" }));
     }
     // 0.2.0 (docs/plans/m21-benchtop-designer.md): the job's one benchtop plan, in the designer.
-    btns.push(el("a", { class: "hs-btn", href: "/benchtop.html?job=" + encodeURIComponent(jobId), text: "Benchtop plan" }));
-    btns.push(el("a", { class: "hs-btn", href: "/stoneprint.html?sheet=" + encodeURIComponent(jobId), text: "Print benchtop sheet" }));
+    btns.push(el("a", { class: "hs-btn hs-btn-sm", href: "/benchtop.html?job=" + encodeURIComponent(jobId), text: "Benchtop plan" }));
+    btns.push(el("a", { class: "hs-btn hs-btn-sm", href: "/stoneprint.html?sheet=" + encodeURIComponent(jobId), text: "Print benchtop sheet" }));
     tools.replaceChildren(...btns);
   }
 

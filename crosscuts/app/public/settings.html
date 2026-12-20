@@ -7,16 +7,20 @@
 <title>Settings - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="settings.css">
+<link rel="stylesheet" href="benchtopadmin.css">
+<link rel="stylesheet" href="catalogue.css">
   <script src="/shell/busy.js"></script>
 </head>
 <body>
   <div id="cc-shell"></div>
 
   <!-- 0.2.60 (docs/plans/simplify-plan.md, B): the app's setup, taken out of the Users page. One section
-       shows at a time, named in the address (#backups); settings.js shows it. Each Save sends only its own fields. -->
+       shows at a time, named in the address (#backups); settings.js shows it. Each Save sends only its own fields.
+       0.2.61 (piece 8): Benchtop lists (benchtopadmin.js), Catalogue filter (catalogue.js, owner only), the photo
+       tagging machine and Automatic messages joined it. -->
   <main class="page">
     <h1>Settings</h1>
-    <p class="text-muted">How Crosscuts is set up, one section at a time. Logins and roles are on the <a href="/users.html">Users page</a>.</p>
+    <p class="text-muted">How Crosscuts is set up, one section at a time. Logins and roles are on <a href="/employees.html">Admin &gt; People</a>.</p>
 
     <section class="se-attn" id="seAttn" aria-labelledby="seAttnTitle" hidden>
       <h2 id="seAttnTitle"></h2>
@@ -25,11 +29,19 @@
 
     <div class="se-two">
       <nav class="se-side" id="seSide" aria-label="Settings sections">
+        <h2>The business</h2>
         <a href="#business" data-s="business">Business and invoices <span class="se-tag" hidden></span></a>
         <a href="#jobs" data-s="jobs">Jobs and the board <span class="se-tag" hidden></span></a>
+        <h2>Lists</h2>
         <a href="#suppliers" data-s="suppliers">Default suppliers <span class="se-tag" hidden></span></a>
+        <a href="#benchtop" data-s="benchtop">Benchtop lists <span class="se-tag" hidden></span></a>
+        <a href="#catalogue" data-s="catalogue" hidden>Catalogue filter <span class="se-note">Owner</span><span class="se-tag" hidden></span></a>
+        <h2>Running the app</h2>
         <a href="#connections" data-s="connections">Connections <span class="se-tag" hidden></span></a>
+        <a href="#messages" data-s="messages">Automatic messages <span class="se-tag" hidden></span></a>
         <a href="#backups" data-s="backups">Backups <span class="se-tag" hidden></span></a>
+        <h2>Set on their own pages</h2>
+        <a href="#elsewhere" data-s="elsewhere">Pay rules, reminders and more <span class="se-tag" hidden></span></a>
       </nav>
 
       <div class="se-panes" id="sePanes">
@@ -167,27 +179,19 @@
           <p class="form-error" id="settingsError" role="alert" hidden></p>
           <div class="actions">
             <button class="hs-btn hs-btn-primary" type="submit" id="settingsSave" disabled>Save details</button>
-            <button class="hs-btn" type="button" id="roundupBtn">Run round-up now</button>
           </div>
-          <p class="hint">The round-up is also sent automatically on Friday at noon, to everyone who can edit invoices.</p>
         </form>
       </div>
 
       <div data-pane="jobs" hidden>
         <form class="card hs-card" id="jobsForm" autocomplete="off" novalidate>
-          <div class="hs-sectionbar"><h2>Board lead and shift report</h2></div>
+          <div class="hs-sectionbar"><h2>Board lead</h2></div>
           <div class="form-grid">
             <!-- M24 (docs/plans/m24-contracts.md section 1): Board settings. -->
             <div class="field">
               <label for="setLeadWeeks">Board lead (weeks)</label>
               <input class="hs-input" id="setLeadWeeks" type="number" min="0" max="12" step="1">
               <div class="hint">Send to Ordering puts the job on the board this many weeks out, in Manufacturing, with nobody on it. 0 turns this off.</div>
-            </div>
-            <!-- 0.2.4 (docs/plans/m25-contracts.md section 5): the end-of-shift reminder. -->
-            <div class="field">
-              <label for="setShiftTime">Shift report reminder</label>
-              <input class="hs-input" id="setShiftTime" type="time" step="60">
-              <div class="hint">On weekdays at this time, workshop people on an install that day who haven't sent their end-of-shift report get a reminder. Clear it to turn the reminder off.</div>
             </div>
           </div>
           <p class="form-error" id="jobsError" role="alert" hidden></p>
@@ -222,6 +226,59 @@
           <div class="actions">
             <button class="hs-btn hs-btn-primary" type="button" id="msSave" disabled>Save</button>
           </div>
+        </section>
+      </div>
+
+      <!-- 0.2.0 (docs/plans/m21-benchtop-designer.md), a section since 0.2.61: benchtopadmin.js, /api/benchtop-lists. -->
+      <div data-pane="benchtop" hidden>
+        <p id="baStatus" class="ba-status" role="status" aria-live="polite">Loading</p>
+        <section class="card hs-card" aria-labelledby="baMatH">
+          <div class="hs-sectionbar ba-bar"><h2 id="baMatH">Benchtop materials</h2><button class="hs-btn hs-btn-primary" type="button" id="baMatAdd" disabled>Add material</button></div>
+          <p class="text-muted small">Offered in the benchtop designer. Hiding one keeps it on plans that already use it.</p>
+          <div class="ba-wrap">
+            <table class="hs-table ba-table">
+              <thead><tr><th scope="col">Supplier</th><th scope="col">Range</th><th scope="col">Colour</th><th scope="col">Thickness (mm)</th><th scope="col">Shown</th><th scope="col"><span class="ba-sr">Change</span></th></tr></thead>
+              <tbody id="baMat"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card hs-card" aria-labelledby="baFinH">
+          <div class="hs-sectionbar ba-bar"><h2 id="baFinH">Edge finishes</h2><button class="hs-btn hs-btn-primary" type="button" id="baFinAdd" disabled>Add finish</button></div>
+          <p class="text-muted small">Each finish is shown by its mark across the edge and its short code, on screen and on the printed plan set. They are listed in the order of their number.</p>
+          <div class="ba-wrap">
+            <table class="hs-table ba-table">
+              <thead><tr><th scope="col">Code</th><th scope="col">Name</th><th scope="col">Mark on the plan</th><th scope="col">Waterfall</th><th scope="col">Order</th><th scope="col">Shown</th><th scope="col"><span class="ba-sr">Change</span></th></tr></thead>
+              <tbody id="baFin"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- 0.2.43 (docs/plans/orders-materials-plan.md, Todd 2026-12-09), a section since 0.2.61: owner only
+           (catalogue.admin, checked by /api/catalogue-items). catalogue.js shows it and loads it for the owner alone. -->
+      <div data-pane="catalogue" data-needs="catalogue.admin" hidden>
+        <section class="card hs-card ct-card" aria-labelledby="ctTitle">
+          <div class="hs-sectionbar"><h2 id="ctTitle" tabindex="-1">Catalogue filter</h2> <span class="hs-badge hs-badge-na">Owner only</span></div>
+          <p class="text-muted small">Every Joinr catalogue item Crosscuts has seen on a won quote. Switched on, it becomes a line on the job's Orders &amp; materials and goes to Ordering. Switched off, it never becomes an order line, and lines of it not yet ordered drop off every job; ordered or received lines stay. New items start switched on.</p>
+          <div id="ctConfirm"></div>
+          <p id="ctStatus" class="ct-status" role="status" aria-live="polite"></p>
+          <div class="ct-tools">
+            <input id="ctFind" class="hs-input" type="search" placeholder="Find an item" aria-label="Find an item" autocomplete="off">
+            <select id="ctSection" class="hs-input" aria-label="Section"><option value="">All sections</option></select>
+            <div class="ct-seg" role="group" aria-label="Show">
+              <button type="button" class="ct-segb" data-show="all" aria-pressed="true">All</button>
+              <button type="button" class="ct-segb" data-show="off" aria-pressed="false">Off</button>
+              <button type="button" class="ct-segb" data-show="new" aria-pressed="false">New</button>
+            </div>
+            <span id="ctLast" class="ct-last"></span>
+          </div>
+          <div id="ctBody" class="ct-body"></div>
+          <details class="se-fold" id="ctHow">
+            <summary><span class="se-fold-t">How an item is known</span><span class="se-fact">Section plus name, as typed in Joinr</span></summary>
+            <div class="se-fold-in">
+              <p class="text-muted small">Joinr has no item numbers: an item is its Joinr section plus its name, as typed in Joinr's catalogue. Renaming an item in Joinr makes a new row here (switched on); the old row stays with its last-seen date. Labour, travel, overheads and a quote's additional items are never listed. The job page names switched-off items in one quiet line at the foot.</p>
+            </div>
+          </details>
         </section>
       </div>
 
@@ -318,17 +375,112 @@
               <button class="hs-btn hs-btn-stop" type="button" id="agRemove" hidden>Remove key</button>
               <a class="hs-btn" href="/handbook.html?dept=ordering">Ordering handbook</a>
             </div>
-
-            <!-- 0.2.41 (docs/plans/agents-digest-plan.md): the Monday Ordering digest. -->
-            <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Monday Ordering digest</h3></div>
-            <p class="text-muted small">Every Monday at 7:00 the order managers get a bell and the Ordering channel gets a post: where Ordering stands, summarised by Claude from the figures. Nothing is sent when every figure is zero or the helpers are off. Preview builds one without sending it; Send now sends one straight away (Monday's still goes out as usual).</p>
-            <div class="actions">
-              <a class="hs-btn" href="/digest.html?preview=1">Preview digest</a>
-              <button class="hs-btn" type="button" id="agDigestSend">Send digest now</button>
-              <a class="hs-btn" href="/digest.html">Past digests</a>
-            </div>
           </div>
         </details>
+
+        <!-- 0.2.57 (docs/plans/photo-approval-plan.md), from Photos > To approve: /api/photo-approval/settings. -->
+        <details class="hs-card se-conn" id="tagCard">
+          <summary><h2 class="se-fold-t" id="tagTitle">Photo tagging machine</h2><span class="se-fact" id="tagCardFact">Loading</span></summary>
+          <div class="se-conn-in">
+            <p class="text-muted small">The machine on your own network that looks at each photo waiting for approval and suggests tags. Clear the address to turn it off.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="tagUrl">Address</label>
+                <input class="hs-input" id="tagUrl" type="text" maxlength="200" autocomplete="off" spellcheck="false" placeholder="http://100.64.0.7:11434">
+              </div>
+              <div class="field">
+                <label for="tagModel">Model</label>
+                <input class="hs-input" id="tagModel" type="text" maxlength="100" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+            <p class="form-error" id="tagError" role="alert" hidden></p>
+            <div class="actions">
+              <button class="hs-btn hs-btn-primary" type="button" id="tagSave" disabled>Save and test</button>
+            </div>
+            <p class="joinr-result" id="tagResult" role="status" hidden></p>
+          </div>
+        </details>
+      </div>
+
+      <!-- 0.2.61 (Todd 2026-12-20; lib/automessages.js): every message Crosscuts sends by itself, and its switch. -->
+      <div data-pane="messages" hidden>
+        <section class="card hs-card" id="msgCard" aria-labelledby="msgTitle">
+          <div class="hs-sectionbar"><h2 id="msgTitle">Automatic messages</h2></div>
+          <p class="text-muted small">Everything Crosscuts sends without a person pressing a button. Off sends nothing, and what is missed while it is Off is not sent later. Only the owner can change a switch; every change goes in the audit log.</p>
+          <p class="form-error" id="msgError" role="alert" hidden></p>
+          <table class="hs-table msg-table">
+            <thead><tr><th scope="col">Message</th><th scope="col">Goes to</th><th scope="col">When</th><th scope="col">State</th></tr></thead>
+            <tbody>
+              <tr class="msg-grp"><th colspan="4" scope="rowgroup">To clients, by email</th></tr>
+              <tr>
+                <td data-l="Message"><b>Overdue invoice reminders</b><small>Set on <a href="/accounts.html">Payments and overdue</a>, under Reminder emails.</small></td>
+                <td data-l="Goes to">The client</td>
+                <td data-l="When">Weekdays, by days overdue</td>
+                <td data-l="State"><span class="hs-badge hs-badge-na" id="msgClientReminders">Loading</span></td>
+              </tr>
+              <tr>
+                <td data-l="Message"><b>Invoices</b></td>
+                <td data-l="Goes to">The client</td>
+                <td data-l="When">Only when a person presses Send</td>
+                <td data-l="State"><span class="hs-badge hs-badge-na">Never automatic</span></td>
+              </tr>
+              <tr class="msg-grp"><th colspan="4" scope="rowgroup">To staff, as an alert</th></tr>
+            </tbody>
+            <tbody id="msgRows"></tbody>
+            <tbody>
+              <tr>
+                <td data-l="Message"><b>Planner reminders</b></td>
+                <td data-l="Goes to">The person who set one, and the layer's people if they chose that</td>
+                <td data-l="When">The time they chose</td>
+                <td data-l="State"><span class="hs-badge hs-badge-na">Set by each person</span></td>
+              </tr>
+              <tr>
+                <td data-l="Message"><b>Backup failed or overdue</b></td>
+                <td data-l="Goes to">Admins</td>
+                <td data-l="When">When it happens</td>
+                <td data-l="State"><span class="hs-badge hs-badge-check">Always on</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <!-- settings.js moves each of these into its message's row. They are a person's press, so they work with the switch Off. -->
+          <div id="msgExtras" hidden>
+            <div class="msg-extra" data-extra="shift_reminder">
+              <label class="msg-lab" for="setShiftTime">Time</label>
+              <input class="hs-input" id="setShiftTime" type="time" step="60">
+              <button class="hs-btn" type="button" id="shiftSave" disabled>Save time</button>
+            </div>
+            <div class="msg-extra" data-extra="roundup">
+              <button class="hs-btn" type="button" id="roundupBtn">Run round-up now</button>
+            </div>
+            <div class="msg-extra" data-extra="digest">
+              <a class="hs-btn" href="/digest.html?preview=1" data-can="agent.manage">Preview digest</a>
+              <button class="hs-btn" type="button" id="agDigestSend" data-can="agent.manage">Send digest now</button>
+              <a class="hs-btn" href="/digest.html" data-can="orders.view">Past digests</a>
+            </div>
+            <div class="msg-extra" data-extra="recurring_due">
+              <a href="/admintasks.html" id="msgRecurring">Open the list</a>
+            </div>
+          </div>
+
+          <details class="se-fold" id="msgByPeople">
+            <summary><span class="se-fold-t">Alerts sent when a person does something</span><span class="se-fact">No switch, listed here for reference</span></summary>
+            <div class="se-fold-in">
+              <p class="text-muted small">These follow straight from someone's own action, so they are not automatic and have no switch:</p>
+              <ul class="msg-list">
+                <li>A task given to you or your team, finished or reopened, and a comment on something you follow</li>
+                <li>You are made a job's project manager</li>
+                <li>An order list sent to Ordering or changed, all of a job's lines ordered, materials in, a delivery note</li>
+                <li>Stock counted, and stock to label for a job</li>
+                <li>An inspection booked, moved or cancelled</li>
+                <li>An issue raised on a job, and a job marked installed</li>
+                <li>An invoice falling due, or waiting for a job value, when someone moves or changes the job</li>
+                <li>An email a person sent that failed</li>
+                <li>A suggestion made through a department helper, approved or declined</li>
+              </ul>
+            </div>
+          </details>
+        </section>
       </div>
 
       <div data-pane="backups" hidden>
@@ -369,6 +521,22 @@
           <p class="hint">Back up now takes a snapshot and, when the NAS is set up, copies to it. It can't run again within 10 minutes of a good snapshot.</p>
         </section>
       </div>
+
+      <div data-pane="elsewhere" hidden>
+        <section class="card hs-card" aria-labelledby="elseTitle">
+          <div class="hs-sectionbar"><h2 id="elseTitle">Set on their own pages</h2></div>
+          <p class="text-muted small">These stay where the people who use them work. This is only a signpost.</p>
+          <ul class="se-else">
+            <li><b>Pay rules and public holidays</b><span>Accounts &gt; Pay runs</span><a class="hs-btn" href="/payruns.html">Open</a></li>
+            <li><b>Follow-up intervals and client reminder emails</b><span>Accounts &gt; Invoices &gt; Payments and overdue</span><a class="hs-btn" href="/accounts.html">Open</a></li>
+            <li><b>Default invoice split</b><span>Accounts &gt; Invoices &gt; Default split</span><a class="hs-btn" href="/invoices.html">Open</a></li>
+            <li><b>Stock count cycle</b><span>Ordering &gt; Stock</span><a class="hs-btn" href="/stock.html">Open</a></li>
+            <li><b>Qualification names</b><span>Admin &gt; People &gt; a person's Qualifications</span><a class="hs-btn" href="/employees.html">Open</a></li>
+            <li data-can="bonuses.manage" hidden><b>Bonus rate and shares <em class="hs-badge hs-badge-na">Owner only</em></b><span>Accounts &gt; Bonuses &gt; Settings</span><a class="hs-btn" href="/bonuses.html#settings">Open</a></li>
+            <li data-can="alarms.manage" hidden><b>Alarm company and weekly times <em class="hs-badge hs-badge-na">Owner only</em></b><span>Admin &gt; Alarms</span><a class="hs-btn" href="/alarms.html">Open</a></li>
+          </ul>
+        </section>
+      </div>
       </div>
     </div>
   </main>
@@ -376,5 +544,7 @@
   <script src="/shell/shell.js"></script>
   <script src="/shared.js"></script>
   <script src="/settings.js"></script>
+  <script src="/benchtopadmin.js"></script>
+  <script src="/catalogue.js"></script>
 </body>
 </html>

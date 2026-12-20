@@ -180,7 +180,6 @@ a.hs-btn:hover { text-decoration: none; }
 .su-table th.su-c-paid { width: 58px; text-align: center; }
 .su-ro .su-table th.su-c-state { width: 84px; }
 .su-ro .su-table th.su-c-total { width: 104px; }
-.su-key { margin: 6px 0 2px; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
 .su-row > th, .su-row > td {
   height: 27px;
@@ -396,9 +395,6 @@ a.hs-btn:hover { text-decoration: none; }
 .su-audit-note { color: var(--muted); font-size: 12px; }
 
 /* ---------- the Suppliers pointer at the foot (Monthly suppliers replaced the list, 2026-12-18) ---------- */
-.su-manage { margin-top: 28px; }
-.su-pointer { margin: 10px 0 0; color: var(--label); font-size: 13px; }
-.su-pointer b { color: var(--body); }
 
 /* ---------- Add to <month> under each month's list; Undo in a month's status line ---------- */
 .su-addline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 2px; padding: 6px 4px 0; border-top: 1px dashed var(--hairline); font-size: 12px; color: var(--label); }
@@ -688,6 +684,13 @@ a.hs-btn:hover { text-decoration: none; }
 .su-min-btn:hover { color: var(--teal-tint); border-color: var(--teal); }
 .su-col-min > :not(.su-col-head):not(.su-left) { display: none; }
 .su-col-min .su-left { margin-bottom: 2px; }
+/* The individual invoices still to pay in a month not started, on its minimised tile: what is owed is never hidden. */
+.su-left-due { display: none; flex: 0 0 100%; margin: 6px 0 0; padding: 0; list-style: none; font-size: 12px; }
+.su-col-min .su-left-due { display: block; }
+.su-left-due li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; padding: 4px 0; border-top: 1px solid var(--hairline); color: var(--white); }
+.su-left-due span { min-width: 0; overflow-wrap: anywhere; }
+.su-left-due small { flex: 0 0 100%; color: var(--label); font-size: 11px; }
+.su-left-due .su-left-nofig { color: var(--orange-tint); }
 
 @media (max-width: 1100px) {
   .su-layout { grid-template-columns: minmax(0, 1fr); }

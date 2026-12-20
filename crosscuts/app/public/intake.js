@@ -1,4 +1,4 @@
-// Intake: the inbox of won quotes, the section at the foot of the Projects page (notes.html?dept=design;
+// New from Joinr (it read Intake until 0.2.61): the inbox of won quotes, the section at the foot of the Projects page (notes.html?dept=design;
 // 0.2.24, docs/plans/badges-plan.md section 1; it was intake.html). It does nothing unless that section is
 // on the page, dept=design and the user has design.view. Talks to /api/joinr (routes/joinr.js,
 // docs/plans/m6-contracts.md sections 3, 5 and 6). All text from Joinr goes in through
@@ -59,11 +59,15 @@
   const VIEWS = [
     ["unassigned", "Needs a project manager"],
     ["new", "Waiting for a person"],
-    ["changed", "Changed"],
+    ["changed", "Changed in Joinr"],
+  ];
+  // Nobody needs to act on these: one click away, behind Already dealt with.
+  const DONE_VIEWS = [
     ["decided", "Made into jobs"],
     ["ignored", "Ignored"],
     ["withdrawn", "Withdrawn"],
   ];
+  const NOTHING = "Nothing is waiting. Quotes won in Joinr become jobs by themselves; only the exceptions wait here.";
   const STATE_BADGE = {
     new: ["New", "hs-badge-teal"],
     accepted: ["Accepted", "hs-badge-go"],
@@ -72,8 +76,8 @@
     withdrawn: ["Withdrawn", "hs-badge-violet"],
   };
   const EMPTY = {
-    unassigned: "Every job from Joinr has a project manager.",
-    new: "Nothing is waiting. Won quotes become jobs by themselves; only a quote the system could not handle waits here.",
+    unassigned: "Every job from Joinr has a project manager. Quotes won in Joinr become jobs by themselves; only the exceptions wait here.",
+    new: "No quote is waiting for a person. Won quotes become jobs by themselves; only a quote the system could not handle waits here.",
     changed: "Nothing has changed in Joinr since you decided.",
     decided: "No quotes have become jobs yet.",
     ignored: "No ignored quotes.",
@@ -81,6 +85,8 @@
   };
 
   const tabsEl = document.getElementById("in-tabs");
+  const doneEl = document.getElementById("in-done");
+  const doneBtn = document.getElementById("in-doneBtn");
   const syncLineEl = document.getElementById("in-syncLine");
   const syncBtn = document.getElementById("in-syncBtn");
   const messageEl = document.getElementById("in-message");
@@ -91,6 +97,8 @@
   let highlight = wantItem;
 
   let view = "unassigned";
+  let doneOpen = false; // Already dealt with
+  const isDone = (v) => DONE_VIEWS.some(([k]) => k === v);
   let rows = [];
   let counts = {};
   let sync = null;
@@ -107,6 +115,7 @@
 
   function renderSync() {
     syncLineEl.replaceChildren();
+    syncLineEl.classList.toggle("in-warn", !!sync && (!sync.configured || !!sync.lastError));
     syncBtn.hidden = !can("jobs.edit");
     syncBtn.disabled = false;
     if (!sync) {
@@ -129,9 +138,25 @@
 
   // ---- tabs ----------------------------------------------------------------------------
 
+  function showView(key) {
+    if (view === key) return;
+    view = key;
+    highlight = null;
+    setMessage("", "");
+    load();
+  }
+
   function renderTabs() {
-    tabsEl.replaceChildren();
-    for (const [key, label] of VIEWS) {
+    if (isDone(view)) doneOpen = true;
+    doneEl.hidden = !doneOpen;
+    doneBtn.setAttribute("aria-expanded", String(doneOpen));
+    drawTabs(tabsEl, VIEWS);
+    drawTabs(doneEl, DONE_VIEWS);
+  }
+
+  function drawTabs(box, views) {
+    box.replaceChildren();
+    for (const [key, label] of views) {
       const n = counts[key];
       const btn = el(
         "button",
@@ -139,16 +164,17 @@
         el("span", { text: label })
       );
       if (typeof n === "number") btn.append(el("span", { class: "in-tab-n" + (key === "changed" && n > 0 ? " in-attn" : ""), text: String(n) }));
-      btn.addEventListener("click", () => {
-        if (view === key) return;
-        view = key;
-        highlight = null;
-        setMessage("", "");
-        load();
-      });
-      tabsEl.append(btn);
+      btn.addEventListener("click", () => showView(key));
+      box.append(btn);
     }
   }
+
+  // Shutting it while one of its lists shows goes back to what needs someone.
+  doneBtn.addEventListener("click", () => {
+    doneOpen = !doneOpen;
+    if (!doneOpen && isDone(view)) showView("unassigned");
+    renderTabs();
+  });
 
   // ---- cards -------------------------------------------------------------------------
 
@@ -280,10 +306,10 @@
     if (can("jobs.edit")) {
       const acts = el("div", { class: "in-acts" });
       if (it.state === "new") {
-        // 0.2.1 (docs/plans/m22-project-jobs.md section 4): name the project owner as you accept.
+        // 0.2.1 (docs/plans/m22-project-jobs.md section 4): name the project manager as you accept.
         let ownerSel = null;
         if (canSetOwner() && owners.length) {
-          ownerSel = el("select", { class: "hs-input in-owner", "aria-label": "Project owner" }, el("option", { value: "", text: "No owner yet" }));
+          ownerSel = el("select", { class: "hs-input in-owner", "aria-label": "Project manager" }, el("option", { value: "", text: "No project manager yet" }));
           for (const o of owners) ownerSel.append(el("option", { value: String(o.id), text: o.name }));
           acts.append(ownerSel);
         }
@@ -401,7 +427,10 @@
     renderSync();
     listEl.replaceChildren();
     emptyEl.hidden = rows.length > 0;
-    if (!rows.length) emptyEl.textContent = EMPTY[view] || "Nothing to show.";
+    if (!rows.length) {
+      const clear = VIEWS.every(([k]) => counts[k] === 0);
+      emptyEl.textContent = (clear && !isDone(view) && NOTHING) || EMPTY[view] || "Nothing to show.";
+    }
     if (view === "unassigned") {
       if (rows.length) listEl.append(buildTable());
     } else {
@@ -458,7 +487,7 @@
   async function doIgnore(it) {
     const ok = await confirmDialog(
       "Ignore this quote?",
-      (it.quoteNumber || "This quote") + " will stay in the Ignored list. If Joinr changes it later, it is marked as changed, not brought back as new.",
+      (it.quoteNumber || "This quote") + " will stay in the Ignored list, under Already dealt with. If Joinr changes it later, it is marked as changed, not brought back as new.",
       "Ignore",
       "Keep"
     );
@@ -595,7 +624,12 @@
         else if (it.changed) view = "changed";
         else if (it.state === "ignored") view = "ignored";
         else if (it.state === "withdrawn") view = "withdrawn";
-        else view = "decided";
+        else {
+          // Made into a job: if it still has no project manager it is waiting there, not dealt with.
+          view = "decided";
+          const waiting = await api("/api/joinr/intake?state=unassigned").catch(() => null);
+          if (waiting && (waiting.rows || []).some((r) => r.id === wantItem)) view = "unassigned";
+        }
       } catch (e) {
         highlight = null;
         setMessage(e.message, "err");

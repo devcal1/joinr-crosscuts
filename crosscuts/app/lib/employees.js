@@ -340,9 +340,10 @@ function isPast(finished, today) {
 // [{id, workerId, name, role, finished, flags, archived, mergedInto}] for everyone the pay run knows
 // (board workers with no row included, and past workers who are archived on the board). filter:
 // current (default), attention, past or archived (0.2.34: files archived on Employees, merged ones
-// included; they leave the other three); q: a name or role contains.
+// included; they leave the other three), or all (0.2.61: the People page filters in the browser); q: a
+// name or role contains.
 function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
-  if (!["current", "attention", "past", "archived"].includes(filter)) throw bad("filter must be current, attention, past or archived");
+  if (!["current", "attention", "past", "archived", "all"].includes(filter)) throw bad("filter must be current, attention, past, archived or all");
   const people = payroll.listPeople(db, { all: true });
   const seen = new Set(people.filter((p) => p.id != null).map((p) => p.id));
   const archived = db
@@ -388,7 +389,7 @@ function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
     const archived = !!(o && o.archived);
     if (filter === "archived") {
       if (!archived) continue;
-    } else {
+    } else if (filter !== "all") {
       if (archived) continue;
       if (filter === "past" ? !past : past) continue;
       if (filter === "attention" && !(flags.expired || flags.dueSoon || flags.paperworkMissing)) continue;
@@ -400,8 +401,11 @@ function list(db, { filter = "current", q = "" } = {}, today = sydneyToday()) {
       id: p.id == null ? `w${p.workerId}` : p.id,
       workerId: p.workerId,
       name: p.name,
+      baseName: p.baseName,
+      onBoard: p.workerId != null && !p.archived, // a worker's own: archived means off the board
       role,
       finished: finished || null,
+      past,
       flags,
       archived,
       mergedInto: into ? { id: into.id, name: into.name } : null,
@@ -1032,14 +1036,17 @@ function expiringRows(db, today) {
     .all(today);
 }
 
-// Bells users.admin holders when a current employee's qualification is 30 or fewer, and again 7 or
+// Bells users.admin holders (who hold accounts.view too: 0.2.61, the bell names an employee) when a current employee's qualification is 30 or fewer, and again 7 or
 // fewer, days from expiring (once per qualification, threshold and expiry date). The tightest
 // threshold reached bells and the looser one is marked too; an expiry already past bells nothing.
 // Returns how many bells were made.
-function bellExpiries(db, today = sydneyToday()) {
+// send false (lib/automessages.js: switched off): marked as told, and nobody is belled.
+function bellExpiries(db, today = sydneyToday(), { send = true } = {}) {
   const had = db.prepare("SELECT 1 FROM employee_qual_bells WHERE qual_id = ? AND threshold = ? AND expiry = ?");
   const mark = db.prepare("INSERT INTO employee_qual_bells (qual_id, threshold, expiry, belled_at) VALUES (?, ?, ?, ?)");
   let n = 0;
+  const readers = new Set(notify.usersWithKey(db, "accounts.view").map(Number));
+  const who = notify.usersWithKey(db, "users.admin").filter((id) => readers.has(Number(id)));
   db.transaction(() => {
     for (const q of expiringRows(db, today)) {
       const days = daysBetween(today, q.expiry);
@@ -1049,8 +1056,9 @@ function bellExpiries(db, today = sydneyToday()) {
       const t = Math.min(...reached);
       if (had.get(q.id, t, q.expiry)) continue;
       for (const x of reached) if (!had.get(q.id, x, q.expiry)) mark.run(q.id, x, q.expiry, nowIso());
+      if (!send) continue;
       const p = payroll.personById(db, q.person_id);
-      n += notify.toKey(db, "users.admin", {
+      n += notify.toUsers(db, who, {
         kind: "employee.qual_expiry",
         title: `${q.qual_name} due: ${p ? p.name : "an employee"}`,
         body: `Expires ${q.expiry}, in ${days} ${days === 1 ? "day" : "days"}.`,

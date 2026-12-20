@@ -14,6 +14,7 @@
 const crypto = require("crypto");
 const audit = require("./audit");
 const notify = require("./notify");
+const automessages = require("./automessages");
 const settings = require("./settings");
 const followup = require("./followup");
 const invoices = require("./invoices");
@@ -587,7 +588,8 @@ function prepare(db, { today, now = new Date(), req = SYSTEM, how = "auto run" }
       }
     })();
   }
-  if (cfg.mode === "approval" && out.queued > 0) {
+  // The staff alert only: its switch (Settings > Automatic messages) never changes the mode or what is sent.
+  if (cfg.mode === "approval" && out.queued > 0 && automessages.allowedFor(db, "reminders_ready", req)) {
     out.belled = notify.toKey(db, "invoices.edit", {
       kind: "invoice.reminders_ready",
       title: `${out.queued} reminder ${out.queued === 1 ? "email is" : "emails are"} ready to send`,
@@ -609,7 +611,9 @@ function setRow(db, id, fields) {
   );
 }
 
-function failBell(db, inv, step, error) {
+// req: who was sending. The alert for an automatic send has a switch on Settings > Automatic messages.
+function failBell(db, req, inv, step, error) {
+  if (!automessages.allowedFor(db, "email_problem", req)) return;
   notify.toKey(db, "invoices.edit", {
     kind: "invoice.reminder_failed",
     title: `Reminder ${step} email failed: ${inv.number || "invoice " + inv.id}`,
@@ -636,7 +640,7 @@ async function deliver(db, req, p) {
   const refuse = (error, status, mayHaveGone) => {
     if (rowId) setRow(db, rowId, { state: "failed", note: error });
     audit.log(req, { action: "invoice.reminder_failed", entityType: "invoice", entityId: inv.id, after: { step, error } });
-    failBell(db, inv, step, error);
+    failBell(db, req, inv, step, error);
     return { result: "failed", step, error, status, unsure: !!mayHaveGone };
   };
   const drop = (note) => {
@@ -913,7 +917,7 @@ async function recover(db, now = Date.now()) {
       const inv = db.prepare("SELECT * FROM invoices WHERE id = ?").get(row.invoice_id);
       db.prepare("UPDATE invoice_reminders SET state = 'failed', note = ?, updated_at = ? WHERE id = ? AND state = 'sending'").run(msg, nowIso(), row.id);
       audit.log(SYSTEM, { action: "invoice.reminder_failed", entityType: "invoice", entityId: row.invoice_id, after: { step: row.step, error: msg } });
-      if (inv) failBell(db, inv, row.step, msg);
+      if (inv) failBell(db, SYSTEM, inv, row.step, msg);
       out.failed++;
     }
   }

@@ -6,12 +6,12 @@ The register holds each work vehicle's rego and insurance dates and its service,
 
 ## Accounts: rego and insurance
 
-1. Open **Accounts > Vehicles**.
+1. Open **Workshop > Vehicles**.
 2. **Add vehicle**: the name (for example "White ute"), the rego plate, make and model, the rego and insurance expiry dates, the insurer and policy number. Save.
 3. When a rego or insurance is renewed, click **Edit** and change the expiry date.
 4. A vehicle that is sold: **Edit**, untick **Active**. It drops off the list (tick **Show inactive** to see it).
 
-Crosscuts sends Accounts an alert 30 days and again 7 days before a rego or insurance expires (on the 7:00 weekday check). Expiries also show on the Planner's Company-wide layer, and in **Waiting on you** on the Dashboard from 30 days out.
+Crosscuts sends Accounts an alert 30 days and again 7 days before a rego or insurance expires (on the 7:00 weekday check; the owner can switch it off on **Admin > Settings**, Automatic messages). Expiries also show on the Planner's Company-wide layer, and in **Waiting on you** on the Dashboard from 30 days out.
 
 ## Workshop manager: bookings
 

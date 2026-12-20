@@ -554,11 +554,6 @@
     const foot = el("div", { class: "pl-foot-row" });
     const pct = j.percentComplete != null ? window.JobProgress.pips(j) : null;
     if (pct) foot.append(el("span", { class: "pl-pct" }, pct));
-    // The job page links to the project page for design.view holders only (jobnotes.js); anyone else
-    // who can see jobs keeps the link here.
-    if (OWNED.has(j.stage) && window.cc && window.cc.loaded && !window.cc.can("design.view")) {
-      foot.append(el("a", { class: "hs-btn pl-project", href: "/project.html?id=" + j.id, text: "Project" }));
-    }
     if (ctx.editable) foot.append(moveButton(j));
     if (foot.childNodes.length) card.append(foot);
     return card;

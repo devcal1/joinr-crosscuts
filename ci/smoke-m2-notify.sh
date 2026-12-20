@@ -304,3 +304,40 @@ echo "--- the routes are declared with an access value ---"
 req GET /api/meta/routes "$ADMIN"
 expect_status 200 "GET /api/meta/routes"
 expect_jq '[.[] | select((.fullPath // "") | test("notifications/(unread-places|read-link)$")) | select(.access == "login")] | length == 2' "unread-places and read-link are declared with access login"
+
+# ============================================================================
+step "m2-c. automatic messages: the list and its switches (0.2.61)"
+# ============================================================================
+
+req GET /api/settings/messages "$ACCT"
+expect_status 403 "acct (no users.admin) GET the automatic messages"
+req PUT /api/settings/messages/roundup "$ACCT" '{"on":false}'
+expect_status 403 "acct can't switch one"
+req GET /api/settings/messages "$ADMIN"
+expect_status 200 "the owner GET the automatic messages"
+expect_jq '.canSwitch == true and (.messages | length) >= 18 and all(.messages[]; (.name | length) > 0 and (.who | length) > 0 and (.when | length) > 0 and (.on | type) == "boolean")' "each message says what, who, when and its state"
+expect_jq '[.messages[] | select(.on == false) | .id] == ["task_reminder", "recurring_due"]' "with nothing stored, only these two are Off"
+expect_jq '.clientReminders.mode == "off"' "client reminders are shown, and Off"
+expect_jq '[.messages[] | select(.id | test("client|backup"))] | length == 0' "client reminders and backup failures have no switch here"
+req PUT /api/settings/messages/roundup "$ADMIN" '{"on":"no"}'
+expect_status 400 "on must be true or false"
+req PUT /api/settings/messages/nothing "$ADMIN" '{"on":false}'
+expect_status 404 "an unknown message"
+req PUT /api/settings/messages/roundup "$ADMIN" '{"on":false}'
+expect_status 200 "the owner switches the round-up off"
+expect_jq '.messages[] | select(.id == "roundup") | .on == false' "off"
+req GET "/api/audit?action=auto_message.off&limit=5" "$ADMIN"
+expect_jq '.rows[0].entityId == "messages.roundup"' "the change is audited"
+req POST /api/notifications/roundup/run "$ADMIN"
+expect_status 200 "Run round-up now still works"
+req PUT /api/settings/messages/roundup "$ADMIN" '{"on":true}'
+expect_status 200 "back on"
+req GET /settings.html "$ADMIN"
+for x in msgRows setShiftTime roundupBtn agDigestSend tagCard baFin; do
+  case $BODY in *"id=\"$x\""*) ok ;; *) fail "settings.html has no $x" ;; esac
+done
+
+echo "--- every sender, switched both ways, as its timer runs it ---"
+docker cp "$(dirname "$0")/automessages-check.js" "$CONTAINER":/tmp/automessages-check.js
+AM_CHECK=$(docker exec "$CONTAINER" node /tmp/automessages-check.js 2>&1 | tr -d '\r') || fail "automessages-check.js failed: ${AM_CHECK: -600}"
+case $AM_CHECK in *"automessages-check: ok"*) ok ;; *) fail "automessages-check.js did not report ok: ${AM_CHECK: -600}" ;; esac

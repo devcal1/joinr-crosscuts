@@ -186,8 +186,8 @@
     $("suBlank").href = `${K.page}?period=${centre}&print=blank`;
     $("suPrint").setAttribute("aria-label", `Print ${P.longLabel(centre)}`);
     $("suMeta").textContent = canEdit
-      ? "Each line saves on its own as you change it. Open a name for its note and statement file."
-      : "View only. Open a name for its note and statement file.";
+      ? "Each line saves on its own as you change it. Open a name for its note and statement file. REC = Reconciled."
+      : "View only. Open a name for its note and statement file. REC = Reconciled.";
   }
 
   function syncUrl() {
@@ -1161,22 +1161,47 @@
         pane.minBtn = el("button", { class: "su-min-btn", type: "button" })),
       el("div", { class: "su-left" },
         el("span", { class: "su-left-label", text: "Left to pay" }),
-        pane.leftValue, pane.leftMissing, pane.leftMeta, pane.leftTags),
+        pane.leftValue, pane.leftMissing, pane.leftMeta, pane.leftTags, pane.leftDue = el("ul", { class: "su-left-due" })),
       pane.statusEl, pane.emptyEl,
-      el("p", { class: "su-key", text: "REC = Reconciled" }), pane.table, pane.addLine);
-    // Minimise a month to a small summary tile (Todd 2026-12-01). Remembered per month in this browser.
+      pane.table, pane.addLine);
+    // Minimise a month to a small summary tile (Todd 2026-12-01). Remembered per month in this browser: "1" minimised,
+    // "0" expanded, but only once the person has pressed the button. Until then (0.2.61) a month that hasn't started
+    // and has nothing entered in it opens minimised, and any other month opens in full.
     const minKey = `su-min-${K.page}-${period}`;
     pane.setMin = (on) => {
       pane.root.classList.toggle("su-col-min", on);
       pane.minBtn.textContent = on ? "Expand" : "Minimise";
       pane.minBtn.setAttribute("aria-expanded", String(!on));
       pane.minBtn.setAttribute("aria-label", `${on ? "Expand" : "Minimise"} ${label}`);
-      try { on ? localStorage.setItem(minKey, "1") : localStorage.removeItem(minKey); } catch (e) { /* storage off */ }
     };
-    pane.minBtn.addEventListener("click", () => pane.setMin(!pane.root.classList.contains("su-col-min")));
-    let startMin = false;
-    try { startMin = localStorage.getItem(minKey) === "1"; } catch (e) { /* storage off */ }
-    pane.setMin(startMin);
+    let chosen = null; // the person's own Minimise or Expand always wins
+    try { chosen = localStorage.getItem(minKey); } catch (e) { /* storage off */ }
+    pane.minBtn.addEventListener("click", () => {
+      chosen = pane.root.classList.contains("su-col-min") ? "0" : "1";
+      pane.setMin(chosen === "1");
+      try { localStorage.setItem(minKey, chosen); } catch (e) { /* storage off */ }
+    });
+    pane.setMin(chosen != null ? chosen === "1" : !started(period));
+    // As the month loads and after every change: opens up once something is in it. It never shuts by itself.
+    pane.openIfUsed = () => {
+      if (chosen == null && (pane.failed || (pane.ind && pane.ind.failed) || pane.hasEntries())) pane.setMin(false);
+    };
+    // Has anything been put in this month by a person? The unsaved lines are only the monthly list, and a repeating
+    // invoice lists itself (it shows on the minimised tile); anything late, paid, ticked or with a file counts.
+    pane.hasEntries = () =>
+      pane.rows.some((R) => {
+        const l = R.server;
+        return isDirty(R) || (l.saved && (l.state !== "waiting" || l.totalCents != null || l.note || l.file || l.reconciled || l.paid || l.oneOff));
+      }) ||
+      (!!pane.ind && pane.ind.lines().some((l) => !l.recurrence || l.paid || l.reconciled || l.file || (l.dueDate && l.dueDate < today)));
+    pane.renderDue = () => {
+      const due = started(period) || !pane.ind ? [] : pane.ind.lines().filter((l) => !l.paid);
+      pane.leftDue.replaceChildren(...due.map((l) => el("li", null,
+        el("span", { text: l.payee }),
+        l.amountCents == null ? el("span", { class: "su-left-nofig", text: "No figure yet" }) : el("span", { text: P.dollars(l.amountCents) }),
+        el("small", { text: l.dueDate ? `Due ${longDate(l.dueDate)}` : "No due date" }))));
+      pane.leftDue.hidden = !due.length;
+    };
     // 0.2.7 (m28-contracts.md section 2): Individual invoices, below the supplier accounts.
     pane.ind = null;
     if (K === KINDS.supplier && window.Payables) {
@@ -1272,6 +1297,8 @@
 
     pane.updateSummary = () => {
       owingSoon();
+      pane.renderDue();
+      pane.openIfUsed();
       if (!pane.month) {
         pane.leftValue.textContent = DASH;
         pane.leftMissing.textContent = "";
@@ -1313,6 +1340,7 @@
         const m = await call("GET", `${K.api}/months/${period}`);
         if (seq !== pane.loadSeq) return;
         pane.month = m;
+        pane.failed = false;
         pane.setStatus(opts && opts.notice ? opts.notice : "");
         pane.syncRows(m.lines || []);
         pane.renderAfterSync();
@@ -1320,6 +1348,7 @@
       } catch (e) {
         if (seq !== pane.loadSeq) return;
         pane.month = null;
+        pane.failed = true; // the message is under the tile, so the month shows in full
         for (const R of pane.rows) R.dead = true;
         pane.rows = [];
         pane.tbody.replaceChildren();
@@ -1942,7 +1971,6 @@
     document.body.classList.toggle("su-ro", !canEdit);
     wire();
     $("suMonthView").hidden = false;
-    $("suManage").hidden = !canEdit;
     $("suMonthly").hidden = !canEdit;
     if (isAdmin()) {
       const a = $("suAudit");

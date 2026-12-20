@@ -2,6 +2,10 @@
 // tile. One line per thing waiting on the signed-in person, by what their keys let them do; only
 // lines with something in them are returned. Accounts keeps its own dashboard line.
 //
+// 0.2.61: a line whose items can also be rows under a day carries `refs`, one per item it counts, named as
+// the dashboard names its rows ("order:12", "booking:3"). index.js leaves the line out only when every one
+// of them is already on that person's Today.
+//
 // Every function takes db first; nothing here requires ../db.
 const projectsteps = require("./projectsteps");
 const handoffs = require("./handoffs");
@@ -46,7 +50,7 @@ function projectLines(db, req, out) {
       key: "toConfirm",
       text: `${plural(awaiting.length, "install", "installs")} to confirm complete`,
       count: awaiting.length,
-      href: awaiting.length === 1 ? `/project.html?id=${awaiting[0].id}#confirmComplete` : "/pipeline.html#complete",
+      href: awaiting.length === 1 ? `/job.html?id=${awaiting[0].id}#confirmComplete` : "/pipeline.html#complete",
     });
   }
   if (issues) out.push({ key: "myIssues", text: `${plural(issues, "open issue", "open issues")} on your projects`, count: issues, href: "/projects.html" });
@@ -64,7 +68,7 @@ function orderLines(db, out) {
   const toOrder = Number(c.toOrder) || 0;
   const noEta = Number(c.noEta) || 0;
   if (toOrder) out.push({ key: "toOrder", text: `${plural(toOrder, "line", "lines")} to order`, count: toOrder, href: "/orders.html" });
-  if (noEta) out.push({ key: "noEta", text: `${plural(noEta, "ordered line", "ordered lines")} with no expected date`, count: noEta, href: "/orders.html" });
+  if (noEta) out.push({ key: "noEta", text: `${plural(noEta, "ordered line", "ordered lines")} with no expected date`, count: noEta, href: "/orders.html?tab=lines&status=ordered" });
 }
 
 function scheduleLines(db, out, now) {
@@ -100,20 +104,25 @@ function workshopLines(db, out, now) {
   const today = sydneyToday(now);
   const due = require("./stock").stockCountDue(db, today);
   if (due) {
-    out.push({ key: "stockCount", text: `Stock count ${due.label}${due.overdue ? " overdue" : " due"}`, count: 1, href: `/stock.html?period=${due.period}#count` });
+    out.push({ key: "stockCount", text: `Stock count ${due.label}${due.overdue ? " overdue" : " due"}`, count: 1, href: `/stock.html?period=${due.period}#hardware` });
   }
   const m = require("./maintenance").dueCounts(db, today);
   if (m.overdue) out.push({ key: "maintenanceOverdue", text: `${plural(m.overdue, "maintenance item", "maintenance items")} overdue`, count: m.overdue, href: "/maintenance.html" });
   if (m.due) out.push({ key: "maintenanceDue", text: `${plural(m.due, "maintenance item", "maintenance items")} due today`, count: m.due, href: "/maintenance.html" });
   const r = require("./reservations").counts(db);
-  if (r.toLabel) out.push({ key: "toLabel", text: `${plural(r.toLabel, "reservation", "reservations")} to label as reserved`, count: r.toLabel, href: "/reserve.html" });
-  if (r.toCut) out.push({ key: "toCut", text: `${plural(r.toCut, "job", "jobs")} to mark cut 100% at end of shift`, count: r.toCut, href: "/reserve.html#cut" });
+  if (r.toLabel) out.push({ key: "toLabel", text: `${plural(r.toLabel, "reservation", "reservations")} to label as reserved`, count: r.toLabel, href: "/stock.html#reserved" });
+  if (r.toCut) out.push({ key: "toCut", text: `${plural(r.toCut, "job", "jobs")} to mark cut 100% at end of shift`, count: r.toCut, href: "/stock.html#reserved/cut" });
   // 0.2.7 (docs/plans/m28-contracts.md section 1): vehicle bookings due today or overdue.
-  const vb = require("./vehicles").bookingsDueCount(db, today);
-  if (vb) out.push({ key: "vehicleBookings", text: `${plural(vb, "vehicle booking", "vehicle bookings")} due`, count: vb, href: "/vehicles.html" });
+  const vb = require("./vehicles").bookingsDueIds(db, today);
+  if (vb.length) out.push({ key: "vehicleBookings", text: `${plural(vb.length, "vehicle booking", "vehicle bookings")} due`, count: vb.length, href: "/vehicles.html", refs: vb.map((id) => `booking:${id}`) });
   const d = require("./orders").deliveries(db, today);
   const n = (Number(d.counts.overdue) || 0) + (Number(d.counts.today) || 0);
-  if (n) out.push({ key: "deliveries", text: `${plural(n, "delivery", "deliveries")} to receive`, count: n, href: "/deliveries.html" });
+  if (n) {
+    const lines = d.groups.filter((g) => g.id === "overdue" || g.id === "today").flatMap((g) => g.lines);
+    const stock = d.stock.items.filter((s) => s.expectedDate && s.expectedDate <= today);
+    const refs = [...lines.map((l) => `order:${l.id}`), ...stock.map((s) => `stock:${s.type}:${s.id}`)];
+    out.push({ key: "deliveries", text: `${plural(n, "delivery", "deliveries")} to receive`, count: n, href: "/deliveries.html", refs });
+  }
 }
 
 // 0.2.7 (docs/plans/m28-contracts.md section 5): Accounts' lines, for invoices.edit holders.
@@ -169,7 +178,7 @@ function linesFor(db, req, now = new Date()) {
   part("invoices.edit", () => accountsLines(db, out, now));
   part("loans.maintain", () => loanLines(db, out, now));
   part("users.admin", () => toPayLine(db, out, now));
-  part("users.admin", () => employeeLines(db, out, now));
+  if (can(req, "accounts.view")) part("users.admin", () => employeeLines(db, out, now)); // 0.2.61: about employee files
   return { date: sydneyToday(now), items: out };
 }
 

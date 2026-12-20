@@ -1,4 +1,4 @@
-// Needs install date (0.2.3, docs/plans/m24-contracts.md section 5), under the Scheduling notes wall
+// Needs install date (0.2.3, docs/plans/m24-contracts.md section 5), above the Scheduling notes wall
 // (/notes.html?dept=scheduling), for board.edit: jobs with everything ordered and no promised
 // install date, with the requested date and the latest ETA, and a Confirm install date dialog.
 (function () {
@@ -19,6 +19,7 @@
   }
   var dlg = document.getElementById("niDlg");
   var current = null;
+  var goHere = location.hash === "#needsInstall"; // read now: notes.js rewrites the address
 
   function load() {
     var status = document.getElementById("niStatus");
@@ -50,6 +51,8 @@
       });
       table.hidden = !d.jobs.length;
       status.textContent = d.jobs.length ? "" : "Every fully ordered job has an install date.";
+      if (goHere) document.getElementById("needsInstall").scrollIntoView({ block: "start" });
+      goHere = false;
     }).catch(function (e) {
       status.textContent = "The list could not be loaded: " + e.message;
     });

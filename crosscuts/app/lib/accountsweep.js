@@ -11,6 +11,7 @@ const vehicles = require("./vehicles");
 const employees = require("./employees");
 const followup = require("./followup");
 const documents = require("./documents");
+const automessages = require("./automessages");
 const { sydneyParts, sydneyToday } = require("./time");
 
 const HOUR = 7;
@@ -30,12 +31,15 @@ function run(db, { force = false, today, now = new Date() } = {}) {
     if (!due(now, settings.get(db, LAST))) return { date: day, ran: false, vehicleBells: 0, employeeBells: 0, documentBells: 0, followUp: 0, belled: 0 };
     settings.set(db, LAST, day, null, { audit: false });
   }
-  const vehicleBells = vehicles.bellExpiries(db, day);
-  const employeeBells = employees.bellExpiries(db, day);
-  const documentBells = documents.bellExpiries(db, day);
+  // 0.2.61: the switches on Settings > Automatic messages. force is a person asking, so it always sends. An
+  // expiry passed while its message is Off is marked as told without a bell, so none of them comes later.
+  const expiries = { send: force || automessages.allowed(db, "expiries") };
+  const vehicleBells = vehicles.bellExpiries(db, day, expiries);
+  const employeeBells = employees.bellExpiries(db, day, expiries);
+  const documentBells = documents.bellExpiries(db, day, expiries);
   const n = followup.needingFollowUp(db, day).length;
   let belled = 0;
-  if (n > 0) {
+  if (n > 0 && (force || automessages.allowed(db, "invoice_followup"))) {
     belled = notify.toKey(db, "invoices.edit", {
       kind: "invoice.followup",
       title: `${n} ${n === 1 ? "invoice needs" : "invoices need"} follow-up`,
@@ -61,7 +65,7 @@ function start(db) {
   const docBells = (now = new Date(), atBoot = false) => {
     try {
       if (!atBoot && sydneyParts(now).hour < HOUR) return;
-      const n = documents.bellExpiries(db, sydneyToday(now));
+      const n = documents.bellExpiries(db, sydneyToday(now), { send: automessages.allowed(db, "expiries") });
       if (n) console.log(`[documents] ${n} expiry bell(s)`);
     } catch (e) {
       console.error("[documents] expiry check failed:", e && e.message ? e.message : e);

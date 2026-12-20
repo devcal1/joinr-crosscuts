@@ -22,7 +22,7 @@
     }
     const first = document.createElement("option");
     first.value = "";
-    first.textContent = people.length ? "Put an employee on the board" : "Everyone current is on the board (add people on Admin > Employees)";
+    first.textContent = people.length ? "Put an employee on the board" : "Everyone current is on the board (add people on Admin > People)";
     const opts = people.map((p) => {
       const o = document.createElement("option");
       o.value = String(p.personId);

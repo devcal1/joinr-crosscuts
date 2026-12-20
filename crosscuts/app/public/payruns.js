@@ -285,7 +285,7 @@
     const empty = $("peopleEmpty");
     empty.hidden = people.length > 0;
     empty.textContent = edit
-      ? "Nobody yet. People appear here once they are added on Admin > Employees."
+      ? "Nobody yet. People appear here once they are added on Admin > People."
       : "Nobody yet.";
     tbody.closest("table").hidden = people.length === 0;
   }
@@ -611,7 +611,7 @@
     const pick = el("select", { id: "dpPerson", class: "hs-input" });
     pick.append(el("option", { value: "", text: off.length ? "Pick a person" : "Everyone current is on the pay run" }));
     for (const p of off) pick.append(el("option", { value: personKey(p), text: p.name }));
-    const link = el("p", { class: "cc-dialog-note" }, document.createTextNode("New people are added on "), el("a", { href: "/employees.html", text: "Admin > Employees" }), document.createTextNode("."));
+    const link = el("p", { class: "cc-dialog-note" }, document.createTextNode("New people are added on "), el("a", { href: "/employees.html", text: "Admin > People" }), document.createTextNode("."));
     formDialog({
       title: "Add person",
       note: "Puts someone back on the pay run who was taken off it.",

@@ -19,35 +19,19 @@
       <h1 id="dlTitle" tabindex="-1">Deliveries <span id="dlDate" class="dl-date"></span></h1>
       <button id="dlPrint" class="hs-btn" type="button">Print</button>
     </div>
-    <p class="dl-intro">Every ordered line waiting on delivery, by the date it's expected. Mark a line received when all of it is in; if part is short or damaged, add a delivery note and leave it ordered.</p>
-
-    <p id="dlStatus" class="dl-status" role="status" aria-live="polite">Loading...</p>
+    <details class="dl-how"><summary>How this works</summary>
+      <p>Every order waiting on delivery, by the date it's expected. Mark a line received when all of it is in; if part is short or damaged, say so with Short or damaged and leave it ordered. Ordering is told.</p>
+    </details>
 
     <div id="dlGroups" class="dl-groups"></div>
 
-    <section id="dlRecent" class="dl-group dl-recent" aria-labelledby="dlRecentTitle" hidden>
-      <div class="hs-sectionbar dl-bar">
-        <h2 id="dlRecentTitle" tabindex="-1">Received recently <span id="dlRecentCount" class="dl-count"></span></h2>
-        <span class="dl-bar-note">The last 14 days</span>
-      </div>
+    <details id="dlRecent" class="dl-recent" hidden>
+      <summary id="dlRecentTitle">Received in the last 14 days <span id="dlRecentCount"></span></summary>
       <p id="dlRecentEmpty" class="dl-empty" hidden>Nothing received in the last 14 days.</p>
-      <div id="dlRecentWrap" class="dl-wrap">
-        <table class="dl-table dl-table-recent">
-          <thead>
-            <tr>
-              <th scope="col" class="dl-c-date">Received</th>
-              <th scope="col" class="dl-c-by">By</th>
-              <th scope="col" class="dl-c-job">Job</th>
-              <th scope="col" class="dl-c-sup">Supplier</th>
-              <th scope="col" class="dl-c-desc">Description</th>
-              <th scope="col" class="dl-c-note">Delivery note</th>
-              <th scope="col" class="dl-c-acts"><span class="dl-sr">Actions</span></th>
-            </tr>
-          </thead>
-          <tbody id="dlRecentRows"></tbody>
-        </table>
-      </div>
-    </section>
+      <div id="dlRecentRows"></div>
+    </details>
+
+    <p id="dlStatus" class="dl-status" role="status" aria-live="polite">Loading...</p>
 
     <!-- The printed checklist (hidden on screen, built before printing) -->
     <section id="dlPrintSheet" class="dl-print" aria-hidden="true"></section>
