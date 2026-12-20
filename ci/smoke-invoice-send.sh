@@ -311,6 +311,66 @@ is_fake POST /_control/event '{"id":"fake-5","last_event":"delivered"}' >/dev/nu
 req POST "/api/invoices/$IS_A/email/check" "$ACCT" '{}'
 expect_jq ".history | map(select(.id == $IS_E5))[0] | .status == \"sent\" and .stale == true" "past 7 days it stops being checked and shows plain 'Sent'"
 
+echo "--- photos go with an invoice ---"
+IS_N=$(is_count)
+is_up() { STATUS=$(curl -s -o "$BODY_FILE" -w '%{http_code}' -H "Origin: $REQ_ORIGIN" -b "$2" "${@:3}" "$BASE/api/invoices/$1/photos"); BODY=$(cat "$BODY_FILE"); LAST_REQ="POST /api/invoices/$1/photos"; }
+req POST /api/job-records "$ADMIN" "{\"name\":\"IS $IS_TAG photos\"}"
+IS_PJ=$(jqr '.id')
+req PATCH "/api/job-records/$IS_PJ" "$ADMIN" '{"clientName":"IS photo client","valueCents":100000}'
+req POST /api/invoices "$ACCT" "{\"jobId\":$IS_PJ,\"kind\":\"final\"}"
+expect_status 201 "an invoice for photos"
+IS_P=$(jqr '.id')
+req POST "/api/invoices/$IS_P/issue" "$ACCT" '{}'
+expect_status 200 "issued"
+req GET "/api/invoices/$IS_P/photos" "$SCHED"
+expect_status 403 "sched can't list them"
+is_up "$IS_P" "$SCHED" -F "photos=@$WORK/test.png;type=image/png"
+expect_status 403 "sched can't add one"
+req GET "/api/invoices/$IS_P/photos" "$ACCT"
+expect_jq '.photos == [] and .max == 10' "none on the job yet"
+is_up "$IS_P" "$ACCT" -F "photos=@$WORK/test.png;type=image/png" -F "photos=@$WORK/test.png;type=image/png"
+expect_status 201 "accounts adds two, without Photo admin"
+expect_jq '(.created | length) == 2 and (.photos | length) == 2 and all(.photos[]; .wip == false)' "they are Finished"
+IS_P1=$(jqr '.created[0]'); IS_P2=$(jqr '.created[1]')
+req GET /api/photo-approval "$ADMIN"
+expect_jq ".photos | map(select(.id == $IS_P1))[0] | .source == \"invoice\" and .tagState == \"waiting\"" "and wait for approval and tags"
+req GET /api/photos "$ADMIN"
+expect_jq "(map(.id) | index($IS_P1)) == null" "so they aren't in photo search"
+for IS_BADP in '"1"' '[0]' '["1"]' '[1,2,3,4,5,6,7,8,9,10,11]'; do
+  req POST "/api/invoices/$IS_P/email" "$ACCT" "{$IS_OK,\"photoIds\":$IS_BADP}"
+  expect_status 400 "refused photoIds $IS_BADP"
+done
+req POST "/api/invoices/$IS_B/email" "$ACCT" "{$IS_OK,\"photoIds\":[$IS_P1]}"
+expect_status 409 "another job's photo can't go"
+expect_eq "$(is_count)" "$IS_N" "and nothing was sent"
+# Resend takes it but its answer is lost: the same try again can't arrive twice, even with the photo deleted.
+is_fake POST /_control/fail '{"status":0,"deliver":true}' >/dev/null
+req POST "/api/invoices/$IS_P/email" "$ACCT" "{$IS_OK,\"photoIds\":[$IS_P2,$IS_P1,$IS_P2]}"
+expect_status 502 "the answer is lost"
+req DELETE "/api/photos/$IS_P1" "$ADMIN"
+expect_status 204 "one photo is deleted"
+req POST "/api/invoices/$IS_P/email" "$ACCT" "{$IS_OK,\"photoIds\":[$IS_P2,$IS_P1,$IS_P2]}"
+expect_status 201 "the same again works"
+expect_jq '.email.photos == 2' "the history says two photos, though one is gone"
+expect_eq "$(is_count)" "$((IS_N + 1))" "and the client got one email"
+expect_eq "$(is_emails | jq -c '.emails[-1].attachments | [length, (.[0].magic == "%PDF-"), .[1].filename, .[2].filename, all(.[]; .base64Ok)]')" '[3,true,"Photo-1.jpg","Photo-2.jpg",true]' "the PDF and two photos"
+req POST "/api/invoices/$IS_P/email" "$ACCT" "{$IS_OK,\"photoIds\":[$IS_P1]}"
+expect_status 409 "a deleted photo can't go"
+docker exec "$CONTAINER" node -e '
+const sharp = require("/app/node_modules/sharp"), fs = require("fs"), D = require("/app/node_modules/better-sqlite3");
+const { attachments } = require("/app/lib/invoicephotos"), { UPLOADS_DIR } = require("/app/lib/config");
+(async () => {
+  const f = "smoke-gps.jpg";
+  await sharp({ create: { width: 2400, height: 1200, channels: 3, background: "#888" } }).withMetadata({ orientation: 6 }).withExif({ IFD3: { GPSLatitudeRef: "S", GPSLatitude: "33/1 0/1 0/1" } }).jpeg().toFile(UPLOADS_DIR + "/" + f);
+  const before = await sharp(UPLOADS_DIR + "/" + f).metadata();
+  const [a] = await attachments({ prepare: () => ({ get: () => ({ filename: f }) }) }, 1, [1]);
+  const m = await sharp(a.content).metadata();
+  fs.rmSync(UPLOADS_DIR + "/" + f);
+  if (!before.exif || m.exif || m.format !== "jpeg" || Math.max(m.width, m.height) !== 1600) { console.error(before.exif && before.exif.length, m); process.exit(1); }
+  process.exit(0);
+})();' || fail "the copy for the client isn't a 1600 px JPEG without location data"
+ok
+
 echo "--- the page and the pdf route need a login ---"
 req GET "/api/invoices/$IS_A/pdf"
 expect_status 401 "logged out GET pdf"

@@ -105,7 +105,7 @@
         if (r.bcc) tip.push("BCC: " + r.bcc);
         if (tip.length) to.title = tip.join("\n");
         var by = r.sentBy ? r.sentBy.name : isRem ? "Automatic" : "";
-        var what = isRem ? "Reminder" + (r.reminderStep ? " " + r.reminderStep : "") : "Invoice";
+        var what = isRem ? "Reminder" + (r.reminderStep ? " " + r.reminderStep : "") : "Invoice" + (r.photos ? " + " + r.photos + (r.photos === 1 ? " photo" : " photos") : "");
         add(tr, el("td", "ise-when", when(r.sentAt)), el("td", null, what), to, el("td", null, by), add(el("td"), tag(r)));
         tb.appendChild(tr);
       });
@@ -128,6 +128,92 @@
     dlg.addEventListener("close", function () { dlg.remove(); });
     document.body.appendChild(dlg);
     dlg.showModal();
+  }
+
+  // Attach photos: the job's photos as tiles to press, none chosen to start with, and a button to add
+  // new ones. Returns {node, ids()}.
+  function photoPicker(inv) {
+    var url = "/api/invoices/" + encodeURIComponent(inv.id) + "/photos";
+    var chosen = [];
+    var max = 10;
+    var root = el("div", "ise-photos");
+    var bar = el("div", "ise-photobar");
+    var label = el("span", "ise-muted", "No photos attached");
+    var open = el("button", "hs-btn ise-small", "Attach photos");
+    open.type = "button";
+    var add1 = el("button", "hs-btn ise-small", "Add new photos");
+    add1.type = "button";
+    add1.hidden = true;
+    var file = el("input");
+    file.type = "file"; file.multiple = true; file.accept = "image/jpeg,image/png,image/webp"; file.hidden = true;
+    file.setAttribute("aria-label", "New photos");
+    var grid = el("div", "ise-photogrid");
+    grid.hidden = true;
+    var line = el("div", "ise-hint");
+    line.setAttribute("role", "status");
+    add(root, add(bar, label, add(el("span"), add1, file, open)), grid, line);
+
+    function count() {
+      label.textContent = chosen.length ? chosen.length + " of " + max + " photos attached" : "No photos attached";
+    }
+    function draw(photos) {
+      grid.textContent = "";
+      chosen = chosen.filter(function (id) { return photos.some(function (p) { return p.id === id; }); });
+      photos.forEach(function (p) {
+        var b = el("button", "ise-photo");
+        b.type = "button";
+        b.title = p.tags || "";
+        b.setAttribute("aria-pressed", String(chosen.indexOf(p.id) >= 0));
+        var img = el("img");
+        img.src = p.thumbUrl; img.loading = "lazy"; img.alt = p.tags || "Job photo";
+        add(b, img, el("span", null, p.wip ? "WIP" : "Finished"));
+        b.addEventListener("click", function () {
+          var at = chosen.indexOf(p.id);
+          line.textContent = "";
+          if (at >= 0) chosen.splice(at, 1);
+          else if (chosen.length >= max) line.textContent = "At most " + max + " photos can go with an invoice.";
+          else chosen.push(p.id);
+          b.setAttribute("aria-pressed", String(chosen.indexOf(p.id) >= 0));
+          count();
+        });
+        grid.appendChild(b);
+      });
+      grid.hidden = !photos.length;
+      add1.hidden = false;
+      open.hidden = true;
+      if (!photos.length) line.textContent = "This job has no photos yet.";
+      count();
+    }
+    open.addEventListener("click", function () {
+      open.disabled = true;
+      line.textContent = "";
+      api(url)
+        .then(function (r) { max = r.max; draw(r.photos); })
+        .catch(function (e) { open.disabled = false; line.textContent = e.message; });
+    });
+    add1.addEventListener("click", function () { file.click(); });
+    file.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(file.files);
+      file.value = "";
+      if (!files.length) return;
+      if (files.length > max) { line.textContent = "Add at most " + max + " photos at a time."; return; }
+      var fd = new FormData();
+      files.forEach(function (f) { fd.append("photos", f); });
+      add1.disabled = true;
+      line.textContent = "Adding " + files.length + (files.length === 1 ? " photo..." : " photos...");
+      fetch(url, { method: "POST", body: fd })
+        .then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (r) {
+            if (!res.ok) throw new Error(r.error || "The photos couldn't be added");
+            r.created.forEach(function (id) { if (chosen.length < max) chosen.push(id); });
+            draw(r.photos);
+            line.textContent = r.failed.length ? r.failed.length + " couldn't be read." : "";
+          });
+        })
+        .catch(function (e) { line.textContent = e.message; })
+        .then(function () { add1.disabled = false; });
+    });
+    return { node: root, ids: function () { return chosen.slice(); }, busy: function () { return add1.disabled; } };
   }
 
   // cfg.reminder (the /reminders overview) turns this into the Send reminder dialog.
@@ -197,6 +283,8 @@
     prev.rel = "noopener";
     add(attach, name, prev);
     form.appendChild(attach);
+    var photos = isRem ? null : photoPicker(inv); // reminders never carry photos
+    if (photos) form.appendChild(photos.node);
 
     var err = el("p", "cc-dialog-error");
     err.setAttribute("role", "alert");
@@ -219,13 +307,14 @@
 
     go.addEventListener("click", function () {
       if (!hasTo()) return;
+      if (photos && photos.busy()) { err.textContent = "Wait until the new photos are added."; return; }
       err.textContent = "";
       var all = form.querySelectorAll("button, input, textarea");
       for (var i = 0; i < all.length; i++) all[i].disabled = true;
       go.textContent = "Sending...";
       api("/api/invoices/" + encodeURIComponent(inv.id) + (isRem ? "/reminders" : "/email"), {
         method: "POST",
-        body: JSON.stringify({ to: to.value, cc: cc.value, subject: subject.value, body: msg.value }),
+        body: JSON.stringify({ to: to.value, cc: cc.value, subject: subject.value, body: msg.value, photoIds: photos ? photos.ids() : undefined }),
       })
         .then(function (out) {
           dlg.close();

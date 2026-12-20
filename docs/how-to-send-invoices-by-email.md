@@ -39,6 +39,10 @@ To change the key later, paste a new one over it. **Remove key** turns invoice e
 2. Press **Send invoice** in the window. Within a few minutes the email history on the invoice should say **Delivered**.
 3. Check the email arrived and the PDF looks right.
 
+## Sending photos with an invoice
+
+In the **Send invoice** window press **Attach photos**. It shows the job's photos, none chosen. Press the ones to send (10 at most), or **Add new photos** to add some from your computer or phone. New ones are saved on the job as Finished and wait on **Photos > To approve** before they join photo search. The client gets smaller copies with no location data. The email history says how many photos went. Reminders never carry photos.
+
 ## If something goes wrong
 
 - **"Email isn't set up yet"**: no key is saved. Do step 4.

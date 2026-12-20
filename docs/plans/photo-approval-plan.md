@@ -1,4 +1,4 @@
-# Photo approval and local tagging (stages 1 and 2 built 2026-12-19 as 0.2.57; stage 3 not built)
+# Photo approval and local tagging (stages 1 and 2 released as 0.2.57; stage 3 built 2026-12-20 as 0.2.58)
 
 Todd asked for it on 2026-12-19: photos from End of shift and from final invoices are tagged by his local LLM, then approved or deleted by him on an admin page before they reach photo search. Target: 0.2.57 (stages 1 and 2) and 0.2.58 (stage 3). Needs 0.2.56 (`photos.wip`) live first.
 
@@ -38,13 +38,14 @@ Audit: `photo.review` (before and after) for each photo, also in a group approva
 - The photo's job, client and address are not sent to the LLM.
 - Photo admin's **Suggest tags** keeps using Gemini until Todd says otherwise.
 
-**Check before building:** can the Umbrel reach `192.168.1.125:11434`? Unknown. If it can't, a small script on Todd's PC does the tagging through the API instead.
+**Answered 2026-12-20:** the Umbrel is on another site's network, so it reaches the machine over Tailscale (`100.64.0.7:11434`), not at `192.168.1.125`. 0.2.58 accepts Tailscale addresses (100.64.0.0/10).
 
 ## Stage 3: photos on a final invoice
 
 - The Send invoice dialog gets **Attach photos**: pick from the job's photos, or add new ones. New ones are saved on the job as Finished and pending.
-- The client gets copies of at most 1600 px with location data removed. Limit: 10 photos and 15 MB in total, shown as you pick. Reminders don't attach photos.
+- The client gets copies of at most 1600 px with location data removed. Limit: 10 photos (the count shows as you pick) and 15 MB in total (checked when sending). Reminders don't attach photos.
 - `invoice_emails` records which photos were sent (one additive column). Deleting a photo later doesn't change that record.
+- Anyone who can send invoices can pick and add photos; Photo admin isn't needed.
 - Offered on every invoice, ticked on none, so a progress claim never sends photos by accident.
 
 ## Stages

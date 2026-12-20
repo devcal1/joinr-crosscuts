@@ -14,6 +14,7 @@ const followup = require("./followup");
 const invoices = require("./invoices");
 const resend = require("./resend");
 const invoicepdf = require("./invoicepdf");
+const invoicephotos = require("./invoicephotos");
 const { bad, conflict, notFound, HttpError } = require("./httperror");
 
 const FROM_KEY = "invoices.email_from";
@@ -126,6 +127,7 @@ function shape(r, now = Date.now()) {
     kind: r.kind || "invoice",
     reminderStep: r.reminder_step == null ? null : r.reminder_step,
     bcc: r.bcc_addrs || "",
+    photos: r.photo_ids ? JSON.parse(r.photo_ids).length : 0,
   };
 }
 
@@ -177,7 +179,7 @@ function overview(db, inv) {
 // --- sending ---------------------------------------------------------------------------------------
 
 const sending = new Set(); // invoice ids with a send under way
-// invoice id -> {same, key, pdf, at}: a send Resend never answered (a timeout, a dropped line, a 5xx) may have gone.
+// invoice id -> {same, key, pdf, photos, at}: a send Resend never answered (a timeout, a dropped line, a 5xx) may have gone.
 // The same email tried again goes with the same Idempotency-Key and bytes, so Resend can't deliver it twice.
 const unsure = new Map();
 const UNSURE_MS = 20 * 60 * 60 * 1000; // Resend remembers a key for 24 hours
@@ -191,7 +193,7 @@ function parseBody(b) {
   if (b.subject.length > SUBJECT_MAX) throw bad(`The subject is too long (${SUBJECT_MAX} characters at most)`);
   if (typeof b.body !== "string" || !b.body.trim()) throw bad("The message can't be empty");
   if (b.body.length > BODY_MAX) throw bad(`The message is too long (${BODY_MAX} characters at most)`);
-  return { to, cc, subject: b.subject.trim(), body: b.body.replace(/\r\n/g, "\n") };
+  return { to, cc, subject: b.subject.trim(), body: b.body.replace(/\r\n/g, "\n"), photoIds: invoicephotos.parseIds(b.photoIds) };
 }
 
 function failed(req, inv, m, error) {
@@ -224,6 +226,7 @@ async function send(db, req, id, body) {
     let held = unsure.get(id);
     if (held && (held.same !== same || Date.now() - held.at > UNSURE_MS)) held = null;
     let pdf;
+    const photos = held ? held.photos : await invoicephotos.attachments(db, inv.job_id, m.photoIds);
     try {
       pdf = held ? held.pdf : await invoicepdf.renderInvoicePdf(db, id);
     } catch (e) {
@@ -243,12 +246,12 @@ async function send(db, req, id, body) {
     let resendId;
     try {
       resendId = await resend.sendEmail(
-        { from: from.text, replyTo: from.address, to: m.to, cc: m.cc, subject: m.subject, text: m.body, attachments: [{ filename, content: pdf }] },
+        { from: from.text, replyTo: from.address, to: m.to, cc: m.cc, subject: m.subject, text: m.body, attachments: [{ filename, content: pdf }, ...photos] },
         key
       );
       unsure.delete(id);
     } catch (e) {
-      if (e instanceof resend.ResendError && (e.status === 0 || e.status >= 500)) unsure.set(id, { same, key, pdf, at: held ? held.at : Date.now() });
+      if (e instanceof resend.ResendError && (e.status === 0 || e.status >= 500)) unsure.set(id, { same, key, pdf, photos, at: held ? held.at : Date.now() });
       const msg = e instanceof resend.ResendError ? e.message : "The email couldn't be sent. Nothing was sent.";
       if (!(e instanceof resend.ResendError)) console.error("[invoice-email] send failed:", e && e.message ? e.message : e);
       failed(req, inv, m, msg);
@@ -261,16 +264,16 @@ async function send(db, req, id, body) {
     const rowId = Number(
       db
         .prepare(
-          `INSERT INTO invoice_emails (invoice_id, to_addrs, cc_addrs, subject, body, attachment_name, resend_id, status, sent_by)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?)`
+          `INSERT INTO invoice_emails (invoice_id, to_addrs, cc_addrs, subject, body, attachment_name, resend_id, status, sent_by, photo_ids)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 'sent', ?, ?)`
         )
-        .run(id, m.to.join(", "), m.cc.join(", "), m.subject, m.body, filename, resendId, userId).lastInsertRowid
+        .run(id, m.to.join(", "), m.cc.join(", "), m.subject, m.body, filename, resendId, userId, m.photoIds.length ? JSON.stringify(m.photoIds) : null).lastInsertRowid
     );
     audit.log(req, {
       action: "invoice.email_sent",
       entityType: "invoice",
       entityId: id,
-      after: { emailId: rowId, to: m.to.join(", "), cc: m.cc.join(", "), subject: m.subject, resendId, attachment: filename },
+      after: { emailId: rowId, to: m.to.join(", "), cc: m.cc.join(", "), subject: m.subject, resendId, attachment: filename, ...(m.photoIds.length ? { photoIds: m.photoIds } : {}) },
     });
     // The email has left: whatever happens to the sent mark, the row above stays.
     let markedSent = true;

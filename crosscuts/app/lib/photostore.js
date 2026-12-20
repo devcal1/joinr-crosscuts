@@ -48,7 +48,7 @@ function discard(files) {
 }
 
 // Makes the thumbnail and the photos row (audited photo.upload) for each file multer wrote.
-// source (shift or job): the photo waits for approval and for its tags (lib/phototagger.js).
+// source (shift, job or invoice): the photo waits for approval and for its tags (lib/phototagger.js).
 // Returns {created: [ids], failed: [{filename, error}]}; a failed file is removed.
 async function store(db, req, files, { tags, jobId, wip, source = null }) {
   const insert = db.prepare(

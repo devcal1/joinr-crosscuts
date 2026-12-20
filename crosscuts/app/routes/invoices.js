@@ -10,6 +10,9 @@ const invoiceSplit = require("../lib/invoicesplit");
 const { sydneyToday, parseDateUTC } = require("../lib/time");
 
 const reminders = require("../lib/invoicereminders");
+const invoicePhotos = require("../lib/invoicephotos");
+const photostore = require("../lib/photostore");
+const { sendError } = require("../lib/httperror");
 
 const { HttpError, KINDS } = invoices;
 const r = defineRoutes("/api/invoices");
@@ -554,6 +557,28 @@ r.post("/:id/email", "invoices.edit", handleAsync(async (req, res) => {
   const out = await invoiceEmail.send(db, req, inv.id, body(req));
   res.status(201).json({ ...out, invoice: invoices.present(db, invoices.getInvoice(db, inv.id)), ...invoiceEmail.overview(db, invoices.getInvoice(db, inv.id)) });
 }));
+
+// The job's photos, for Attach photos in the Send dialog, and adding new ones from there. A new one is
+// Finished and waits on Photos > To approve before photo search.
+r.get("/:id/photos", "invoices.edit", handle((req, res) => {
+  res.json({ photos: invoicePhotos.list(db, load(req).job_id), max: invoicePhotos.MAX_PHOTOS });
+}));
+
+r.post("/:id/photos", "invoices.edit", (req, res) => {
+  photostore.upload.array("photos", invoicePhotos.MAX_PHOTOS)(req, res, async (err) => {
+    if (err) return res.status(400).json({ error: err.message });
+    const files = req.files || [];
+    try {
+      const jobId = load(req).job_id;
+      if (!files.length) throw bad("No photos uploaded");
+      const stored = await photostore.store(db, req, files, { tags: "", jobId, wip: false, source: "invoice" });
+      res.status(stored.created.length ? 201 : 500).json({ created: stored.created, failed: stored.failed, photos: invoicePhotos.list(db, jobId) });
+    } catch (e) {
+      photostore.discard(files);
+      sendError(res, e, "[invoices]");
+    }
+  });
+});
 
 // Ask Resend now about this invoice's emails that are still in flight.
 r.post("/:id/email/check", "invoices.edit", handleAsync(async (req, res) => {

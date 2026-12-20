@@ -2,7 +2,7 @@
 //
 // Photos with tag_state 'waiting' are sent one at a time, as a 1280 px copy without metadata. Nothing
 // else about the photo is sent. The address is off until an admin sets it, must be on the private
-// network, and redirects are refused, so a photo can't leave it. When the machine is off the queue
+// network or tailnet, and redirects are refused, so a photo can't leave it. When the machine is off the queue
 // waits and no photo is blamed; a photo that fails three times while the machine answers is 'failed'.
 // The model's answer is plain text and is tidied here; it never replaces tags a person has typed.
 const path = require("path");
@@ -92,6 +92,8 @@ function tidy(raw) {
 }
 
 // — settings —
+// 100.64.0.0/10, the Tailscale addresses: the machine is on another site's network than the Umbrel.
+const isTailnet = (host) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(host);
 // Checks an address and returns it without a trailing slash, or null for off. Throws 400.
 function cleanUrl(value) {
   if (value === null || value === "") return null;
@@ -100,12 +102,12 @@ function cleanUrl(value) {
   try {
     u = new URL(value.trim());
   } catch {
-    throw bad("Use a full address, such as http://192.168.1.125:11434");
+    throw bad("Use a full address, such as http://100.64.0.7:11434");
   }
   if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.search || u.hash || u.pathname !== "/") {
-    throw bad("Use a plain address, such as http://192.168.1.125:11434");
+    throw bad("Use a plain address, such as http://100.64.0.7:11434");
   }
-  if (!isLocalHost(u.hostname)) throw bad("The tagging machine must be on your own network");
+  if (!isLocalHost(u.hostname) && !isTailnet(u.hostname)) throw bad("The tagging machine must be on your own network");
   return u.origin;
 }
 function cleanModel(value) {

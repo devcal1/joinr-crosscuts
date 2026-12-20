@@ -13,6 +13,7 @@ const DEFAULT_BASE = "https://api.resend.com";
 const KEY_FILE = path.join(CONFIG_DIR, "resend-api-key");
 const BASE_FILE = path.join(CONFIG_DIR, "resend-base-url");
 const TIMEOUT_MS = 30000;
+const PHOTOS_TIMEOUT_MS = 120000; // an email with photos is up to 20 MB to send
 const KEY_OK = /^[\x21-\x7e]{8,200}$/;
 
 function readFile(file) {
@@ -75,7 +76,7 @@ function clip(s, n) {
   return s.length > n ? s.slice(0, n - 1) + "…" : s;
 }
 
-async function call(method, urlPath, payload, extraHeaders) {
+async function call(method, urlPath, payload, extraHeaders, timeoutMs = TIMEOUT_MS) {
   const key = getKey();
   if (!key) throw new HttpError(409, NOT_SET_UP);
   let res;
@@ -89,7 +90,7 @@ async function call(method, urlPath, payload, extraHeaders) {
         ...(extraHeaders || {}),
       },
       body: payload === undefined ? undefined : JSON.stringify(payload),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (e) {
     const timedOut = e && (e.name === "TimeoutError" || e.name === "AbortError");
@@ -125,7 +126,7 @@ async function sendEmail(m, idempotencyKey) {
   };
   if (m.cc && m.cc.length) payload.cc = m.cc;
   if (m.bcc && m.bcc.length) payload.bcc = m.bcc;
-  const out = await call("POST", "/emails", payload, idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined);
+  const out = await call("POST", "/emails", payload, idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined, (m.attachments || []).length > 1 ? PHOTOS_TIMEOUT_MS : TIMEOUT_MS);
   if (!out || typeof out.id !== "string" || !out.id) throw new ResendError("Resend answered without an email id. Check the invoice's email history before trying again.");
   return out.id;
 }

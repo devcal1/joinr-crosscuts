@@ -95,7 +95,7 @@ audit_total photo.review
 expect_eq "$AUDIT_TOTAL" "3" "each decision is audited"
 
 echo "--- tagging: the address must be on the office network ---"
-for url in https://example.com http://8.8.8.8:11434 http://user:pw@127.0.0.1:4985 http://127.0.0.1:4985/x 'http://127.0.0.1:4985/?a=1' file:///etc/passwd nonsense; do
+for url in https://example.com http://8.8.8.8:11434 http://100.63.0.7:11434 http://100.128.0.7:11434 http://user:pw@127.0.0.1:4985 http://127.0.0.1:4985/x 'http://127.0.0.1:4985/?a=1' file:///etc/passwd nonsense; do
   req PUT /api/photo-approval/settings "$ADMIN" "$(jq -nc --arg u "$url" '{url: $u, model: "qwen3.5:9b"}')"
   expect_status 400 "refused address $url"
 done
@@ -104,6 +104,9 @@ expect_status 200 "saved while the machine is off"
 expect_jq '.ok == false and (.message | test("answering"))' "and it says the machine isn't answering"
 pa_row "$PA_JOB"
 expect_eq "$(jq -r '[.tag_state, .tag_tries] | join(",")' <<<"$PA_ROW")" "waiting,0" "no photo is blamed for that"
+
+docker exec "$CONTAINER" node -e 'process.exit(require("/app/lib/phototagger").cleanUrl("http://100.64.0.7:11434") === "http://100.64.0.7:11434" ? 0 : 1)' || fail "a Tailscale address is refused"
+ok
 
 echo "--- tagging: typed tags win ---"
 PA_TYPED=$(m25_q "SELECT id FROM photos WHERE job_id = ? AND source = 'shift' AND id != ?" "$M25_J" "$M25_P1" | jq -r '.[0].id')

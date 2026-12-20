@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const FROM = { shift: "End of shift", job: "Job page" };
+  const FROM = { shift: "End of shift", job: "Job page", invoice: "Invoice" };
   let view = "pending";
   let photos = [];
   const tiles = new Map(); // photo id -> { photo, root, tags, note }
