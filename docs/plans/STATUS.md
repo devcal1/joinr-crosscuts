@@ -5,7 +5,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 ## Start here (2026-12-20)
 
 - **Released: 0.2.56** (migration 088): app `9a74026`, store `98ea6e4`, 2026-12-19. Installed. Still to check, signed in: the slider, migrations 087 and 088, compressed pages, the first nightly backup with any employee merge copies. Next migration **090**.
-- **Discord photos:** 3,100 tagged in `.dev/discord-photos`: 2,757 joinery, 62 repeats. Todd picks keepers from the held-back 281 on `aside/index.html`. Then the upload: `wip=1`, skip repeats.
+- **Discord photos:** done 2026-12-20, 2,774 uploaded as WIP. Todd can remove the Discord bot "Tenon-Crosscuts". Check the next backup and NAS copy (1.6 GB more).
 - **Built, not pushed: 0.2.57** `a4de625` (Photos > To approve, local LLM tagging, migration 089). Todd: test against the real LLM before the push. After Update: type the LLM address on that page and Save and test (shows if the Umbrel reaches it). Then stage 3, photos on invoices.
 - **Next action:** Todd sets up Resend (`how-to-send-invoices-by-email.md`; DNS at GoDaddy, mail on Google), then the MYOB catch-up and the checks in `invoice-lanes-plan.md` section 3. Then a test invoice, a manual test reminder, and reminders to Ready for approval. Also: switch off unwanted Catalogue filter items. Leftovers: `review-2026-12-18.md`.
 - **Check:** the NAS copy of 2026-12-19, and backups since umbrelOS 2.1.1.
