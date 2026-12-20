@@ -32,7 +32,7 @@ Audit: `photo.review` (before and after) for each photo, also in a group approva
 ## Tagging (`lib/phototagger.js`)
 
 - A timer in the server takes one waiting photo at a time, sends a 1280 px copy to Ollama (`/api/chat`, `qwen3.5:9b`), and saves the tags. Two steps as in the J: import (describe, then tags), with the same tidy rules.
-- **The LLM machine may be off** (it was on 2026-12-19). A failed connection is not a failed photo: the queue waits and tries again every few minutes. A photo that fails three times while the LLM is up is marked `failed` and shows **Try again**.
+- **The LLM is on only when Todd turns it on** (Todd, 2026-12-20). A failed connection is not a failed photo: the queue waits and tries again every few minutes. A photo that fails three times while the LLM is up is marked `failed` and shows **Try again**.
 - Tags Todd has typed are never overwritten. `install` and `shift` stay as they are.
 - The address and model are at the foot of the approval page (admin). No address means off, which is how it starts. Only a private network address is accepted, and redirects are not followed, so photos can't be sent outside. Model output is treated as plain text: at most 25 tags of 40 characters, shown with `textContent`.
 - The photo's job, client and address are not sent to the LLM.

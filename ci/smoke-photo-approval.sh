@@ -121,7 +121,7 @@ pa_fake POST /_control/mode '{"mode":"ok"}'
 req PUT /api/photo-approval/settings "$ADMIN" "{\"url\":\"$PA_LLM\",\"model\":\"qwen3.5:9b\"}"
 expect_jq '.ok == true' "on and ready"
 pa_wait "$PA_JOB" done
-expect_eq "$(jq -r .tags <<<"$PA_ROW")" "pa typed, white shaker doors, timber benchtop, b brass b handles" "tidied tags are added after the typed ones"
+expect_eq "$(jq -r .tags <<<"$PA_ROW")" "pa typed, white shaker doors, timber benchtop, b brass b handles, light timber look panels" "tidied tags are added after the typed ones"
 expect_eq "$(jq -r .review <<<"$PA_ROW")" "off_search" "tagging doesn't change the decision"
 pa_row "$PA_TYPED"
 expect_eq "$(jq -r '[.tags, .tag_state] | join("|")' <<<"$PA_ROW")" "my own tags|done" "the machine never touched typed tags"

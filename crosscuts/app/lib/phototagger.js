@@ -23,13 +23,13 @@ const FIELDS = {
   room: "which room or section this is",
   style: "overall style in a few words",
   pieces: "every built piece of joinery you can see",
-  doors: "door and drawer fronts. A front with a raised border frame around a recessed centre is shaker; only a completely smooth face is flat panel",
+  doors: "door, drawer and end panel fronts. Look closely for lines: evenly spaced vertical grooves are grooved panel (VJ); a raised border frame around a recessed centre is shaker; only a completely smooth face is flat panel",
   colours: "colour and finish of each piece of joinery",
-  timber: "where timber or timber grain is used in the joinery",
+  timber: "every front, panel, shelf or benchtop with a timber colour or grain, including timber-look laminate, and its shade (light, mid, dark). Bare particleboard or packing is not timber",
   benchtops: "each benchtop: material look and colour",
   splashback: "splashback material, colour, pattern",
   handles: "handle shape and metal colour, or handle-free. Bright reflections on metal are not a different colour",
-  sink_tapware: "sink type and colour, tap colour",
+  sink_tapware: "sink type and colour, tap colour, only if a sink bowl or a tap is really fitted. An open cabinet top, a cutout or bare pipes is \"none\"",
   appliances: "appliances set into the joinery and their colour",
   shelving: "open shelves, display or storage niches",
   special: "unusual or custom joinery details",
@@ -47,7 +47,7 @@ const DESCRIBE_SCHEMA = {
 const TAGS =
   "Now turn that description into 10 to 20 different search tags for this photo. Use fewer when there is little to see. " +
   "Each tag is a lower-case phrase of 2 to 4 words that names a colour, material, shape or finish together with the part it belongs to. " +
-  "Most important joinery first. One tag for the room and one for the style if they are clear. Nothing answered \"none\". " +
+  "Most important joinery first. One tag for the room and one for the style if they are clear. If any fronts look like timber, say so in a tag. Use only what the description says. Nothing answered \"none\". " +
   "No tools, rubbish, building mess, people, decor, loose furniture, windows, floors or ceiling. No commas inside a tag, no brand names, " +
   "no timber species, no two tags with the same meaning. Write timber, not wood or wooden.";
 const TAGS_SCHEMA = {
@@ -56,14 +56,21 @@ const TAGS_SCHEMA = {
   required: ["tags"],
 };
 
-// — tidying the model's words (the rules of the first import, 2026-12-19) —
+// — tidying the model's words (the rules of the J: and Discord imports, 2026-12-19 and 20) —
+const SPECIES = "(?:tasmanian )?(?:oak|walnut|maple|pine|ash|birch|beech|teak|cedar|blackbutt)";
 const FIXES = [
+  // a species name becomes plain timber, so "light oak joinery" isn't lost
+  [new RegExp(`\\b${SPECIES}[- ]look\\b`, "g"), "timber look"],
+  [new RegExp(`\\b${SPECIES}(?:[- ](?:coloured|colored|veneer|timber|wood))?\\b`, "g"), "timber"],
+  [/\bfloor[- ]to[- ]ceiling\b/g, "full height"], [/\bupper (?=(wall )?cabinets?\b)/g, "overhead "], [/\boverhead wall\b/g, "overhead"],
   [/\bwooden\b|\bwood\b/g, "timber"], [/\bgray\b/g, "grey"], [/\bcozy\b/g, "cosy"], [/\bfaucets?\b/g, "tapware"],
   [/\bcolor(ed)?\b/g, "colour$1"], [/\b(range|vent|extractor) hood\b/g, "rangehood"], [/\bcounter ?tops?\b/g, "benchtop"],
-  [/\bback ?splash\b/g, "splashback"], [/\bupper cabinets\b/g, "overhead cabinets"], [/\bcabinet pulls\b|\bpulls\b/g, "handles"],
+  [/\bback ?splash\b/g, "splashback"], [/\bcabinet pulls\b|\bpulls\b/g, "handles"],
   [/\baesthetic\b/g, "style"], [/\bmolding\b/g, "moulding"], [/\bapron front\b/g, "farmhouse"],
 ];
-const UNWANTED = /\b(no|none|not|plants?|flowers?|vase|books?|chairs?|stools?|sofa|curtains?|windows?|floors?|flooring|ceiling|rug|decor|live edge|unknown|pendant|person|people|oak|walnut|maple|pine|ash|birch|beech|teak|cedar|blackbutt|tasmanian)\b/;
+const UNWANTED = /\b(no|none|not|plants?|flowers?|vase|books?|chairs?|stools?|sofa|curtains?|windows?|floors?|flooring|ceiling|rug|decor|live edge|unknown|pendant|person|people|tasmanian)\b/;
+// Site photos: the state of the building is not the joinery. Tested with hyphens as spaces.
+const MESS = /\b(mould|mouldy|tapes?|painters?|plaster|plasterboard|drywall|gyprock|unfinished|incomplete|in progress|under construction|construction|renovation|installation|subfloor|protective|sheeting|particle ?board|chipboard|substrate|skirting|drain|pvc|pipes?|plumbing|electrical|sockets?|power point|bare|raw|site|chopping board|packing|markings?|cut ?outs?|drop cloth|fire safety|door frame|window frame|beams?|background|backdrop|lighting strip)\b|\bconcrete\b(?!.*\b(look|benchtops?)\b)|^timber door$/;
 const FILLER = new Set("the a with and of in for style design look visible kitchen".split(" "));
 
 function tidy(raw) {
@@ -74,7 +81,7 @@ function tidy(raw) {
     let t = item.toLowerCase().replace(/[^a-z0-9 -]/g, " ").replace(/\s+/g, " ").trim();
     for (const [a, b] of FIXES) t = t.replace(a, b);
     t = t.replace(/\b(\w+) \1\b/g, "$1");
-    if (!t || t.length > 40 || t.split(" ").length > 5 || UNWANTED.test(t)) continue;
+    if (!t || t.length > 40 || t.split(" ").length > 5 || UNWANTED.test(t) || MESS.test(t.replace(/-/g, " "))) continue;
     const key = t.split(" ").filter((w) => !FILLER.has(w)).map((w) => w.replace(/s$/, "")).sort().join(" ") || t;
     if (seen.has(key)) continue;
     seen.add(key);

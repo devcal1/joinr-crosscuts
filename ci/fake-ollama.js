@@ -16,7 +16,7 @@ http.createServer((req, res) => {
     const step = b.messages.length;
     asked.push({ step, model: b.model, images: (b.messages[0].images || []).length, words: b.messages.map((m) => m.content).join(" ") });
     if (mode === "bad") return send(200, { message: { content: "not json" } });
-    const content = step === 1 ? { room: "kitchen" } : { tags: ["White Shaker Doors", "white shaker door", "wooden benchtop", "no handles", "<b>brass</b> handles", "oak floor", "x".repeat(60), 7] };
+    const content = step === 1 ? { room: "kitchen" } : { tags: ["White Shaker Doors", "white shaker door", "wooden benchtop", "no handles", "<b>brass</b> handles", "oak floor", "Light Oak-Look Panels", "unfinished plasterboard splashback", "x".repeat(60), 7] };
     send(200, { message: { content: JSON.stringify(content) } });
   });
 }).listen(Number(process.argv[2]), "127.0.0.1");
