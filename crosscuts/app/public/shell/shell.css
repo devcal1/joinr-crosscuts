@@ -216,6 +216,37 @@
 .cc-dept-link:focus-visible { background: var(--raised); color: var(--white); }
 .cc-dept-link[aria-current="page"] { color: var(--white); font-weight: 700; background: var(--raised); }
 
+/* 0.2.61: a department with one page for this person is a plain link to it. */
+.cc-dept-solo { text-decoration: none; }
+
+/* 0.2.61: the tabs of pages that share one menu entry, in a row under the bar (not sticky). */
+.cc-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 16px;
+  overflow-x: auto;
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font);
+}
+.cc-tab {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 10px 14px 8px;
+  color: var(--label);
+  border-bottom: 2px solid transparent;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.cc-tab:hover { color: var(--white); }
+.cc-tab:focus-visible { outline-offset: -2px; }
+.cc-tab[aria-current="page"] { color: var(--white); border-bottom-color: var(--teal); }
+
 /* Right-hand side: user menu */
 .cc-right {
   display: flex;
@@ -416,9 +447,8 @@
   .cc-user-name { max-width: 10ch; }
 }
 
-/* Narrow screens: Dashboard and the departments collapse into the Menu panel as a flat list
-   (no nested dropdowns): each department is a heading over its pages, with its colour rule as
-   a left edge. */
+/* Narrow screens: Dashboard and the departments collapse into the Menu panel: each department is a
+   heading that folds its pages (0.2.61), with its colour rule as a left edge. */
 @media (max-width: 1259px) {
   .cc-menu-btn { display: inline-flex; margin-left: 4px; }
   .cc-brand { margin-right: 0; }
@@ -456,18 +486,31 @@
     border-left: 2px solid var(--cc-dept-rule, transparent);
   }
   .cc-dept-btn { display: none; }
+  .cc-dept-solo { display: flex; min-height: 44px; padding: 10px 12px; border-bottom: 0; font-size: 12px; }
+  .cc-dept-solo[aria-current].cc-dept-ruled::before { display: none; }
   .cc-dept-head {
-    display: block;
-    padding: 10px 12px 2px;
-    color: var(--muted);
-    font-size: 10px;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 12px;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    font-family: var(--font);
+    color: var(--label);
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.14em;
     text-transform: uppercase;
     text-decoration: none;
   }
-  a.cc-dept-head:hover,
-  a.cc-dept-head[aria-current="page"] { color: var(--text); }
+  .cc-dept-head:hover,
+  .cc-dept-head[aria-expanded="true"] { color: var(--white); }
+  .cc-dept-head::after { content: "+"; margin-left: auto; }
+  .cc-dept-head[aria-expanded="true"]::after { content: "\2212"; }
   .cc-dept-panel,
   .cc-dept-panel.cc-open {
     display: block;
@@ -479,6 +522,7 @@
     border: 0;
     border-radius: 0;
   }
+  .cc-dept-head[aria-expanded="false"] + .cc-dept-panel { display: none; }
   .cc-dept-scheduling > .cc-dept-panel::before,
   .cc-dept-design > .cc-dept-panel::before,
   .cc-dept-ordering > .cc-dept-panel::before,
@@ -571,6 +615,6 @@ html.cc-busy.cc-f4 *::after { cursor: url(cursor-dot-4.svg) 16 16, progress !imp
 /* Every print leaves out the menu bar, the foot rule and any dialog (M12 contracts section 12.22).
    The board, Planner, BAS and the print pages already did this in their own print rules. */
 @media print {
-  #cc-shell, .cc-foot-rule, .cc-dialog { display: none !important; }
+  #cc-shell, .cc-tabs, .cc-foot-rule, .cc-dialog { display: none !important; }
   body:has(> .cc-foot-rule) { padding-bottom: 0; }
 }

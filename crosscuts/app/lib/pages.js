@@ -101,6 +101,13 @@ PAGE_ACCESS["/notes.html"] = [...require("./notes").DEPT_KEYS, "design.view"];
 // dashboard and Intake, with the old Projects home's access.
 PAGE_ACCESS["/projects.html"] = ["notes.design", "design.view"];
 
+// 0.2.61 (docs/plans/simplify-plan.md): pages that became a part of another page. The old address goes to
+// the new one (server.js), so bookmarks, alerts and emails keep working. Each value is the new address, or
+// a function of the old query that returns it; a plain string keeps the old query. The gate above has already
+// refused anyone who may not open the old page, so its PAGE_ACCESS line stays.
+const FORWARDS = {
+};
+
 // Any .html page not listed above.
 const DEFAULT_PAGE_ACCESS = "login";
 
@@ -128,4 +135,16 @@ function pageAccess(pathname) {
   return Object.prototype.hasOwnProperty.call(PAGE_ACCESS, p) ? PAGE_ACCESS[p] : DEFAULT_PAGE_ACCESS;
 }
 
-module.exports = { PAGE_ACCESS, DEFAULT_PAGE_ACCESS, isPagePath, pageAccess };
+// The new address for an old page, or null.
+function forwardFor(pathname, query) {
+  const p = normalise(pathname);
+  if (!Object.prototype.hasOwnProperty.call(FORWARDS, p)) return null;
+  const to = FORWARDS[p];
+  if (typeof to === "function") return to(query || {});
+  const q = new URLSearchParams(query || {}).toString();
+  if (!q) return to;
+  const [base, hash] = to.split("#");
+  return base + (base.includes("?") ? "&" : "?") + q + (hash ? "#" + hash : "");
+}
+
+module.exports = { FORWARDS, forwardFor, PAGE_ACCESS, DEFAULT_PAGE_ACCESS, isPagePath, pageAccess };

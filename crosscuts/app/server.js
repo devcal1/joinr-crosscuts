@@ -81,6 +81,11 @@ app.get("/bankfeeds.html", (req, res) => {
   const id = /^\d{1,9}$/.test(String(req.query.invoice || "")) ? "?match=" + req.query.invoice : "";
   res.redirect(302, "/accounts.html" + id);
 });
+// 0.2.61: pages that became a part of another one (lib/pages.js FORWARDS).
+app.use((req, res, next) => {
+  const to = req.method === "GET" && require("./lib/pages").forwardFor(req.path, req.query);
+  return to ? res.redirect(302, to) : next();
+});
 app.use(require("./lib/statics"));
 
 // Each router module is a defineRoutes() router and carries its own prefix.

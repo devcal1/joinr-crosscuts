@@ -27,13 +27,17 @@
   var DEPARTMENTS = [
     {
       id: "scheduling",
-      // Clicking the department name opens its Notes page (Todd, 2026-10-23); not listed in the menu.
+      // The department's Notes page: the last line of its list (Todd, 2026-12-21).
       home: { href: "/notes.html?dept=scheduling", key: "notes.scheduling" },
       label: "Scheduling",
       dept: "scheduling",
       items: [
         { label: "Board", href: "/schedule.html", key: "board.view" },
         // 0.2.32 (Todd, 2026-12-04): Pipeline is in Projects only.
+        // 0.2.61 (Todd, 2026-12-21): the weekly check has its own line (it sits on the notes page).
+        { label: "Morning check", href: "/notes.html?dept=scheduling#morningCheck", key: "board.edit" },
+        // 0.2.61: was Admin > Availability.
+        { label: "Leave", href: "/availability.html", key: "leave.edit" },
         { label: "Workers", href: "/workers.html", key: "workers.edit" },
       ],
     },
@@ -65,25 +69,21 @@
         { label: "Orders", href: "/orders.html", key: "orders.view" },
         { label: "Deliveries", href: "/deliveries.html", key: "orders.receive" },
         // 0.2.32 (Todd, 2026-12-04): Drawer order page removed.
-        { label: "Stock order", href: "/stock.html", key: "stock.count" },
+        // 0.2.61: the three counts and To reserve are one page (lib/pages.js opens it to any of their keys).
+        { label: "Stock", href: "/stock.html", key: ["stock.count", "stock.order", "orders.mark_ordered"] },
         // 0.2.32 (Todd, 2026-12-04): Paint order page removed.
-        { label: "Board stocktake", href: "/boards.html", key: "stock.count" },
-        // 0.2.32 (Todd, 2026-12-04): edge stocktake, a copy of Board stocktake.
-        { label: "Edge stocktake", href: "/edges.html", key: "stock.count" },
       ],
     },
     {
       id: "accounts",
-      // Clicking the department name opens its Notes page (Todd, 2026-10-23); not listed in the menu.
+      // The department's Notes page: the last line of its list (Todd, 2026-12-21).
       home: { href: "/notes.html?dept=accounts", key: "notes.accounts" },
       label: "Accounts",
       dept: "accounts",
       items: [
         // 0.2.37 (docs/plans/invoices-tab-plan.md): the invoicing work list, first in Accounts.
         { label: "Invoices", href: "/invoices.html", key: "accounts.view" },
-        // 0.2.59 (docs/plans/invoice-one-source-plan.md): the overdue report, chasing, and bank payments
-        // typed in and matched to invoices (Bank feeds until then).
-        { label: "Overdue Invoices", href: "/accounts.html", key: "accounts.view" },
+        // 0.2.61: Overdue Invoices is its third view, Payments and overdue (/accounts.html).
         { label: "Pay runs", href: "/payruns.html", key: "accounts.view" },
         { label: "BAS sales", href: "/bas.html", key: "accounts.view" },
         { label: "Supplier accounts", href: "/suppliers.html", key: "accounts.view" },
@@ -92,9 +92,9 @@
         { label: "Loans", href: "/loans.html", key: ["loans.manage", "loans.maintain"] },
         // 0.2.12: the company card ledger, same access as Loans.
         { label: "AMEX", href: "/amex.html", key: ["loans.manage", "loans.maintain"] },
-        // 0.2.7 (m28-contracts.md section 1): the vehicles register (rego and insurance).
-        { label: "Vehicles", href: "/vehicles.html", key: "accounts.view" },
         { label: "Reports", href: "/reports.html", key: "accounts.view" },
+        // M13 (docs/plans/m13-contracts.md section 9): owner-only key. 0.2.61: was in Admin.
+        { label: "Bonuses", href: "/bonuses.html", key: "bonuses.manage" },
       ],
     },
     {
@@ -108,9 +108,9 @@
         { label: "End of shift", href: "/shift.html", key: "shift.report" },
         // 0.2.6 (docs/plans/m27-contracts.md sections 4 and 5).
         { label: "Maintenance", href: "/maintenance.html", key: "maintenance.manage" },
-        { label: "To reserve", href: "/reserve.html", key: "stock.count" },
-        // 0.2.7 (m28-contracts.md section 1): vehicle bookings, for the workshop manager.
-        { label: "Vehicles", href: "/vehicles.html", key: "maintenance.manage" },
+        // 0.2.7 (m28-contracts.md section 1): the register and its bookings. 0.2.61: listed here only,
+        // accounts staff included.
+        { label: "Vehicles", href: "/vehicles.html", key: ["accounts.view", "maintenance.manage"] },
       ],
     },
     {
@@ -118,37 +118,35 @@
       label: "Photos",
       items: [
         { label: "Photos", href: "/search.html", key: "photos.search" },
-        { label: "Photo admin", href: "/admin.html", key: "photos.admin" },
-        // 0.2.57: its count is added by photoCount().
-        { label: "To approve", href: "/photoapprove.html", key: "photos.admin" },
+        // 0.2.61: Photo admin and To approve are tabs of this page. The count of photos waiting is added by photoCount().
       ],
     },
     {
       id: "admin",
-      // Clicking the department name opens its Notes page (Todd, 2026-10-23); not listed in the menu.
+      // The department's Notes page: the last line of its list (Todd, 2026-12-21).
       home: { href: "/notes.html?dept=admin", key: "notes.admin" },
       label: "Admin",
       items: [
-        { label: "Users", href: "/users.html", key: "users.admin" },
-        // 0.2.60 (docs/plans/simplify-plan.md): the app's setup, one section at a time (was under the user list).
-        { label: "Settings", href: "/settings.html", key: "users.admin" },
-        // 0.2.28 (docs/plans/employees-contracts.md section 4): employee details, qualifications and the admin log.
-        { label: "Employees", href: "/employees.html", key: "accounts.view" },
+        // 0.2.61: Users and Employees are one page; each tab needs its own key.
+        { label: "People", href: "/employees.html", key: ["accounts.view", "users.admin"] },
         // 0.2.48 (docs/plans/documents-plan.md): admin files in folders, with expiry dates and a bell.
         { label: "Documents", href: "/documents.html", key: "accounts.view" },
         { label: "Audit", href: "/audit.html", key: "audit.view" },
-        { label: "Availability", href: "/availability.html", key: "users.admin" },
-        // 0.2.0 (docs/plans/m20-recurring-tasks.md): recurring tasks, admins only.
-        { label: "Recurring tasks", href: "/admintasks.html", key: "users.admin" },
-        // 0.2.0 (docs/plans/m21-benchtop-designer.md): benchtop materials and edge finishes.
-        { label: "Benchtop lists", href: "/benchtopadmin.html", key: "users.admin" },
-        // M13 (docs/plans/m13-contracts.md section 9): owner-only keys.
-        { label: "Bonuses", href: "/bonuses.html", key: "bonuses.manage" },
+        // 0.2.60 (docs/plans/simplify-plan.md): the app's setup, one section at a time. 0.2.61: and the
+        // benchtop lists, the catalogue filter (owner only) and the automatic messages.
+        { label: "Settings", href: "/settings.html", key: "users.admin" },
+        // M13 (docs/plans/m13-contracts.md section 9): owner-only key.
         { label: "Alarms", href: "/alarms.html", key: "alarms.manage" },
-        // 0.2.43 (Todd 2026-12-09): which Joinr catalogue items become order lines, owner only.
-        { label: "Catalogue filter", href: "/catalogue.html", key: "catalogue.admin" },
       ],
     },
+  ];
+
+  // 0.2.61 (Todd, 2026-12-21: trimmed department menus, with the merges; docs/plans/simplify-plan.md):
+  // two pages that share one menu entry. Each keeps its address and its key; the entry opens the first
+  // one this person may see, and a row of tabs under the bar leads to the other.
+  var MERGES = [
+    { label: "Reports", pages: ["/reports.html", "/bas.html"] },
+    { label: "Loans and AMEX", pages: ["/loans.html", "/amex.html"] },
   ];
 
   // Pages that belong to a nav link but have a different path.
@@ -170,8 +168,19 @@
     "/benchtop.html": "/tools.html",
     "/benchtopprint.html": "/tools.html",
     // 0.2.1: a job's project page and its printed order list belong to the Pipeline.
-    "/project.html": "/pipeline.html",
-    "/projectorder.html": "/pipeline.html",
+    "/project.html": "/jobs.html",
+    "/projectorder.html": "/jobs.html",
+    // 0.2.61: pages that became a part of another one. The server forwards the old addresses
+    // (lib/pages.js FORWARDS); these keep their alerts counted on the right entry.
+    "/accounts.html": "/invoices.html",
+    "/boards.html": "/stock.html",
+    "/edges.html": "/stock.html",
+    "/reserve.html": "/stock.html",
+    "/admin.html": "/search.html",
+    "/photoapprove.html": "/search.html",
+    "/users.html": "/employees.html",
+    "/benchtopadmin.html": "/settings.html",
+    "/catalogue.html": "/settings.html",
   };
 
   var path = location.pathname;
@@ -842,7 +851,7 @@
     if (/^task\./.test(k)) return "tasks";
     return "";
   }
-  var badges = { rows: [], seen: {}, loaded: false, menu: [], deptDiscs: {} };
+  var badges = { rows: [], seen: {}, loaded: false, menu: [], deptDiscs: {}, tabs: [] };
 
   // A link as {path, params, key}: no #hash, query parameters in sorted order.
   function linkParts(link) {
@@ -928,12 +937,16 @@
     // 0.2.32: Intake lives on /projects.html; a home with no ?dept= matches on its path alone.
     if (lp.path === "/intake.html") { p = "/projects.html"; dept = null; }
     var hits = badges.menu.filter(function (t) {
-      if (t.home && !t.dept) return p === t.path;
-      return t.home ? p === "/notes.html" && dept === t.dept : p === t.path;
+      if (t.home && t.dept) return p === "/notes.html" && dept === t.dept;
+      return t.paths.indexOf(p) >= 0;
     });
     if (!hits.length) return null;
     for (var i = 0; i < hits.length; i++) if (hits[i].deptId === "design") return hits[i];
     return hits[0];
+  }
+  function pagePath(row) {
+    var p = linkParts(row.link).path;
+    return PAGE_ALIASES[p] || p;
   }
   function drawBadges() {
     var all = visibleRows();
@@ -966,6 +979,7 @@
       perDept[t.deptId] = (perDept[t.deptId] || 0) + 1;
     });
     badges.menu.forEach(function (t) { t.discs.forEach(function (d) { setDisc(d, perTarget.get(t) || 0); }); });
+    badges.tabs.forEach(function (t) { setDisc(t.disc, badges.rows.filter(function (r) { return pagePath(r) === t.path; }).length); });
     Object.keys(badges.deptDiscs).forEach(function (id) {
       badges.deptDiscs[id].forEach(function (d) { setDisc(d, perDept[id] || 0); });
     });
@@ -1018,6 +1032,9 @@
   // ---------- render ----------
   function isCurrent(href) {
     var here = PAGE_ALIASES[path] || path;
+    // A link to one part of a page (Morning check) is current only while the address names that part.
+    var hash = href.indexOf("#");
+    if (hash >= 0) return location.hash === href.slice(hash) && isCurrent(href.slice(0, hash));
     var q = href.indexOf("?");
     if (q < 0) return here === href;
     // A link with a query (the department Notes pages) is current for its own ?dept= only.
@@ -1025,10 +1042,11 @@
       new URLSearchParams(location.search).get("dept") === new URLSearchParams(href.slice(q)).get("dept");
   }
 
-  // A department menu: a button (the department's name) that opens a small list of its pages.
-  // Disclosure pattern: aria-expanded/aria-controls, Escape closes and refocuses the button, only
-  // one popup is open at a time (closeAllPopups). In the collapsed Menu panel the button is hidden
-  // and the department shows as a heading over a flat list (shell.css), so there is no nesting.
+  // A department menu: a button (the department's name) that only opens a small list of its pages, the
+  // department's Notes last (0.2.61; until then the name opened Notes itself). A department with one
+  // page for this person is a plain link to it. Disclosure pattern: aria-expanded/aria-controls, Escape
+  // closes and refocuses the button, only one popup is open at a time (closeAllPopups). In the collapsed
+  // Menu panel each department is a heading that folds its list (shell.css).
   // A department's home page: one key, or a list of keys of which any one will do (0.2.0: the
   // Projects page shows the notes wall and the Projects dashboard, so design.view opens it too).
   function canHome(home) {
@@ -1036,10 +1054,77 @@
     return keys.some(function (k) { return cc.can(k); });
   }
 
-  function buildDepartment(d, allowed) {
+  // The menu entries for the pages this person may see: merged pages as one, the department's Notes last.
+  function entriesOf(d, allowed) {
+    var out = [], byMerge = {};
+    allowed.forEach(function (it) {
+      var e = { label: it.label, href: it.href, paths: [it.href] };
+      var i = MERGES.findIndex(function (m) { return m.pages.indexOf(it.href) >= 0; });
+      if (i < 0) { out.push(e); return; }
+      if (byMerge[i]) { byMerge[i].label = MERGES[i].label; byMerge[i].paths.push(it.href); return; }
+      byMerge[i] = e;
+      out.push(e);
+    });
+    out.forEach(function (e) {
+      // The first page in MERGES order, so the entry opens the first tab.
+      var m = e.paths.length > 1 && MERGES.filter(function (x) { return x.pages.indexOf(e.href) >= 0; })[0];
+      if (m) e.href = m.pages.filter(function (p) { return e.paths.indexOf(p) >= 0; })[0];
+    });
+    if (d.home && canHome(d.home)) {
+      var q = d.home.href.indexOf("?");
+      var notes = q >= 0;
+      // Projects opens with its own page; everywhere else the home is the Notes wall, listed last.
+      out[notes ? "push" : "unshift"]({
+        label: notes ? (out.length ? "Notes" : d.label + " notes") : d.label,
+        href: d.home.href,
+        home: true,
+        paths: [notes ? d.home.href.slice(0, q) : d.home.href],
+        dept: notes ? new URLSearchParams(d.home.href.slice(q)).get("dept") : null,
+      });
+    }
+    return out;
+  }
+  function entryCurrent(e) {
+    return isCurrent(e.href) || e.paths.length > 1 && e.paths.some(isCurrent);
+  }
+  // A link's text in its own node, so a disc or a count beside it is never wiped (photoCount).
+  function entryLink(cls, e, deptId) {
+    var disc = discEl();
+    badges.menu.push({ deptId: deptId, home: !!e.home, dept: e.dept || null, paths: e.paths, discs: [disc] });
+    return h("a", { class: cls, href: e.href, "aria-current": entryCurrent(e) ? "page" : false }, [
+      h("span", { text: e.label, "data-cc-photos": e.href === "/search.html" ? e.label : false }),
+      disc,
+    ]);
+  }
+
+  // The tabs of a merged entry, on each of its pages: a plain row under the bar.
+  function drawTabs(root) {
+    var old = document.getElementById("cc-tabs");
+    if (old) old.remove();
+    badges.tabs = [];
+    var group = MERGES.filter(function (m) { return m.pages.indexOf(path) >= 0; })[0];
+    if (!group) return;
+    var items = [];
+    DEPARTMENTS.forEach(function (d) { d.items.forEach(function (it) { if (group.pages.indexOf(it.href) >= 0 && canHome(it)) items.push(it); }); });
+    if (items.length < 2) return;
+    items.sort(function (a, b) { return group.pages.indexOf(a.href) - group.pages.indexOf(b.href); });
+    root.insertAdjacentElement("afterend", h("nav", { class: "cc-tabs", id: "cc-tabs", "aria-label": group.label }, items.map(function (it) {
+      var disc = discEl();
+      badges.tabs.push({ path: it.href, disc: disc });
+      return h("a", { class: "cc-tab", href: it.href, "aria-current": path === it.href ? "page" : false }, [
+        h("span", { text: it.label, "data-cc-photos": it.href === "/search.html" ? it.label : false }),
+        disc,
+      ]);
+    })));
+  }
+
+  function buildDepartment(d, entries) {
+    if (entries.length === 1) {
+      var solo = entryLink("cc-dept-btn cc-dept-solo" + (d.dept ? " cc-dept-ruled" : ""), entries[0], d.id);
+      return h("li", { class: "cc-dept" + (d.dept ? " cc-dept-" + d.dept : "") }, [solo]);
+    }
     var panelId = "cc-dept-" + d.id;
-    var home = d.home && canHome(d.home) ? d.home.href : "";
-    var current = (home && isCurrent(home)) || allowed.some(function (it) { return isCurrent(it.href); });
+    var current = entries.some(entryCurrent);
     var btn = h("button", {
       class: "cc-dept-btn" + (d.dept ? " cc-dept-ruled" : ""),
       type: "button",
@@ -1049,23 +1134,17 @@
       "aria-current": current ? "true" : false,
       text: d.label,
     });
-    // In the collapsed Menu panel the heading is the way to the department Notes page.
-    var head = home
-      ? h("a", { class: "cc-dept-head", id: "cc-dh-" + d.id, href: home, "aria-current": isCurrent(home) ? "page" : false, text: d.label })
-      : h("span", { class: "cc-dept-head", id: "cc-dh-" + d.id, text: d.label });
+    // In the collapsed Menu panel the heading folds the department's list; the current one starts open.
+    var head = h("button", { class: "cc-dept-head", id: "cc-dh-" + d.id, type: "button", "aria-expanded": current ? "true" : "false", "aria-controls": panelId, text: d.label });
+    head.addEventListener("click", function () {
+      head.setAttribute("aria-expanded", head.getAttribute("aria-expanded") === "true" ? "false" : "true");
+    });
     // Red "new" discs: on the department's name (its total) and on each page item.
     var deptDiscs = (badges.deptDiscs[d.id] = []);
     var bd = discEl(); btn.appendChild(bd); deptDiscs.push(bd);
     var hd = discEl(); head.appendChild(hd); deptDiscs.push(hd);
-    if (home) badges.menu.push({ deptId: d.id, home: true, path: home.split("?")[0], dept: home.indexOf("?") < 0 ? null : new URLSearchParams(home.slice(home.indexOf("?"))).get("dept"), discs: [] });
     var list = h("ul", { class: "cc-dept-list" });
-    allowed.forEach(function (it) {
-      var link = h("a", { class: "cc-dept-link", href: it.href, "aria-current": isCurrent(it.href) ? "page" : false, text: it.label });
-      var id = discEl();
-      link.appendChild(id);
-      badges.menu.push({ deptId: d.id, home: false, path: it.href.split("?")[0], discs: [id] });
-      list.appendChild(h("li", null, [link]));
-    });
+    entries.forEach(function (e) { list.appendChild(h("li", null, [entryLink("cc-dept-link", e, d.id)])); });
     var panel = h("div", { class: "cc-dept-panel", id: panelId, role: "group", "aria-labelledby": "cc-dh-" + d.id }, [list]);
     var li = h("li", { class: "cc-dept" + (d.dept ? " cc-dept-" + d.dept : "") }, [btn, head, panel]);
 
@@ -1076,11 +1155,6 @@
       if (focusFirst) { var l = links(); if (l.length) l[0].focus(); }
     }
     btn.addEventListener("click", function () {
-      // Clicking the department's name opens its Notes page (Todd, 2026-10-23), or its first page
-      // when it has none (Photos). With a mouse that is straight away; on touch the first tap opens
-      // the menu and a second tap on the name goes there.
-      var dest = home || (allowed[0] && allowed[0].href);
-      if (dest && (canHover.matches || btn.getAttribute("aria-expanded") === "true")) { location.href = dest; return; }
       // A click on a menu the mouse has just opened keeps it open rather than shutting it.
       if (hoverOpened) { hoverOpened = false; return; }
       if (btn.getAttribute("aria-expanded") === "true") setOpen(btn, false);
@@ -1127,6 +1201,7 @@
     root.textContent = "";
     badges.menu = [];
     badges.deptDiscs = {};
+    drawTabs(root);
     // The spectrum rule sits above the bar, so it sticks with it.
     root.appendChild(h("div", { class: "hs-rule", "aria-hidden": "true" }));
     var bar = h("header", { class: "cc-bar" });
@@ -1180,7 +1255,8 @@
       var allowed = d.items.filter(function (it) {
         return (Array.isArray(it.key) ? it.key : [it.key]).some(function (k) { return cc.can(k); });
       });
-      if (allowed.length || (d.home && canHome(d.home))) depts.appendChild(buildDepartment(d, allowed));
+      var entries = entriesOf(d, allowed);
+      if (entries.length) depts.appendChild(buildDepartment(d, entries));
     });
     nav.appendChild(depts);
 
@@ -1245,13 +1321,13 @@
   // 0.2.39 (Todd, 2026-12-07): on every shell page except the Board and Workers (and never in TV mode
   // or on login/setup), for people with the helper's key, the panel's script and styles load. The panel
   // checks availability itself and adds the HELPER edge tab. If the script fails, the page is unaffected.
-  // 0.2.57: how many photos wait on Photos > To approve, beside its menu link. The page itself sends
+  // 0.2.57: how many photos wait on Photos > To approve, beside its tab and its menu entry. The page itself sends
   // cc:photo-count after each decision.
   function photoCount() {
     if (onAuthPage || !cc.can("photos.admin")) return;
     var show = function (n) {
-      Array.prototype.forEach.call(document.querySelectorAll('#cc-shell a[href="/photoapprove.html"]'), function (a) {
-        a.textContent = "To approve" + (n > 0 ? " (" + n + ")" : "");
+      Array.prototype.forEach.call(document.querySelectorAll("[data-cc-photos]"), function (s) {
+        s.textContent = s.getAttribute("data-cc-photos") + (n > 0 ? " (" + n + ")" : "");
       });
     };
     document.addEventListener("cc:photo-count", function (e) { show(Number(e.detail) || 0); });
