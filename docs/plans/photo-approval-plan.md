@@ -1,4 +1,4 @@
-# Photo approval and local tagging (stages 1 and 2 released as 0.2.57; stage 3 built 2026-12-20 as 0.2.58)
+# Photo approval and local tagging (stages 1 and 2 released as 0.2.57; stage 3 released 2026-12-20 as 0.2.58)
 
 Todd asked for it on 2026-12-19: photos from End of shift and from final invoices are tagged by his local LLM, then approved or deleted by him on an admin page before they reach photo search. Target: 0.2.57 (stages 1 and 2) and 0.2.58 (stage 3). Needs 0.2.56 (`photos.wip`) live first.
 
