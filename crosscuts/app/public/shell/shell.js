@@ -699,12 +699,33 @@
     alerts.list.textContent = "";
     alerts.list.appendChild(h("li", { class: "cc-bell-empty", text: text }));
   }
-  function appendAlerts(rows) {
-    rows.forEach(function (n) {
-      var li = h("li", { class: "cc-bell-li" }, [alertItem(n)]);
-      li.setAttribute("data-id", String(n.id));
-      alerts.list.appendChild(li);
+  // 0.2.61: three or more alerts of one kind in a row fold into one line (the newest one's title and how
+  // many more). Opening it shows them all; only opening an alert marks it read.
+  function alertRun(run) {
+    var unread = run.filter(function (n) { return !n.readAt; }).length;
+    var more = run.length - 1;
+    var list = h("ul", { class: "cc-bell-sub", hidden: true }, run.map(function (n) { return h("li", { class: "cc-bell-subli" }, [alertItem(n)]); }));
+    var btn = h("button", { class: "cc-bell-item cc-bell-run" + (unread ? " cc-unread" : ""), type: "button", "aria-expanded": "false" }, [
+      h("span", { class: "cc-bell-title", text: run[0].title }),
+      h("span", { class: "cc-bell-more", text: "and " + more + " more like this" + (unread ? ", " + unread + " new in all" : "") }),
+    ]);
+    btn.addEventListener("click", function () {
+      list.hidden = !list.hidden;
+      btn.setAttribute("aria-expanded", list.hidden ? "false" : "true");
     });
+    return [btn, list];
+  }
+  function appendAlerts(rows) {
+    for (var i = 0; i < rows.length;) {
+      var j = i + 1;
+      while (rows[i].kind && j < rows.length && rows[j].kind === rows[i].kind) j++;
+      var fold = j - i >= 3;
+      if (!fold) j = i + 1;
+      var li = h("li", { class: "cc-bell-li" }, fold ? alertRun(rows.slice(i, j)) : [alertItem(rows[i])]);
+      li.setAttribute("data-id", String(rows[j - 1].id)); // the oldest in it: "Show older" pages from here
+      alerts.list.appendChild(li);
+      i = j;
+    }
   }
   function setOlder(more) {
     alerts.older.hidden = !more;

@@ -86,7 +86,7 @@ for p in /employees.html /employeeprint.html; do
   expect_status 403 "workshop GET $p"
 done
 req GET /shell/shell.js "$ACCT"
-case $BODY in *'{ label: "Employees", href: "/employees.html", key: "accounts.view" }'*) ok ;; *) fail "the Admin menu has no Employees item" ;; esac
+case $BODY in *'{ label: "People", href: "/employees.html", key: ["accounts.view", "users.admin"] }'*) ok ;; *) fail "the Admin menu has no People item" ;; esac
 
 echo "--- adding people ---"
 EMP_WN="CI Emp Worker $EMP_TAG"

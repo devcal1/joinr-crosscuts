@@ -105,7 +105,7 @@ req GET /catalogue.html "$ADMIN"
 expect_status 200 "the owner opens /catalogue.html"
 case $BODY in *'catalogue.js'*) ok ;; *) fail "catalogue.html does not load catalogue.js" ;; esac
 req GET /shell/shell.js "$ADMIN"
-case $BODY in *'"/catalogue.html", key: "catalogue.admin"'*) ok ;; *) fail "the Admin menu has no Catalogue filter item" ;; esac
+case $BODY in *'"/catalogue.html": "/settings.html"'*) ok ;; *) fail "shell.js: the Catalogue filter does not light up Settings" ;; esac
 req GET /jobmaterials.js "$ADMIN"
 case $BODY in *'/api/orders/mark-ordered'*'Added by hand'*'catalogue filter'*) ok ;; *) fail "jobmaterials.js lacks the lanes' Mark ordered, Added by hand or the catalogue line" ;; esac
 

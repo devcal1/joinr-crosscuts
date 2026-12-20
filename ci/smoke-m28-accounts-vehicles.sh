@@ -35,8 +35,8 @@ expect_status 403 "the workshop login doesn't"
 req GET /vehicles.html "$ACCT"
 case $BODY in *'vehicles.js'*) ok ;; *) fail "vehicles.html doesn't load vehicles.js" ;; esac
 req GET /shell/shell.js "$ACCT"
-case $BODY in *'"/vehicles.html", key: "accounts.view"'*) ok ;; *) fail "the menu has no Accounts > Vehicles" ;; esac
-case $BODY in *'"/vehicles.html", key: "maintenance.manage"'*) ok ;; *) fail "the menu has no Workshop > Vehicles" ;; esac
+case $BODY in *'"/vehicles.html", key: ["accounts.view", "maintenance.manage"]'*) ok ;; *) fail "the menu has no Workshop > Vehicles for accounts staff and the workshop manager" ;; esac
+case ${BODY#*'"/vehicles.html", key:'} in *'"/vehicles.html", key:'*) fail "the menu lists Vehicles twice" ;; *) ok ;; esac
 
 echo "--- vehicles: the register ---"
 req POST /api/vehicles "$WSMGR" "{\"name\":\"$M28_TAG ute\"}"

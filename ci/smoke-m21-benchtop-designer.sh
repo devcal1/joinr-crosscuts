@@ -25,7 +25,7 @@ req GET /benchtopadmin.html "$ADMIN"; expect_status 200 "admin GET /benchtopadmi
 req GET /benchtopadmin.html "$DPM";   expect_status 403 "dpm GET /benchtopadmin.html"
 req GET /api/benchtop-lists;          expect_status 401 "logged out GET /api/benchtop-lists"
 req GET /shell/shell.js "$ADMIN"
-case $BODY in *'{ label: "Benchtop lists", href: "/benchtopadmin.html", key: "users.admin" }'*) ok ;; *) fail "shell.js: no Benchtop lists item" ;; esac
+case $BODY in *'"/benchtopadmin.html": "/settings.html"'*) ok ;; *) fail "shell.js: the benchtop lists do not light up Settings" ;; esac
 
 echo "--- the admin lists ---"
 req GET /api/benchtop-lists "$DPM"

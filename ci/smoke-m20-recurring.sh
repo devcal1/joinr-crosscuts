@@ -39,8 +39,8 @@ case $M20_SHELL in *'label: "Benchtops"'*) fail "shell.js: Benchtops is still a 
 req GET /tools.html "$DPM"
 case $BODY in *'id="benchtopTile"'*'href="/stone.html"'*) ok ;; *) fail "GET /tools.html: no Benchtops tile" ;; esac
 case $M20_SHELL in *'href: "/intake.html"'*) fail "shell.js still lists Intake in the menu" ;; *) ok ;; esac
-case $M20_SHELL in *'{ label: "Overdue Invoices", href: "/accounts.html", key: "accounts.view" }'*) ok ;; *) fail "shell.js: no Overdue Invoices item" ;; esac
-case $M20_SHELL in *'{ label: "Recurring tasks", href: "/admintasks.html", key: "users.admin" }'*) ok ;; *) fail "shell.js: no Admin > Tasks item" ;; esac
+case $M20_SHELL in *'{ label: "Overdue Invoices"'*) fail "shell.js: Overdue Invoices is still its own menu entry (0.2.61: a view of Invoices)" ;; *'"/accounts.html": "/invoices.html"'*) ok ;; *) fail "shell.js: /accounts.html does not light up Invoices" ;; esac
+case $M20_SHELL in *'href: "/admintasks.html"'*) fail "shell.js: Recurring tasks is still a menu entry (0.2.61: a tab of Tasks)" ;; *) ok ;; esac
 req GET /design.html "$DPM"
 expect_status 302 "dpm GET /design.html redirects"
 case $(hdr location) in "/projects.html") ok ;; *) fail "/design.html redirects to '$(hdr location)'" ;; esac

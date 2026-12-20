@@ -391,6 +391,10 @@
 .cc-unread .cc-bell-title { color: var(--white); font-weight: 700; }
 .cc-bell-body { color: var(--label); font-size: 12px; line-height: 1.35; }
 .cc-bell-time { color: var(--muted); font-size: 11px; }
+.cc-bell-more { color: var(--teal-tint); font-size: 12px; }
+.cc-bell-sub { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.cc-bell-sub[hidden] { display: none; }
+.cc-bell-subli { border-top: 1px solid var(--hairline); }
 .cc-bell-empty { padding: 18px 14px; color: var(--label); font-size: 13px; }
 .cc-sr {
   position: absolute;
@@ -447,9 +451,15 @@
   .cc-user-name { max-width: 10ch; }
 }
 
+/* 0.2.61: the owner's seven departments fit a 1366 laptop without running under Planner. */
+@media (max-width: 1439px) {
+  .cc-dept-btn { padding-left: 6px; padding-right: 6px; letter-spacing: 0.06em; }
+  .cc-dash { margin-right: 4px; padding-left: 10px; padding-right: 10px; }
+}
+
 /* Narrow screens: Dashboard and the departments collapse into the Menu panel: each department is a
    heading that folds its pages (0.2.61), with its colour rule as a left edge. */
-@media (max-width: 1259px) {
+@media (max-width: 1319px) {
   .cc-menu-btn { display: inline-flex; margin-left: 4px; }
   .cc-brand { margin-right: 0; }
   .cc-nav {
