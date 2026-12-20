@@ -4,9 +4,9 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-20)
 
-- **Released: 0.2.56** (migration 088): app `9a74026`, store `98ea6e4`, 2026-12-19. Installed. Still to check, signed in: the slider, migrations 087 and 088, compressed pages, the first nightly backup with any employee merge copies. Next migration **090**.
+- **Released: 0.2.57** (migration 089): app `45043e6`, store `956af34`, 2026-12-20. Waiting for Todd's Update. Then check, signed in: the slider, migrations 087 to 089, compressed pages, the first nightly backup with any employee merge copies. Next migration **090**.
 - **Discord photos:** done 2026-12-20, 2,774 uploaded as WIP. Todd can remove the Discord bot "Tenon-Crosscuts". Check the next backup and NAS copy (1.6 GB more).
-- **Built, not pushed: 0.2.57** (Photos > To approve, local LLM tagging, migration 089). Real LLM test passed 2026-12-20; waits for Todd's push. The LLM is on only when Todd starts it. After Update: type the LLM address on that page and Save and test (shows if the Umbrel reaches it). Then stage 3, photos on invoices.
+- **0.2.57:** Photos > To approve, local LLM tagging (tested with the real LLM; it is on only when Todd starts it). After Update: type the LLM address on that page and Save and test (shows if the Umbrel reaches it). Then stage 3, photos on invoices.
 - **Next action:** Todd sets up Resend (`how-to-send-invoices-by-email.md`; DNS at GoDaddy, mail on Google), then the MYOB catch-up and the checks in `invoice-lanes-plan.md` section 3. Then a test invoice, a manual test reminder, and reminders to Ready for approval. Also: switch off unwanted Catalogue filter items. Leftovers: `review-2026-12-18.md`.
 - **Check:** the NAS copy of 2026-12-19, and backups since umbrelOS 2.1.1.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
