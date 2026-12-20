@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Workshop clock - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="clock.css">
+</head>
+<!-- The workshop clock (0.2.62, docs/plans/clock-plan.md): the two workshop tablets, landscape 1280 x 800.
+     No menu bar and no theme switch: the tablet login opens only this page, always Dark. clock.js draws
+     each screen into #ckMain; user text goes in through textContent. -->
+<body>
+  <div class="ck-spec" aria-hidden="true"></div>
+  <header class="ck-top">
+    <h1 id="ckTitle">Tap your name</h1>
+    <div><span id="ckClock" class="ck-clock"></span><span id="ckDate" class="ck-date"></span></div>
+  </header>
+  <main id="ckMain" class="ck-main" aria-live="polite"></main>
+  <footer class="ck-foot"><span id="ckFootL"></span><span id="ckFootR"></span></footer>
+  <script src="clock.js"></script>
+</body>
+</html>

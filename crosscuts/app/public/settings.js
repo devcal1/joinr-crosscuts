@@ -1105,6 +1105,27 @@
     await bkPoll();
   });
 
+  // --- Workshop clock (0.2.62, GET /api/clock/settings): read only ---
+
+  async function loadClock() {
+    const c = await api("/api/clock/settings");
+    const lunch = (c.lunchChoices || []).map((m) => (m === 0 ? "None" : m === 60 ? "1 hour" : `${m} min`)).join(", ");
+    const logins = c.logins || [];
+    const live = logins.filter((u) => !u.disabled);
+    bkFacts($("clockFacts"), [
+      ["Round to", `Nearest ${c.roundMin} minutes, in and out (the exact press is kept too)`],
+      ["Lunch choices at clock-out", lunch],
+      ["Tablet sign-in", live.length ? live.map((u) => `${u.displayName} (${u.username})`).join(", ") : "No Workshop clock login yet",
+        live.length ? "" : "bk-attend", live.length ? "Last signed in: " + live.map((u) => fmtDate(u.lastLoginAt)).join(", ") : "Add a login with the Workshop clock role on Admin > People"],
+      ["On the tablets", `${c.onTablets} people (everyone on the pay run), ${c.withPin} with a PIN`],
+      ["Not clocked out alert", c.missedAlertOn ? "On: to Accounts, weekdays 9:00 am" : "Off (switched under Automatic messages)"],
+    ]);
+  }
+  firstLoad(loadClock, (msg) => {
+    $("clockError").textContent = msg;
+    $("clockError").hidden = false;
+  });
+
   firstLoad(loadBackups, (msg) => {
     bkShowResult(msg, "bk-attend");
     for (const id of ["bkSnapshot", "bkCopy"]) bkFacts($(id), [["State", "Could not be read", "bk-attend"]]);

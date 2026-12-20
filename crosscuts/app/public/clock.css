@@ -1,0 +1,99 @@
+/* The workshop clock (0.2.62, docs/plans/clock-plan.md): the tablet page, drawn for 1280 x 800 landscape.
+   House style through the tokens only. Every tap target is at least 72 px. Dark only: this page never
+   loads the theme switch. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--ink);
+  color: var(--body);
+  font: 18px/1.4 Arial, Helvetica, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button { font-family: Arial, Helvetica, sans-serif; }
+.ck-spec { height: 4px; flex: none; background: linear-gradient(90deg, var(--teal), var(--violet), var(--fuchsia), var(--orange)); }
+.ck-top { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 36px 14px; flex: none; }
+.ck-top h1 { margin: 0; font-size: 30px; color: var(--white); }
+.ck-clock { font-size: 44px; font-weight: 700; color: var(--white); letter-spacing: .02em; }
+.ck-date { color: var(--label); font-size: 18px; margin-left: 14px; }
+.ck-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ck-foot { flex: none; display: flex; justify-content: space-between; gap: 24px; padding: 14px 36px 18px; border-top: 1px solid var(--hairline); color: var(--muted); font-size: 15px; }
+
+.ck-lab { font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--label); font-weight: 700; }
+.ck-teal { color: var(--teal-tint); }
+.ck-orange { color: var(--orange); }
+.ck-muted { color: var(--muted); }
+
+/* Buttons: outlined uppercase text, 72 px tall at least. */
+.ck-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 72px; min-width: 72px; padding: 0 34px;
+  border: 2px solid var(--label); border-radius: 8px; background: transparent;
+  color: var(--white); font-weight: 700; font-size: 20px; letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer;
+}
+.ck-btn:disabled { border-color: var(--hairline); color: var(--muted); cursor: default; }
+.ck-btn.is-go { border-color: var(--teal); color: var(--teal-tint); }
+.ck-btn.is-go:disabled { border-color: var(--hairline); color: var(--muted); }
+.ck-btn.is-big { min-height: 96px; font-size: 26px; padding: 0 60px; }
+.ck-btn.is-on { background: var(--teal); border-color: var(--teal); color: var(--fixed-ink); }
+.ck-btn.is-att { border-color: var(--orange); color: var(--orange); }
+.ck-row { display: flex; flex-wrap: wrap; gap: 16px; margin: 14px 0 28px; }
+.ck-row .ck-btn { min-width: 190px; }
+.ck-row.is-tight { gap: 12px; margin: 10px 0 20px; }
+.ck-row.is-tight .ck-btn { min-width: 140px; padding: 0 22px; }
+.ck-actions { display: flex; gap: 16px; align-items: center; }
+
+/* Home: the name tiles (mockup A). */
+.ck-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; padding: 6px 36px 16px; overflow-y: auto; align-content: start; }
+.ck-tile {
+  height: 118px; border: 2px solid var(--hairline); border-radius: 10px; background: var(--surface);
+  padding: 16px 20px; display: flex; flex-direction: column; justify-content: space-between; text-align: left;
+  cursor: pointer; color: var(--body);
+}
+.ck-tile b { color: var(--white); font-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ck-tile span { font-size: 16px; }
+.ck-tile.is-in { border-color: var(--teal); }
+.ck-tile.is-in span { color: var(--teal-tint); text-transform: uppercase; letter-spacing: .06em; }
+.ck-tile.is-forgot { border-color: var(--orange); }
+.ck-tile.is-forgot span { color: var(--orange); text-transform: uppercase; letter-spacing: .06em; }
+.ck-tile.is-none span, .ck-tile.is-leave span, .ck-tile.is-out span { color: var(--muted); }
+.ck-empty { padding: 40px 36px; color: var(--label); font-size: 22px; }
+
+/* PIN */
+.ck-pin { display: grid; grid-template-columns: 1fr 420px; gap: 48px; padding: 10px 60px; flex: 1; align-items: center; }
+.ck-who b { display: block; color: var(--white); font-size: 52px; margin: 6px 0 10px; }
+.ck-dots { display: flex; gap: 18px; margin: 34px 0; }
+.ck-dots i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--label); }
+.ck-dots i.is-full { background: var(--teal); border-color: var(--teal); }
+.ck-msg { min-height: 28px; font-size: 20px; margin: 0 0 18px; }
+.ck-msg.is-bad { color: var(--orange); }
+.ck-help { color: var(--muted); font-size: 15px; margin-top: 28px; }
+.ck-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.ck-key {
+  height: 104px; border: 2px solid var(--hairline); border-radius: 10px; background: var(--surface);
+  color: var(--white); font-weight: 700; font-size: 38px; cursor: pointer;
+}
+.ck-key:active { border-color: var(--teal); }
+.ck-key.is-word { font-size: 16px; letter-spacing: .12em; color: var(--label); text-transform: uppercase; }
+.ck-key:disabled { color: var(--muted); }
+
+/* Clocked in / out: the confirmation. */
+.ck-done { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 40px; }
+.ck-done b.ck-hi { color: var(--white); font-size: 56px; }
+.ck-done .ck-big { font-size: 84px; font-weight: 700; color: var(--teal-tint); margin: 8px 0; }
+.ck-done p { margin: 8px 0; }
+
+/* Clock out and Forgot: the forms. */
+.ck-form { padding: 6px 60px; flex: 1; overflow-y: auto; }
+.ck-form b.ck-name { display: block; color: var(--white); font-size: 48px; margin: 4px 0 6px; }
+.ck-sum { display: flex; gap: 60px; padding: 22px 28px; margin: 10px 0 24px; background: var(--surface); border: 1px solid var(--hairline); border-radius: 10px; }
+.ck-sum div span { display: block; }
+.ck-sum b { color: var(--white); font-size: 34px; }
+.ck-note { border-left: 4px solid var(--orange); padding: 12px 20px; background: var(--surface); margin: 10px 0 20px; max-width: 900px; }
+.ck-other { display: flex; flex-direction: column; gap: 8px; }

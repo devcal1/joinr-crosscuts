@@ -9,8 +9,8 @@
 
   const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const DOT = "•••• ";
-  const TABS = [["details", "File"], ["quals", "Qualifications"], ["log", "Admin log"], ["docs", "Documents"], ["login", "Login and access"], ["board", "Board and leave"]];
-  const FILE_TABS = ["details", "quals", "log", "docs"];
+  const TABS = [["details", "File"], ["quals", "Qualifications"], ["log", "Admin log"], ["docs", "Documents"], ["clock", "Clock"], ["login", "Login and access"], ["board", "Board and leave"]];
+  const FILE_TABS = ["details", "quals", "log", "docs", "clock"];
   const STATUS = [["full_time", "Full time"], ["part_time", "Part time"], ["casual", "Casual"], ["temporary", "Temporary"], ["other", "Other (specify)"]];
   const KINDS = [["note", "Note"], ["review", "Review"], ["pay_rise", "Pay rise"], ["warning", "Warning"], ["leave", "Leave"], ["incident", "Incident"], ["training", "Training"], ["equipment", "Equipment issued"], ["hours", "Hours change"], ["paperwork", "Paperwork"]];
   const KIND_LABEL = Object.fromEntries(KINDS);
@@ -495,6 +495,45 @@
     else if (t === "docs") renderDocs(body);
     else if (t === "login") logins.render(body, login(), file ? person() : null, g(det(), "email"));
     else if (t === "board") renderBoard(body);
+    else if (t === "clock") renderClock(body);
+  }
+
+  // ---------------------------------------------------------------- Clock (0.2.62, docs/plans/clock-plan.md): the
+  // person's workshop clock PIN. accounts.view reads it; invoices.edit (whoever edits pay runs) sets, resets and
+  // unlocks it, checked by the server. A new PIN is shown here once and never again.
+  function renderClock(body, shownPin) {
+    const mine = fileSeq;
+    const id = curId;
+    body.replaceChildren(line("Clock PIN", "Loading..."));
+    api("GET", "/api/clock/pins/" + encodeURIComponent(id)).then((c) => {
+      if (mine !== fileSeq || !body.isConnected) return;
+      const may = can("invoices.edit");
+      const nodes = [];
+      if (shownPin) {
+        nodes.push(el("div", { class: "em-attn", role: "status" },
+          el("div", {}, el("h3", { text: "New PIN: " + shownPin }),
+            el("p", { text: "Give it to " + (c.tabletName || "them") + " now. It is stored hashed and can't be shown again." }))));
+      }
+      const set = async (again) => {
+        if (again && !confirm("Reset " + (c.tabletName || "this person") + "'s clock PIN? Their old PIN stops working straight away.")) return;
+        try {
+          const out = await api("POST", "/api/clock/pins/" + encodeURIComponent(id), {});
+          renderClock(body, out.pin);
+        } catch (e) { setStatus(e.message, true); }
+      };
+      nodes.push(line("PIN", c.set ? "Set " + fmt(new Date(c.setAt).toLocaleDateString("en-CA", { timeZone: "Australia/Sydney" })) : "Not set",
+        may ? btn(c.set ? "Reset PIN" : "Set PIN", "hs-btn-sm", () => set(c.set)) : null));
+      nodes.push(line("Shows on the tablets", c.onTablets ? "Yes, as " + c.tabletName + " (on the pay run)" : "No: they aren't on the pay run"));
+      const lockText = c.locked
+        ? "Yes, until " + new Date(c.lockedUntil).toLocaleTimeString("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" })
+        : c.wrongTries ? "No (" + c.wrongTries + " wrong " + (c.wrongTries === 1 ? "try" : "tries") + " so far)" : "No";
+      nodes.push(line("Locked after wrong tries", lockText,
+        may && (c.locked || c.wrongTries) ? btn("Unlock", "hs-btn-sm", async () => {
+          try { await api("POST", "/api/clock/pins/" + encodeURIComponent(id) + "/unlock", {}); renderClock(body); } catch (e) { setStatus(e.message, true); }
+        }) : null));
+      nodes.push(el("p", { class: "em-blank", text: "Set or Reset makes a new 4-digit PIN and shows it once, to give to the person. Five wrong tries lock their name on the tablets for 5 minutes." + (may ? "" : " Setting PINs needs the pay run edit permission.") }));
+      body.replaceChildren(...nodes);
+    }, (e) => { if (body.isConnected) body.replaceChildren(line("Clock PIN", "Couldn't load it: " + e.message)); });
   }
 
   // ---------------------------------------------------------------- Board and leave: read only, each row from a
@@ -1405,6 +1444,7 @@
   const COUNT_LABEL = [
     ["timesheets", "timesheet", "timesheets"],
     ["dayNotes", "pay run note", "pay run notes"],
+    ["clockPunches", "workshop clock day", "workshop clock days"],
     ["details", "details form", "details forms"],
     ["bankAccounts", "bank account", "bank accounts"],
     ["quals", "qualification", "qualifications"],

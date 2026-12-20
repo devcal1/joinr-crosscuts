@@ -109,6 +109,7 @@
   const editable = () => canEdit && run && run.status === "open";
   // Day notes (0.2.17): only admins write them, only while the run is open.
   const noteWritable = () => isAdmin && !!run && run.status === "open";
+  let showPunches = false; // 0.2.62: the clock's exact and rounded presses under each clock day
   let noteEdit = null; // the one open note editor: {sheetId, date, text, orig, updatedAt, stale, current, busy, error}
 
   // A UTC ISO timestamp as Sydney '5 Nov, 11:20 am'.
@@ -221,6 +222,9 @@
       else state = el("span", { class: "pr-item-state pr-st-new", text: "Not started" });
       const hrs = el("span", { class: "pr-item-hrs", text: PM.hours((t.totals && t.totals.workedMin) || 0) + " h" });
       b.append(el("span", { class: "pr-item-sub" }, state, hrs));
+      if (t.clockCheckCount > 0) {
+        b.append(el("span", { class: "pr-item-check", text: `${t.clockCheckCount} clock ${t.clockCheckCount === 1 ? "day" : "days"} to check` }));
+      }
       if (t.dayNoteCount > 0) {
         b.append(el("span", { class: "pr-item-notes", text: `${t.dayNoteCount} day note${t.dayNoteCount === 1 ? "" : "s"}` }));
       }
@@ -375,7 +379,9 @@
       const tr = el("tr", { class: i === 5 ? "pr-week2" : null });
       tr.append(el("td", { class: "pr-date", text: PM.shortDate(d.date) }));
       tr.append(el("td", { class: "pr-day", text: PM.DAY_LABELS[d.day] || d.day || "" }));
-      const row = { date: d.date, key: d.day || PM.dayKeyOf(d.date), cells: {}, tr };
+      const fromTd = el("td", { class: "pr-from" });
+      tr.append(fromTd);
+      const row = { date: d.date, key: d.day || PM.dayKeyOf(d.date), cells: {}, tr, fromTd };
       for (const f of FIELDS) {
         const td = el("td", { class: f === "job" ? "pr-col-job" : "pr-c" });
         const text = f === "job" ? d.job || "" : tidy(f, d[MIN_KEY[f]]);
@@ -785,9 +791,94 @@
     return st;
   }
 
+  // ------------------------------------------------------- the workshop clock (0.2.62) ---
+
+  function clockOf(date) {
+    return (sheet && sheet.clock && sheet.clock[date]) || null;
+  }
+  // What a punch fills (start, finish, lunch), or null when its times don't make a day.
+  function fillOf(p) {
+    if (!p || p.outMin == null) return null;
+    const d = { startMin: p.inMin, finishMin: p.outMin, lunchMin: p.lunchMin == null ? null : p.lunchMin };
+    return PM.dayProblem(d) ? null : d;
+  }
+  // The day's source: the server's when read-only; worked out from the cells while typing.
+  function sourceOf(row) {
+    const c = clockOf(row.date);
+    if (!editable()) return c ? c.source : null;
+    const p = c && c.punch;
+    if (p && p.check) return "check";
+    const typed = FIELDS.some((f) => row.cells[f].text.trim() !== "" && !row.cells[f].sug);
+    const f = fillOf(p);
+    if (f) {
+      const v = (k) => { const x = PARSE[k](row.cells[k].text); return Number.isNaN(x) ? "?" : x; };
+      const same = v("start") === f.startMin && v("finish") === f.finishMin && v("lunch") === f.lunchMin;
+      return same ? "clock" : "typed";
+    }
+    return typed ? "typed" : null;
+  }
+  function renderFrom(row) {
+    const src = sourceOf(row);
+    const label = { clock: "Clock", typed: "Typed", check: "Check" }[src];
+    row.fromTd.replaceChildren(label ? el("span", { class: "pr-src" + (src === "typed" ? " pr-src-typed" : src === "check" ? " pr-src-check" : ""), text: label }) : "");
+  }
+  function hmm(min) {
+    return min == null ? "" : PM.clock(min);
+  }
+  function pressAt(iso) {
+    if (!iso) return "";
+    return new Intl.DateTimeFormat("en-AU", { timeZone: "Australia/Sydney", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+  }
+  function punchText(p) {
+    const parts = [`In ${hmm(p.inMin)}` + (p.inAt ? ` (pressed ${pressAt(p.inAt)})` : "")];
+    if (p.outMin != null) parts.push(`Out ${hmm(p.outMin)}` + (p.outAt ? ` (pressed ${pressAt(p.outAt)})` : " (given next morning)"));
+    else parts.push("not clocked out");
+    if (p.lunchMin != null) parts.push(`lunch ${p.lunchMin} min`);
+    if (p.checkedAt) parts.push(`looks right${p.checkedBy && p.checkedBy.name ? ", " + p.checkedBy.name : ""}`);
+    return "Clock: " + parts.join(", ");
+  }
+  async function looksRight(row, p, btn) {
+    btn.disabled = true;
+    try {
+      const out = await api(`/api/clock/punches/${p.id}/check`, { method: "POST", body: "{}" });
+      const c = clockOf(row.date);
+      if (c) c.punch = out;
+      const t = (run.timesheets || []).find((x) => x.id === sheet.id);
+      if (t && t.clockCheckCount) t.clockCheckCount--;
+      run.clockChecks = (run.clockChecks || []).filter((x) => !(x.timesheetId === sheet.id && x.date === row.date));
+      if (!editable() && c) c.source = fillOf(out) ? "clock" : null;
+      renderFrom(row);
+      renderHint(row, editable() ? rowState(row).sentence : null);
+      renderList();
+      toast("Marked as looks right.");
+    } catch (e) {
+      btn.disabled = false;
+      toast(`Error: ${e.message}`);
+    }
+  }
+  function clockLines(row) {
+    const c = clockOf(row.date);
+    const p = c && c.punch;
+    if (!p) return [];
+    const out = [];
+    if (p.check) {
+      const line = el("span", { class: "pr-check-line", text: p.reason || "Needs a look" });
+      if (canEdit) {
+        const b = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary", text: "Looks right", "aria-label": `Looks right, ${dayDate(row.date)}` });
+        b.addEventListener("click", () => looksRight(row, p, b));
+        line.append(el("br"), b);
+      }
+      out.push(line);
+    }
+    if (showPunches || p.check) out.push(el("span", { class: "pr-punch", text: punchText(p) }));
+    return out;
+  }
+
   function renderHint(row, sentence) {
     row.hintTd.replaceChildren();
+    if (row.fromTd) renderFrom(row);
     if (sentence) row.hintTd.append(el("span", { class: "pr-problem", text: sentence }));
+    row.hintTd.append(...clockLines(row));
     const hint = hintFor(row.date);
     if (hint) row.hintTd.append(el("span", { class: "pr-hint", text: hint }));
     if (row.addBtn) row.hintTd.append(row.addBtn); // after any hint (0.2.17)
@@ -829,6 +920,7 @@
     }
     renderTotals(tot);
     $("keyLine").hidden = !rows.some((r) => FIELDS.some((f) => r.cells[f].sug));
+    $("clockKey").hidden = !(sheet && sheet.clock && Object.values(sheet.clock).some((c) => c && c.punch));
     // Fill suggestions shows on a saved sheet only while a blank cell is left for it to fill.
     $("fillBtn").hidden = !(editable() && sheet.saved && fillable().length);
   }
@@ -860,7 +952,7 @@
     const tr = $("totalsRow");
     tr.replaceChildren();
     tr.append(el("th", { scope: "row", class: "pr-tot-label", text: "TOTALS" }));
-    tr.append(el("td"), el("td"), el("td"), el("td"));
+    tr.append(el("td"), el("td"), el("td"), el("td"), el("td"));
     for (const k of ["pholMin", "sickMin", "arlMin", "onsiteMin"]) tr.append(el("td", { class: "num", text: PM.hours(t[k]) }));
     tr.append(el("td"));
     for (const k of ["workedMin", "otMin", "dtMin"]) tr.append(el("td", { class: "num pr-tot-strong", text: PM.hours(t[k]) }));
@@ -868,7 +960,7 @@
     if (rules && rows.length) {
       const want = rows.reduce((n, r) => n + expectedMin(r.key), 0);
       const paid = paidMin(t);
-      const td = tr.children[10];
+      const td = tr.children[11];
       td.classList.add(paid === want ? "pr-ok" : "pr-off");
       td.title = `${PM.hours(paid)} h paid (worked and leave); the usual fortnight is ${PM.hours(want)} h`;
     }
@@ -1219,6 +1311,12 @@
       if (!confirm(`Save the changes to ${sheet.name}'s sheet, then finalise?\n\nCancel stops both: nothing is saved and the pay run isn't finalised.`)) return;
       if (!(await save()) || isDirty()) return;
     }
+    // 0.2.62: the server refuses while a clock day says Check; say which first.
+    const checks = run.clockChecks || [];
+    if (checks.length) {
+      throw new Error(`Can't finalise yet: ${checks.length} clock ${checks.length === 1 ? "day says" : "days say"} Check (` +
+        checks.map((c) => `${c.name} ${dayDate(c.date)}`).join(", ") + "). Open each sheet, fix the times if needed and press Looks right.");
+    }
     const unticked = (run.timesheets || []).filter((t) => !t.entered).map((t) => t.name);
     let q = `Finalise the pay run for ${run.label}? This freezes every sheet and the summary.`;
     if (unticked.length) {
@@ -1476,6 +1574,12 @@
       if ($("fillBtn").hidden) $("saveBtn").focus(); // nothing left to fill: the button went away
     });
     $("reloadSheetBtn").addEventListener("click", reloadSheet);
+    $("punchesBtn").addEventListener("click", () => {
+      showPunches = !showPunches;
+      $("punchesBtn").setAttribute("aria-pressed", String(showPunches));
+      $("punchesBtn").textContent = showPunches ? "Hide punches" : "Show punches";
+      recomputeAll();
+    });
     $("addNoteBtn").addEventListener("click", openDayNoteDialog);
     $("notes").addEventListener("input", markDirty);
     $("signedTick").addEventListener("change", markDirty);

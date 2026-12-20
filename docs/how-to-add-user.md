@@ -27,6 +27,7 @@ Someone on the board is linked to their board worker straight away and shows as 
   - the **Boards** and **Edge tape** counts on **Stock** (keeps the lists and its prices, and can reopen a finished count).
 
   Ordering can count too, so it can fill in for the Workshop Manager. It sees board prices. From M12 it also sees the **Benchtops** page and the **Batten calculator**, and reads and prints stone orders, but can't change them.
+- **Workshop clock:** the workshop tablets' own login, nothing else (0.2.62). It opens only the clock page, where staff clock in and out with their name and PIN; every other page is refused. Give it a password like any login (it lasts six months), sign it in on each tablet with "Remember this device", and give it no other role. Setting up the tablets: [how-to-workshop-clock.md](how-to-workshop-clock.md).
 - **Workshop Manager:** runs the workshop floor: the board to view, order lines to view and receive (the **Deliveries** page), the Planner (adds to Workshop), tasks and messages. No job pages, so no client details. **From M11 it also does the monthly counts:** it types what is on the shelf for each list on **Stock**, and finishes each count. It never sees board prices, and it has no Drawer order page and no Paint orders menu entry. It receives the stock, paint and drawer deliveries on **Deliveries**, and can open a paint order from there to receive it. **From 0.2.6 (M27)** it counts the stock order every fortnight against targets it keeps, keeps the board and edge tape list (not prices), runs **Workshop > Maintenance** (only it, and admin, confirm maintenance actioned), and labels stock Ordering reserves for jobs and records jobs cut 100% (**Workshop > To reserve**, or the **End of shift** page, which it now has).
 
 The office roles (Admin, Accounts, Projects, Scheduling, Ordering, Workshop Manager) also get the **Planner**, and can add events to the layers their role allows. Showroom has no Planner. Which planner layers a person sees follows their roles, not their overrides; the details are in [auth.md](auth.md).
@@ -45,7 +46,7 @@ One login is **the owner**: Todd's. People shows an **OWNER** mark by its name. 
 
 **Who sees what:**
 - **The owner** sees all three, and their rows in the audit log.
-- **Another admin** sees none of them: no menu items, the pages refused, and their rows left out of the audit log. Users and Audit work as before. Their access reads "Can do 37 of 43 things".
+- **Another admin** sees none of them: no menu items, the pages refused, and their rows left out of the audit log. Users and Audit work as before. Their access reads "Can do 38 of 44 things".
 - **Someone the owner grants a key to** sees that page only. For example, an Accounts login granted `loans.manage` sees **Loans** under Accounts, and nothing else of the owner's.
 
 **What another admin can't do:**

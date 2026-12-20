@@ -39,6 +39,7 @@
         <h2>Running the app</h2>
         <a href="#connections" data-s="connections">Connections <span class="se-tag" hidden></span></a>
         <a href="#messages" data-s="messages">Automatic messages <span class="se-tag" hidden></span></a>
+        <a href="#clock" data-s="clock">Workshop clock <span class="se-tag" hidden></span></a>
         <a href="#backups" data-s="backups">Backups <span class="se-tag" hidden></span></a>
         <h2>Set on their own pages</h2>
         <a href="#elsewhere" data-s="elsewhere">Pay rules, reminders and more <span class="se-tag" hidden></span></a>
@@ -480,6 +481,17 @@
               </ul>
             </div>
           </details>
+        </section>
+      </div>
+
+      <!-- 0.2.62 (docs/plans/clock-plan.md): the workshop clock's rules, shown, not changed here. -->
+      <div data-pane="clock" hidden>
+        <section class="card hs-card" id="clockCard" aria-labelledby="clockTitle">
+          <div class="hs-sectionbar"><h2 id="clockTitle">Workshop clock</h2></div>
+          <p class="text-muted small">Staff clock in and out on the workshop tablets with their name and a 4-digit PIN. The times fill Start, Finish and Lunch on the pay run for Accounts to check. PINs are set on each person's file under <a href="/employees.html">Admin &gt; People</a>, Clock.</p>
+          <p class="form-error" id="clockError" role="alert" hidden></p>
+          <div class="hs-kvt bk-facts" id="clockFacts"><div class="k">State</div><div class="v">Loading</div></div>
+          <p class="hint">The tablet login holds the Workshop clock role only: it opens the clock page and nothing else, and its password lasts six months like every login. Setting up a tablet: docs/how-to-workshop-clock.md.</p>
         </section>
       </div>
 

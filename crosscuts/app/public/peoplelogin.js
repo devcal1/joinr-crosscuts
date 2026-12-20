@@ -14,6 +14,7 @@
     workshop: "Workshop",
     ordering: "Ordering",
     workshop_manager: "Workshop Manager",
+    clock: "Workshop clock",
   };
   const roleLabel = (r) => ROLE_LABELS[r] || r;
 

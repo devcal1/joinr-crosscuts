@@ -122,6 +122,17 @@ a.hs-btn:hover { text-decoration: none; }
 .pr-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 12px; }
 .pr-stale p { margin: 0; flex: 1 1 240px; color: var(--white); }
 .pr-keyline { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+/* 0.2.62 (docs/plans/clock-plan.md): where each day came from, Clock, Typed or Check. */
+.pr-clockkey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.pr-clockkey .hs-btn { margin-left: auto; }
+.pr-src { display: inline-block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; border: 1px solid var(--hairline); border-radius: 4px; padding: 1px 5px; color: var(--teal-tint); line-height: 14px; }
+.pr-src-typed { color: var(--label); }
+.pr-src-check { color: var(--orange); border-color: var(--orange); }
+td.pr-from { white-space: nowrap; }
+.pr-punch { display: block; color: var(--label); }
+.pr-check-line { display: block; color: var(--orange-tint); }
+.pr-check-line .hs-btn { margin-top: 4px; }
+.pr-item-check { display: block; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange); line-height: 16px; }
 
 /* ---------- the grid (scrolls inside its own box on narrow screens) ---------- */
 .pr-gridwrap {
