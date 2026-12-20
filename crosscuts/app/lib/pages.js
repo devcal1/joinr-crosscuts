@@ -94,6 +94,8 @@ const PAGE_ACCESS = {
   "/digest.html": "orders.view",
   // 0.2.43 (Todd 2026-12-09; docs/plans/orders-materials-plan.md): Admin > Catalogue filter, owner only.
   "/catalogue.html": "catalogue.admin",
+  // 0.2.62 (docs/plans/clock-plan.md): the workshop clock on the tablets.
+  "/clock.html": "clock.use",
 };
 
 // Department notes (docs/plans/notes-contracts.md): anyone holding any of the five department keys

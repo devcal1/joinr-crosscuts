@@ -316,7 +316,7 @@ expect_status 403 "acct can't switch one"
 req GET /api/settings/messages "$ADMIN"
 expect_status 200 "the owner GET the automatic messages"
 expect_jq '.canSwitch == true and (.messages | length) >= 18 and all(.messages[]; (.name | length) > 0 and (.who | length) > 0 and (.when | length) > 0 and (.on | type) == "boolean")' "each message says what, who, when and its state"
-expect_jq '[.messages[] | select(.on == false) | .id] == ["task_reminder", "recurring_due"]' "with nothing stored, only these two are Off"
+expect_jq '[.messages[] | select(.on == false) | .id] == ["task_reminder", "recurring_due", "clock_missed"]' "with nothing stored, only these three are Off (0.2.62: Not clocked out ships Off)"
 expect_jq '.clientReminders.mode == "off"' "client reminders are shown, and Off"
 expect_jq '[.messages[] | select(.id | test("client|backup"))] | length == 0' "client reminders and backup failures have no switch here"
 req PUT /api/settings/messages/roundup "$ADMIN" '{"on":"no"}'

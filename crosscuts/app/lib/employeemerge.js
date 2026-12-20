@@ -21,6 +21,7 @@ const HANDLED = {
   person: {
     pay_timesheets: ["person_id"],
     pay_day_notes: ["person_id"],
+    clock_punches: ["person_id"], // 0.2.62: the workshop clock
     bonus_holders: ["person_id"],
     bonus_shares: ["person_id"],
     bonuses: ["ran_by", "checked_by"],
@@ -232,6 +233,12 @@ function clashes(db, dup, keep) {
       .all(dup.pid, keep.pid)) {
       out.push(`Both have a share in the bonus for ${r.name}. Change that bonus's shares first.`);
     }
+    // 0.2.62: one clock punch per person per day.
+    for (const r of db
+      .prepare("SELECT a.date FROM clock_punches a JOIN clock_punches b ON b.date = a.date WHERE a.person_id = ? AND b.person_id = ? ORDER BY a.date")
+      .all(dup.pid, keep.pid)) {
+      out.push(`Both clocked in on the workshop clock on ${r.date}. Ask the office to sort out that day first.`);
+    }
   }
   if (dup.wid != null && keep.wid != null) {
     const du = one(db, "SELECT display_name FROM users WHERE worker_id = ?", dup.wid);
@@ -248,6 +255,7 @@ function countsFor(db, x) {
   const q = (sql) => (p == null ? 0 : n(db, sql, p));
   c.timesheets = q("SELECT COUNT(*) AS n FROM pay_timesheets WHERE person_id = ?");
   c.dayNotes = q("SELECT COUNT(*) AS n FROM pay_day_notes WHERE person_id = ?");
+  c.clockPunches = q("SELECT COUNT(*) AS n FROM clock_punches WHERE person_id = ?");
   c.details = q("SELECT COUNT(*) AS n FROM employee_details WHERE person_id = ?");
   c.bankAccounts = q("SELECT COUNT(*) AS n FROM employee_bank_accounts WHERE person_id = ?");
   c.quals = q("SELECT COUNT(*) AS n FROM employee_quals WHERE person_id = ? AND removed_at IS NULL");
@@ -392,6 +400,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
     // 5. Documents, timesheets (a clash was refused), day notes, bonuses and alarm codes.
     db.prepare("UPDATE employee_documents SET person_id = ? WHERE person_id = ?").run(K, D);
     db.prepare("UPDATE pay_timesheets SET person_id = ? WHERE person_id = ?").run(K, D);
+    db.prepare("UPDATE clock_punches SET person_id = ? WHERE person_id = ?").run(K, D); // a clash was refused
     for (const r of db.prepare("SELECT date, note FROM pay_day_notes WHERE person_id = ? AND date IN (SELECT date FROM pay_day_notes WHERE person_id = ?)").all(D, K)) {
       lines.push(`pay run note for ${r.date} (not moved) ${shown("note", r.note)}`);
       dropped.push("day_note");

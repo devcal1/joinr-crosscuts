@@ -50,6 +50,8 @@ const PHOTO_PATH = /^\/[A-Za-z0-9][A-Za-z0-9._-]*\.(jpe?g|png|webp|gif)$/i;
 app.use(
   "/photos",
   auth.requireLogin,
+  // 0.2.62: the workshop tablets' login sees no photos.
+  (req, res, next) => (auth.clockOnly(req.user) ? res.status(403).type("text/plain").send("Forbidden") : next()),
   (req, res, next) => (PHOTO_PATH.test(req.path) ? next() : res.status(404).type("text/plain").send("Not found")),
   express.static(UPLOADS_DIR, {
     cacheControl: false,
@@ -186,6 +188,8 @@ const routers = [
   require("./routes/employees"),
   // 0.2.48 (docs/plans/documents-plan.md): Admin > Documents.
   require("./routes/documents"),
+  // 0.2.62 (docs/plans/clock-plan.md): the workshop clock.
+  require("./routes/clock"),
 ];
 for (const router of routers) app.use(router.ccPrefix, router);
 
@@ -269,6 +273,12 @@ app.listen(PORT, () => {
     require("./lib/phototagger").start(require("./db"));
   } catch (e) {
     console.error(`[photo-tags] failed to start (${safeCode(e)})`);
+  }
+  // 0.2.62: the 9:00 weekday "Not clocked out" alert (CLOCK_MISSED_DISABLED=1 turns it off; ships Off).
+  try {
+    require("./lib/clock").start(require("./db"));
+  } catch (e) {
+    console.error(`[clock] alert failed to start (${safeCode(e)})`);
   }
   // The planner reminder sweep, every 60 s (PLANNER_REMINDER_DISABLED=1 turns it off). Wrapped so a
   // fault at start can never stop the board (docs/plans/m7-contracts.md section 10).

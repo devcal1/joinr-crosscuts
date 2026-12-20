@@ -113,6 +113,8 @@ const PRIVATE_ENTITY_TYPES = Object.freeze({
   timesheet: "accounts.view",
   pay_person: "accounts.view",
   pay_run: "accounts.view",
+  // 0.2.62 (docs/plans/clock-plan.md): workshop clock punches, as timesheets.
+  clock_punch: "accounts.view",
 });
 
 // The private entity types the user may NOT read (perms: a Set or an array of keys).

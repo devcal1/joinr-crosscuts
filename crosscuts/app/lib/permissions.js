@@ -62,6 +62,8 @@ const KEYS = [
   "agent.owner",
   // 0.2.43 (Todd 2026-12-09; docs/plans/orders-materials-plan.md): Admin > Catalogue filter, owner only.
   "catalogue.admin",
+  // 0.2.62 (docs/plans/clock-plan.md): the workshop clock on the tablets (the clock page and its API).
+  "clock.use",
 ];
 
 // M13 (docs/plans/m13-contracts.md section 3): owner-only keys. The admin preset doesn't get them;
@@ -73,7 +75,7 @@ const OWNER_ONLY_SET = new Set(OWNER_ONLY_KEYS);
 const ADMIN_EXCLUDED_KEYS = ["loans.maintain"];
 const ADMIN_EXCLUDED_SET = new Set(ADMIN_EXCLUDED_KEYS);
 
-const ROLES = ["admin", "accounts", "design_pm", "scheduling", "showroom", "workshop", "ordering", "workshop_manager"];
+const ROLES = ["admin", "accounts", "design_pm", "scheduling", "showroom", "workshop", "ordering", "workshop_manager", "clock"];
 
 const PRESETS = {
   // M13: every key except the owner-only ones (35 keys since 0.2.6 added maintenance.manage;
@@ -124,6 +126,8 @@ const PRESETS = {
     // 0.2.38 (Todd 2026-12-07): the Ordering helper.
     "agent.ordering",
   ],
+  // 0.2.62 (docs/plans/clock-plan.md): the workshop tablets' login, which opens only the clock page.
+  clock: ["clock.use"],
 };
 
 // 0.2.61 (docs/plans/simplify-plan.md, piece 7): what each key lets someone do, in plain words, under the
@@ -169,6 +173,7 @@ const KEY_NAMES = {
     "shift.report": "Send end of shift reports",
     "maintenance.manage": "Run maintenance",
     "notes.workshop": "Workshop notes",
+    "clock.use": "Run the workshop clock (the tablets)",
   },
   Photos: {
     "photos.search": "Search photos",

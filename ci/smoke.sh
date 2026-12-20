@@ -115,6 +115,7 @@ SUITES=(
   invoice-lanes
   backup
   statics
+  clock # 0.2.62: the workshop clock; last, as it makes the current fortnight's pay run if there is none
 )
 
 # What a suite needs from earlier ones, for SMOKE_ONLY (found by running each suite alone after the
@@ -493,7 +494,7 @@ expect_jq '.setupNeeded == false and .loggedIn == true' "auth status after setup
 
 req GET /api/auth/me "$ADMIN"
 expect_status 200 "me as admin"
-expect_jq '(.user.roles | index("admin")) != null and (.user.perms | length) == 43 and .user.isOwner == true' "setup user is the owner, an admin with all 43 keys"
+expect_jq '(.user.roles | index("admin")) != null and (.user.perms | length) == 44 and .user.isOwner == true' "setup user is the owner, an admin with all 44 keys"
 
 # ============================================================================
 step "b. logged out: every routed API is 401, pages redirect"
@@ -1226,12 +1227,14 @@ esac
 req GET /api/users/meta "$ADMIN"
 expect_status 200 "admin GET /api/users/meta"
 expect_jq '.roles | index("workshop") != null' "the roles include workshop"
-expect_jq '.keys | length == 43' "43 feature keys (M10 adds orders.view and orders.receive; M11 stock.count and stock.order; M13 bonuses.manage, alarms.manage and loans.manage; department notes add the five notes.* keys; M23 notes.workshop; M25 shift.report; M27 maintenance.manage; M28 loans.maintain; 0.2.38 agent.ordering, agent.manage and agent.owner; 0.2.43 catalogue.admin)"
-expect_jq '.presets.admin | length == 37 and (index("notes.scheduling") != null) and (index("notes.design") != null) and (index("notes.ordering") != null) and (index("notes.accounts") != null) and (index("notes.admin") != null) and (index("notes.workshop") != null) and (index("bonuses.manage") == null) and (index("alarms.manage") == null) and (index("loans.manage") == null) and (index("loans.maintain") == null) and (index("agent.owner") == null) and (index("catalogue.admin") == null) and (index("agent.manage") != null)' "the admin preset is the 37 keys (all six notes.* keys) without the five owner-only keys (M13's three, 0.2.38's agent.owner and 0.2.43's catalogue.admin) or loans.maintain (M28: accounts preset, left out of admin's)"
+expect_jq '.keys | length == 44' "44 feature keys (M10 adds orders.view and orders.receive; M11 stock.count and stock.order; M13 bonuses.manage, alarms.manage and loans.manage; department notes add the five notes.* keys; M23 notes.workshop; M25 shift.report; M27 maintenance.manage; M28 loans.maintain; 0.2.38 agent.ordering, agent.manage and agent.owner; 0.2.43 catalogue.admin; 0.2.62 clock.use)"
+expect_jq '.presets.admin | length == 38 and (index("notes.scheduling") != null) and (index("notes.design") != null) and (index("notes.ordering") != null) and (index("notes.accounts") != null) and (index("notes.admin") != null) and (index("notes.workshop") != null) and (index("bonuses.manage") == null) and (index("alarms.manage") == null) and (index("loans.manage") == null) and (index("loans.maintain") == null) and (index("agent.owner") == null) and (index("catalogue.admin") == null) and (index("agent.manage") != null) and (index("clock.use") != null)' "the admin preset is the 38 keys (all six notes.* keys) without the five owner-only keys (M13's three, 0.2.38's agent.owner and 0.2.43's catalogue.admin) or loans.maintain (M28: accounts preset, left out of admin's)"
 expect_jq '.presets.workshop == ["board.view","orders.view","planner.view","notes.workshop","shift.report"]' "the workshop preset is board.view, planner.view and orders.view (0.2.27) (and M23's notes.workshop, M25's shift.report)"
 # M10 (docs/plans/m10-contracts.md section 10.1): the two new roles and their presets.
 expect_jq '.roles | index("ordering") != null and index("workshop_manager") != null' "the roles include ordering and workshop_manager"
 expect_jq '.presets.ordering == ["board.view","jobs.view","design.view","photos.search","orders.view","orders.edit","orders.mark_ordered","orders.receive","tasks.use","messages.use","planner.view","planner.edit","stock.count","stock.order","notes.ordering","agent.ordering"]' "the ordering preset is as M10 section 3 plus M11's stock keys, notes.ordering and the Ordering helper (0.2.38)"
+# 0.2.62 (docs/plans/clock-plan.md): the workshop tablets' role.
+expect_jq '(.roles | index("clock") != null) and .presets.clock == ["clock.use"]' "the clock role holds only clock.use"
 expect_jq '.presets.workshop_manager == ["board.view","orders.view","orders.receive","tasks.use","messages.use","planner.view","planner.edit","stock.count","notes.ordering","notes.workshop","maintenance.manage","shift.report","agent.ordering"]' "the workshop_manager preset is as M10 section 3 plus stock.count (M11), notes.ordering and notes.workshop (M23), maintenance.manage and shift.report (M27), and the Ordering helper (0.2.38)"
 
 echo "per-user override (revoke board.edit from sched)..."

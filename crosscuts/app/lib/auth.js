@@ -270,6 +270,14 @@ function requireLogin(req, res, next) {
   next();
 }
 
+// 0.2.62 (docs/plans/clock-plan.md): the workshop tablets' login holds clock.use and nothing else. It opens
+// only the clock page and the clock API (and signing in and out): pages and routes open to any login are
+// closed to it, and home sends it to the clock.
+function clockOnly(user) {
+  return !!(user && user.perms && user.perms.size === 1 && user.perms.has("clock.use"));
+}
+const CLOCK_ONLY_API = /^\/api\/auth(\/|$)/;
+
 function hasAnyPerm(user, access) {
   const keys = Array.isArray(access) ? access : [access];
   return keys.some((k) => user.perms.has(k));
@@ -281,7 +289,12 @@ function requirePerm(access) {
     if (access === "public") return next();
     requireLogin(req, res, (err) => {
       if (err) return next(err);
-      if (access === "login") return next();
+      if (access === "login") {
+        if (clockOnly(req.user) && !CLOCK_ONLY_API.test(String(req.originalUrl || "").split("?")[0])) {
+          return res.status(403).json({ error: "Forbidden" });
+        }
+        return next();
+      }
       if (!hasAnyPerm(req.user, access)) return res.status(403).json({ error: "Forbidden" });
       next();
     });
@@ -327,7 +340,9 @@ function pageGate(req, res, next) {
     const nextUrl = encodeURIComponent(req.originalUrl || req.url || "/").replace(/%2F/gi, "/");
     return res.redirect(302, `/login.html?${locked ? "locked=1&" : ""}next=${nextUrl}`);
   }
-  if (access === "login" || hasAnyPerm(req.user, access)) return next();
+  if (clockOnly(req.user) && access === "login") {
+    if (p === "/" || p.toLowerCase() === "/index.html") return res.redirect(302, "/clock.html");
+  } else if (access === "login" || hasAnyPerm(req.user, access)) return next();
   res.status(403).set("Content-Type", "text/html; charset=utf-8").send(FORBIDDEN_PAGE);
 }
 
@@ -463,6 +478,7 @@ module.exports = {
   pageGate,
   originCheck,
   requireLogin,
+  clockOnly,
   // helpers for routes/auth.js
   SID_COOKIE,
   DEV_COOKIE,

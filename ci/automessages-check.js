@@ -83,7 +83,7 @@ async function main() {
 
   // ---- the switch itself ----
   const off = auto.SWITCHES.filter((s) => !auto.allowed(db, s.id)).map((s) => s.id).join(",");
-  eq(off, "task_reminder,recurring_due", "what starts Off");
+  eq(off, "task_reminder,recurring_due,clock_missed", "what starts Off");
   for (const s of auto.SWITCHES) ok(["0", "1"].includes(settings.DEFAULTS["messages." + s.id]), `${s.id} has a default`);
   let status = 0;
   try { auto.setSwitch(db, ADMIN, "roundup", { on: false }); } catch (e) { status = e.status; }
@@ -256,6 +256,13 @@ async function main() {
   const spend = () => meter.record(db, { dept: "ordering", purpose: "chat", model: "claude-sonnet-5-5", usage: { input_tokens: 1e8 } });
   const newMonth = () => settings.set(db, "agents.cap80_month", null, null, { audit: false });
   await bothWays("helpers_cap", ["agent.cap80"], newMonth, spend);
+
+  // ---- the workshop clock's Not clocked out (0.2.62): weekdays 9:00, ships Off ----
+  const clock = lib("clock");
+  const cDays = { 1: "2035-06-05", 2: "2035-06-06", 3: "2035-06-07" };
+  await bothWays("clock_missed", ["clock.missed"],
+    (n) => ins("clock_punches", { person_id: person, date: addDays(cDays[n], -1), in_at: "x", in_min: 420 }),
+    (n) => clock.missedRun(db, { now: at(cDays[n], "09:30") }), { startsOff: true });
 
   // ---- all of them, and nothing to a client ----
   eq(auto.SWITCHES.filter((s) => !tested.has(s.id)).map((s) => s.id).join(","), "", "switches not tested here");

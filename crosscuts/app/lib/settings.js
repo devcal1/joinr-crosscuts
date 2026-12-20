@@ -125,6 +125,11 @@ const DEFAULTS = {
   "messages.reminders_ready": "1",
   "messages.email_problem": "1",
   "messages.helpers_cap": "1",
+  // 0.2.62 (docs/plans/clock-plan.md): Not clocked out ships Off, as every new automatic message does.
+  "messages.clock_missed": "0",
+  // The Melbourne date the Not clocked out alert last ran for (the timer only, {audit: false}; seeded on
+  // first start so an upgrade never sends on its first day).
+  "clock.missed_last": null,
   // The Won jobs with no project manager passed over while their message was Off, as JSON ids, so
   // switching it On doesn't send them all ({audit: false}; lib/projectsteps.js ownerSweep).
   "messages.job_no_pm_passed": null,

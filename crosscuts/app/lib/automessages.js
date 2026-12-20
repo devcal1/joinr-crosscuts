@@ -35,6 +35,7 @@ const SWITCHES = [
   { id: "reminders_ready", name: "Client reminders ready to approve", who: "Invoice editors", when: "Weekdays, only while overdue reminders are Ready for approval" },
   { id: "email_problem", name: "Invoice or reminder email bounced or failed", who: "Invoice editors", when: "When the delivery check or an automatic reminder finds one", note: "The invoice still says so when this is Off." },
   { id: "helpers_cap", name: "Department helpers near the monthly cap", who: "Admins", when: "Once a month, at 80% of the cap" },
+  { id: "clock_missed", name: "Not clocked out", who: "Anyone who sees pay runs (Accounts)", when: "Weekdays 9:00 am, for the last weekday", note: "The day still says Check on the pay run when this is Off." },
 ];
 const BY_ID = new Map(SWITCHES.map((s) => [s.id, s]));
 
