@@ -331,11 +331,11 @@ r.post("/", "invoices.edit", handle((req, res) => {
       newId = invoices.insertDue(db, jobId, b.kind, "manual", null, partNo, null);
       if (hasDesc || hasAmount) {
         // A hand-typed line instead of the standard one.
-        const sug = invoices.partCents(invoices.getInvoice(db, newId), job);
+        const sug = invoices.partCents(db, invoices.getInvoice(db, newId), job);
         db.prepare("UPDATE invoices SET lines_custom = 1 WHERE id = ?").run(newId);
         insertLines(newId, [
           {
-            description: description || invoices.standardLine(job, b.kind, invoices.getInvoice(db, newId)),
+            description: description || invoices.standardLine(job, b.kind, invoices.getInvoice(db, newId), hasAmount ? amount : sug),
             amountCents: hasAmount ? amount : sug == null ? 0 : sug,
           },
         ]);

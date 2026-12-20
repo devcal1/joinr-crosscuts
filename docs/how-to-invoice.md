@@ -48,6 +48,7 @@ The bar at the top is the job's split. Click a part to change its name, its **%*
 - A part typed in dollars **keeps that amount** if the job value changes. The other parts share the rest.
 - Type a % to let it move with the job value again.
 - A part already issued is locked.
+- If the job value changes after an invoice has gone out, the **last % part** (normally the final) makes up the difference, so the job always bills in full. For example, a $40,000 job with a $4,000 deposit issued goes up to $44,000: progress is $22,000 and the final is $18,000.
 - If the job value drops so far that the dollar amounts no longer fit, the split is flagged in orange, and nothing more is issued from it until you change the split or the value.
 
 Only people who can edit invoices can change the split.

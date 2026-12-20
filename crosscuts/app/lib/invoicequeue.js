@@ -138,7 +138,7 @@ function queue(db) {
           partNo: idxNext + 1,
           label: p.label,
           pct: p.pct,
-          amountCents: split.centsFor(job.value_cents, parts, idxNext + 1),
+          amountCents: split.centsFor(job.value_cents, parts, idxNext + 1, invoices.issuedByPart(db, job.id, n)),
           needsValue: job.value_cents == null,
           readyStage: p.ready,
           next: p.next,
@@ -182,11 +182,15 @@ function jobSplit(db, jobId) {
   const parts = split.forJob(job);
   const n = parts.length;
   const invs = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(jobId);
+  const issued = invoices.issuedByPart(db, jobId, n);
   const out = parts.map(({ w, of, ...p }, i) => ({
     ...p,
     fixedCents: p.fixedCents != null ? p.fixedCents : null,
     partNo: i + 1,
-    cents: split.centsFor(job.value_cents, parts, i + 1),
+    // What it was issued for; else its amount now. makeUpCents: how far that is from its plain share, to make up
+    // for what is already issued.
+    cents: issued.has(i + 1) ? issued.get(i + 1) : split.centsFor(job.value_cents, parts, i + 1, issued),
+    makeUpCents: issued.has(i + 1) ? 0 : split.centsFor(job.value_cents, parts, i + 1, issued) - split.centsFor(job.value_cents, parts, i + 1),
     invoice: null,
     locked: false,
   }));

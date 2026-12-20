@@ -183,10 +183,15 @@ function isRemoved(inv, n) {
 }
 
 // Cents of part partNo for a GST-inclusive value; the parts always add up to the value exactly
-// (the last part takes the rounding). Null value gives null.
-function centsFor(valueCents, split, partNo) {
+// (the last part takes the rounding). Null value gives null. `issued` (optional, a Map of part number to the
+// cents it was issued for) makes the last % part the value less what is issued and what the others will be, so a
+// job whose value changed after an invoice went out still bills in full (Todd, 2026-12-20).
+function centsFor(valueCents, split, partNo, issued) {
   if (valueCents == null || !split[partNo - 1]) return null;
-  return amounts(valueCents, split)[partNo - 1];
+  const cents = amounts(valueCents, split);
+  const last = lastShare(split);
+  if (!issued || !issued.size || partNo - 1 !== last || issued.has(partNo) || cents[last] == null) return cents[partNo - 1];
+  return valueCents - cents.reduce((s, c, i) => (i === last ? s : s + (issued.has(i + 1) ? issued.get(i + 1) : c)), 0);
 }
 
 function pctLabel(pct) {

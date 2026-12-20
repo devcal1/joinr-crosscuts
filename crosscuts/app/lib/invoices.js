@@ -103,21 +103,32 @@ function partOf(inv, job) {
 }
 
 // The suggested amount of an invoice from its job's split (null: no value, or an extra).
-function partCents(inv, job) {
+function partCents(db, inv, job) {
   const p = partOf(inv, job);
   if (!p || !job) return null;
-  return split.centsFor(job.value_cents, p.parts, p.partNo);
+  return split.centsFor(job.value_cents, p.parts, p.partNo, issuedByPart(db, inv.job_id, p.n));
+}
+
+// What each part of a job's split was issued for: Map of part number to cents (issued and paid ones only).
+function issuedByPart(db, jobId, n) {
+  const out = new Map();
+  for (const r of db.prepare("SELECT kind, part_no, status, total_cents FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status IN ('issued','paid') AND total_cents IS NOT NULL ORDER BY id").all(jobId)) {
+    out.set(Math.min(split.partNoOf(r, n), n), r.total_cents);
+  }
+  return out;
 }
 
 // "Deposit (10%) of quote JRQ22961: Smith kitchen, 12 Rose St" (the quote part
 // only when the job has a quote number). `job` is a jobs row. `inv` (optional) picks the part of
-// the job's split; without it the kind's built-in label is used.
-function standardLine(job, kind, inv) {
+// the job's split; without it the kind's built-in label is used. `cents` (optional) is its amount: when that is not
+// the part's plain share (it makes up for what is already issued), the % is left out.
+function standardLine(job, kind, inv, cents) {
   let label = { deposit: "Deposit (10%)", progress: "Progress payment (50%)", final: "Final payment (40%)" }[kind];
   if (!label) return "";
   const p = inv ? partOf(inv, job) : null;
   // A part typed in dollars (0.2.59) has no % to print.
-  if (p && p.part) label = split.isFixed(p.part) ? p.part.label : `${p.part.label} (${split.pctLabel(p.part.pct)})`;
+  const plain = p && (cents == null || cents === split.centsFor(job.value_cents, p.parts, p.partNo));
+  if (p && p.part) label = split.isFixed(p.part) || !plain ? p.part.label : `${p.part.label} (${split.pctLabel(p.part.pct)})`;
   const name = (job && job.name) || "";
   const addr = job && (job.site_address || job.siteAddress);
   // A job named after its address prints it once.
@@ -135,8 +146,8 @@ function linesOf(db, inv, job, stored) {
   if (live) {
     if (inv.kind === "extra") return [];
     const j = job || getJob(db, inv.job_id);
-    const cents = partCents(inv, j);
-    return [{ id: null, description: standardLine(j, inv.kind, inv), amountCents: cents == null ? 0 : cents }];
+    const cents = partCents(db, inv, j);
+    return [{ id: null, description: standardLine(j, inv.kind, inv, cents), amountCents: cents == null ? 0 : cents }];
   }
   const rows =
     stored ||
@@ -233,7 +244,7 @@ function present(db, inv, today) {
   out.lines = lines;
   out.totalCents = total;
   out.gstCents = inv.gst_cents != null ? inv.gst_cents : Math.round(total / 11);
-  out.suggestedCents = job ? partCents(inv, job) : null;
+  out.suggestedCents = job ? partCents(db, inv, job) : null;
   const p = partOf(inv, job);
   out.partNo = p ? p.partNo : null;
   out.partLabel = p && p.part ? p.part.label : null;
@@ -777,15 +788,18 @@ function scheduleOf(db, inv) {
   for (const r of db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(inv.job_id)) {
     if (!split.isRemoved(r, n)) byPart.set(Math.min(split.partNoOf(r, n), n), r);
   }
+  // Only against today's value: an older invoice's schedule stays as it was printed.
+  const issued = job && frozen === job.value_cents ? issuedByPart(db, inv.job_id, n) : null;
   return parts.map((p, i) => {
     const partNo = i + 1;
     const row = byPart.get(partNo);
-    const cents = row && row.total_cents != null ? row.total_cents : split.centsFor(frozen, parts, partNo);
+    const planned = split.centsFor(frozen, parts, partNo, issued);
+    const cents = row && row.total_cents != null ? row.total_cents : planned;
     const paid = row ? paidFields(row, cents || 0, alloc.get(row.id)).paidCents : 0;
     return {
       partNo,
       label: p.label,
-      pct: split.isFixed(p) ? null : p.pct,
+      pct: split.isFixed(p) || cents !== split.centsFor(frozen, parts, partNo) ? null : p.pct,
       cents,
       state: row ? row.status : "later",
       number: row ? row.number : null,
@@ -874,6 +888,7 @@ module.exports = {
   suggestedCents,
   partOf,
   partCents,
+  issuedByPart,
   syncReady,
   onSent,
   heldFor,

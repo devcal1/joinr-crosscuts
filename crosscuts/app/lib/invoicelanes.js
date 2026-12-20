@@ -91,12 +91,14 @@ function lanes(db, { remind = false } = {}) {
     };
     const none = { invoiceId: null, origin: null, number: null, issueDate: null, sentDate: null, dueDate: null, paidDate: null, paidCents: 0, balanceCents: null };
 
+    const issued = new Map(); // what each part was issued for: the final makes up any difference
+    for (const [no, inv] of byPart) if ((inv.status === "issued" || inv.status === "paid") && inv.total_cents != null) issued.set(no, inv.total_cents);
     const partsOut = parts.map((p, i) => {
       const partNo = i + 1;
       const base = { partNo, label: p.label, pct: p.pct, fixed: split.isFixed(p), kind: split.kindFor(partNo, n), readyStage: p.ready, next: p.next };
       const inv = byPart.get(partNo);
       if (inv) return { ...base, ...item(inv) };
-      const cents = split.centsFor(job.value_cents, parts, partNo);
+      const cents = split.centsFor(job.value_cents, parts, partNo, issued);
       let state = "later";
       if (job.no_invoice_at) state = "waived";
       else if (live && at >= split.idx(p.ready)) state = job.value_cents == null ? "needs_value" : "not_raised";

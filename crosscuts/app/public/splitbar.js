@@ -60,7 +60,7 @@
         var fixed = p.fixedCents != null ? p.fixedCents : null;
         // When the dollar parts no longer fit, show what they really are of the value now.
         var pct = fixed != null && d.problem && d.valueCents > 0 ? round2((100 * fixed) / d.valueCents) : p.pct;
-        return { label: p.label, pct: pct, fixedCents: fixed, cents: p.cents, ready: p.ready, next: p.next, locked: !!p.locked, invoice: p.invoice || null };
+        return { label: p.label, pct: pct, fixedCents: fixed, cents: p.cents, makeUp: p.makeUpCents || 0, ready: p.ready, next: p.next, locked: !!p.locked, invoice: p.invoice || null };
       });
       sel = -1;
       dirty = false;
@@ -76,8 +76,9 @@
       var v = data.valueCents;
       if (v == null) return null;
       if (!dirty && parts[i].cents !== undefined) return parts[i].cents;
+      if (parts[i].locked && parts[i].cents != null) return parts[i].cents; // what it was issued for
       if (isFixed(parts[i])) return parts[i].fixedCents;
-      var share = function (p) { return isFixed(p) ? p.fixedCents : Math.round((v * Math.round(Number(p.pct) * 100)) / 10000); };
+      var share = function (p) { return p.locked && p.cents != null ? p.cents : isFixed(p) ? p.fixedCents : Math.round((v * Math.round(Number(p.pct) * 100)) / 10000); };
       var last = -1;
       parts.forEach(function (p, k) { if (!isFixed(p)) last = k; });
       if (i !== last) return share(parts[i]);
@@ -164,7 +165,7 @@
         seg.type = "button";
         seg.style.flex = "0 0 " + Number(p.pct) + "%";
         var c = centsOf(i);
-        seg.append(el("span", "sb-seg-main", isFixed(p) ? money(p.fixedCents) : pctText(p.pct) + (c != null ? " · " + money(c) : "")));
+        seg.append(el("span", "sb-seg-main", isFixed(p) ? money(c != null ? c : p.fixedCents) : pctText(p.pct) + (c != null ? " · " + money(c) : "")));
         seg.append(el("span", "sb-seg-sub", p.label + ": " + labelOf(p.ready) + " → " + labelOf(p.next)));
         var st = statusOf(p);
         if (st) seg.append(el("span", "sb-seg-st", st));
@@ -198,6 +199,10 @@
       var ticks = el("div", "sb-ticks");
       ["0", "25%", "50%", "75%", "100%"].forEach(function (t) { ticks.append(el("span", "", t)); });
       root.append(ticks);
+      parts.forEach(function (p, i) {
+        if (dirty || !p.makeUp) return;
+        root.append(el("p", "sb-note sb-makeup", p.label + " is " + money(Math.abs(p.makeUp)) + (p.makeUp > 0 ? " more" : " less") + " than its share, to make up for what is already issued."));
+      });
       if (data.problem && !dirty) root.append(el("p", "sb-problem", data.problem + "."));
 
       if (sel >= 0 && parts[sel]) root.append(editor(sel));

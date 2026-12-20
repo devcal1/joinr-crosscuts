@@ -136,3 +136,32 @@ expect_status 409 "an issued part's amount can't change"
 req PUT "/api/invoices/split/$IVS_D" "$ACCT" "$(ivs_dollars 500000 40 46.45)"
 expect_status 200 "the parts not issued still can"
 expect_jq '[.parts[].cents] == [500000, 1476000, 1714000] and .parts[0].locked == true' "with their new amounts"
+
+echo "--- 0.2.59: the final makes up the difference when the value changes after a part is issued ---"
+req POST /api/job-records "$ADMIN" '{"name":"IVS Grows","stage":"won","clientName":"IVS Client","valueCents":4000000}'
+expect_status 201 "a \$40,000 job"
+IVS_G=$(jqr '.id')
+req GET "/api/invoices/job/$IVS_G" "$ACCT"
+IVS_GD=$(jqr '.[0].id')
+req POST "/api/invoices/$IVS_GD/issue" "$ACCT" '{"expectedTotalCents":400000}'
+expect_status 200 "its deposit is issued"
+req GET "/api/invoices/split/$IVS_G" "$ACCT"
+expect_jq '[.parts[].cents] == [400000, 2000000, 1600000] and ([.parts[].makeUpCents] | add) == 0' "nothing to make up while the value stands"
+req PATCH "/api/job-records/$IVS_G" "$ADMIN" '{"valueCents":4400000}'
+expect_status 200 "it grows to \$44,000"
+req GET "/api/invoices/split/$IVS_G" "$ACCT"
+expect_jq '[.parts[].cents] == [400000, 2200000, 1800000] and .parts[2].makeUpCents == 40000' "the final takes the \$400"
+req GET /api/invoices/lanes "$ACCT"
+expect_jq ".jobs[] | select(.job.id == $IVS_G) | [.parts[].cents] == [400000, 2200000, 1800000]" "the lanes say the same"
+req POST /api/invoices "$ACCT" "{\"jobId\":$IVS_G,\"kind\":\"final\"}"
+expect_status 201 "draft the final"
+IVS_GF=$(jqr '.id')
+expect_jq '.totalCents == 1800000 and (.lines[0].description | contains("%") | not)' "its amount, and no % that would be wrong"
+req POST /api/invoices "$ACCT" "{\"jobId\":$IVS_G,\"kind\":\"progress\"}"
+expect_status 201 "draft the progress"
+req POST "/api/invoices/$(jqr '.id')/issue" "$ACCT" '{"expectedTotalCents":2200000}'
+expect_status 200 "issue the progress"
+req POST "/api/invoices/$IVS_GF/issue" "$ACCT" '{"expectedTotalCents":1800000}'
+expect_status 200 "issue the final: \$44,000 billed in all"
+req GET "/api/invoices/$IVS_GF" "$ACCT"
+expect_jq '([.schedule[].cents] | add) == 4400000 and .schedule[1].pct == 50 and .schedule[2].pct == null' "the printed schedule adds up to the job"
