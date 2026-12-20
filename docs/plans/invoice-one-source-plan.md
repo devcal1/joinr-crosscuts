@@ -1,6 +1,6 @@
 # One place for invoices: plan
 
-Status: **built locally 2026-12-20 as 0.2.59 (no migration), not pushed.**
+Status: **released 2026-12-20 as 0.2.59 (no migration).**
 Mockups (local, made-up data): `review/invoice-one-source/index.html`.
 
 ## Decided (Todd, 2026-12-20)

@@ -4,10 +4,10 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-20)
 
-- **Released: 0.2.58** (migration 090): app `93a9ae9`, store `d51bed5`, 2026-12-20. Installed. Still to check, signed in: the slider, migrations 087 to 090, compressed pages, the first nightly backup with any employee merge copies. Next migration **091**.
+- **Released: 0.2.59** (no migration): app `cc1ee5b`, store `253f1d6`, 2026-12-20. Todd to click Update. Still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **091**.
 - **Discord photos:** done 2026-12-20, 2,774 uploaded as WIP. Todd can remove the Discord bot "Tenon-Crosscuts". Check the next NAS copy (+1.6 GB).
 - **Photos:** done. The tagging LLM works at `http://100.64.0.7:11434`; it is on only when Todd starts it.
-- **Built, not pushed: 0.2.59**, one source of truth for invoices (`invoice-one-source-plan.md`), no migration. Screens: `review/invoice-one-source/built/`. **Next action:** Todd looks, then says push. The real image passed its tests in WSL.
+- **One source of truth for invoices** is done (`invoice-one-source-plan.md`). **Next action:** Todd's MYOB catch-up, before any real invoice is sent.
 - **Resend works** (Todd, 2026-12-20): invoices issue and email. Next for Todd: the MYOB catch-up, the checks in `invoice-lanes-plan.md` section 3, a manual test reminder, then reminders to Ready for approval. Leftovers: `review-2026-12-18.md`.
 - **Check:** the NAS copy of 2026-12-19, and backups since umbrelOS 2.1.1.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
