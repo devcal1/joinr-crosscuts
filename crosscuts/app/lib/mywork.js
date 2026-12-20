@@ -46,7 +46,7 @@ function projectLines(db, req, out) {
       key: "toConfirm",
       text: `${plural(awaiting.length, "install", "installs")} to confirm complete`,
       count: awaiting.length,
-      href: awaiting.length === 1 ? `/project.html?id=${awaiting[0].id}#confirmComplete` : "/pipeline.html",
+      href: awaiting.length === 1 ? `/project.html?id=${awaiting[0].id}#confirmComplete` : "/pipeline.html#complete",
     });
   }
   if (issues) out.push({ key: "myIssues", text: `${plural(issues, "open issue", "open issues")} on your projects`, count: issues, href: "/projects.html" });

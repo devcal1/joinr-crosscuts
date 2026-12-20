@@ -1,7 +1,7 @@
 // The end-of-shift page (shift.html; 0.2.4, docs/plans/m25-contracts.md section 3). Today's jobs
 // from this week's board rows the signed-in person is on, plus any found by search; per job: add
-// photos (camera or library, several at once), raise an issue; then Send report. The server checks
-// everything again.
+// photos (camera or library, several at once), raise an issue; then Send report, in a bar that stays
+// at the foot of the window. The server checks everything again.
 (function () {
   "use strict";
 
@@ -11,7 +11,7 @@
   let added = [];
   // What each card holds that isn't on the server yet (the issue being typed, the last upload's
   // message), kept while the cards are drawn again after an upload.
-  const kept = new Map(); // jobId -> {text, open, attach, msg}
+  const kept = new Map(); // jobId -> {text, open, attach, msg, good}
 
   function el(tag, props, ...kids) {
     const node = document.createElement(tag);
@@ -43,6 +43,10 @@
     } catch (e) { /* not kept */ }
   }
 
+  function plural(n, one, many) {
+    return `${n} ${n === 1 ? one : many}`;
+  }
+
   function time(iso) {
     return new Date(iso).toLocaleTimeString("en-AU", { timeZone: "Australia/Sydney", hour: "numeric", minute: "2-digit" });
   }
@@ -60,7 +64,7 @@
 
   function card(j) {
     const c = el("article", { class: "sh-card" });
-    if (!kept.has(j.id)) kept.set(j.id, { text: "", open: false, attach: false, msg: "" });
+    if (!kept.has(j.id)) kept.set(j.id, { text: "", open: false, attach: false, msg: "", good: false });
     const k = kept.get(j.id);
     const sub = el("p", { class: "sh-sub" });
     for (const p of j.panels) sub.append(el("span", { class: p === "installing" ? "hs-badge hs-badge-teal sh-panel" : "hs-badge sh-panel", text: PANEL[p] || p }));
@@ -70,17 +74,19 @@
 
     const photos = el("div", { class: "sh-photos" });
     for (const p of j.photosToday) photos.append(el("a", { href: p.url, target: "_blank", rel: "noopener" }, el("img", { src: p.thumbUrl, alt: "Photo", loading: "lazy" })));
-    c.append(el("p", { class: "muted", text: j.photosToday.length ? `${j.photosToday.length} ${j.photosToday.length === 1 ? "photo" : "photos"} today` : "No photos today" }), photos);
+    if (j.photosToday.length) c.append(photos);
+    c.append(el("p", { class: "sh-count", text: j.photosToday.length ? `${plural(j.photosToday.length, "photo", "photos")} today` : "No photos today" }));
 
-    const msg = el("p", { class: "sh-msg", role: "status", text: k.msg });
+    const msg = el("p", { class: k.good ? "sh-msg sh-good" : "sh-msg", role: "status", text: k.msg });
     const file = el("input", { class: "sh-file", type: "file", accept: "image/jpeg,image/png,image/webp,image/*", multiple: true, "aria-label": "Photos for " + j.name });
-    const addBtn = el("button", { class: "hs-btn", type: "button", text: "Add photos" });
+    const addBtn = el("button", { class: "hs-btn hs-btn-primary sh-main", type: "button", text: "Add photos", "aria-label": "Add photos to " + j.name });
     addBtn.addEventListener("click", () => file.click());
     file.addEventListener("change", async () => {
       if (!file.files.length) return;
       addBtn.disabled = true;
+      msg.classList.remove("sh-good");
       try {
-        k.msg = "";
+        Object.assign(k, { msg: "", good: false });
         k.msg = await upload(j.id, [...file.files], msg);
         await load();
       } catch (e) {
@@ -89,8 +95,8 @@
         file.value = ""; // so choosing the same photos again is a change
       }
     });
-    const issueBtn = el("button", { class: "hs-btn", type: "button", text: "Raise an issue" });
-    c.append(el("div", { class: "sh-row" }, addBtn, issueBtn), file, msg);
+    const issueBtn = el("button", { class: "hs-btn sh-wide", type: "button", text: "Raise an issue", "aria-label": "Raise an issue on " + j.name });
+    c.append(addBtn, file, msg, issueBtn);
 
     // The issue form, opened by Raise an issue.
     const text = el("textarea", { class: "hs-input", rows: "3", maxlength: "2000", "aria-label": "What is the issue?", placeholder: "What is the issue?" });
@@ -123,10 +129,11 @@
           method: "POST",
           body: JSON.stringify({ body: text.value, photoIds: withPhotos.checked ? j.photosToday.map((p) => p.id) : [] }),
         });
-        Object.assign(k, { text: "", open: false, attach: false });
-        toast("Issue sent to the project manager and scheduling");
+        // Said on the card, not in a toast: that would sit over Send report.
+        Object.assign(k, { text: "", open: false, attach: false, msg: "Issue sent to the project manager and scheduling.", good: true });
         await load();
       } catch (e) {
+        msg.classList.remove("sh-good");
         msg.textContent = e.message;
         send.disabled = false;
       }
@@ -147,20 +154,96 @@
 
   function render() {
     $("shDate").textContent = new Date(data.date + "T12:00:00").toLocaleDateString("en-AU", { weekday: "long", day: "numeric", month: "long" });
-    const status = [];
-    if (!data.worker) status.push("Your login isn't linked to a worker on the board, so today's jobs can't be listed. Search for a job below, or ask an admin to link it on the Users page.");
-    else if (!data.jobs.length) status.push("You're not on the board today. Search for a job below if you worked on one.");
-    $("shStatus").textContent = status.join(" ");
+    const none = !data.jobs.length;
+    let status = "";
+    if (!data.worker) status = "Today's jobs can't be listed yet, because your login isn't linked to your name on the board. Please ask the office to link it." + (none ? " Until then, add the job you worked on." : "");
+    else if (none) status = "You're not on the board today. If you worked on a job, add it here.";
+    $("shStatus").textContent = status;
+    $("shStatus").hidden = !status;
+    $("shAddBtn").textContent = none ? "Add a job" : "Add another job";
+    if ($("shAdd").hidden) $("shAddBtn").hidden = false;
     $("shJobs").replaceChildren(...data.jobs.map(card));
-    const sent = $("shSent");
-    if (data.report) {
-      sent.textContent = `Report sent at ${time(data.report.sentAt)}. You can send it again to update it.`;
-      sent.hidden = false;
-      if (!$("shNote").value) $("shNote").value = data.report.note;
-    } else {
-      sent.hidden = true;
-    }
+
+    // Where the report is up to: the line at the top, and the bar at the foot.
+    const sent = data.report ? time(data.report.sentAt) : "";
+    const photos = data.jobs.reduce((n, j) => n + j.photosToday.length, 0);
+    const issues = data.jobs.reduce((n, j) => n + j.issues.length, 0);
+    const line = $("shSent");
+    line.replaceChildren(
+      el("b", { text: sent ? `Sent ${sent}` : "Not sent yet" }),
+      " \u00b7 " + (none ? "no jobs yet" : [plural(data.jobs.length, "job", "jobs"), plural(photos, "photo", "photos"), plural(issues, "issue", "issues")].join(" \u00b7 "))
+    );
+    line.classList.toggle("is-sent", !!sent);
+    line.hidden = false;
+    $("shDone").textContent = sent ? `Report sent at ${sent}. You can send it again to update it.` : "";
+    $("shDone").hidden = !sent;
+    if (!noteTouched) $("shNote").value = data.report ? data.report.note : "";
+    syncBar();
   }
+
+  // The note box holds the sent note until something is typed; after that it is left alone until the
+  // report is sent again.
+  let noteTouched = false;
+  function syncBar() {
+    const send = $("shSendBtn");
+    send.textContent = data.report ? "Send again" : "Send report";
+    send.classList.toggle("hs-btn-primary", !data.report || noteTouched);
+    send.disabled = sending;
+    $("shNoteBtn").textContent = $("shNote").value.trim() ? "Edit note" : "Add note";
+    $("shNoteBtn").disabled = false;
+  }
+
+  function openNote() {
+    $("shNoteSec").hidden = false;
+    $("shNoteBtn").setAttribute("aria-expanded", "true");
+    $("shNote").scrollIntoView({ block: "center" });
+    $("shNote").focus({ preventScroll: true });
+  }
+  $("shNoteBtn").addEventListener("click", openNote);
+  $("shNote").addEventListener("input", () => {
+    noteTouched = true;
+    syncBar();
+  });
+
+  $("shAddBtn").addEventListener("click", () => {
+    $("shAdd").hidden = false;
+    $("shAddBtn").hidden = true;
+    $("shAddBtn").setAttribute("aria-expanded", "true");
+    $("shSearch").focus();
+  });
+  function closeAdd() {
+    $("shAdd").hidden = true;
+    $("shAddBtn").hidden = false;
+    $("shAddBtn").setAttribute("aria-expanded", "false");
+  }
+
+  // The page keeps room for the bar at its foot, whatever the bar holds.
+  const bar = $("shBar");
+  const root = document.documentElement;
+  const fit = () => root.style.setProperty("--sh-bar-h", bar.offsetHeight + "px");
+  if (window.ResizeObserver) new ResizeObserver(fit).observe(bar);
+  fit();
+
+  // While the on-screen keyboard is up the bar sits at the end of the page instead of over it. Told
+  // by the window's height, not by focus: focus goes the moment a button is pressed, and the bar
+  // would move out from under the finger.
+  const view = window.visualViewport;
+  const typing = () => document.activeElement && document.activeElement.matches("textarea, input[type=search]");
+  let tallest = window.innerHeight;
+  let wide = window.innerWidth;
+  function keyboard() {
+    if (window.innerWidth !== wide) {
+      wide = window.innerWidth; // turned on its side: measure again
+      tallest = window.innerHeight;
+    }
+    tallest = Math.max(tallest, window.innerHeight);
+    const shown = view ? view.height * view.scale : window.innerHeight;
+    const up = tallest - shown > 150;
+    if (up === root.classList.contains("sh-typing") || (up && !typing())) return;
+    root.classList.toggle("sh-typing", up);
+    if (up) document.activeElement.scrollIntoView({ block: "center" });
+  }
+  (view || window).addEventListener("resize", keyboard);
 
   async function load() {
     const first = !data;
@@ -198,29 +281,43 @@
                 $("shSearch").value = "";
                 out.replaceChildren();
                 await load();
+                closeAdd();
+                const last = $("shJobs").lastElementChild;
+                if (last) last.scrollIntoView({ block: "center" });
               });
               return el("li", {}, b);
             })
         );
         if (!out.children.length) out.append(el("li", { class: "muted", text: "No other live jobs match." }));
+        // The box goes to the top of the window, so what was found isn't behind the foot bar or the keyboard.
+        $("shSearch").scrollIntoView({ block: "start" });
       } catch (e) {
         out.replaceChildren(el("li", { class: "sh-msg", text: e.message }));
       }
     }, 250);
   });
 
+  let sending = false;
   $("shSendBtn").addEventListener("click", async () => {
-    const btn = $("shSendBtn");
-    btn.disabled = true;
+    if (sending) return;
+    sending = true;
+    $("shSendBtn").disabled = true;
     $("shSendMsg").textContent = "";
     try {
-      await api("/api/shift/report", { method: "POST", body: JSON.stringify({ note: $("shNote").value, jobIds: data.jobs.map((j) => j.id) }) });
-      toast("Report sent");
+      const note = $("shNote").value;
+      await api("/api/shift/report", { method: "POST", body: JSON.stringify({ note, jobIds: data.jobs.map((j) => j.id) }) });
+      if ($("shNote").value === note) {
+        noteTouched = false; // nothing typed while it was going
+        $("shNoteSec").hidden = true;
+        $("shNoteBtn").setAttribute("aria-expanded", "false");
+      }
       await load();
     } catch (e) {
-      $("shSendMsg").textContent = e.message;
+      // fetch() itself fails with a TypeError when there is no connection.
+      $("shSendMsg").textContent = e instanceof TypeError ? "Not sent. Check your connection and try again." : e.message;
     } finally {
-      btn.disabled = false;
+      sending = false;
+      syncBar();
     }
   });
 

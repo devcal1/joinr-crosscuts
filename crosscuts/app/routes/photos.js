@@ -6,8 +6,8 @@ const photostore = require("../lib/photostore");
 const { suggestTagsForImage } = require("../lib/gemini");
 const { defineRoutes } = require("../lib/routes");
 const audit = require("../lib/audit");
-const { can, bad, forbidden, notFound, sendError } = require("../lib/httperror");
-const { normaliseTags, countTags } = require("../lib/tags");
+const { HttpError, can, bad, forbidden, notFound, sendError } = require("../lib/httperror");
+const { splitTags, normaliseTags, countTags } = require("../lib/tags");
 
 const r = defineRoutes("/api");
 
@@ -156,75 +156,111 @@ r.post("/suggest-tags", "photos.admin", (req, res) => {
   });
 });
 
+// The checks shared by one photo (PATCH) and many (bulk).
+function readJobId(req, value) {
+  if (!can(req, "jobs.view")) throw forbidden();
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value <= 0) throw bad("jobId must be a positive integer or null");
+  if (!jobExists(value)) throw bad("No such job");
+  return value;
+}
+
+function readWip(value) {
+  if (typeof value !== "boolean") throw bad("wip must be true or false");
+  return value ? 1 : 0;
+}
+
+// Saves what differs from `row`, with one audit row per kind of change. Call it inside a transaction.
+// It never touches review: a waiting or kept-off photo stays so. True when anything changed.
+function savePhoto(req, row, { tags = row.tags, jobId = row.job_id, wip = row.wip, keepTagging = false }) {
+  const id = row.id;
+  const tagsChanged = tags !== row.tags;
+  const jobChanged = jobId !== row.job_id;
+  const wipChanged = wip !== row.wip;
+  if (!tagsChanged && !jobChanged && !wipChanged) return false;
+  db.prepare("UPDATE photos SET tags = ?, job_id = ?, wip = ? WHERE id = ?").run(tags, jobId, wip, id);
+  if (tagsChanged) {
+    // Typed tags win: the tagging machine isn't asked for this photo any more. One tag added to many photos
+    // (keepTagging) isn't a photo's full tags, so those still get theirs, added to it (lib/phototagger.js).
+    if (!keepTagging) db.prepare("UPDATE photos SET tag_state = 'done' WHERE id = ? AND tag_state IS NOT NULL").run(id);
+    audit.log(req, {
+      action: "photo.tags",
+      entityType: "photo",
+      entityId: id,
+      before: { tags: row.tags },
+      after: { tags },
+    });
+  }
+  if (jobChanged) {
+    audit.log(req, {
+      action: "photo.link",
+      entityType: "photo",
+      entityId: id,
+      before: { jobId: row.job_id },
+      after: { jobId },
+    });
+  }
+  if (wipChanged) {
+    audit.log(req, {
+      action: "photo.wip",
+      entityType: "photo",
+      entityId: id,
+      before: { wip: row.wip === 1 },
+      after: { wip: wip === 1 },
+    });
+  }
+  return true;
+}
+
 r.patch("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {
   const id = Number(req.params.id);
   const row = selectPhoto(id);
   if (!row) throw notFound();
   const body = req.body || {};
-
-  let tags = row.tags;
+  const next = {};
   if (body.tags !== undefined) {
     if (typeof body.tags !== "string" && !Array.isArray(body.tags)) throw bad("tags must be a string");
-    tags = normaliseTags(body.tags);
+    next.tags = normaliseTags(body.tags);
   }
-
-  let jobId = row.job_id;
-  if (body.jobId !== undefined) {
-    if (!can(req, "jobs.view")) throw forbidden();
-    if (body.jobId === null) {
-      jobId = null;
-    } else {
-      const n = body.jobId;
-      if (typeof n !== "number" || !Number.isInteger(n) || n <= 0) throw bad("jobId must be a positive integer or null");
-      if (!jobExists(n)) throw bad("No such job");
-      jobId = n;
-    }
-  }
-
-  let wip = row.wip;
-  if (body.wip !== undefined) {
-    if (typeof body.wip !== "boolean") throw bad("wip must be true or false");
-    wip = body.wip ? 1 : 0;
-  }
-
-  const tagsChanged = tags !== row.tags;
-  const jobChanged = jobId !== row.job_id;
-  const wipChanged = wip !== row.wip;
-  if (tagsChanged || jobChanged || wipChanged) {
-    db.transaction(() => {
-      db.prepare("UPDATE photos SET tags = ?, job_id = ?, wip = ? WHERE id = ?").run(tags, jobId, wip, id);
-      if (tagsChanged) {
-        // Typed tags win: the tagging machine isn't asked for this photo any more.
-        db.prepare("UPDATE photos SET tag_state = 'done' WHERE id = ? AND tag_state IS NOT NULL").run(id);
-        audit.log(req, {
-          action: "photo.tags",
-          entityType: "photo",
-          entityId: id,
-          before: { tags: row.tags },
-          after: { tags },
-        });
-      }
-      if (jobChanged) {
-        audit.log(req, {
-          action: "photo.link",
-          entityType: "photo",
-          entityId: id,
-          before: { jobId: row.job_id },
-          after: { jobId },
-        });
-      }
-      if (wipChanged) {
-        audit.log(req, {
-          action: "photo.wip",
-          entityType: "photo",
-          entityId: id,
-          before: { wip: row.wip === 1 },
-          after: { wip: wip === 1 },
-        });
-      }
-    })();
-  }
+  if (body.jobId !== undefined) next.jobId = readJobId(req, body.jobId);
+  if (body.wip !== undefined) next.wip = readWip(body.wip);
+  db.transaction(() => savePhoto(req, row, next))();
   res.json(toPhoto(req, selectPhoto(id)));
+}));
+
+// {ids, set}: one change to many photos (simplify-plan.md, piece A), all or nothing. `set` holds exactly
+// one of wip, addTag or jobId. Answers how many changed, and every photo asked about as it now is.
+const MAX_BULK = 500; // BULK_SIZE in public/admin.js sends no more than this at a time
+const BULK_KEYS = ["wip", "addTag", "jobId"];
+
+r.post("/photos/bulk", "photos.admin", handle("[photos]", (req, res) => {
+  const { ids, set } = req.body || {};
+  if (!Array.isArray(ids) || !ids.length || ids.length > MAX_BULK || !ids.every((n) => Number.isSafeInteger(n) && n > 0)) {
+    throw bad(`ids must be a list of 1 to ${MAX_BULK} photos`);
+  }
+  const keys = set && typeof set === "object" ? Object.keys(set) : [];
+  if (keys.length !== 1 || !BULK_KEYS.includes(keys[0])) throw bad("set must hold exactly one of wip, addTag or jobId");
+
+  const next = {};
+  let addTags = null;
+  if (keys[0] === "wip") next.wip = readWip(set.wip);
+  else if (keys[0] === "jobId") next.jobId = readJobId(req, set.jobId);
+  else {
+    addTags = typeof set.addTag === "string" ? splitTags(set.addTag) : [];
+    if (!addTags.length) throw bad("addTag must be a tag");
+  }
+
+  const unique = [...new Set(ids)];
+  let changed = 0;
+  db.transaction(() => {
+    for (const id of unique) {
+      const row = selectPhoto(id);
+      if (!row) throw new HttpError(404, "Some of these photos have been deleted, so none of them were changed. Reload the page and try again.");
+      const own = addTags ? { tags: normaliseTags([row.tags, ...addTags]), keepTagging: true } : next;
+      if (savePhoto(req, row, own)) changed += 1;
+    }
+  })();
+  res.json({ changed, photos: unique.map((id) => toPhoto(req, selectPhoto(id))) });
 }));
 
 r.delete("/photos/:id", "photos.admin", handle("[photos]", (req, res) => {

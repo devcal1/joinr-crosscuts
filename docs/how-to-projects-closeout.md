@@ -12,7 +12,7 @@ Each button asks first. The popup names the job and lists what is left behind: u
 
 Once you confirm, the row stays in place, greyed and struck through, with a grey **Undo**. Undo puts everything back: the stage, the archived flag, the board days with their crew and flags, and the To start entry. It stays there until you leave or reload the page. If anything changed in the meantime (someone moved the job, or put it back on the board), Undo says so and does nothing; move the job from the Pipeline instead.
 
-Later, a Cancelled or Archived job can still be moved back from the Pipeline (Show lost and archived) or the job page. Moving a job out of Lost clears Cancelled. A completed job can only be moved back by an administrator.
+Later, a Cancelled or Archived job can still be moved back from the Pipeline (open **Lost** or **Archived** on the right) or the job page. Moving a job out of Lost clears Cancelled. A completed job can only be moved back by an administrator.
 
 ## Who sees what
 

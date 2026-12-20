@@ -237,7 +237,7 @@
     if (isRem && dr.warning) add(form, el("p", "ise-note", dr.warning));
     // A dry run (local dev) needs no Resend key: the server records the reminder and sends nothing.
     if (!ov.configured && !(isRem && rem.dry)) {
-      add(form, el("p", "ise-note", "Email isn't set up yet. An administrator needs to add the Resend API key first (Admin, Users, Invoice email). Nothing can be sent until then."));
+      add(form, el("p", "ise-note", "Email isn't set up yet. An administrator needs to add the Resend API key first (Admin, Settings, Invoice email). Nothing can be sent until then."));
       var closeOnly = el("button", "hs-btn hs-btn-quiet", "Close");
       closeOnly.type = "button";
       closeOnly.addEventListener("click", function () { dlg.close(); });

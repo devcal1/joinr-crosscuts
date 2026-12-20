@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="settings.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <!-- 0.2.60 (docs/plans/simplify-plan.md, B): the app's setup, taken out of the Users page. One section
+       shows at a time, named in the address (#backups); settings.js shows it. Each Save sends only its own fields. -->
+  <main class="page">
+    <h1>Settings</h1>
+    <p class="text-muted">How Crosscuts is set up, one section at a time. Logins and roles are on the <a href="/users.html">Users page</a>.</p>
+
+    <section class="se-attn" id="seAttn" aria-labelledby="seAttnTitle" hidden>
+      <h2 id="seAttnTitle"></h2>
+      <ul id="seAttnList"></ul>
+    </section>
+
+    <div class="se-two">
+      <nav class="se-side" id="seSide" aria-label="Settings sections">
+        <a href="#business" data-s="business">Business and invoices <span class="se-tag" hidden></span></a>
+        <a href="#jobs" data-s="jobs">Jobs and the board <span class="se-tag" hidden></span></a>
+        <a href="#suppliers" data-s="suppliers">Default suppliers <span class="se-tag" hidden></span></a>
+        <a href="#connections" data-s="connections">Connections <span class="se-tag" hidden></span></a>
+        <a href="#backups" data-s="backups">Backups <span class="se-tag" hidden></span></a>
+      </nav>
+
+      <div class="se-panes" id="sePanes">
+      <div data-pane="business">
+        <form class="card hs-card" id="settingsForm" autocomplete="off" novalidate>
+          <div class="hs-sectionbar"><h2>Business and invoices</h2></div>
+          <p class="text-muted small">These print on every invoice. Invoices can't be issued until the trading name (or legal name), ABN and address are set. Open a line to change it.</p>
+
+          <div class="se-folds">
+            <details class="se-fold" id="foldBusiness">
+              <summary><span class="se-fold-t">Business</span><span class="se-fact" id="foldBusinessFact"></span></summary>
+              <div class="se-fold-in">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="setTradingName">Trading name</label>
+                    <input class="hs-input" id="setTradingName" type="text" maxlength="200">
+                  </div>
+                  <div class="field">
+                    <label for="setLegalName">Legal name</label>
+                    <input class="hs-input" id="setLegalName" type="text" maxlength="200">
+                  </div>
+                  <div class="field">
+                    <label for="setAbn">ABN</label>
+                    <input class="hs-input" id="setAbn" type="text" inputmode="numeric" placeholder="11 digits">
+                  </div>
+                  <div class="field">
+                    <label for="setPhone">Phone</label>
+                    <input class="hs-input" id="setPhone" type="text" maxlength="200">
+                  </div>
+                  <div class="field">
+                    <label for="setEmail">Email</label>
+                    <input class="hs-input" id="setEmail" type="text" inputmode="email" maxlength="200">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="setAddress">Address</label>
+                  <textarea class="hs-input" id="setAddress" rows="3" maxlength="500"></textarea>
+                </div>
+              </div>
+            </details>
+            <details class="se-fold" id="foldBank">
+              <summary><span class="se-fold-t">Bank details</span><span class="se-fact" id="foldBankFact"></span></summary>
+              <div class="se-fold-in">
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="setBankAccountName">Account name</label>
+                    <input class="hs-input" id="setBankAccountName" type="text" maxlength="200">
+                  </div>
+                  <div class="field">
+                    <label for="setBsb">BSB</label>
+                    <input class="hs-input" id="setBsb" type="text" inputmode="numeric" placeholder="6 digits">
+                  </div>
+                  <div class="field">
+                    <label for="setAccountNumber">Account number</label>
+                    <input class="hs-input" id="setAccountNumber" type="text" inputmode="numeric" maxlength="200">
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details class="se-fold" id="foldContact">
+              <summary><span class="se-fold-t">Contact and payment on invoices</span><span class="se-fact" id="foldContactFact"></span></summary>
+              <div class="se-fold-in">
+                <p class="text-muted small">Each of these is optional. Anything left blank is left off the invoice.</p>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="setContactName">Accounts contact name</label>
+                    <input class="hs-input" id="setContactName" type="text" maxlength="200">
+                    <div class="hint">The person or team clients contact about an invoice. Printed on invoices.</div>
+                  </div>
+                  <div class="field">
+                    <label for="setContactEmail">Accounts contact email</label>
+                    <input class="hs-input" id="setContactEmail" type="text" inputmode="email" maxlength="200">
+                    <div class="hint">Printed on invoices. Blank uses the business email above.</div>
+                  </div>
+                  <div class="field">
+                    <label for="setContactPhone">Accounts contact phone</label>
+                    <input class="hs-input" id="setContactPhone" type="text" maxlength="200">
+                    <div class="hint">Printed on invoices. Blank uses the business phone above.</div>
+                  </div>
+                  <div class="field">
+                    <label for="setPayId">PayID</label>
+                    <input class="hs-input" id="setPayId" type="text" maxlength="200">
+                    <div class="hint">Shown with the bank details as another way to pay.</div>
+                  </div>
+                  <div class="field">
+                    <label for="setWebsite">Website</label>
+                    <input class="hs-input" id="setWebsite" type="text" maxlength="200">
+                    <div class="hint">Printed at the foot of invoices.</div>
+                  </div>
+                  <div class="field">
+                    <label for="setTermsRef">Terms reference</label>
+                    <input class="hs-input" id="setTermsRef" type="text" maxlength="200">
+                    <div class="hint">For example, where the full terms and conditions can be read.</div>
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="setLateWording">Late payment wording</label>
+                  <textarea class="hs-input" id="setLateWording" rows="2" maxlength="1000"></textarea>
+                  <div class="hint">Printed under the terms, for example what happens to an overdue invoice.</div>
+                </div>
+              </div>
+            </details>
+            <details class="se-fold" id="foldNumbers">
+              <summary><span class="se-fold-t">Invoice numbers and terms</span><span class="se-fact" id="foldNumbersFact"></span></summary>
+              <div class="se-fold-in">
+                <div class="field">
+                  <label for="setTermsText">Payment terms</label>
+                  <textarea class="hs-input" id="setTermsText" rows="3" maxlength="5000"></textarea>
+                  <div class="hint">Printed at the foot of every invoice.</div>
+                </div>
+                <div class="form-grid">
+                  <div class="field">
+                    <label for="setPrefix">Invoice prefix</label>
+                    <input class="hs-input" id="setPrefix" type="text" maxlength="10" data-numbering>
+                  </div>
+                  <div class="field">
+                    <label for="setNextNumber">Next number</label>
+                    <input class="hs-input" id="setNextNumber" type="number" min="1" max="999999999" step="1" data-numbering>
+                  </div>
+                  <div class="field">
+                    <label for="setPad">Number padding</label>
+                    <input class="hs-input" id="setPad" type="number" min="1" max="10" step="1" data-numbering>
+                    <div class="hint">Digits in the number, e.g. 4 gives CC-0001.</div>
+                  </div>
+                  <div class="field">
+                    <label for="setDefaultDays">Default days to pay</label>
+                    <input class="hs-input" id="setDefaultDays" type="number" min="0" max="365" step="1">
+                  </div>
+                </div>
+                <p class="hint settings-lock" id="setLockNote" hidden>Locked: invoices have been issued</p>
+              </div>
+            </details>
+          </div>
+
+          <p class="form-error" id="settingsError" role="alert" hidden></p>
+          <div class="actions">
+            <button class="hs-btn hs-btn-primary" type="submit" id="settingsSave" disabled>Save details</button>
+            <button class="hs-btn" type="button" id="roundupBtn">Run round-up now</button>
+          </div>
+          <p class="hint">The round-up is also sent automatically on Friday at noon, to everyone who can edit invoices.</p>
+        </form>
+      </div>
+
+      <div data-pane="jobs" hidden>
+        <form class="card hs-card" id="jobsForm" autocomplete="off" novalidate>
+          <div class="hs-sectionbar"><h2>Board lead and shift report</h2></div>
+          <div class="form-grid">
+            <!-- M24 (docs/plans/m24-contracts.md section 1): Board settings. -->
+            <div class="field">
+              <label for="setLeadWeeks">Board lead (weeks)</label>
+              <input class="hs-input" id="setLeadWeeks" type="number" min="0" max="12" step="1">
+              <div class="hint">Send to Ordering puts the job on the board this many weeks out, in Manufacturing, with nobody on it. 0 turns this off.</div>
+            </div>
+            <!-- 0.2.4 (docs/plans/m25-contracts.md section 5): the end-of-shift reminder. -->
+            <div class="field">
+              <label for="setShiftTime">Shift report reminder</label>
+              <input class="hs-input" id="setShiftTime" type="time" step="60">
+              <div class="hint">On weekdays at this time, workshop people on an install that day who haven't sent their end-of-shift report get a reminder. Clear it to turn the reminder off.</div>
+            </div>
+          </div>
+          <p class="form-error" id="jobsError" role="alert" hidden></p>
+          <div class="actions">
+            <button class="hs-btn hs-btn-primary" type="submit" id="jobsSave" disabled>Save</button>
+          </div>
+        </form>
+
+        <!-- Job % complete (Todd 2026-12-06, lib/jobprogress.js): the % each stage gives, from and to. -->
+        <section class="card hs-card" id="pctCard" aria-labelledby="pctTitle">
+          <div class="hs-sectionbar"><h2 id="pctTitle">Job % complete</h2></div>
+          <p class="text-muted small">Each job shows how far along it is, from its stage. Projects fills from its first to its last number as the project steps are done (drawn, check measured, nested, order list), Ordering as the order lines are ordered, and On board as the workshop stages go by. The other stages sit at one number. Lost shows the word, with no bar.</p>
+          <table class="hs-table us-pct-table">
+            <thead><tr><th scope="col">Stage</th><th scope="col">From %</th><th scope="col">To %</th></tr></thead>
+            <tbody id="pctRows"></tbody>
+          </table>
+          <p class="form-error" id="pctError" role="alert" hidden></p>
+          <div class="actions">
+            <button class="hs-btn hs-btn-primary" type="button" id="pctSave" disabled>Save</button>
+            <button class="hs-btn" type="button" id="pctReset">Back to the starting table</button>
+          </div>
+        </section>
+      </div>
+
+      <div data-pane="suppliers" hidden>
+        <!-- 0.2.26 (docs/plans/jobpage-contracts.md section C): the default supplier per materials section. -->
+        <section class="card hs-card" id="msCard" aria-labelledby="msTitle">
+          <div class="hs-sectionbar"><h2 id="msTitle">Default suppliers by section</h2></div>
+          <p class="text-muted small">A job's materials line with no supplier is suggested the supplier last used for that item, or else the default for its section here. A person can always change it.</p>
+          <div class="form-grid" id="msGrid"></div>
+          <p class="form-error" id="msError" role="alert" hidden></p>
+          <div class="actions">
+            <button class="hs-btn hs-btn-primary" type="button" id="msSave" disabled>Save</button>
+          </div>
+        </section>
+      </div>
+
+      <div data-pane="connections" hidden>
+        <details class="hs-card se-conn" id="joinrCard">
+          <summary><h2 class="se-fold-t" id="joinrTitle">Joinr</h2><span class="se-fact" id="joinrCardFact">Loading</span></summary>
+          <div class="se-conn-in">
+            <p class="text-muted small">Won quotes are pulled from Joinr every few minutes and appear on the New from Joinr page. The key is kept on this server and is never shown again.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="joinrUrl">Joinr address</label>
+                <input class="hs-input" id="joinrUrl" type="url" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false"
+                       placeholder="https://app.joinr.com.au">
+                <div class="hint" id="joinrUrlHint">Leave empty to use the standard address. Changing the address removes the saved key; enter the key for the new address.</div>
+              </div>
+              <div class="field">
+                <label for="joinrKey">API key</label>
+                <input class="hs-input" id="joinrKey" type="password" maxlength="200" autocomplete="new-password" spellcheck="false">
+                <div class="hint" id="joinrKeyHint">Not set</div>
+              </div>
+            </div>
+
+            <p class="form-error" id="joinrError" role="alert" hidden></p>
+            <div class="actions">
+              <button class="hs-btn hs-btn-primary" type="button" id="joinrSave" disabled>Save</button>
+              <button class="hs-btn" type="button" id="joinrTest">Test connection</button>
+              <button class="hs-btn hs-btn-stop" type="button" id="joinrRemove" hidden>Remove key</button>
+            </div>
+            <p class="joinr-result" id="joinrTestResult" role="status" hidden></p>
+
+            <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Sync</h3></div>
+            <p class="joinr-status" id="joinrStatus">Loading</p>
+            <div class="actions">
+              <button class="hs-btn" type="button" id="joinrImport">Import currently won quotes</button>
+            </div>
+            <p class="hint">Use this once, to bring in every quote that is already won in Joinr. Each becomes a Won job (or links to the job with its quote number). After that new wins arrive on their own.</p>
+          </div>
+        </details>
+
+        <details class="hs-card se-conn" id="mailCard">
+          <summary><h2 class="se-fold-t" id="mailTitle">Invoice email</h2><span class="se-fact" id="mailCardFact">Loading</span></summary>
+          <div class="se-conn-in">
+            <p class="text-muted small">Invoices are emailed to clients through Resend, with the invoice as a PDF. The key is kept on this server and is never shown again. Setting it up is described in the how-to "Sending invoices by email".</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="mailFrom">From</label>
+                <input class="hs-input" id="mailFrom" type="text" maxlength="200" autocomplete="off" spellcheck="false"
+                       placeholder="TH Cabinets Accounts &lt;accounts@thcabinets.com.au&gt;">
+                <div class="hint">The domain must be verified in Resend. Replies go to the same address.</div>
+              </div>
+              <div class="field">
+                <label for="mailKey">Resend API key</label>
+                <input class="hs-input" id="mailKey" type="password" maxlength="200" autocomplete="new-password" spellcheck="false">
+                <div class="hint" id="mailKeyHint">Not set</div>
+              </div>
+            </div>
+
+            <p class="form-error" id="mailError" role="alert" hidden></p>
+            <div class="actions">
+              <button class="hs-btn hs-btn-primary" type="button" id="mailSave" disabled>Save</button>
+              <button class="hs-btn hs-btn-stop" type="button" id="mailRemove" hidden>Remove key</button>
+            </div>
+          </div>
+        </details>
+
+        <!-- 0.2.38 (docs/plans/agents-contracts.md section 8): the department helpers (Claude), agent.manage. -->
+        <details class="hs-card se-conn" id="helpersCard" hidden>
+          <summary><h2 class="se-fold-t" id="helpersTitle">Department helpers</h2><span class="se-fact" id="helpersCardFact">Loading</span></summary>
+          <div class="se-conn-in">
+            <p class="text-muted small">The Ordering helper answers questions and prepares changes for people to confirm, using Claude (Anthropic). The key is kept on this server and is never shown again. Payroll, pay runs, bonuses, employees, alarm codes and loans are never sent. Also set a monthly limit in the Claude Console: it is the hard stop.</p>
+
+            <div class="form-grid">
+              <div class="field">
+                <label for="agKey">Claude API key</label>
+                <input class="hs-input" id="agKey" type="password" maxlength="300" autocomplete="new-password" spellcheck="false">
+                <div class="hint" id="agKeyHint">Not set</div>
+              </div>
+              <div class="field">
+                <label for="agCap">Monthly cap (US$)</label>
+                <input class="hs-input" id="agCap" type="number" min="1" max="500" step="1">
+                <div class="hint" id="agSpent">This month so far: US$0.00</div>
+              </div>
+              <div class="field">
+                <label><input type="checkbox" id="agOn"> Helpers on</label>
+                <label><input type="checkbox" id="agOrdering"> Ordering helper on</label>
+              </div>
+            </div>
+
+            <p class="form-error" id="agError" role="alert" hidden></p>
+            <div class="actions">
+              <button class="hs-btn hs-btn-primary" type="button" id="agSave" disabled>Save</button>
+              <button class="hs-btn hs-btn-stop" type="button" id="agRemove" hidden>Remove key</button>
+              <a class="hs-btn" href="/handbook.html?dept=ordering">Ordering handbook</a>
+            </div>
+
+            <!-- 0.2.41 (docs/plans/agents-digest-plan.md): the Monday Ordering digest. -->
+            <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Monday Ordering digest</h3></div>
+            <p class="text-muted small">Every Monday at 7:00 the order managers get a bell and the Ordering channel gets a post: where Ordering stands, summarised by Claude from the figures. Nothing is sent when every figure is zero or the helpers are off. Preview builds one without sending it; Send now sends one straight away (Monday's still goes out as usual).</p>
+            <div class="actions">
+              <a class="hs-btn" href="/digest.html?preview=1">Preview digest</a>
+              <button class="hs-btn" type="button" id="agDigestSend">Send digest now</button>
+              <a class="hs-btn" href="/digest.html">Past digests</a>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div data-pane="backups" hidden>
+        <section class="card hs-card" id="backups" aria-labelledby="backupTitle">
+          <div class="hs-sectionbar"><h2 id="backupTitle">Backups</h2></div>
+          <p class="text-muted small">Every night at 1:30 am an encrypted copy of the database is kept on this server. Every Saturday at 1:30 am everything the NAS doesn't have yet is copied to it. The passphrase and the NAS password are placed with the backup helper and are never shown here.</p>
+          <p class="bk-banner" id="bkBanner" hidden></p>
+
+          <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Snapshots</h3></div>
+          <div class="hs-kvt bk-facts" id="bkSnapshot"><div class="k">State</div><div class="v">Loading</div></div>
+
+          <div class="hs-sectionbar settings-sub"><h3 class="hs-sectionbar-title">Copy to the NAS</h3></div>
+          <div class="hs-kvt bk-facts" id="bkCopy"><div class="k">State</div><div class="v">Loading</div></div>
+
+          <details class="se-fold" id="bkArchives">
+            <summary><span class="se-fold-t">Archives on this server</span><span class="se-fact" id="bkArchivesFact"></span></summary>
+            <div class="se-fold-in">
+              <div class="bk-table-wrap">
+                <table class="hs-table bk-table">
+                  <thead>
+                    <tr>
+                      <th>Made</th>
+                      <th>Kind</th>
+                      <th class="num">Size</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bkArchiveRows"></tbody>
+                </table>
+              </div>
+              <p class="text-muted small" id="bkTotals"></p>
+            </div>
+          </details>
+
+          <div class="actions">
+            <button class="hs-btn hs-btn-primary" type="button" id="backupRun">Back up now</button>
+          </div>
+          <p class="bk-result" id="bkResult" role="status" hidden></p>
+          <p class="hint">Back up now takes a snapshot and, when the NAS is set up, copies to it. It can't run again within 10 minutes of a good snapshot.</p>
+        </section>
+      </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/shell/shell.js"></script>
+  <script src="/shared.js"></script>
+  <script src="/settings.js"></script>
+</body>
+</html>

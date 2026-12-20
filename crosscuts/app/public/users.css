@@ -52,18 +52,7 @@ h1 { font-size: 25px; font-weight: 700; color: var(--white); margin: 0 0 4px; }
 }
 .role-checks input { accent-color: var(--teal); width: 16px; height: 16px; }
 
-/* Business details and invoicing */
-.settings-sub { margin-top: var(--space-4); }
-textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
 .hs-input:disabled { opacity: 0.5; cursor: not-allowed; }
-.form-error { margin: 0; color: var(--stop-tint); font-size: 13px; }
-.settings-lock { margin: 0; }
-
-/* Joinr connection */
-.joinr-result, .joinr-status { margin: 0; font-size: 13px; color: var(--body); }
-.joinr-result.ok { color: var(--teal-tint); }
-.joinr-result.bad { color: var(--orange-tint); }
-.joinr-status .joinr-err { display: block; margin-top: 2px; color: var(--orange-tint); }
 
 /* User table */
 .table-wrap { margin-top: var(--space-6); overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); }
@@ -125,29 +114,6 @@ textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
 .chip { font-family: var(--mono); font-size: 12px; }
 .chip.granted { border-color: var(--go); color: var(--go-tint); }
 
-/* Backups (docs/plans/backup-contracts.md section 10). Teal for good; orange for failed, locked,
-   overdue and not set up. No red: nothing here is destructive. */
-.bk-banner { margin: 0; font-size: 13px; color: var(--orange-tint); }
-.bk-facts { font-size: 13px; }
-.bk-facts .v { overflow-wrap: anywhere; }
-.bk-facts .v > span { display: block; }
-.bk-facts .v .bk-sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
-.bk-good > span:first-child { color: var(--teal-tint); }
-.bk-attend > span:first-child { color: var(--orange-tint); }
-.bk-table-wrap { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); }
-.bk-table { font-size: 13px; }
-.bk-table td, .bk-table th { white-space: nowrap; }
-.bk-table tbody tr:last-child td { border-bottom: 0; }
-.bk-result { margin: 0; font-size: 13px; color: var(--body); }
-.bk-result.bk-good { color: var(--teal-tint); }
-.bk-result.bk-attend { color: var(--orange-tint); }
-@media (max-width: 520px) {
-  .bk-facts { grid-template-columns: 30% minmax(0, 1fr); }
-  .bk-facts > div { padding: 8px; }
-  .bk-table td, .bk-table th { padding: 8px 6px; white-space: normal; }
-  .bk-table td.num, .bk-table th.num { white-space: nowrap; }
-}
-
 /* M13 (docs/plans/m13-contracts.md section 10.1): the owner. Classes are us-. */
 .us-owner {
   display: inline-block;
@@ -189,6 +155,5 @@ textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
   .inline { flex-wrap: wrap; }
 }
 
-/* Job % complete stage table (Admin). */
-.us-pct-table { max-width: 520px; }
-.us-pct-table .us-pct-in { width: 90px; }
+/* Settings beside Add user. */
+.us-head-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; }

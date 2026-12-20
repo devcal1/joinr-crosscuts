@@ -90,7 +90,7 @@ Logins and the board's workers (Workers page) are separate lists. Linking a logi
 2. Under **Profile and roles**, pick their name in **Board worker** (or **None**). It saves straight away, and a small swatch shows the worker's colour.
 3. A worker can be linked to one login only; a worker already linked to someone else is greyed out in the list.
 
-Why it matters: anyone who can edit jobs can put their own name on a Pipeline job tile (the small **+ ME** button on the tile, or **Add me** on the job page) and take it off again. Their name appears as a small chip in their worker colour; a login with no worker gets a grey chip. Everyone who can see the Pipeline sees the names. An admin can remove anyone's name (click the chip, or the name on the job page). Changing a worker's colour on the Workers page changes the chip too.
+Why it matters: anyone who can edit jobs can put their own name on a Pipeline job tile (**Add me** on the job page) and take it off again. Their name appears as a small chip in their worker colour; a login with no worker gets a grey chip. Everyone who can see the Pipeline sees the names. An admin can remove anyone's name (click the chip, or the name on the job page). Changing a worker's colour on the Workers page changes the chip too.
 
 ## Change a username
 

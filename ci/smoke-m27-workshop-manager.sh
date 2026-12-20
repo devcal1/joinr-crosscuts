@@ -36,6 +36,7 @@ req GET /api/maintenance "$WSHOP"
 expect_status 403 "the workshop login doesn't"
 req GET /maintenance.html "$WSMGR"
 case $BODY in *'maintenance.js'*) ok ;; *) fail "maintenance.html doesn't load maintenance.js" ;; esac
+case $BODY in *'id="mtDue"'*'id="mtRows"'*'id="mtPausedFold"'*'id="mToggle"'*'id="mDelete"'*) ok ;; *) fail "maintenance.html lacks Due now, Coming up, Paused, or Pause and Delete in the dialog" ;; esac
 req GET /shell/shell.js "$WSMGR"
 case $BODY in *'"/maintenance.html", key: "maintenance.manage"'*) ok ;; *) fail "the menu has no Workshop > Maintenance" ;; esac
 

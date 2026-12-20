@@ -1,6 +1,6 @@
 // Job % complete (Todd, 2026-12-06; docs/plans/invoices-tab-plan.md section 2): "stage plus steps".
 //
-// Each pipeline stage has a from/to (the table below, editable on Admin > Users and settings, kept
+// Each pipeline stage has a from/to (the table below, editable on Admin > Settings, kept
 // as the setting jobs.progress_table). A stage without steps sits at its from. Three stages fill
 // across their range:
 //   Projects  by the project steps done: drawn, check measured, nested, an order list finalised

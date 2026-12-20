@@ -124,6 +124,10 @@ for path in /invoicecatchup.html; do
 done
 req GET /invoices.html "$IVLV"
 expect_status 200 "accounts.view alone opens /invoices.html"
+# 0.2.60: Settings on the Invoices page only ever held the default split, so it says so.
+case $BODY in *'id="settingsBtn"'*'>Default split</button>'*) ok ;; *) fail "the Invoices page has no Default split button" ;; esac
+req GET /invoices.js "$IVLV"
+case $BODY in *"function waitsOnValue"*) ok ;; *) fail "a job waiting on a value is not one line" ;; esac
 req POST /api/bank-payments "$IVLV" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":100,\"reference\":\"x\"}"
 expect_status 403 "accounts.view alone can't type a payment"
 req POST /api/bank-payments "$DPM" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":100,\"reference\":\"x\"}"

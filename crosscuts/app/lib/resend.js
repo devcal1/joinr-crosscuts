@@ -61,7 +61,7 @@ function clearKey() {
 }
 
 const NOT_SET_UP =
-  "Email isn't set up yet. An administrator needs to add the Resend API key (Admin, Users, Invoice email).";
+  "Email isn't set up yet. An administrator needs to add the Resend API key (Admin, Settings, Invoice email).";
 
 // A failure talking to Resend. `message` is safe to show the sender (never the key).
 class ResendError extends Error {

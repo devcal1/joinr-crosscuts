@@ -8,9 +8,9 @@ This repo is public. **The NAS's address, the rsync account and module names, th
 
 - **Every night at 1:30 am** Crosscuts takes a snapshot of its database. It copies `photos.db`, checks the copy, and locks it into an encrypted 7-Zip archive (AES-256, with the names inside hidden). It then opens the archive again with the passphrase to prove it, and keeps it on the Umbrel in `data/db/backups/archives/`.
 - **The archive also holds the `config/` folder** (the Joinr and Gemini keys, the Joinr address, `nas-url`, `nas-password`, and from M13 the **alarm code key**, `alarm-code-key`), so a restore can put them back. It never holds `backup-passphrase`, the key to the archives themselves, nor any copy of it: a file in `config/` whose name contains `passphrase` (such as `backup-passphrase.bak`), and leftovers ending `~`, `.bak`, `.old`, `.orig` or `.new`, are never put in an archive, and the restore tool never puts one back.
-- **Every Saturday at 1:30 am** Crosscuts copies to the NAS everything the NAS doesn't have yet, over Tailscale, then lists the NAS back to prove it all arrived. **Back up now** on the Users page does a snapshot and, when the NAS is set up, a copy straight away.
+- **Every Saturday at 1:30 am** Crosscuts copies to the NAS everything the NAS doesn't have yet, over Tailscale, then lists the NAS back to prove it all arrived. **Back up now** on the Settings page does a snapshot and, when the NAS is set up, a copy straight away.
 - **The NAS only ever gains files.** Crosscuts never deletes or changes anything there. Photos deleted in the app stay on the NAS.
-- **Problems show as a bell alert** to admins and on the Users page, under **Backups**. There is no phone alert.
+- **Problems show as a bell alert** to admins and on the Settings page, under **Backups**. There is no phone alert.
 
 **The passphrase is the Joinr Backup passphrase**: the same one, already in the password manager and on paper. **A lost passphrase makes every archive useless.** Nothing can recover it.
 
@@ -137,7 +137,7 @@ Use this when the Umbrel has failed or been rebuilt, and everything comes back f
 9. **On the PC**, place the passphrase with the helper. It is never in an archive, so it must always be placed again. Running the helper with no option also places the NAS files freshly, which does no harm. See [Placing the files](#placing-the-files).
 10. **[Umbrel web UI]** Start Crosscuts.
 11. **Check.** ☐ Log in with your usual login (the users come back with the database). ☐ The board, a job page and the invoices look right. ☐ A recent photo opens. ☐ A file in the report library opens. ☐ If any alarm codes are saved: on **Admin**, **Alarms**, there is no "Alarm code key missing" box, and **Show** on one code works.
-12. **Users page, Backups:** press **Back up now**. ☐ The snapshot succeeds. ☐ The copy says "proved on the NAS" and sends little more than the new archive: the NAS already holds everything else.
+12. **Settings page, Backups:** press **Back up now**. ☐ The snapshot succeeds. ☐ The copy says "proved on the NAS" and sends little more than the new archive: the NAS already holds everything else.
 13. Remove the copies, which hold customer data:
     ```
     sudo rm -rf $CC/restore-in /home/umbrel/crosscuts-restore
@@ -263,7 +263,7 @@ The passphrase and the NAS files are placed with the backup helper, `tools/backu
    - **the NAS password**, hidden, twice;
    - **the passphrase**, hidden, twice: **the Joinr Backup passphrase from the password manager**, exactly as stored, at least 12 characters. If it has any character outside plain ASCII (an accent, a symbol, an emoji), the helper prints a warning but still places it: then, at step 5 (and at Backup · 6.1), copy the new archive to the PC and check it opens in 7-Zip on Windows with the passphrase before relying on it (as in the drill, step 3).
 4. **Check:** `node tools/backup-secrets.mjs --check`. ☐ All three files show `present (600, uid 1000)`. ☐ It reports "Snapshots: on" and "Copy to the NAS: set up". It shows only each file's mode and owner, never its contents or size.
-5. **Users page, Backups:** press **Back up now**. ☐ The snapshot succeeds. ☐ The copy says "proved on the NAS". ☐ The NAS folder now has `db/`, `photos/` and `files/`.
+5. **Settings page, Backups:** press **Back up now**. ☐ The snapshot succeeds. ☐ The copy says "proved on the NAS". ☐ The NAS folder now has `db/`, `photos/` and `files/`.
 
    **The first copy of many photos may need more than one run.** Each copy stops after 30 minutes ("The copy took longer than 30 minutes and was stopped part way. What was sent is kept; the next run carries on."). Nothing is lost: the next run lists the NAS and sends only what is still missing. Press **Back up now** again after 10 minutes, until the copy says "proved on the NAS". (A Saturday copy that stops part way retries by itself after 1, 2 and 4 hours.)
 
@@ -276,7 +276,7 @@ Other options:
 
 If the NAS refuses the rsync password or the module name, **Crosscuts stops trying**. The Saturday timer and Back up now both wait until you fix it. Repeated wrong passwords could make ADM Defender block the Umbrel, which would also stop Joinr Backup and Joinr Finance from copying to the NAS.
 
-The Users page shows **Locked**, Back up now explains why, and admins get a bell alert. To clear it:
+The Settings page shows **Locked**, Back up now explains why, and admins get a bell alert. To clear it:
 1. Fix the account or module on the NAS, or find the right password.
 2. If ADM Defender has already blocked the Umbrel, unblock its Tailscale address in ADM.
 3. Place the NAS files again: `node tools/backup-secrets.mjs --only nas`. This clears the lock.
@@ -297,5 +297,5 @@ Crosscuts never deletes on the NAS. If a client asks for their photos or files t
 - **"The NAS did not answer":** the NAS is off or asleep, off Tailscale, its rsync server is off, its Tailscale key has expired, or ADM Defender has blocked the Umbrel.
 - **"The copy took longer than 30 minutes and was stopped part way":** normal for a first copy of many photos. What was sent is kept; the next run carries on. **"The copy to the NAS stalled"** is different: the NAS stopped answering in the middle of a transfer (rsync's own two-minute timeout). Check the NAS and Tailscale as for "did not answer".
 - **"There is not enough free space on the Umbrel to encrypt the private files":** the copy encrypts each batch of private files into `data/db/backups/.staging/` before sending it, and needs room for the batch plus 256 MB. Free some space on the Umbrel; the copy tries again by itself.
-- **No copy for 8 days, or no snapshot for 2 days:** admins get a bell alert, and the Users page says "Overdue". Look at the last run's sentence on the Users page.
+- **No copy for 8 days, or no snapshot for 2 days:** admins get a bell alert, and the Settings page says "Overdue". Look at the last run's sentence on the Settings page.
 - **The nightly backup, or the copy to the NAS, is off:** its files in `data/config/` are missing. A backup that has worked before raises this bell straight away. Place the files again with the helper.

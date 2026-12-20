@@ -44,14 +44,13 @@
       </div>
     </section>
 
-    <section class="py-section" aria-labelledby="people-h">
-      <div class="hs-sectionbar">
-        <h2 id="people-h">Who's on the pay run</h2>
-        <button id="addPerson" class="hs-btn hs-btn-primary py-barbtn" type="button" hidden>Add person</button>
-      </div>
+    <!-- Setup, changed rarely: each part folds to one line with its key fact (0.2.60, docs/plans/simplify-plan.md). -->
+    <p class="hs-label py-setup">Setup</p>
+    <details id="peopleFold" class="py-fold">
+      <summary><h2 id="people-h">Who's on the pay run</h2><span id="peopleCount" class="py-fact">Loading...</span></summary>
       <div class="py-tools">
         <label class="py-check"><input id="showRemoved" type="checkbox"> Show removed people</label>
-        <span id="peopleCount" class="py-n"></span>
+        <button id="addPerson" class="hs-btn hs-btn-primary py-barbtn" type="button" hidden>Add person</button>
       </div>
       <div class="py-wrap">
         <table class="hs-table py-table py-people">
@@ -63,16 +62,14 @@
         <div id="peopleEmpty" class="py-empty" hidden></div>
       </div>
       <p class="py-hint">Board workers are added and renamed on the Workers page. Switching someone on or off changes pay runs started afterwards; an open pay run is changed on its own page.</p>
-    </section>
+    </details>
 
-    <section class="py-section" aria-labelledby="hol-h">
-      <div class="hs-sectionbar">
-        <h2 id="hol-h">Public holidays</h2>
-        <button id="addHoliday" class="hs-btn hs-btn-primary py-barbtn" type="button" hidden>Add holiday</button>
-      </div>
+    <details id="holFold" class="py-fold">
+      <summary><h2 id="hol-h">Public holidays</h2><span id="holFact" class="py-fact">Loading...</span></summary>
       <div class="py-tools">
         <label class="py-check"><input id="showPast" type="checkbox"> Show past (the last year)</label>
         <span id="holCount" class="py-n"></span>
+        <button id="addHoliday" class="hs-btn hs-btn-primary py-barbtn" type="button" hidden>Add holiday</button>
       </div>
       <div class="py-wrap">
         <table class="hs-table py-table py-hols">
@@ -84,12 +81,10 @@
         <div id="holsEmpty" class="py-empty" hidden></div>
       </div>
       <p class="py-hint">Victorian public holidays. Add local days (such as a show day or cup day) by hand.</p>
-    </section>
+    </details>
 
-    <section class="py-section" aria-labelledby="rules-h">
-      <div class="hs-sectionbar">
-        <h2 id="rules-h">Pay rules</h2>
-      </div>
+    <details id="rulesFold" class="py-fold">
+      <summary><h2 id="rules-h">Pay rules</h2><span id="rulesFact" class="py-fact">Loading...</span></summary>
       <form id="rulesForm" class="hs-card py-rules" novalidate>
         <div class="py-rules-grid">
           <div class="cc-field">
@@ -116,7 +111,7 @@
           <button id="rulesSave" class="hs-btn hs-btn-primary" type="submit" hidden>Save</button>
         </div>
       </form>
-    </section>
+    </details>
   </main>
 
   <dialog id="dlg" class="cc-dialog py-dialog" aria-labelledby="dlgTitle"></dialog>

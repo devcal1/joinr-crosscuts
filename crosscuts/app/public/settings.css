@@ -1,0 +1,133 @@
+/* Settings (0.2.60): the cards that were under the user list. Page classes are se-; the shared
+   shapes (page, field, card, form-grid, bk-) are the Users page's. */
+@import url('tokens.css');
+
+:root {
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-6: 18px;
+  --space-8: 24px;
+}
+
+html, body { margin: 0; background: var(--ink); }
+body {
+  color: var(--body);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
+}
+[hidden] { display: none !important; }
+
+.page { max-width: 1240px; margin: 0 auto; padding: var(--space-8) var(--space-6); }
+h1 { font-size: 25px; font-weight: 700; color: var(--white); margin: 0 0 4px; }
+.text-muted { color: var(--label); font-size: 14px; margin: 0; }
+.small { font-size: 13px; }
+.hint { font-size: 12px; margin-top: 4px; color: var(--muted); }
+
+.num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.text-muted a { color: var(--teal-tint); }
+
+.field label {
+  display: block; margin-bottom: 5px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--label);
+}
+.field + .field { margin-top: var(--space-4); }
+.actions { display: flex; gap: var(--space-3); flex-wrap: wrap; margin: var(--space-4) 0; }
+
+
+/* hs-card supplies surface, border and corners; this adds the stacked layout. */
+.card {
+  display: flex; flex-direction: column; gap: var(--space-4);
+  padding: var(--space-6); margin-top: var(--space-6);
+}
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); }
+.form-grid .field + .field { margin-top: 0; }
+
+
+/* Needs attention */
+.se-attn { margin-top: var(--space-6); padding: 12px 14px; border: 1px solid var(--orange); border-radius: var(--r-card); background: var(--surface); }
+.se-attn h2 { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--orange-tint); }
+.se-attn ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 4px 24px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.se-attn li { overflow-wrap: anywhere; }
+.se-attn a { color: var(--teal-tint); }
+
+/* The section list and the section beside it */
+.se-two { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: var(--space-8); align-items: start; margin-top: var(--space-6); }
+.se-side { display: grid; gap: 2px; }
+.se-side a {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px;
+  padding: 6px 12px; border-left: 3px solid transparent; color: var(--body); font-size: 14px; text-decoration: none;
+}
+.se-side a:hover { background: var(--surface); color: var(--white); }
+.se-side a[aria-current] { border-left-color: var(--teal); background: var(--surface); color: var(--white); font-weight: 700; }
+.se-tag { flex: none; font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--orange-tint); }
+[data-pane] > .hs-card:first-child { margin-top: 0; }
+[data-pane], [data-pane] .hs-card, .se-fold { scroll-margin-top: 72px; } /* clear of the menu bar */
+
+/* Folds: a line with its key fact at the right, the fields inside */
+.se-fold { border-top: 1px solid var(--hairline); }
+.se-folds { border-bottom: 1px solid var(--hairline); }
+.se-fold > summary, .se-conn > summary { cursor: pointer; }
+.se-fold > summary { padding: 11px 2px; }
+.hs-card.se-conn { margin-top: var(--space-4); padding: 0; } /* two classes: the shell loads the house styles after this file */
+.se-conn > summary { padding: 14px var(--space-6); }
+.se-fold-t { display: inline; margin: 0; font-size: 15px; font-weight: 700; color: var(--white); }
+.se-fact { float: right; max-width: 70%; text-align: right; overflow-wrap: anywhere; font-size: 13px; line-height: 22px; color: var(--label); }
+summary::after { content: ""; display: block; clear: both; }
+.se-fact.se-attend { color: var(--orange-tint); }
+.se-fold-in, .se-conn-in { display: flex; flex-direction: column; gap: var(--space-4); }
+.se-fold-in { padding: 4px 2px var(--space-4); }
+.se-conn-in { padding: 0 var(--space-6) var(--space-4); }
+.se-fold-in .field + .field, .se-conn-in .form-grid .field + .field { margin-top: 0; }
+.se-conn-in input[type="checkbox"] { accent-color: var(--teal); }
+
+/* Forms */
+.settings-sub { margin-top: var(--space-4); }
+textarea.hs-input { min-height: 72px; resize: vertical; line-height: 1.4; }
+.hs-input:disabled { opacity: 0.5; cursor: not-allowed; }
+.form-error { margin: 0; color: var(--stop-tint); font-size: 13px; }
+.settings-lock { margin: 0; }
+
+/* Joinr connection */
+.joinr-result, .joinr-status { margin: 0; font-size: 13px; color: var(--body); }
+.joinr-result.ok { color: var(--teal-tint); }
+.joinr-result.bad { color: var(--orange-tint); }
+.joinr-status .joinr-err { display: block; margin-top: 2px; color: var(--orange-tint); }
+
+/* Backups (docs/plans/backup-contracts.md section 10). Teal for good; orange for failed, locked,
+   overdue and not set up. No red: nothing here is destructive. */
+.bk-banner { margin: 0; font-size: 13px; color: var(--orange-tint); }
+.bk-facts { font-size: 13px; }
+.bk-facts .v { overflow-wrap: anywhere; }
+.bk-facts .v > span { display: block; }
+.bk-facts .v .bk-sub { margin-top: 2px; font-size: 12px; color: var(--muted); }
+.bk-good > span:first-child { color: var(--teal-tint); }
+.bk-attend > span:first-child { color: var(--orange-tint); }
+.bk-table-wrap { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.bk-table { font-size: 13px; }
+.bk-table td, .bk-table th { white-space: nowrap; }
+.bk-table tbody tr:last-child td { border-bottom: 0; }
+.bk-result { margin: 0; font-size: 13px; color: var(--body); }
+.bk-result.bk-good { color: var(--teal-tint); }
+.bk-result.bk-attend { color: var(--orange-tint); }
+@media (max-width: 520px) {
+  .bk-facts { grid-template-columns: 30% minmax(0, 1fr); }
+  .bk-facts > div { padding: 8px; }
+  .bk-table td, .bk-table th { padding: 8px 6px; white-space: normal; }
+  .bk-table td.num, .bk-table th.num { white-space: nowrap; }
+}
+
+/* Job % complete stage table (Admin). */
+.us-pct-table { max-width: 520px; }
+.us-pct-table .us-pct-in { width: 90px; }
+
+@media (max-width: 800px) {
+  .se-two { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); }
+  .se-side a { min-height: 44px; }
+}
+@media (max-width: 520px) {
+  .page { padding: var(--space-6) 16px; }
+  .hs-sectionbar h2 { white-space: normal; }
+  .se-fact { float: none; display: block; max-width: none; text-align: left; }
+}

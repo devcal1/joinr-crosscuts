@@ -9,6 +9,7 @@ const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const { notFound, handler } = require("../lib/httperror");
 const payroll = require("../lib/payroll");
+const routines = require("../lib/routines");
 const PayMaths = require("../public/paymaths");
 
 const r = defineRoutes("/api/payruns");
@@ -54,6 +55,7 @@ r.get("/", VIEW, handle((req, res) => {
     current: fortnight(current, payRuns),
     next: fortnight(PayMaths.addDays(current, 14), payRuns),
     rules: payroll.rules(db),
+    overdueReview: routines.overdueReview(db),
   });
 }));
 

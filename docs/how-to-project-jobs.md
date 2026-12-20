@@ -36,11 +36,11 @@ While the banner is up, nobody can mark order lines ordered, add Materials to or
 
 ## Move a job into Projects
 
-Drag the tile from **Won** to **Projects** on the Pipeline, or use **Move to…**. On the job page, the stage list has Projects and Ordering in place of the old "Design / ordering".
+Drag the tile from **Won** to **Projects** on the Pipeline, or press **Move** on its card. On the job page, the stage list has Projects and Ordering in place of the old "Design / ordering".
 
 ## Work on the project page
 
-Click **Project** on the tile, or **Project page** on the job. The page has:
+Open the job (click its card on the Pipeline), then **Project page**. The page has:
 
 - **Hours:** the quoted factory and install hours from the Joinr quote (about how many 8-hour days that is), beside the days already booked on the board. The board books people by the day, not by the hour, so "booked" counts person-days: one person on one day. Days still to come show as "booked ahead".
 - **Materials:** boards, edging, doors, benchtops and the rest. Each line has a **Colour**, **Finish** and **Supplier**. Type in a box and move on: it saves by itself. Add a line at the bottom. If the job came from Joinr, **Update from Joinr** brings in any changes from the quote. Setting a colour, finish or supplier doesn't stop a Joinr line from updating; changing its name or quantity does.
@@ -86,7 +86,7 @@ Click **Send to Ordering** (you need to be able to create order lines). It is on
 
 It also (0.2.3):
 
-- puts the job on the board, in Manufacturing, two weeks out (the week starting two Mondays from now), with nobody on it, ready for scheduling to add people. Admins set how many weeks on Admin > Users, Business details, **Board lead (weeks)**; 0 turns this off. A job already on the board this week or later isn't placed again.
+- puts the job on the board, in Manufacturing, two weeks out (the week starting two Mondays from now), with nobody on it, ready for scheduling to add people. Admins set how many weeks on Admin > Settings, Jobs and the board, **Board lead (weeks)**; 0 turns this off. A job already on the board this week or later isn't placed again.
 - makes the **10% deposit** due (Accounts is told). It is raised once only: sending a later revision doesn't raise another.
 
 While the job is on the board and lines are still to order, it shows as **On board (ordering)**, with how many lines are ordered.

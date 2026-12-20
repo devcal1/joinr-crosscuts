@@ -39,8 +39,10 @@ a.hs-btn:hover { text-decoration: none; }
 .or-wrap { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); overflow-x: auto; }
 .or-table { min-width: 1100px; }
 .or-table th.or-numh, .or-table td.or-num { text-align: right; white-space: nowrap; }
-.or-table th { padding: 10px 12px; }
-.or-table td { padding: 10px 12px; vertical-align: middle; }
+.or-table th { padding: 10px 9px; }
+.or-table td { padding: 10px 9px; vertical-align: middle; }
+/* 0.2.60: a long status ("3 reserved from stock, rest to order") wraps, so the Actions column stays on screen */
+.or-table td > .hs-badge { max-width: 150px; white-space: normal; }
 .or-table tbody tr:last-child td { border-bottom: 0; }
 .or-table tbody tr:hover { background: var(--raised); }
 .or-table td.or-job { min-width: 110px; overflow-wrap: anywhere; }

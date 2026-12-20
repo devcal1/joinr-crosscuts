@@ -104,13 +104,17 @@
         <span class="tg-label" id="tg-label">Tags</span>
         <div class="tg-chips" id="tg-chips" role="group" aria-label="Filter by tag"></div>
       </div>
-      <p class="text-muted tg-summary" id="filter-summary" role="status"></p>
+      <div class="tg-foot">
+        <label class="sel-all" for="select-all"><input type="checkbox" id="select-all" disabled> Select all shown</label>
+        <p class="text-muted tg-summary" id="filter-summary" role="status"></p>
+      </div>
     </div>
 
     <div class="table-wrap">
       <table class="table hs-table" id="photo-table">
         <thead>
           <tr>
+            <th class="sel-cell"><span class="sel-sr">Select</span></th>
             <th>Photo</th>
             <th>Tags</th>
             <th>Finished or WIP</th>
@@ -120,11 +124,35 @@
           </tr>
         </thead>
         <tbody id="photo-tbody">
-          <tr><td colspan="5" class="text-muted">Loading…</td></tr>
+          <tr><td colspan="6" class="text-muted">Loading…</td></tr>
         </tbody>
       </table>
     </div>
     <div id="photo-more" aria-hidden="true"></div>
+  </div>
+
+  <!-- Change many photos at once: shown while any photo is ticked (docs/plans/simplify-plan.md, piece A). -->
+  <div class="sel-bar" id="sel-bar" role="region" aria-label="Selected photos" hidden>
+    <strong class="sel-count" id="sel-count"></strong>
+    <div class="sel-group" id="sel-actions">
+      <button class="hs-btn hs-btn-primary" type="button" id="sel-finished">Mark Finished</button>
+      <button class="hs-btn" type="button" id="sel-wip">Mark WIP</button>
+      <button class="hs-btn" type="button" id="sel-tag">Add a tag</button>
+      <button class="hs-btn" type="button" id="sel-job" hidden>Link to a job</button>
+    </div>
+    <form class="sel-group" id="sel-tag-form" hidden>
+      <input class="hs-input" type="text" id="sel-tag-input" list="sel-tag-list" placeholder="Tag to add" aria-label="Tag to add" autocomplete="off">
+      <datalist id="sel-tag-list"></datalist>
+      <button class="hs-btn hs-btn-primary" type="submit">Add tag</button>
+      <button class="hs-btn" type="button" data-sel-back>Cancel</button>
+    </form>
+    <form class="sel-group" id="sel-job-form" hidden>
+      <select class="hs-input" id="sel-job-select" aria-label="Job to link to"></select>
+      <button class="hs-btn hs-btn-primary" type="submit">Link</button>
+      <button class="hs-btn" type="button" data-sel-back>Cancel</button>
+    </form>
+    <button class="hs-btn hs-btn-quiet" type="button" id="sel-clear">Clear</button>
+    <span class="status sel-status" id="sel-status" role="status"></span>
   </div>
 
   <script src="/shell/shell.js"></script>

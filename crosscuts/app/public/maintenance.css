@@ -7,20 +7,72 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 .mt-page { max-width: 1100px; margin: 0 auto; padding: 22px 24px 40px; }
 .mt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 8px; }
 .mt-head h1 { margin: 0; font-size: 22px; font-weight: 700; color: var(--white); }
-.mt-intro { margin: 0 0 16px; color: var(--label); max-width: 760px; }
+/* How this works, and Paused: native folds. */
+.mt-how, .mt-fold { margin: 0 0 12px; }
+.mt-fold { margin-top: 20px; }
+.mt-how summary, .mt-fold summary {
+  display: inline-block;
+  padding: 6px 0;
+  cursor: pointer;
+  color: var(--label);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mt-how summary::before, .mt-fold summary::before { content: "+ "; }
+.mt-how[open] summary::before, .mt-fold[open] summary::before { content: "\2212  "; }
+.mt-how summary:hover, .mt-fold summary:hover { color: var(--teal-tint); }
+.mt-intro { margin: 4px 0 8px; color: var(--label); max-width: 760px; }
 .mt-status { margin: 0 0 12px; color: var(--label); }
 .mt-status:empty { display: none; }
-.mt-empty { color: var(--label); }
-.mt-wrap { overflow-x: auto; }
-.mt-table td { vertical-align: top; }
-.mt-item { color: var(--white); font-weight: 700; overflow-wrap: anywhere; }
-.mt-note { display: block; color: var(--label); font-size: 12px; overflow-wrap: anywhere; }
-.mt-sub { display: block; color: var(--muted); font-size: 12px; }
-.mt-paused td { color: var(--muted); }
-.mt-occ { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 6px; }
-.mt-overdue { color: var(--stop-tint); font-weight: 700; }
-.mt-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.mt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.mt-empty { margin: 0; color: var(--label); }
+.mt-h2 { margin: 22px 0 8px; color: var(--label); font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.mt-h2 b { color: var(--orange-tint); }
+.mt-h2 b.mt-overdue { color: var(--stop-tint); }
+.mt-item { display: block; color: var(--white); font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+.mt-note { display: block; color: var(--label); font-size: 13px; overflow-wrap: anywhere; }
+.mt-sub { display: block; color: var(--label); font-size: 12px; }
+.mt-line { display: block; color: var(--label); font-size: 13px; }
+
+/* Due now: one card per date due, with the page's main button. */
+.mt-due { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--hairline); border-left: 3px solid var(--orange); border-radius: var(--r-card); }
+.mt-due-main { flex: 1 1 auto; min-width: 0; }
+.mt-due .hs-btn { flex: none; min-height: 44px; }
+.mt-open { width: 100%; padding: 0; background: none; border: 0; font-family: inherit; text-align: left; cursor: pointer; }
+.mt-open:hover { color: var(--teal-tint); }
+.mt-when { color: var(--orange-tint); font-weight: 700; }
+.mt-over { border-left-color: var(--stop); }
+.mt-over .mt-when { color: var(--stop-tint); }
+
+/* Coming up and Paused: the whole line opens the item. */
+.mt-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--hairline); }
+.mt-list li { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--hairline); }
+.mt-rowbtn {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 130px 1fr auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  min-width: 0;
+  min-height: 48px;
+  padding: 11px 8px;
+  background: none;
+  border: 0;
+  color: var(--body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mt-rowbtn:hover { background: var(--surface); }
+.mt-rowbtn:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.mt-row-main { min-width: 0; }
+.mt-date { color: var(--white); font-size: 14px; }
+.mt-rep { color: var(--label); font-size: 13px; }
+.mt-fold .mt-item, .mt-fold .mt-date { color: var(--label); }
+.mt-list li > .hs-btn { flex: none; min-height: 44px; }
+.mt-more { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--hairline); }
+#mtDlgTitle:focus, #mtTitle:focus { outline: none; }
 
 .cc-dialog.mt-dialog { width: min(94vw, 560px); max-height: 92vh; overflow-y: auto; }
 .mt-field { display: flex; flex-direction: column; gap: 4px; }
@@ -30,10 +82,15 @@ body { color: var(--body); font-family: var(--font); font-size: 14px; line-heigh
 
 @media (max-width: 640px) {
   .mt-page { padding: 16px 16px 32px; }
-  .mt-table thead { display: none; }
-  .mt-table, .mt-table tbody, .mt-table tr, .mt-table td { display: block; width: 100%; }
-  .mt-table tr { border-bottom: 1px solid var(--hairline); padding: 8px 0; }
-  .mt-table td { border: 0; padding: 2px 0; }
-  .mt-table td[data-label]::before { content: attr(data-label) ": "; color: var(--label); font-size: 12px; }
-  .mt-actions { justify-content: flex-start; padding-top: 6px; }
+  .mt-head .hs-btn { min-height: 44px; }
+  .mt-how summary, .mt-fold summary { padding: 12px 0; }
+  .mt-due { flex-direction: column; align-items: stretch; gap: 10px; }
+  .mt-due .hs-btn { min-height: 52px; }
+  .mt-open { min-height: 32px; }
+  .mt-list li { flex-direction: column; align-items: stretch; gap: 0; }
+  .mt-list li > .hs-btn { min-height: 48px; margin: 0 0 12px; }
+  .mt-rowbtn { grid-template-columns: 1fr auto; padding: 12px 4px; }
+  .mt-row-main { grid-column: 1 / -1; order: -1; }
+  .mt-date { color: var(--label); font-size: 13px; }
+  .cc-dialog.mt-dialog .hs-btn { min-height: 44px; }
 }

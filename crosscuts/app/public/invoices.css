@@ -69,6 +69,17 @@ a.hs-btn:hover { text-decoration: none; }
 .iv-err:empty { display: none; }
 .iv-problem { margin: 6px 0 0; color: var(--orange-tint); font-size: 12px; font-weight: 700; }
 
+/* a job that only waits on its value: one line, and More for the rest of the card */
+.iv-line { padding: 7px 8px 7px 12px; margin-bottom: 6px; }
+.iv-line-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.iv-line-name { flex: 1 1 120px; min-width: 0; }
+.iv-line-name .iv-jn { font-size: 14px; }
+.iv-line-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.iv-line-acts:has(.iv-val) { flex-basis: 100%; }
+.iv-line-acts .iv-val { flex: 1 1 120px; width: auto; min-width: 0; padding: 5px 6px; font-size: 12px; }
+.iv-line-need { color: var(--orange-tint); font-size: 12px; }
+.iv-rest { margin-top: 6px; border-top: 1px solid var(--hairline); }
+
 /* the folded lists under the lanes */
 .iv-fold { margin-top: 16px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); padding: 10px 14px; }
 .iv-fold summary { cursor: pointer; color: var(--white); font-weight: 700; }

@@ -568,8 +568,8 @@
     if (m.buyer) noticeEl.appendChild(el("p", "", m.buyer));
     var p = el("p");
     var a = el("a", "", "Open Business details");
-    a.href = "/users.html";
-    add(p, document.createTextNode("Fill them in on the Users page, under Business details and invoicing. "), a);
+    a.href = "/settings.html#business";
+    add(p, document.createTextNode("Fill them in on the Settings page, under Business and invoices. "), a);
     noticeEl.appendChild(p);
     noticeEl.hidden = false;
   }

@@ -6,7 +6,7 @@ Anyone with Accounts access can see pay runs. Typing in, finalising and the MYOB
 
 ## Before the first pay run (once)
 
-Open **Accounts**, then **Pay runs**.
+Open **Accounts**, then **Pay runs**. The three parts below are at the foot of the page, under **Setup**; press one to open it.
 
 1. **Who's on the pay run.** Every worker on the board is listed. Untick **On the pay run** for anyone who isn't paid through it. Use **Add person** for someone who isn't on the board (office staff); they show as **Pay only** and can be renamed or removed here. Board workers are added and renamed on the Workers page.
 2. **Public holidays.** The Victorian list is filled in to the end of 2027. Add local days (a show day or cup day) with **Add holiday**, and remove any that don't apply. Melbourne Cup is the statewide date; swap it if your area takes a different day.

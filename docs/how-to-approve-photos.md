@@ -10,6 +10,10 @@ Photos from **End of shift**, from a job's page and added while sending an invoi
    - **Keep off search:** the photo stays on its job but never shows in photo search. Find these under **Kept off search**, where you can still approve them.
    - **Delete:** removes it from Crosscuts for good, including from its job.
 
+## Changing many photos at once
+
+On **Photos > Photo admin** (since 0.2.60), tick the photos, or use the filters and **Select all shown**. A bar at the foot then offers **Mark Finished**, **Mark WIP**, **Add a tag** and **Link to a job**. Changing a filter clears the ticks, so only photos you can see in the list are ever changed. Deleting is still one photo at a time.
+
 ## Automatic tagging
 
 The tagging machine suggests tags for each waiting photo. It only needs to be on now and then: while it is off, photos wait, and it catches up within about 6 minutes of coming on; you can approve without tags. Tags you type are never replaced.

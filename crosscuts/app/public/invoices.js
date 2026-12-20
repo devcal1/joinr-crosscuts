@@ -51,6 +51,7 @@
   let reminding = false; // a Remind click is opening its dialog
   let view = "lanes"; // lanes | all
   let jobFilter = null; // ?job=ID: both views show only this job
+  const moreOpen = new Set(); // ids of one-line jobs whose More is open, kept when the lanes are drawn again
   const ALL = () => window.ccInvoicesAll;
   // Where sending this part moves the job: only forward (as lib/invoices.js onSent does), else null.
   const movesTo = (j, p) => (p.next && stageOrder.indexOf(j.job.stage) >= 0 && stageOrder.indexOf(j.job.stage) < stageOrder.indexOf(p.next) ? p.next : null);
@@ -151,6 +152,7 @@
   }
   function setJob(id) {
     jobFilter = id;
+    if (id) moreOpen.add(id);
     setUrl({ job: id });
     if (lanes) render();
     if (view === "all") ALL().load();
@@ -228,7 +230,54 @@
       .sort((a, b) => URGENCY[a.state] - URGENCY[b.state] || (a.dueDate || "").localeCompare(b.dueDate || "") || (a.partNo || 99) - (b.partNo || 99));
   }
 
+  // 0.2.60: a job in Not raised that only waits on its value is one line. Anything else to act on (a part to raise,
+  // an invoice already sent and owed, a split to fix) keeps the whole card.
+  function waitsOnValue(j, laneKey) {
+    if (laneKey !== "not_raised" || j.job.splitProblem) return false;
+    const parts = activeParts(j);
+    return parts.length > 0 && parts.every((p) => p.state === "needs_value");
+  }
+
+  // Name, number and stage, Set value, More. More opens the rest of the card: the split bar and its parts.
+  function lineCard(j) {
+    const id = j.job.id;
+    const parts = activeParts(j);
+    const err = el("p", { class: "iv-err", role: "alert" });
+    const acts = el("div", { class: "iv-line-acts" });
+    if (can("invoices.edit")) acts.append(setValue(j, parts[0], acts, err, true));
+    else acts.append(el("b", { class: "iv-line-need", text: "Needs value" }));
+    const rest = el("div", { class: "iv-rest", id: "ivRest" + id }, splitBar(j));
+    for (const p of parts) rest.append(partBlock(j, p));
+    const more = btn("More", "hs-btn-quiet", () => {
+      if (moreOpen.has(id)) moreOpen.delete(id);
+      else moreOpen.add(id);
+      show();
+    }, { "aria-controls": rest.id });
+    const show = () => {
+      const open = moreOpen.has(id);
+      rest.hidden = !open;
+      more.textContent = open ? "Less" : "More";
+      more.setAttribute("aria-expanded", String(open));
+      more.setAttribute("aria-label", `${open ? "Less" : "More"} about ${j.job.name}`);
+    };
+    show();
+    acts.append(more);
+    return el(
+      "article",
+      { class: "iv-card iv-c-not_raised iv-line" },
+      el(
+        "div",
+        { class: "iv-line-row" },
+        el("div", { class: "iv-line-name" }, el("a", { class: "iv-jn", href: "/job.html?id=" + id, text: j.job.name }), el("div", { class: "iv-sm", text: subLine(j.job) })),
+        acts
+      ),
+      err,
+      rest
+    );
+  }
+
   function card(j, laneKey) {
+    if (waitsOnValue(j, laneKey)) return lineCard(j);
     const art = el("article", { class: "iv-card iv-c-" + laneKey });
     art.append(
       el("a", { class: "iv-jn", href: "/job.html?id=" + j.job.id, text: j.job.name }),
@@ -320,13 +369,18 @@
       // Resend: the existing email dialog. MYOB made its own invoices, so they can't be emailed from here.
       if (p.invoiceId && p.origin !== "myob") row.append(btn("Resend", "", () => openResend(j, p)));
     } else if (p.state === "needs_value") {
-      if (can("jobs.edit") && can("jobs.value")) row.append(btn("Set value", "hs-btn-check", () => valueForm(j, p, row, err)));
-      else row.append(link("Set value on the job", "/job.html?id=" + j.job.id, "hs-btn-check"));
+      row.append(setValue(j, p, row, err));
       const ni = btn("No invoice needed", "hs-btn-quiet", () =>
         run(ni, err, () => api(`/api/invoices/job/${j.job.id}/no-invoice`, { method: "POST" }), `${j.job.name} marked No invoice needed. Undo it from Nothing due yet.`)
       );
       row.append(ni);
     }
+  }
+
+  // Set value here, or a link to the job for a login that can't change job values from this page.
+  function setValue(j, p, row, err, short) {
+    if (can("jobs.edit") && can("jobs.value")) return btn("Set value", "hs-btn-check", () => valueForm(j, p, row, err));
+    return link(short ? "Set value" : "Set value on the job", "/job.html?id=" + j.job.id, "hs-btn-check", short && { title: "Set value on the job", "aria-label": `Set value on the job: ${j.job.name}` });
   }
 
   // Set the job's value in dollars (inc GST), in place of the buttons.
@@ -496,7 +550,7 @@
     }
   }
 
-  // ---- split editor and settings (kept from the priority page) -----------------------------------
+  // ---- split editor and default split (kept from the priority page) -----------------------------------
 
   function openSplit(job) {
     const dlg = $("dlg");
@@ -526,7 +580,7 @@
       .catch((e) => { host.textContent = "Could not load the split: " + e.message; });
   }
 
-  // Settings: the company default split for new jobs.
+  // Default split: the company split new jobs start with.
   async function openSettings() {
     const dlg = $("dlg");
     let def;
@@ -586,7 +640,10 @@
     });
     const params = new URLSearchParams(location.search);
     const jp = params.get("job");
-    if (jp && /^\d+$/.test(jp)) jobFilter = Number(jp);
+    if (jp && /^\d+$/.test(jp)) {
+      jobFilter = Number(jp);
+      moreOpen.add(jobFilter); // the address names this job: show its whole card
+    }
     const fp = params.get("filter");
     if (fp && ALL().FILTERS.includes(fp)) ALL().setFilter(fp);
     let timer = null;

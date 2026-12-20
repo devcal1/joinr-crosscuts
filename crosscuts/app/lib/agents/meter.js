@@ -98,7 +98,7 @@ function maybeWarn(db) {
         kind: "agent.cap80",
         title: "Department helpers: 80% of this month's budget used",
         body: `About US$${(spent / 1e6).toFixed(2)} of US$${cap} so far this month. The helpers pause at the cap.`,
-        link: "/users.html#helpersCard",
+        link: "/settings.html#helpersCard",
       });
     })();
   } catch (e) {

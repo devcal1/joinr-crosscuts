@@ -1,6 +1,8 @@
-// Pipeline board (pipeline.html). Job cards in columns by stage; dragging a card (pointer
-// events, no HTML5 drag-and-drop) or "Move to..." changes its stage through
+// Pipeline board (pipeline.html). Job cards in columns by stage. A card is a real link to its job;
+// dragging it (pointer events, no HTML5 drag-and-drop) or its Move button changes its stage through
 // POST /api/job-records/:id/stage. Contract: docs/plans/m3-contracts.md section 6.
+// Complete, Invoiced, Lost and Archived are a narrow stack of boxes on the right: each is a native
+// <details> that opens to its list, and the ones a job can be moved to still take a dropped card.
 // The server is authoritative; allowedTargets() below mirrors lib/jobstage.js.
 (function () {
   "use strict";
@@ -26,14 +28,20 @@
   const CAP_MS = 60 * 24 * 60 * 60 * 1000;
   const HINTS = {
     on_board: "Moves from the board",
-    complete: "Archive only",
-    invoiced: "Archive only",
+    complete: "Can only be archived",
+    invoiced: "Can only be archived",
+  };
+  // The finished and closed stages: boxes in the narrow stack, each with a word on what it holds.
+  const CLOSED = {
+    complete: "Final invoice to come",
+    invoiced: "All invoiced",
+    lost: "Drop a card here",
+    archived: "Drop a card here",
   };
   const DRAG_PX = 6;
-  const HOLD_MS = 400;     // a touch on a Quoted line drags only after this long a press
+  const HOLD_MS = 400;     // a touch on a card drags only after this long a press
   const HOLD_SLOP_PX = 8;  // moving more than this before then is a scroll, not a drag
   const EDGE_PX = 48;
-  const STORE_KEY = "pl.showLostArchived";
 
   // Mirror of jobstage.allowedTargets (docs/plans/m3-contracts.md section 2).
   function allowedTargets(from) {
@@ -95,7 +103,6 @@
   // ---- state ----------------------------------------------------------------
   const boardEl = document.getElementById("plBoard");
   const statusEl = document.getElementById("plStatus");
-  const toggleEl = document.getElementById("plToggle");
   const noOwnerEl = document.getElementById("plNoOwner");
   let noOwnerOnly = false;
   const newEl = document.getElementById("plNew");
@@ -111,16 +118,12 @@
   let agoTimer = null;
   const busy = new Set(); // ids with a move in flight
   const showAll = { complete: false, invoiced: false };
-  const cols = {}; // stage -> { root, count, cards, foot, hint }
-  let showLA = false;
+  const cols = {}; // stage -> { root, count, cards, foot, hint, box, note } (box, note: closed stages only)
+  let archived = "loading"; // the Archived list comes after the rest: "loading", "ok" or "failed"
   let loaded = false;
   let drag = null;
   let menu = null; // { el, btn }
   let toastTimer = null;
-
-  try {
-    showLA = localStorage.getItem(STORE_KEY) === "1";
-  } catch (e) { /* storage unavailable: default off */ }
 
   // The page works in shown stages: design_ordering arrives as pipelineStage projects or ordering
   // (the server takes either as a move target and as `from`).
@@ -169,25 +172,38 @@
   // ---- board skeleton -------------------------------------------------------
   function buildBoard() {
     boardEl.replaceChildren();
+    const stack = el("div", { class: "pl-closed", role: "group", "aria-label": "Finished and closed" }, el("p", { class: "pl-sub pl-closed-h", text: "Finished and closed" }));
     for (const [stage, label] of COLUMNS) {
+      const closed = CLOSED[stage] != null;
       const count = el("span", { class: "pl-count" });
-      const head = el(
-        "div",
-        { class: "hs-sectionbar pl-col-head" },
-        el("h2", { id: "pl-h-" + stage, text: label }),
-        count
-      );
+      const h2 = el("h2", { id: "pl-h-" + stage, text: label });
       const hint = el("p", { class: "pl-hint", text: HINTS[stage] || "", hidden: !HINTS[stage] });
       const cards = el("div", { class: "pl-cards" });
       const foot = el("div", { class: "pl-foot", hidden: true });
-      const root = el(
-        "section",
-        { class: "pl-col", "data-stage": stage, "aria-labelledby": "pl-h-" + stage },
-        head, hint, cards, foot
-      );
-      boardEl.append(root);
+      const root = el("section", { class: "pl-col" + (closed ? " pl-box" : ""), "data-stage": stage, "aria-labelledby": "pl-h-" + stage });
       cols[stage] = { root, count, cards, foot, hint };
+      if (closed) {
+        const note = el("span", { class: "pl-box-note", text: CLOSED[stage] });
+        const box = el("details", {}, el("summary", {}, el("span", { class: "pl-box-head" }, h2, count), note), hint, cards, foot);
+        // An open box needs the width of a column.
+        box.addEventListener("toggle", () => stack.classList.toggle("pl-closed-open", !!stack.querySelector("details[open]")));
+        Object.assign(cols[stage], { box, note });
+        root.append(box);
+        stack.append(root);
+      } else {
+        root.append(el("div", { class: "hs-sectionbar pl-col-head" }, h2, count), hint, cards, foot);
+        boardEl.append(root);
+      }
     }
+    boardEl.append(stack);
+  }
+
+  // /pipeline.html#complete (or any closed stage) opens that box.
+  function openFromAddress() {
+    const c = cols[location.hash.slice(1)];
+    if (!c || !c.box) return;
+    c.box.open = true;
+    c.root.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   // ---- data -----------------------------------------------------------------
@@ -197,10 +213,7 @@
     statusEl.textContent = "Loading...";
     let list;
     try {
-      const fetches = [api("/api/job-records?archived=0")];
-      if (showLA) fetches.push(api("/api/job-records?stage=archived"));
-      const results = await Promise.all(fetches);
-      list = results.flat();
+      list = await api("/api/job-records?archived=0");
     } catch (e) {
       if (mine !== loadSeq) return;
       statusEl.textContent = "Could not load jobs: " + e.message;
@@ -211,13 +224,28 @@
     try {
       joinr = await api("/api/pipeline/joinr-quotes");
     } catch (e) { /* none */ }
-    if (mine !== loadSeq) return; // the toggle was pressed again: the newer answer wins
+    if (mine !== loadSeq) return; // loaded again meanwhile: the newer answer wins
     takeJoinr(joinr);
     jobs.clear();
     for (const j of list) setJob(j.id, j);
     loaded = true;
-    statusEl.textContent = "";
     renderAll();
+    loadArchived();
+  }
+
+  // Archived can be long and is rarely wanted, so it never holds the board up.
+  async function loadArchived() {
+    archived = "loading";
+    renderColumn("archived");
+    try {
+      const list = await api("/api/job-records?stage=archived");
+      // A job already here was read or moved since: what is on the page is newer.
+      for (const j of list) if (!jobs.has(j.id)) setJob(j.id, j);
+      archived = "ok";
+    } catch (e) {
+      archived = "failed";
+    }
+    renderColumn("archived");
   }
 
   // Keeps the Joinr answer: the lines and the facts about them.
@@ -354,18 +382,23 @@
   function renderColumn(stage) {
     stage = colKey(stage); // the retired lead stage is shown in Quoted
     const c = cols[stage];
-    const hiddenZone = !showLA && (stage === "lost" || stage === "archived");
     const all = [...jobs.values()].filter((j) => inColumn(j, stage)).sort(byInstallThenName);
 
-    // The count is the full count; Archived is not fetched while its toggle is off.
     const extra = stage === "quoted" ? joinrQuotes.length : 0; // Joinr lines count too
-    c.count.textContent = stage === "archived" && !showLA ? "" : String(all.length + extra);
+    c.count.textContent = stage === "archived" && archived !== "ok" ? "" : String(all.length + extra);
+    if (c.box) {
+      // Nothing that needs someone is folded away unseen: it is said on the shut box, in orange.
+      const waiting = all.filter((j) => j.awaitingConfirm).length;
+      const off = all.filter((j) => j.joinrOutOfStep).length;
+      const attend = [waiting ? `${waiting} awaiting PM confirm` : "", off ? `${off} out of step` : ""].filter(Boolean).join(", ");
+      c.note.textContent = attend || (stage === "archived" && archived === "failed" ? "Could not load" : CLOSED[stage]);
+      c.note.classList.toggle("pl-box-attend", !!attend);
+    }
 
     let list = all;
     let hidden = 0;
-    if (hiddenZone) list = [];
-    else if (CAPPED.has(stage) && !showAll[stage]) {
-      list = all.filter(isRecent);
+    if (CAPPED.has(stage) && !showAll[stage]) {
+      list = all.filter((j) => j.awaitingConfirm || j.joinrOutOfStep || isRecent(j));
       hidden = all.length - list.length;
     }
 
@@ -374,8 +407,14 @@
     const thisYear = today.slice(0, 4);
     const editable = canEdit();
     c.root.classList.toggle("pl-editable", editable);
-    if (hiddenZone) {
-      c.cards.replaceChildren(el("p", { class: "pl-empty", text: "Hidden. Drop a card here, or use Show lost and archived." }));
+    if (stage === "archived" && archived !== "ok" && !list.length) {
+      const kids = [el("p", { class: "pl-empty", text: archived === "failed" ? "Could not load the archived jobs." : "Loading..." })];
+      if (archived === "failed") {
+        const again = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Try again" });
+        again.addEventListener("click", loadArchived);
+        kids.push(again);
+      }
+      c.cards.replaceChildren(...kids);
     } else if (stage === "quoted") {
       // Quoted is a list of single lines: Crosscuts jobs first (draggable), then the Joinr quotes.
       const kids = list.map((j) => buildLine(j, { today, soon, thisYear, editable }));
@@ -417,6 +456,11 @@
     for (const [stage] of COLUMNS) renderColumn(stage);
     const editable = canEdit();
     newEl.hidden = !editable;
+    const noOwner = [...jobs.values()].filter((j) => !j.archived && OWNER_FILTERED.has(colKey(j.stage)) && !j.owner).length;
+    noOwnerEl.textContent = `No project manager (${noOwner})`;
+    statusEl.textContent = editable
+      ? "Click a card to open the job. Drag it, or use Move, to change its stage."
+      : "Click a card to open the job.";
     const help = document.getElementById("plHelp");
     if (help) {
       help.hidden = editable;
@@ -436,10 +480,7 @@
   }
   const peopleChips = (j, max) =>
     window.JobPeople ? JobPeople.chips(j, { max, onChange: peopleChanged(j.id), onError: (m) => toast(m, true) }) : null;
-  const peopleButton = (j) =>
-    window.JobPeople && canEdit()
-      ? JobPeople.meButton(j, { compact: true, onChange: peopleChanged(j.id), onError: (m) => toast(m, true) })
-      : null;
+  const peopleNames = (j) => (Array.isArray(j.people) ? j.people : []).map((p) => p.name).join(", ");
 
   function buildCard(j, ctx) {
     const attend =
@@ -459,16 +500,21 @@
       }
     }
 
-    const handle = el("div", { class: "pl-handle", text: j.name });
-    handle.title = j.name + (j.clientName ? " · " + j.clientName : "") + (ctx.editable ? " (drag to another column)" : "");
+    // The card is the link: its text sits inside, and .pl-card-link::after covers the rest of the
+    // card. Buttons sit outside the link and above it (pipeline.css), so they never open the job.
+    const names = peopleNames(j);
+    const link = el("a", { class: "pl-handle pl-card-link", href: "/job.html?id=" + j.id, draggable: "false" }, el("span", { class: "pl-name", text: j.name }));
+    link.title = j.name + (j.clientName ? " · " + j.clientName : "") + (names ? " · People: " + names : "") + (ctx.editable ? " (drag to another column)" : "");
+    card.append(link);
     // 0.2.42: out of step with Joinr (a different revision is won, or the quote isn't won): ordering waits.
-    card.append(handle);
     if (j.joinrOutOfStep) {
-      card.append(el("div", { class: "pl-guard" }, el("span", { class: "jg-tag", title: "Out of step with Joinr: open the job", text: "Out of step" })));
+      link.append(el("span", { class: "pl-guard" }, el("span", { class: "jg-tag", title: "Out of step with Joinr: open the job", text: "Out of step" })));
     }
-    if (j.clientName) card.append(el("div", { class: "pl-client", text: j.clientName }));
 
-    const meta = el("div", { class: "pl-meta" });
+    const meta = el("span", { class: "pl-meta" });
+    if (j.clientName) meta.append(el("span", { class: "pl-client", text: j.clientName }));
+    if (j.sheetCount != null) meta.append(el("span", { text: `${j.sheetCount} ${j.sheetCount === 1 ? "sheet" : "sheets"}` }));
+    if (j.valueCents != null) meta.append(el("span", { text: money.format(j.valueCents / 100) }));
     if (j.promisedInstallDate) {
       meta.append(
         el("span", {
@@ -477,60 +523,55 @@
         })
       );
     }
-    if (j.sheetCount != null) meta.append(el("span", { text: `${j.sheetCount} ${j.sheetCount === 1 ? "sheet" : "sheets"}` }));
-    if (j.valueCents != null) meta.append(el("span", { text: money.format(j.valueCents / 100) }));
-    // Job % complete (look C, Todd 2026-12-06): pips and the number, at the right of the meta line.
-    // (The Lost column already says Lost, so no word here.)
-    const pct = j.percentComplete != null ? window.JobProgress.pips(j) : null;
-    if (pct) meta.append(el("span", { class: "pl-pct" }, pct));
     if (j.cancelledAt && window.JobProgress) meta.append(el("span", { text: window.JobProgress.cancelledNote(j) }));
-    if (meta.childNodes.length) card.append(meta);
+    if (meta.childNodes.length) link.append(meta);
     if (OWNER_FILTERED.has(j.stage)) {
-      card.append(el("div", { class: "pl-owner", text: j.owner ? "Project manager " + j.owner.name : "No project manager" }));
+      link.append(el("span", { class: "pl-owner" + (j.owner ? "" : " pl-owner-none"), text: j.owner ? "Project manager " + j.owner.name : "No project manager" }));
     }
     // 0.2.2 (m23-contracts section 6): Projects tiles show the step marks (done in body text,
     // missing muted); Ordering tiles show how many lines are ordered. Text only.
     if (j.stage === "projects" && Array.isArray(j.projectMarks)) {
-      const marks = el("div", { class: "pl-marks", "aria-label": "Steps" });
+      const marks = el("span", { class: "pl-marks", "aria-label": "Steps" });
       for (const m of j.projectMarks) {
         marks.append(el("span", { class: m.done ? "pl-mark pl-mark-done" : "pl-mark", title: m.label + (m.done ? ": done" : ": not yet"), text: m.mark }));
       }
-      card.append(marks);
+      link.append(marks);
     } else if (j.awaitingConfirm) {
-      card.append(el("div", { class: "pl-marks pl-await", text: "Awaiting PM confirm" }));
+      link.append(el("span", { class: "pl-marks pl-await", text: "Awaiting PM confirm" }));
     } else if (j.stage === "on_board" && j.boardOrdering) {
       // M24 (m24-contracts section 4): still ordering while on the board.
       const p = j.orderingProgress;
-      card.append(el("div", { class: "pl-marks", text: "On board (ordering)" + (p && p.total ? ` · ${p.ordered}/${p.total} ordered` : "") }));
+      link.append(el("span", { class: "pl-marks pl-still", text: "On board (ordering)" + (p && p.total ? ` · ${p.ordered}/${p.total} ordered` : "") }));
     } else if (j.stage === "ordering" && j.orderingProgress) {
       const p = j.orderingProgress;
-      card.append(el("div", { class: "pl-marks", text: p.total ? `${p.ordered}/${p.total} ordered` : "No order lines" }));
+      link.append(el("span", { class: "pl-marks", text: p.total ? `${p.ordered}/${p.total} ordered` : "No order lines" }));
     }
     const chips = peopleChips(j, 4);
     if (chips) card.append(el("div", { class: "pl-people" }, chips));
 
+    // Job % complete (look C, Todd 2026-12-06): pips and the number, beside Move.
+    // (The Lost box already says Lost, so no word here.)
     const foot = el("div", { class: "pl-foot-row" });
-    foot.append(
-      el(
-        "div",
-        { class: "pl-foot-left" },
-        el("a", { class: "hs-btn hs-btn-quiet", href: "/job.html?id=" + j.id, text: "Open" }),
-        OWNED.has(j.stage) ? el("a", { class: "hs-btn hs-btn-quiet", href: "/project.html?id=" + j.id, text: "Project" }) : null,
-        peopleButton(j)
-      )
-    );
+    const pct = j.percentComplete != null ? window.JobProgress.pips(j) : null;
+    if (pct) foot.append(el("span", { class: "pl-pct" }, pct));
+    // The job page links to the project page for design.view holders only (jobnotes.js); anyone else
+    // who can see jobs keeps the link here.
+    if (OWNED.has(j.stage) && window.cc && window.cc.loaded && !window.cc.can("design.view")) {
+      foot.append(el("a", { class: "hs-btn pl-project", href: "/project.html?id=" + j.id, text: "Project" }));
+    }
     if (ctx.editable) foot.append(moveButton(j));
-    card.append(foot);
+    if (foot.childNodes.length) card.append(foot);
     return card;
   }
 
-  // The "Move to..." button (editors only). Shared by the cards and the Quoted lines.
+  // The Move button (editors only). Shared by the cards and the Quoted lines.
   function moveButton(j) {
     const targets = targetsFor(j);
     const btn = el("button", {
       type: "button",
-      class: "hs-btn hs-btn-quiet pl-moveto",
-      text: "Move to…",
+      class: "hs-btn pl-moveto",
+      text: "Move",
+      "aria-label": "Move " + j.name,
       "aria-haspopup": "menu",
       "aria-expanded": "false",
     });
@@ -554,7 +595,7 @@
   }
 
   // Quoted lines: one compact line per job, the whole line a link to the job. Still
-  // draggable (the .pl-handle) and movable (Move to...); a press without a drag opens it.
+  // draggable (the .pl-handle) and movable (Move); a press without a drag opens it.
   function buildLine(j, ctx) {
     const attend =
       PRE_BOARD.has(j.stage) && j.promisedInstallDate && j.promisedInstallDate <= ctx.soon;
@@ -568,14 +609,12 @@
     const link = el(
       "a",
       { class: "pl-handle pl-line-link", href: "/job.html?id=" + j.id, draggable: "false", title: text },
-      el("span", { class: "pl-line-text" }, j.name, j.clientName ? el("span", { class: "pl-line-client", text: " · " + j.clientName }) : null)
+      el("span", { class: "pl-line-text pl-line-job" }, j.name, j.clientName ? el("span", { class: "pl-line-client", text: " · " + j.clientName }) : null)
     );
     card.append(link);
     if (j.valueCents != null) card.append(el("span", { class: "pl-line-val", text: money.format(j.valueCents / 100) }));
     const chips = peopleChips(j, 2);
     if (chips) card.append(chips);
-    const me = peopleButton(j);
-    if (me) card.append(me);
     if (ctx.editable) card.append(moveButton(j));
     return card;
   }
@@ -635,7 +674,7 @@
       renderColumn(from);
       renderColumn(to);
       announce(`${res.body.name} moved to ${LABEL[to]}`);
-      if (!showLA && (to === "lost" || to === "archived")) toast(`${res.body.name} moved to ${LABEL[to]} (hidden).`);
+      if (cols[to].box && !cols[to].box.open) toast(`${res.body.name} moved to ${LABEL[to]}.`);
       else if (res.body.stage === "ready_to_cut" && res.body.inBacklog) toast(`${res.body.name} is in the To start list.`);
       if (opts && opts.focusMenuBtn) focusMoveBtn(id);
     } else if (res.status === 409) {
@@ -663,10 +702,12 @@
 
   function focusMoveBtn(id) {
     const b = boardEl.querySelector(`.pl-card[data-id="${id}"] .pl-moveto`);
-    if (b && !b.disabled) b.focus();
+    const box = b && b.closest("details");
+    if (box && !box.open) box.querySelector("summary").focus(); // moved into a shut box
+    else if (b && !b.disabled) b.focus();
   }
 
-  // ---- Move to... menu ------------------------------------------------------
+  // ---- the Move menu ------------------------------------------------------
   function closeMenu(refocus) {
     if (!menu) return;
     const { el: node, btn } = menu;
@@ -743,7 +784,7 @@
     const card = handle.closest(".pl-card");
     const j = card && jobs.get(Number(card.dataset.id));
     if (!j) return;
-    if (!canEdit()) return; // read-only: the click handler below opens the job
+    if (!canEdit()) return; // read-only: the card is only a link
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
     if (busy.has(j.id)) return;
     drag = {
@@ -766,9 +807,9 @@
       hold: 0,
       armed: true,
     };
-    // A Quoted line is nearly all handle, so a finger on it must be able to scroll the list: it
-    // drags only after a long press, and moving first cancels (the browser then pans).
-    if (ev.pointerType !== "mouse" && handle.closest(".pl-line")) {
+    // A card is all handle, so a finger on it must be able to scroll the list: it drags only after a
+    // long press, and moving first cancels (the browser then pans).
+    if (ev.pointerType !== "mouse") {
       drag.armed = false;
       drag.hold = setTimeout(armHold, HOLD_MS);
     }
@@ -780,26 +821,20 @@
     document.addEventListener("keydown", onDragKey, true);
   }
 
-  // Once a lifted line is being dragged, the finger must not also pan the page or the list. The
+  // Once a lifted card is being dragged, the finger must not also pan the page or the list. The
   // listener is registered up front (not when the press starts), so the browser knows before the
   // touch begins that a handler may cancel the scroll.
   boardEl.addEventListener("touchmove", (ev) => {
     if (drag && drag.active && ev.cancelable) ev.preventDefault();
   }, { passive: false });
 
-  // Read-only users (and anyone whose pointerdown did not start a drag) open the job by click.
+  // A card is a link, so the click that follows a drag must not open the job.
   let suppressClick = false;
   boardEl.addEventListener("click", (ev) => {
-    if (suppressClick) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      return;
-    }
-    const handle = ev.target.closest && ev.target.closest(".pl-handle");
-    if (!handle || handle.tagName === "A" || canEdit()) return;
-    const card = handle.closest(".pl-card");
-    if (card) location.href = "/job.html?id=" + card.dataset.id;
-  });
+    if (!suppressClick) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }, true);
 
   boardEl.addEventListener("contextmenu", (ev) => {
     // A long press on a touch screen must not open the context menu mid-drag.
@@ -831,7 +866,7 @@
     d.raf = requestAnimationFrame(autoScroll);
   }
 
-  // The long press is complete: lift the line where the finger is.
+  // The long press is complete: lift the card where the finger is.
   function armHold() {
     const d = drag;
     if (!d || d.armed) return;
@@ -899,13 +934,9 @@
     const to = d.over;
     const ok = to && d.ok.has(to);
     const id = d.id;
-    const isLink = d.handle.tagName === "A";
     endDrag();
-    if (!wasActive) {
-      // A press without moving opens the job (a link line does it by its own click).
-      if (!isLink) location.href = "/job.html?id=" + id;
-    } else if (isLink) {
-      // The click that follows a drag must not follow the link.
+    // A press without moving opens the job by the link's own click.
+    if (wasActive) {
       suppressClick = true;
       setTimeout(() => { suppressClick = false; }, 0);
     }
@@ -928,6 +959,11 @@
     if (drag && ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
+      if (drag.active) {
+        // The button is still down: letting it go must not open the job.
+        suppressClick = true;
+        document.addEventListener("pointerup", () => setTimeout(() => { suppressClick = false; }, 0), { once: true, capture: true });
+      }
       endDrag();
     }
   }
@@ -951,30 +987,20 @@
     for (const [stage] of COLUMNS) cols[stage].root.classList.remove("pl-col-ok", "pl-col-over");
   }
 
-  // ---- toggle and boot ------------------------------------------------------
-  function syncToggle() {
-    toggleEl.setAttribute("aria-pressed", showLA ? "true" : "false");
-    toggleEl.classList.toggle("hs-btn-primary", showLA);
-  }
+  // ---- the filter and boot --------------------------------------------------
   noOwnerEl.addEventListener("click", () => {
     noOwnerOnly = !noOwnerOnly;
     noOwnerEl.setAttribute("aria-pressed", noOwnerOnly ? "true" : "false");
     noOwnerEl.classList.toggle("hs-btn-primary", noOwnerOnly);
     renderAll();
   });
-  toggleEl.addEventListener("click", () => {
-    showLA = !showLA;
-    try { localStorage.setItem(STORE_KEY, showLA ? "1" : "0"); } catch (e) { /* ignore */ }
-    syncToggle();
-    load();
-  });
-
   function onReady() {
     if (loaded) renderAll();
   }
   document.addEventListener("cc:ready", onReady);
 
   buildBoard();
-  syncToggle();
+  openFromAddress();
+  window.addEventListener("hashchange", openFromAddress);
   load();
 })();

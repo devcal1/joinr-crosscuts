@@ -54,6 +54,24 @@
     }).format(new Date());
   }
 
+  // --- the setup folds (0.2.60) ----------------------------------------------------------------
+  // Each is shut on load with its key fact in the summary. It opens itself when its part couldn't
+  // load, and when the address names something inside it (#hol-h, #rulesFold).
+  function foldFact(id, text) {
+    $(id).textContent = text;
+  }
+  function foldFailed(foldId, factId) {
+    foldFact(factId, "Couldn't load");
+    $(foldId).open = true;
+  }
+  function openFromAddress() {
+    const at = location.hash.length > 1 ? $(location.hash.slice(1)) : null;
+    const fold = at && at.closest("details.py-fold");
+    if (!fold) return;
+    fold.open = true;
+    at.scrollIntoView({ block: "start" });
+  }
+
   function showError(e) {
     toast(`Error: ${e && e.message ? e.message : e}`);
   }
@@ -156,6 +174,11 @@
     myob: ["hs-badge-teal", "Entered in MYOB"],
   };
 
+  function lateText(o) {
+    const d = parseISO(o.reviewDate);
+    return `Review overdue since ${weekdayOf(o.reviewDate)} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}: ${o.left} of ${o.sheets} sheets to tick`;
+  }
+
   function renderRuns() {
     const runs = overview.payRuns || [];
     const tbody = $("runs");
@@ -164,6 +187,8 @@
       const state = r.status === "finalised" ? (r.myobEnteredDate ? "myob" : "final") : "open";
       const [cls, text] = BADGE[state];
       const badge = el("span", { class: `hs-badge ${cls}`, text });
+      // Worked out by the server with the Dashboard's own rule (lib/routines.js).
+      const late = overview.overdueReview && overview.overdueReview.payRunId === r.id ? overview.overdueReview : null;
       if (state === "myob") badge.title = `Entered in MYOB ${fmtDate(r.myobEnteredDate)}`;
       tbody.append(
         el(
@@ -171,7 +196,7 @@
           {},
           el("td", { class: "py-fn", "data-label": "Fortnight" },
             el("a", { href: `/payrun.html?id=${r.id}`, text: r.label || PM.fortnightLabel(r.startDate) })),
-          el("td", { "data-label": "Status" }, badge),
+          el("td", { "data-label": "Status" }, badge, late && el("span", { class: "py-late", text: lateText(late) })),
           el("td", { class: "num", "data-label": "Typed in", text: `${r.enteredCount || 0} of ${r.timesheetCount || 0}` })
         )
       );
@@ -256,7 +281,7 @@
     }
     const active = people.filter((p) => !p.archived);
     const onRun = active.filter((p) => p.onPayRun).length;
-    $("peopleCount").textContent = people.length ? `${onRun} of ${active.length} on the pay run` : "";
+    foldFact("peopleCount", people.length ? `${onRun} of ${active.length} ${active.length === 1 ? "person" : "people"}` : "Nobody yet");
     const empty = $("peopleEmpty");
     empty.hidden = people.length > 0;
     empty.textContent = edit
@@ -279,6 +304,7 @@
       empty.hidden = false;
       empty.textContent = `Couldn't load the people: ${e.message}`;
       $("people").closest("table").hidden = true;
+      foldFailed("peopleFold", "peopleCount");
       showError(e);
     }
   }
@@ -341,6 +367,15 @@
     return { from: $("showPast").checked ? PM.addDays(today, -365) : from, to: PM.addDays(today, 365) };
   }
 
+  // 'Next: Christmas Day, Fri 25 Dec 2026 · 9 days in the next 12 months', whatever Show past says.
+  function holidayFact(today) {
+    const ahead = holidays.filter((h) => h.date >= today);
+    if (!ahead.length) return "None in the next 12 months";
+    const h = ahead[0];
+    const days = `${ahead.length} ${ahead.length === 1 ? "day" : "days"} in the next 12 months`;
+    return `${h.date === today ? "Today" : "Next"}: ${h.name}, ${h.weekday || weekdayOf(h.date)} ${fmtDate(h.date)} · ${days}`;
+  }
+
   function renderHolidays() {
     const edit = canEdit();
     const today = todayISO();
@@ -366,6 +401,7 @@
         )
       );
     }
+    foldFact("holFact", holidayFact(today));
     $("holCount").textContent = holidays.length ? `${holidays.length} ${holidays.length === 1 ? "day" : "days"}` : "";
     const empty = $("holsEmpty");
     empty.hidden = holidays.length > 0;
@@ -389,6 +425,7 @@
       empty.hidden = false;
       empty.textContent = `Couldn't load the public holidays: ${e.message}`;
       $("hols").closest("table").hidden = true;
+      foldFailed("holFold", "holFact");
       showError(e);
     }
   }
@@ -422,6 +459,8 @@
     }
     $("rulesSave").hidden = !edit;
     $("rulesErr").textContent = "";
+    const h = (key) => `${PM.hours(settings[key])} h`;
+    foldFact("rulesFact", `${h("ordinaryMonThuMin")} Mon–Thu, ${h("ordinaryFriMin")} Fri, ${h("otBandMin")} overtime before double time`);
   }
 
   async function loadSettings() {
@@ -430,6 +469,7 @@
       renderSettings();
     } catch (e) {
       $("rulesErr").textContent = `Couldn't load the pay rules: ${e.message}`;
+      foldFailed("rulesFold", "rulesFact");
       showError(e);
     }
   }
@@ -706,7 +746,9 @@
     $("showPast").addEventListener("change", loadHolidays);
     $("rulesForm").addEventListener("submit", saveRules);
     const ov = loadOverview(); // the holiday list starts at the current fortnight, so it waits for this
+    window.addEventListener("hashchange", openFromAddress);
     await Promise.all([ov, loadPeople(), ov.then(loadHolidays), loadSettings()]);
+    openFromAddress();
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

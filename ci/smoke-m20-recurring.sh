@@ -40,7 +40,7 @@ req GET /tools.html "$DPM"
 case $BODY in *'id="benchtopTile"'*'href="/stone.html"'*) ok ;; *) fail "GET /tools.html: no Benchtops tile" ;; esac
 case $M20_SHELL in *'href: "/intake.html"'*) fail "shell.js still lists Intake in the menu" ;; *) ok ;; esac
 case $M20_SHELL in *'{ label: "Overdue Invoices", href: "/accounts.html", key: "accounts.view" }'*) ok ;; *) fail "shell.js: no Overdue Invoices item" ;; esac
-case $M20_SHELL in *'{ label: "Tasks", href: "/admintasks.html", key: "users.admin" }'*) ok ;; *) fail "shell.js: no Admin > Tasks item" ;; esac
+case $M20_SHELL in *'{ label: "Recurring tasks", href: "/admintasks.html", key: "users.admin" }'*) ok ;; *) fail "shell.js: no Admin > Tasks item" ;; esac
 req GET /design.html "$DPM"
 expect_status 302 "dpm GET /design.html redirects"
 case $(hdr location) in "/projects.html") ok ;; *) fail "/design.html redirects to '$(hdr location)'" ;; esac

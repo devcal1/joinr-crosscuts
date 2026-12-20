@@ -317,6 +317,38 @@ expect_jq "[.timesheets[] | select(.id == $M8_TS)][0].reviewed == true" "account
 req POST "/api/payruns/$M8_RUN/timesheets/999999999/review" "$ADMIN" '{"reviewed":true}'
 expect_status 404 "review an unknown sheet"
 
+echo "--- 0.2.60: an overdue review on the Pay runs page ---"
+# The page's line and the Dashboard's slot are one rule: both say overdue for the same run, or neither does.
+req GET /api/payruns "$ADMIN"
+M8_LATE=$(jqr 'if .overdueReview then "/payrun.html?id=\(.overdueReview.payRunId) \(.overdueReview.reviewDate) \(.overdueReview.left) of \(.overdueReview.sheets) to tick" else "none" end')
+req GET /api/dashboard/routines "$ADMIN"
+M8_SLOT=$(jqr '[.routines[] | select(.key == "payRun")][0] | if .state == "overdue" and (.href | startswith("/payrun.html?id=")) then "\(.href) \(.nextDate) \(.text | split(" · ")[1])" else "none" end')
+expect_eq "$M8_LATE" "$M8_SLOT" "the Pay runs page and the Dashboard agree on an overdue review"
+req GET /api/payruns "$ACCT"
+expect_jq 'has("overdueReview")' "accounts gets it too"
+# This suite's run ends Fri 2035-01-12: not overdue that Friday, overdue from the Saturday and in the next fortnight.
+req GET "/api/payruns/$M8_RUN" "$ACCT"
+M8_LEFT=$(jqr '[.timesheets[] | select(.reviewed | not)] | length')
+M8_SHEETS=$(jqr '.timesheets | length')
+M8_OVER=$(docker exec "$CONTAINER" node -e '
+const D = require("better-sqlite3");
+const { overdueReview } = require("/app/lib/routines.js");
+const { sydneyInstant } = require("/app/lib/time.js");
+const db = new D("/data/db/photos.db", { readonly: true });
+console.log(["2035-01-12", "2035-01-13", "2035-01-16"].map((d) => {
+  const o = overdueReview(db, sydneyInstant(d, "15:00"));
+  return o ? [o.payRunId, o.reviewDate, o.left, o.sheets].join(",") : "none";
+}).join(" "));' 2>&1 | tr -d '\r')
+if [ "$M8_LEFT" -gt 0 ]; then M8_WANT="$M8_RUN,2035-01-12,$M8_LEFT,$M8_SHEETS"; else M8_WANT=none; fi
+expect_eq "$M8_OVER" "none $M8_WANT $M8_WANT" "overdue from the Saturday after the review Friday"
+req GET /payruns.html "$ACCT"
+for id in peopleFold holFold rulesFold; do
+  case $BODY in *"<details id=\"$id\" class=\"py-fold\">"*) ok ;; *) fail "the Pay runs setup part $id is not a fold, shut on load" ;; esac
+done
+for id in addPerson showRemoved peopleCount addHoliday showPast holCount rulesForm rulesSave; do
+  case $BODY in *"id=\"$id\""*) ok ;; *) fail "the Pay runs page lost #$id" ;; esac
+done
+
 echo "--- finalise ---"
 req POST "/api/payruns/$M8_RUN/myob" "$ACCT" '{"entered":true}'
 expect_status 409 "MYOB tick on an open run"

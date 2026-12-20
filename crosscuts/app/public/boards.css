@@ -90,7 +90,7 @@ a:hover { text-decoration: underline; }
 }
 .bd-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .bd-table-count { min-width: 300px; }
-.bd-table-list { min-width: 920px; }
+.bd-table-list { min-width: 1080px; }
 .bd-table th {
   padding: 8px 10px;
   background: var(--raised);
@@ -123,7 +123,12 @@ a:hover { text-decoration: underline; }
 .bd-c-price { width: 230px; text-align: right; }
 .bd-c-acts { width: 300px; }
 .bd-table th.bd-c-qty, .bd-table th.bd-c-price { text-align: right; }
-.bd-table-list .bd-c-price { width: 200px; }
+/* The List tab: the fixed columns leave the board's name at least 150px (0.2.60: with prices on show it got 6px). */
+.bd-table-list .bd-c-finish { width: 130px; }
+.bd-table-list :is(th, td):is(:nth-child(5), :nth-child(6), :nth-child(7)) { width: 84px; }
+.bd-table-list .bd-c-price { width: 130px; }
+.bd-table-list th.bd-c-price { white-space: normal; }
+.bd-table-list .bd-c-acts { width: 290px; }
 .bd-name { color: var(--white); }
 .bd-meta { display: none; color: var(--label); font-size: 12px; }
 .bd-off { margin-left: 8px; vertical-align: 1px; }

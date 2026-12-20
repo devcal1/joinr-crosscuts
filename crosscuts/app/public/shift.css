@@ -1,29 +1,78 @@
 /* The end-of-shift page (shift.html; 0.2.4, docs/plans/m25-contracts.md section 3). Phone first
-   (375 px): one column of job cards, full-width buttons, big tap targets. House style: outlined
+   (375 px): one column of job cards, full-width buttons, tap targets of 48 px or more, and Add note
+   and Send report in a bar fixed to the foot. House style: outlined
    uppercase buttons, text only. Page classes are sh-. */
+[hidden] { display: none !important; }
+html { scroll-padding-bottom: calc(var(--sh-bar-h, 90px) + 12px); }
+/* viewport-fit=cover (for the bar's foot) also lets the page under a notch on its side: keep clear. */
+body { margin: 0; padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
 body { color: var(--body); font-family: var(--font); font-size: 15px; line-height: 1.5; }
 a { color: var(--teal-tint); text-decoration: none; }
 .muted { color: var(--label); }
-.sh-page { max-width: 640px; margin: 0 auto; padding: 16px; }
+.sh-page { max-width: 640px; margin: 0 auto; padding: 16px 16px calc(var(--sh-bar-h, 90px) + 16px); }
 .sh-page h1 { margin: 4px 0 2px; font-size: 22px; color: var(--white); }
 .sh-date { margin: 0 0 8px; color: var(--label); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 700; }
+/* Where the report is up to: orange until it is sent, teal after. */
+.sh-state { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--hairline); border-left: 3px solid var(--orange); border-radius: var(--r-callout); background: var(--surface); color: var(--label); }
+.sh-state b { color: var(--white); }
+.sh-state.is-sent { border-left-color: var(--teal); }
+.sh-state.is-sent b { color: var(--teal-tint); }
 .sh-jobs { display: grid; gap: 12px; margin: 12px 0; }
+.sh-jobs:empty { display: none; }
 .sh-card { background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 12px; }
-.sh-card h2 { margin: 0; font-size: 17px; color: var(--white); }
+.sh-card h2 { margin: 0; overflow-wrap: anywhere; font-size: 17px; color: var(--white); }
 .sh-sub { margin: 2px 0 8px; color: var(--label); font-size: 13px; }
 .sh-panel { display: inline-block; margin-right: 6px; }
 .sh-photos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.sh-photos img { width: 72px; height: 72px; object-fit: cover; border-radius: var(--r-badge); display: block; }
+.sh-photos img { width: 76px; height: 76px; object-fit: cover; border-radius: var(--r-badge); display: block; }
 .sh-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.sh-wide { width: 100%; justify-content: center; min-height: 44px; }
-.sh-row .hs-btn { flex: 1 1 140px; justify-content: center; min-height: 44px; }
+.sh-count { margin: 6px 0 0; color: var(--label); font-size: 13px; }
+.sh-main { width: 100%; min-height: 56px; margin-top: 8px; font-size: 14px; }
+.sh-wide { width: 100%; justify-content: center; min-height: 48px; margin-top: 8px; font-size: 12px; }
+.sh-row .hs-btn { flex: 1 1 130px; justify-content: center; min-height: 48px; font-size: 12px; }
 .sh-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .sh-issue { display: grid; gap: 6px; margin-top: 10px; }
-.sh-issue textarea, .sh-note { width: 100%; box-sizing: border-box; font-family: var(--font); }
-.sh-check { display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--body); }
+/* 16 px: a phone zooms in on a smaller box when it is tapped. */
+.sh-issue textarea, .sh-note { width: 100%; box-sizing: border-box; font-family: var(--font); font-size: 16px; }
+.sh-check { display: flex; gap: 12px; align-items: center; min-height: 48px; font-size: 15px; color: var(--body); }
+.sh-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--teal); }
 .sh-sec { margin: 18px 0; }
 .sh-h2 { margin: 0 0 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--label); }
 .sh-results { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.sh-results button { width: 100%; text-align: left; justify-content: flex-start; min-height: 44px; }
-.sh-msg { color: var(--orange-tint); font-size: 13px; margin: 6px 0 0; }
-#shSearch { width: 100%; box-sizing: border-box; min-height: 44px; }
+.sh-results button { width: 100%; text-align: left; justify-content: flex-start; min-height: 48px; font-size: 12px; }
+.sh-msg { color: var(--orange-tint); font-size: 14px; margin: 6px 0 0; }
+.sh-msg.sh-good { color: var(--teal-tint); }
+.sh-msg:empty { display: none; }
+#shSearch { scroll-margin-top: 110px; width: 100%; box-sizing: border-box; min-height: 48px; font-size: 16px; }
+
+/* Jobs cut 100% (shiftcut.js): the whole line is the tick target. */
+#shCutList > div { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 8px; padding: 0 12px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-control); }
+#shCutList > div input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--teal); }
+#shCutList > div label { padding: 8px 0; color: var(--white); overflow-wrap: anywhere; }
+#shCutList > div label::after { content: ""; position: absolute; inset: 0; }
+
+/* The foot bar. Clear of the phone's safe area and of the shell's thin rule at the window's foot. */
+.sh-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  padding: 10px calc(16px + env(safe-area-inset-right, 0px)) calc(10px + var(--rule-h) + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px));
+  background: var(--ink);
+  border-top: 1px solid var(--hairline);
+}
+.sh-bar-in { display: grid; grid-template-columns: 118px 1fr; gap: 8px; max-width: 640px; margin: 0 auto; }
+.sh-bar .hs-btn { min-height: 56px; font-size: 14px; }
+.sh-bar #shNoteBtn { padding: 7px 4px; font-size: 12px; }
+.sh-done, .sh-bar .sh-msg { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+.sh-done { color: var(--teal-tint); font-weight: 700; }
+.sh-typing { scroll-padding-bottom: 12px; }
+.sh-typing .sh-page { padding-bottom: 16px; }
+.sh-typing .sh-bar { position: static; margin: 12px -16px 0; padding: 10px 16px; }
+/* A phone on its side has little height: the bar takes one slim line. */
+@media (max-height: 480px) {
+  .sh-bar { padding-top: 6px; }
+  .sh-bar .hs-btn { min-height: 48px; }
+  .sh-done { display: none; }
+}

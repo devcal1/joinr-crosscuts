@@ -187,6 +187,15 @@ function paySlot(db, p) {
   return slot("payRun", L, C, "later", `Next ${dayLabel(day)}, ${hourText(PAY_HOUR)}`, day, href(cur));
 }
 
+// The pay run whose review is overdue by the rule above, for its row on the Pay runs page (0.2.60):
+// {payRunId, reviewDate, left, sheets}, or null. An overdue fortnight with no pay run has no row to mark.
+function overdueReview(db, now = new Date()) {
+  const s = paySlot(db, sydneyParts(now));
+  if (s.state !== "overdue") return null;
+  const run = payState(db, payroll.currentStart(db, s.nextDate));
+  return run.id ? { payRunId: run.id, reviewDate: s.nextDate, left: run.left, sheets: run.sheets } : null;
+}
+
 // 6. Invoice round-up (invoices.edit): Fridays from 12:00. Never overdue.
 function roundupSlot(db, p) {
   const C = "Weekly · Fri";
@@ -296,4 +305,4 @@ function forUser(db, user, now = new Date()) {
   return { date: p.date, workerId, routines: out, more };
 }
 
-module.exports = { forUser, RECURRING_CAP };
+module.exports = { forUser, overdueReview, RECURRING_CAP };

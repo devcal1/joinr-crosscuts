@@ -114,7 +114,7 @@
       return;
     }
     if (!sync.configured) {
-      syncLineEl.textContent = "Joinr is not set up yet. An admin adds the address and key on the Users page.";
+      syncLineEl.textContent = "Joinr is not set up yet. An admin adds the address and key on the Settings page.";
       return;
     }
     const bits = [];

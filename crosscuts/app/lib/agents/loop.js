@@ -30,7 +30,7 @@ const MESSAGES = {
   no_access: "You don't have the Ordering helper.",
   unavailable: "The Ordering helper isn't available right now. Try again in a minute.",
   busy: "The helper is busy. Try again in a minute.",
-  bad_key: "The helper's API key isn't working. An administrator needs to check it on the Users page.",
+  bad_key: "The helper's API key isn't working. An administrator needs to check it on the Settings page.",
   refusal: "The helper can't help with that one.",
   empty: "The helper gave no answer. Try asking again.",
 };

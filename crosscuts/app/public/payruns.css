@@ -27,11 +27,27 @@ a.hs-btn:hover { text-decoration: none; }
 
 .py-section { margin-bottom: 26px; }
 .py-section > .hs-sectionbar { margin-bottom: 8px; }
-.hs-sectionbar .py-barbtn { padding: 6px 10px; }
 .py-n { font-size: 12px; color: var(--label); }
 .py-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .py-muted { color: var(--label); }
 .py-loading { margin: 0; color: var(--label); }
+
+/* the setup folds: one line each, with the key fact on it */
+.py-setup { display: block; margin: 0 0 8px; }
+.py-fold { margin: 0 0 8px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); padding: 0 14px; }
+.py-fold[open] { padding-bottom: 14px; }
+.py-fold > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 -14px; padding: 11px 14px; cursor: pointer; list-style: none; border-radius: var(--r-card); }
+.py-fold > summary::-webkit-details-marker { display: none; }
+.py-fold > summary:hover { background: var(--raised); }
+.py-fold > summary:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.py-fold > summary h2 { margin: 0; font-size: 15px; font-weight: 700; color: var(--white); }
+.py-fact { flex: 1 1 0; min-width: 0; color: var(--label); font-size: 13px; overflow-wrap: anywhere; }
+.py-fold > summary::after { content: "Show"; font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal-tint); }
+.py-fold[open] > summary::after { content: "Hide"; }
+.py-fold .py-barbtn { padding: 6px 10px; }
+.py-fold .py-tools { margin-top: 2px; }
+.py-fold .py-tools .py-n { margin-right: auto; }
+.py-fold .py-rules { padding: 2px 0 0; border: 0; background: none; }
 
 /* this fortnight and next */
 .py-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -64,6 +80,7 @@ a.hs-btn:hover { text-decoration: none; }
 .py-table tbody tr:last-child td { border-bottom: 0; }
 .py-table tbody tr:hover { background: var(--raised); }
 .py-table th.num, .py-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.py-late { display: block; margin-top: 3px; color: var(--stop-tint); font-size: 12px; font-weight: 700; }
 .py-table td.py-fn a { font-weight: 700; }
 .py-table td.py-name { color: var(--white); font-weight: 700; }
 .py-table td.py-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -109,6 +126,8 @@ a.hs-btn:hover { text-decoration: none; }
 
 @media (max-width: 640px) {
   .py-head h1 { font-size: 20px; }
+  .py-fact { flex-basis: 100%; order: 1; }
+  .py-fold > summary h2 { flex: 1 1 0; }
   .py-rules-grid { grid-template-columns: minmax(0, 1fr); }
   .py-two { grid-template-columns: minmax(0, 1fr); }
 

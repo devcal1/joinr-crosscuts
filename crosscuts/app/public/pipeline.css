@@ -63,9 +63,9 @@ a.hs-btn:hover { text-decoration: none; }
 .pl-board.pl-dragging { scroll-snap-type: none; }
 
 .pl-col {
-  flex: 1 1 150px;
-  min-width: 140px;
-  max-width: 230px;
+  flex: 1 1 170px;
+  min-width: 160px;
+  max-width: 280px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -103,6 +103,32 @@ a.hs-btn:hover { text-decoration: none; }
 .pl-empty { margin: 0; padding: 8px 4px; font-size: 13px; color: var(--muted); }
 .pl-foot { display: flex; justify-content: center; }
 
+/* Finished and closed: a narrow stack of boxes. Opening one gives the stack a column's width. */
+.pl-closed {
+  flex: 0 0 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  scroll-snap-align: start;
+}
+.pl-closed.pl-closed-open { flex-basis: 200px; }
+.pl-closed-h { margin: 4px 2px 0; }
+.pl-box { flex: none; min-width: 0; max-width: none; padding: 0; border: 1px dashed var(--na); }
+.pl-box summary { display: block; padding: 9px 10px; cursor: pointer; list-style: none; border-radius: var(--r-card); }
+.pl-box summary::-webkit-details-marker { display: none; }
+.pl-box summary:hover { background: var(--surface); }
+.pl-box summary:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.pl-box-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pl-box h2 { margin: 0; color: var(--white); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.pl-box h2::before { content: "+ "; color: var(--label); }
+.pl-box details[open] h2::before { content: "\2212  "; }
+.pl-count { color: var(--label); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pl-box-note { display: block; margin-top: 3px; color: var(--label); font-size: 11px; line-height: 1.35; }
+.pl-box-attend { color: var(--orange-tint); font-weight: 700; }
+.pl-box .pl-hint { padding: 0 10px 4px; }
+.pl-box .pl-cards { min-height: 0; max-height: 50vh; padding: 0 5px 5px; }
+.pl-box .pl-foot { padding: 0 5px 5px; }
+
 /* Drag states. Allowed columns get a dashed teal outline, the one under the pointer a
    solid one; the rest are muted. */
 .pl-dragging .pl-col:not(.pl-col-ok) { opacity: 0.45; }
@@ -112,6 +138,7 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
 
 /* Card */
 .pl-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -124,48 +151,52 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
 .pl-lifted { opacity: 0.35; }
 
 .pl-handle {
-  padding: 5px 7px 0;
+  padding: 6px 8px 0;
   font-size: 13px;
   line-height: 1.3;
-  font-weight: 700;
   color: var(--white);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
+/* The card is the link: its text is inside, and ::after reaches over the rest of the card.
+   What is pressed for itself (Move, Project, a name an admin can take off) sits above that. */
+.pl-card-link { display: flex; flex-direction: column; gap: 2px; text-decoration: none; }
+.pl-card-link:hover { text-decoration: none; }
+.pl-card-link::after { content: ""; position: absolute; inset: 0; border-radius: var(--r-card); }
+.pl-card:hover .pl-card-link::after { outline: 1px solid var(--teal); outline-offset: -1px; }
+.pl-card-link:focus-visible { outline: none; }
+.pl-card-link:focus-visible::after { outline: 2px solid var(--teal); outline-offset: -2px; }
+.pl-card-link [title] { position: relative; z-index: 1; }
+.pl-foot-row .hs-btn, .pl-people button, .pl-people .jp-more { position: relative; z-index: 1; }
+.pl-name { font-weight: 700; overflow-wrap: anywhere; }
 .pl-editable .pl-handle {
   cursor: grab;
-  touch-action: none;
+  touch-action: manipulation;
   -webkit-touch-callout: none;
 }
-.pl-client { padding: 0 7px; font-size: 11px; line-height: 1.3; color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.pl-pct { margin-left: auto; }
 .pl-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 0 8px;
-  padding: 0 7px;
-  font-size: 11px;
-  line-height: 1.3;
+  font-size: 12px;
+  line-height: 1.35;
   color: var(--body);
 }
+.pl-client { overflow-wrap: anywhere; }
 .pl-install-attend { color: var(--orange-tint); font-weight: 700; }
-.pl-people { padding: 0 7px; }
+.pl-people { padding: 2px 8px 0; }
 .pl-people .jp-chips { gap: 2px; }
 .pl-people .jp-chip { max-width: 6.5em; padding: 0 5px; font-size: 10px; line-height: 1.4; }
-.pl-foot-left { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .pl-foot-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 4px;
-  padding: 3px 5px 5px;
+  padding: 4px 6px 6px 8px;
 }
-.pl-foot-row .hs-btn { padding: 2px 5px; font-size: 10px; letter-spacing: 0.04em; }
-.pl-foot-row .hs-btn.jp-me { padding: 2px 5px; font-size: 10px; }
+.pl-foot-row .hs-btn { padding: 3px 7px; font-size: 10px; letter-spacing: 0.06em; }
+.pl-foot-row .pl-moveto, .pl-foot-row .pl-project { margin-left: auto; }
 
 /* The ghost follows the pointer. It is a clone of the card, so it needs no card rules
    of its own beyond these. */
@@ -179,7 +210,7 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
   opacity: 0.95;
 }
 
-/* Move to... menu */
+/* The Move menu */
 .pl-menu {
   position: fixed;
   z-index: 250;
@@ -230,7 +261,7 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
 
 /* Quoted: one compact line per job or Joinr quote (Todd, 2026-10-17). The column is a little
    wider than the others so the number, client, site and value fit on a line. */
-.pl-col[data-stage="quoted"] { flex: 2.4 1 340px; min-width: 300px; max-width: 460px; }
+.pl-col[data-stage="quoted"] { flex: 1.5 1 250px; min-width: 240px; max-width: 420px; }
 .pl-line {
   flex-direction: row;
   align-items: center;
@@ -238,11 +269,9 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
   padding-right: 6px;
   min-height: 28px;
 }
-.pl-line .pl-handle { padding: 4px 0 4px 8px; flex: 1 1 auto; min-width: 0; font-size: 12px; }
-/* The line is almost all handle, so on a touch screen it must still scroll the list: a finger
-   pans up and down as usual, and a drag starts only after a long press (pipeline.js). A mouse
-   drags as before. */
-.pl-editable .pl-line .pl-handle { touch-action: pan-y; }
+.pl-line .pl-handle { padding: 4px 0 4px 8px; flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 700; }
+/* A card is all handle, so on a touch screen it must still scroll the list and the board: a finger
+   pans as usual, and a drag starts only after a long press (pipeline.js). A mouse drags as before. */
 .pl-line-client { font-weight: 400; color: var(--label); }
 .pl-line-link { display: block; color: var(--white); text-decoration: none; }
 .pl-line-link:hover { color: var(--teal-tint); text-decoration: none; }
@@ -253,6 +282,8 @@ body.pl-noselect { user-select: none; -webkit-user-select: none; cursor: grabbin
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A Crosscuts job's name is never cut short (a Joinr quote's line may be). */
+.pl-line-job { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 .pl-line-val {
   flex: none;
   font-size: 12px;
@@ -299,7 +330,10 @@ a.pl-joinr:hover { background: var(--raised); color: var(--white); text-decorati
 }
 
 @media (max-width: 640px) {
-  .pl-col[data-stage="quoted"] { flex-basis: min(420px, 100%); min-width: 0; }
+  /* One column at a time, with the edge of the next showing. */
+  .pl-board > .pl-col, .pl-board > .pl-col[data-stage="quoted"], .pl-closed, .pl-closed.pl-closed-open { flex: 0 0 86%; max-width: none; }
+  .pl-foot-row .hs-btn, .pl-line .hs-btn { min-height: 36px; padding: 4px 12px; }
+  .pl-box summary { padding: 12px; }
   /* On a phone the names and buttons wrap under the job's name. */
   .pl-line { flex-wrap: wrap; row-gap: 4px; }
   /* Wrapped buttons and names must not sit flush with the line's edge: the line carries the left and
@@ -314,28 +348,25 @@ a.pl-joinr:hover { background: var(--raised); color: var(--white); text-decorati
    worker colour (the background is set inline from hueColors(): the worker-colours exception). A
    tile with no owner, or an owner with no board worker, stays on the plain surface. */
 .pl-owner {
-  padding: 0 7px;
   font-size: 10px;
-  line-height: 1.3;
+  line-height: 1.35;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   color: var(--label);
 }
 .pl-owned .pl-owner { color: var(--pl-owner-fg, var(--body)); }
-.pl-unowned .pl-owner { color: var(--muted); }
-.pl-card.pl-unowned { background: var(--na); }
+.pl-owner.pl-owner-none { color: var(--orange-tint); }
+.pl-card.pl-unowned { background: var(--raised); }
+.pl-unowned .hs-pct-pips s:not(.is-on) { background: var(--na); }
+.pl-owned .pl-foot-row .hs-btn, .pl-unowned .pl-foot-row .hs-btn { border-color: var(--muted); }
+.pl-owned .pl-foot-row .hs-btn:hover, .pl-unowned .pl-foot-row .hs-btn:hover { border-color: var(--teal); }
 /* 0.2.2: the step marks (D CM N O) and "n/m ordered", text only. */
-/* 0.2.5: an installed job waiting for the project manager ("attend to this"). */
-.pl-marks.pl-await { color: var(--orange-tint); font-weight: 700; }
+.pl-marks.pl-await, .pl-marks.pl-still { color: var(--orange-tint); font-weight: 700; }
 .pl-marks {
   display: flex;
   flex-wrap: wrap;
   gap: 0 6px;
-  padding: 0 7px;
   font-size: 11px;
   line-height: 1.3;
   font-weight: 700;
@@ -344,10 +375,6 @@ a.pl-joinr:hover { background: var(--raised); color: var(--white); text-decorati
 }
 .pl-mark { opacity: 0.4; }
 .pl-mark-done { opacity: 1; }
-/* With the Project link the foot row has three buttons: let it wrap instead of overlapping. */
-.pl-foot-row { flex-wrap: wrap; row-gap: 2px; }
-.pl-foot-left { flex-wrap: wrap; }
-
 /* Light mode (0.2.30): a worker-coloured card takes the pale light chip pair (hueChip), so its text
    flips with the page like any other card. */
 @media screen {

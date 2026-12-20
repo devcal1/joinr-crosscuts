@@ -19,6 +19,8 @@ const PAGE_ACCESS = {
   // 0.2.22 (docs/plans/jobcards-plan.md): the supplier order list and job card print.
   "/orderprint.html": "orders.view",
   "/users.html": "users.admin",
+  // 0.2.60 (docs/plans/simplify-plan.md, B): the app's setup, split from the Users page.
+  "/settings.html": "users.admin",
   "/audit.html": "audit.view",
   "/accounts.html": "accounts.view",
   "/invoice.html": "accounts.view",

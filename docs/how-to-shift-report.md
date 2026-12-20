@@ -13,8 +13,8 @@ For workshop staff, and for whoever sets up their logins. From 0.2.4. The detail
 1. Open **End of shift**. Today's jobs from the board are listed, with **Install** or **Manufacturing** on each.
 2. On each job, tap **Add photos**. The phone offers the camera or the photo library; pick several at once if you like. Install photos are tagged *install*, others *shift*. They show on the job straight away, and join photo search once approved ([how-to-approve-photos.md](how-to-approve-photos.md)).
 3. If something is wrong, tap **Raise an issue**, say what it is, tick **Attach today's photos** if they show it, and tap **Send issue**. The job's project manager and scheduling get an alert, and it goes to the Workshop channel.
-4. Worked on a job that isn't listed? Use **Another job** to search for it.
-5. Add a note if you want, then tap **Send report**. You can send it again later the same day to update it.
+4. Worked on a job that isn't listed? Press **Add another job** (or **Add a job**) to search for it.
+5. **Add note** and **Send report** stay at the foot of the screen. The line at the top says whether today's report has been sent. You can send it again later the same day to update it.
 
 ## At the weekend
 
@@ -22,7 +22,7 @@ If you're booked in the board's Weekend column, your Weekend jobs show in **End 
 
 ## The reminder
 
-On weekdays at 4:00 pm, anyone on an install that day who hasn't sent their report gets a reminder in the bell. An admin can change the time, or clear it to turn the reminder off, under **Admin > Users**, Business details, **Shift report reminder**.
+On weekdays at 4:00 pm, anyone on an install that day who hasn't sent their report gets a reminder in the bell. An admin can change the time, or clear it to turn the reminder off, under **Admin > Settings**, Jobs and the board, **Shift report reminder**.
 
 ## Dealing with issues
 

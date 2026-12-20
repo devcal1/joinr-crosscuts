@@ -3,7 +3,7 @@
 <head>
   <script src="/shell/theme.js"></script>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>End of shift - Crosscuts</title>
 <link rel="icon" href="logo.png">
 <link rel="stylesheet" href="tokens.css">
@@ -15,16 +15,18 @@
   <div id="cc-shell"></div>
 
   <!-- The end-of-shift report (shift.js; 0.2.4, docs/plans/m25-contracts.md section 3). Phone
-       first: today's jobs from the board, photos, issues, and Send report. -->
+       first: where the report is up to, today's jobs from the board, photos and issues, and Add note
+       and Send report in a bar fixed to the foot. -->
   <main class="sh-page">
     <h1>End of shift</h1>
     <p id="shDate" class="sh-date"></p>
+    <p id="shSent" class="sh-state" role="status" hidden></p>
     <p id="shStatus" class="muted" role="status">Loading...</p>
-    <div id="shSent" class="hs-callout" hidden></div>
 
     <div id="shJobs" class="sh-jobs"></div>
 
-    <section class="sh-sec" aria-labelledby="shAdd-h">
+    <button id="shAddBtn" class="hs-btn sh-wide" type="button" aria-controls="shAdd" aria-expanded="false" hidden>Add another job</button>
+    <section id="shAdd" class="sh-sec" aria-labelledby="shAdd-h" hidden>
       <h2 id="shAdd-h" class="sh-h2">Another job</h2>
       <input id="shSearch" class="hs-input" type="search" placeholder="Search jobs by name or client" aria-label="Search jobs" autocomplete="off">
       <ul id="shResults" class="sh-results"></ul>
@@ -38,13 +40,21 @@
       <p id="shCutMsg" class="muted" role="status"></p>
     </section>
 
-    <section class="sh-sec" aria-labelledby="shSend-h">
-      <h2 id="shSend-h" class="sh-h2">Report</h2>
+    <section id="shNoteSec" class="sh-sec" hidden>
       <label for="shNote" class="hs-label">Note for today (optional)</label>
       <textarea id="shNote" class="hs-input sh-note" rows="3" maxlength="2000"></textarea>
-      <button id="shSendBtn" class="hs-btn hs-btn-primary sh-wide" type="button">Send report</button>
-      <p id="shSendMsg" class="muted" role="status"></p>
     </section>
+
+    <!-- Fixed to the foot of the window (shift.css); it joins the page while the on-screen keyboard
+         is up, so it never sits over the box being typed in. -->
+    <div id="shBar" class="sh-bar" role="group" aria-label="Report">
+      <div class="sh-bar-in">
+        <p id="shDone" class="sh-done" hidden></p>
+        <p id="shSendMsg" class="sh-msg" role="alert"></p>
+        <button id="shNoteBtn" class="hs-btn" type="button" aria-controls="shNoteSec" aria-expanded="false" disabled>Add note</button>
+        <button id="shSendBtn" class="hs-btn hs-btn-primary" type="button" disabled>Send report</button>
+      </div>
+    </div>
   </main>
 
   <script src="shared.js"></script>

@@ -34,7 +34,7 @@ const scheduleDisabled = () => process.env.BACKUP_SCHEDULE_DISABLED === "1";
 
 const RUN_WINDOW_DAYS = 9; // a copy slot spans 7 days; the runs that can settle or retry it are newer
 const RECENT = 10;
-const LINK = "/users.html#backups";
+const LINK = "/settings.html#backups";
 
 let started = false;
 let processStartedAt = new Date();

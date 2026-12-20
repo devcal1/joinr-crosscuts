@@ -27,7 +27,7 @@ Email from `accounts@thcabinets.com.au` will only be accepted by other people's 
 
 ## 4. Put the key in Crosscuts
 
-1. In Crosscuts open **Users** (as an administrator) and find the **Invoice email** section.
+1. In Crosscuts open **Admin > Settings** (as an administrator), then **Connections**, and open **Invoice email**.
 2. Paste the key into **Resend API key** and press **Save**. The key is kept on the server and is never shown again (you will only see its last four characters).
 3. Check **From**. It starts as `TH Cabinets Accounts <accounts@thcabinets.com.au>`. Replies from clients go to the same address. If you use another address, it must be on the verified domain.
 

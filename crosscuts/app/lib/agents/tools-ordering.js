@@ -243,7 +243,7 @@ const TOOLS = [
   },
   {
     name: "section_default_suppliers",
-    description: "The usual (default) supplier for each materials section, as set on the Users page.",
+    description: "The usual (default) supplier for each materials section, as set on the Settings page.",
     keys: ["jobs.view", "orders.view"],
     input_schema: NONE,
     run: ({ db }) => materials.listSectionSuppliers(db),

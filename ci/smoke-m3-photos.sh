@@ -186,6 +186,85 @@ req PATCH "/api/photos/$M3C_P3" "$M3C_JAR" '{"tags":"m3 nojob, m3 edited"}'
 expect_status 200 "PATCH tags without jobs.view"
 expect_jq '(has("jobId") or has("jobName")) | not' "the PATCH response has no job keys without jobs.view"
 
+echo "--- many photos at once (0.2.60) ---"
+# m3c_audit ACTION VAR: sets VAR to the number of audit rows for ACTION.
+m3c_audit() {
+  audit_total "$1"
+  printf -v "$2" '%s' "$AUDIT_TOTAL"
+}
+M3C_IDS="$M3C_P1,$M3C_P2,$M3C_P3"
+m3c_audit photo.wip M3C_WIP_ROWS
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_IDS],\"set\":{\"wip\":true}}"
+expect_status 200 "dpm marks three photos WIP at once"
+expect_jq '.changed == 2 and (.photos | length == 3 and all(.[]; .wip == true))' "two changed, one was WIP already, all three are WIP"
+audit_total photo.wip
+expect_eq "$AUDIT_TOTAL" "$((M3C_WIP_ROWS + 2))" "one photo.wip audit row for each photo that changed"
+
+m3c_audit photo.tags M3C_TAG_ROWS
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_P1,$M3C_P2,$M3C_P2],\"set\":{\"addTag\":\" M3 Bulk \"}}"
+expect_status 200 "dpm adds a tag to two photos, one named twice"
+expect_jq ".changed == 2 and (.photos | map({id, tags})) == [{id: $M3C_P1, tags: \"b, a, m3 bulk\"}, {id: $M3C_P2, tags: \"m3kitchen, m3 wip, m3 bulk\"}]" "the tidied tag goes after the tags already there"
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_P1],\"set\":{\"addTag\":\"m3 bulk\"}}"
+expect_jq '.changed == 0 and .photos[0].tags == "b, a, m3 bulk"' "a tag it already has changes nothing"
+audit_total photo.tags
+expect_eq "$AUDIT_TOTAL" "$((M3C_TAG_ROWS + 2))" "one photo.tags audit row for each photo that changed"
+
+m3c_audit photo.link M3C_LINK_ROWS
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_P1,$M3C_P2],\"set\":{\"jobId\":$M3C_JOB}}"
+expect_status 200 "dpm links two photos to a job"
+expect_jq ".changed == 1 and (.photos | all(.[]; .jobId == $M3C_JOB and .jobName == \"CI M3 Photo Job\"))" "both are on the job; one was already"
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_P2],\"set\":{\"jobId\":null}}"
+expect_jq '.changed == 1 and .photos[0].jobId == null' "the job link comes off again"
+audit_total photo.link
+expect_eq "$AUDIT_TOTAL" "$((M3C_LINK_ROWS + 2))" "one photo.link audit row for each photo that changed"
+
+# Every refusal, then proof that none of them changed anything.
+m3c_audit photo. M3C_ALL_ROWS
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_IDS],\"set\":{\"wip\":false,\"addTag\":\"m3 two\"}}"
+expect_status 400 "two things at once are refused"
+for m3c_set in '{}' '{"tags":"m3 x"}' '{"review":"approved"}' '{"wip":1}' '{"addTag":" , "}' '{"jobId":999999}'; do
+  req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_IDS],\"set\":$m3c_set}"
+  expect_status 400 "bulk set $m3c_set"
+done
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$M3C_IDS,999999],\"set\":{\"wip\":false}}"
+expect_status 404 "an unknown id refuses the whole request"
+req POST /api/photos/bulk "$DPM" '{"ids":[],"set":{"wip":false}}'
+expect_status 400 "no ids"
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$(seq -s, 1 501)],\"set\":{\"wip\":false}}"
+expect_status 400 "more than 500 ids"
+req POST /api/photos/bulk "$SHOW" "{\"ids\":[$M3C_IDS],\"set\":{\"wip\":false}}"
+expect_status 403 "show can't change many photos"
+req POST /api/photos/bulk "$SCHED" "{\"ids\":[$M3C_IDS],\"set\":{\"wip\":false}}"
+expect_status 403 "sched can't change many photos"
+req POST /api/photos/bulk "$M3C_JAR" "{\"ids\":[$M3C_P3],\"set\":{\"jobId\":$M3C_JOB}}"
+expect_status 403 "bulk jobId without jobs.view"
+audit_total photo.
+expect_eq "$AUDIT_TOTAL" "$M3C_ALL_ROWS" "the refused requests left no audit rows"
+req GET /api/photos "$DPM"
+expect_jq "map(select(.id == $M3C_P1 or .id == $M3C_P2 or .id == $M3C_P3)) | length == 3 and all(.[]; .wip == true)" "the refused requests changed no photo"
+req POST /api/photos/bulk "$M3C_JAR" "{\"ids\":[$M3C_P3],\"set\":{\"wip\":false}}"
+expect_status 200 "photos.admin without jobs.view marks one Finished"
+expect_jq '.photos[0] | .wip == false and ((has("jobId") or has("jobName") or has("review")) | not)' "and is sent no job or approval details"
+
+echo "--- a waiting photo stays off search (0.2.60) ---"
+STATUS=$(curl -s -o "$BODY_FILE" -w '%{http_code}' -H "Origin: $REQ_ORIGIN" -b "$ADMIN" \
+  -F "photos=@$WORK/test.png;type=image/png" -F "tags=m3 waits" -F "jobId=$M3C_JOB" -F "source=job" "$BASE/api/photos")
+BODY=$(cat "$BODY_FILE")
+LAST_REQ="POST /api/photos source=job"
+expect_status 201 "a photo from the job page waits for approval"
+M3C_P4=$(jqr '.created[0].id')
+for m3c_set in '{"wip":false}' '{"addTag":"m3 still waits"}' '{"jobId":null}'; do
+  req POST /api/photos/bulk "$ADMIN" "{\"ids\":[$M3C_P4],\"set\":$m3c_set}"
+  expect_status 200 "bulk $m3c_set on a waiting photo"
+  expect_jq '.changed == 1 and .photos[0].review == "pending"' "it changed and still waits"
+done
+req GET /api/photos "$ADMIN"
+expect_jq "any(.[]; .id == $M3C_P4) | not" "the library doesn't show it"
+req GET /api/photos "$SHOW"
+expect_jq "any(.[]; .id == $M3C_P4) | not" "nor does the showroom's search"
+req DELETE "/api/photos/$M3C_P4" "$ADMIN"
+expect_status 204 "delete the waiting photo"
+
 echo "--- audit rows ---"
 audit_total photo.upload
 [ "$AUDIT_TOTAL" -ge 3 ] || fail "expected at least 3 photo.upload audit rows, got $AUDIT_TOTAL"

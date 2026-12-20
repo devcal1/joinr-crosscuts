@@ -130,6 +130,8 @@
       label: "Admin",
       items: [
         { label: "Users", href: "/users.html", key: "users.admin" },
+        // 0.2.60 (docs/plans/simplify-plan.md): the app's setup, one section at a time (was under the user list).
+        { label: "Settings", href: "/settings.html", key: "users.admin" },
         // 0.2.28 (docs/plans/employees-contracts.md section 4): employee details, qualifications and the admin log.
         { label: "Employees", href: "/employees.html", key: "accounts.view" },
         // 0.2.48 (docs/plans/documents-plan.md): admin files in folders, with expiry dates and a bell.
@@ -137,7 +139,7 @@
         { label: "Audit", href: "/audit.html", key: "audit.view" },
         { label: "Availability", href: "/availability.html", key: "users.admin" },
         // 0.2.0 (docs/plans/m20-recurring-tasks.md): recurring tasks, admins only.
-        { label: "Tasks", href: "/admintasks.html", key: "users.admin" },
+        { label: "Recurring tasks", href: "/admintasks.html", key: "users.admin" },
         // 0.2.0 (docs/plans/m21-benchtop-designer.md): benchtop materials and edge finishes.
         { label: "Benchtop lists", href: "/benchtopadmin.html", key: "users.admin" },
         // M13 (docs/plans/m13-contracts.md section 9): owner-only keys.
@@ -851,6 +853,8 @@
       u.pathname = "/invoices.html";
       if (u.searchParams.has("filter")) u.searchParams.set("view", "all");
     }
+    // 0.2.60: backups and the helpers moved from the Users page to Settings; their stored alerts count there.
+    if (u.pathname === "/users.html" && /^#(backups|helpersCard)$/.test(u.hash)) u.pathname = "/settings.html";
     var pairs = [];
     u.searchParams.forEach(function (v, k) { pairs.push([k, v]); });
     pairs.sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0; });

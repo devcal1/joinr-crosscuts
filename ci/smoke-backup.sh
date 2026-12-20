@@ -630,7 +630,7 @@ expect_eq "$(bk_val "SELECT COUNT(*) AS n FROM backup_runs WHERE id > $BK_BEFORE
 req GET "/api/notifications?limit=100" "$ADMIN"
 expect_status 200 "admin GET /api/notifications"
 bk_seen
-expect_jq '[.rows[] | select(.kind == "backup.failed" and .readAt == null and .link == "/users.html#backups" and .title == "The copy to the NAS failed" and (.body | contains("refused the password")))] | length >= 1' "the admin has an unread backup.failed bell for the copy"
+expect_jq '[.rows[] | select(.kind == "backup.failed" and .readAt == null and .link == "/settings.html#backups" and .title == "The copy to the NAS failed" and (.body | contains("refused the password")))] | length >= 1' "the admin has an unread backup.failed bell for the copy"
 bk_bells=$(bk_val "SELECT COUNT(*) AS n FROM notifications WHERE user_id = $BK_ADMIN_ID AND kind = 'backup.failed' AND entity_type = 'backup' AND entity_id = 'copy' AND read_at IS NULL")
 [ "$bk_bells" -ge 1 ] || fail "no unread backup.failed notification with entity backup/copy for the admin"
 ok

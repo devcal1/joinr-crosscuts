@@ -45,6 +45,7 @@
   const wipFilter = document.getElementById("wip-filter");
   const photoMore = document.getElementById("photo-more");
   let jobFilter = "all"; // "all", "none" or a job id as a string
+  const ticked = new Set(); // ids ticked for a change to many at once
   let countSeq = 0; // newest tag-count request wins, so a slow old one can't show stale counts
 
   let previewUrls = [];
@@ -376,9 +377,10 @@
     }
   }
 
-  // The job filter lists each job that has photos, plus All and Unlinked.
+  // The job filter lists each job that has photos, plus All and Unlinked. True when the job being
+  // shown has no photos left, so the filter went back to All and the table must follow.
   function renderJobFilter() {
-    if (!canJobs) return;
+    if (!canJobs) return false;
     const byId = new Map();
     for (const p of photos) if (p.jobId != null) byId.set(p.jobId, p.jobName || "Job " + p.jobId);
     const jobs = [...byId.entries()].sort((a, b) => a[1].localeCompare(b[1], undefined, { sensitivity: "base" }));
@@ -395,8 +397,10 @@
       opt.textContent = name;
       jobFilterSelect.appendChild(opt);
     }
-    if (jobFilter !== "all" && jobFilter !== "none" && !byId.has(Number(jobFilter))) jobFilter = "all";
+    const gone = jobFilter !== "all" && jobFilter !== "none" && !byId.has(Number(jobFilter));
+    if (gone) jobFilter = "all";
     jobFilterSelect.value = jobFilter;
+    return gone;
   }
 
   jobFilterSelect.addEventListener("change", () => {
@@ -404,9 +408,9 @@
     renderTable();
   });
 
-  wipFilter.addEventListener("change", renderTable);
+  wipFilter.addEventListener("change", () => renderTable());
 
-  // Applies fresh tag counts. A tag nobody has any more can't stay chosen.
+  // Applies fresh tag counts. A tag nobody has any more can't stay chosen. True when the filters changed.
   function applyCounts(rows) {
     tagCounts = Array.isArray(rows) ? rows : [];
     let pruned = false;
@@ -417,8 +421,8 @@
       }
     }
     renderChips();
-    renderJobFilter();
-    return pruned;
+    const jobGone = renderJobFilter();
+    return pruned || jobGone;
   }
 
   // Re-fetches the tag counts. Called after every upload, tag save, job link and
@@ -433,12 +437,26 @@
       rows = null;
     }
     if (mine !== countSeq || rows === null) return; // superseded, or failed: keep what is shown
-    if (applyCounts(rows)) renderTable();
+    if (applyCounts(rows)) renderTable({ keepMessage: true }); // the bar may be showing a result
     else updateSummary();
   }
 
   function renderRow(photo) {
     const tr = document.createElement("tr");
+
+    const tickTd = document.createElement("td");
+    tickTd.className = "sel-cell";
+    const tickLabel = document.createElement("label");
+    const tick = document.createElement("input");
+    tick.type = "checkbox";
+    tick.className = "sel-tick";
+    tick.value = String(photo.id);
+    tick.setAttribute("aria-label", "Select this photo");
+    tick.checked = ticked.has(photo.id);
+    tr.classList.toggle("sel-on", tick.checked);
+    tickLabel.appendChild(tick);
+    tickTd.appendChild(tickLabel);
+    tr.appendChild(tickTd);
 
     const photoTd = document.createElement("td");
     const img = document.createElement("img");
@@ -636,9 +654,11 @@
         const res = await authFetch(`/api/photos/${photo.id}`, { method: "DELETE" });
         if (!res.ok) throw new Error();
         photos = photos.filter((p) => p.id !== photo.id);
+        ticked.delete(photo.id);
         tr.remove();
         if (tbody.children.length === 0) renderTable();
         else updateSummary();
+        showTicks();
         refreshCounts();
       } catch {
         setStatus("Failed to delete photo.", "error");
@@ -658,30 +678,236 @@
     if (entries[entries.length - 1].isIntersecting) addRows();
   }, { rootMargin: "1200px" });
 
-  function addRows() {
-    for (const photo of waitingRows.splice(0, ROW_BATCH)) {
+  function addRows(count = ROW_BATCH) {
+    for (const photo of waitingRows.splice(0, count)) {
       if (photos.includes(photo)) tbody.appendChild(renderRow(photo));
     }
     moreRows.unobserve(photoMore); // observing again reports whether the end is still in view
     if (waitingRows.length) moreRows.observe(photoMore);
   }
 
-  function renderTable() {
-    const cols = canJobs ? 6 : 5;
+  // Ticks go whenever the table is drawn again (a filter changed, or photos were added), so nothing out
+  // of sight is ever changed. After a change to many they stay on the photos that still show, and the
+  // table keeps its place.
+  function renderTable({ keepTicks = false, keepMessage = false } = {}) {
+    const drawn = keepTicks ? tbody.children.length : 0;
+    const y = window.scrollY;
+    const cols = canJobs ? 7 : 6;
     const rows = visiblePhotos();
     tbody.innerHTML = "";
     waitingRows = rows;
+    if (keepTicks) {
+      const shown = new Set(rows.map((p) => p.id));
+      for (const id of [...ticked]) if (!shown.has(id)) ticked.delete(id);
+    } else {
+      ticked.clear();
+      if (!keepMessage) sayTicked("");
+    }
     if (rows.length === 0) {
       const msg = photos.length === 0 ? "No photos yet." : "No photos match those filters.";
       tbody.innerHTML = '<tr><td colspan="' + cols + '" class="text-muted">' + msg + "</td></tr>";
     } else {
-      addRows();
+      addRows(Math.max(ROW_BATCH, drawn));
     }
     updateSummary();
+    showTicks();
+    if (keepTicks) window.scrollTo(0, y);
+  }
+
+  // — change many photos at once —
+  const BULK_SIZE = 500; // MAX_BULK in routes/photos.js: more than this go in batches
+  const pageEl = document.querySelector(".page");
+  const selectAll = document.getElementById("select-all");
+  const selBar = document.getElementById("sel-bar");
+  const selCount = document.getElementById("sel-count");
+  const selActions = document.getElementById("sel-actions");
+  const selJobBtn = document.getElementById("sel-job");
+  const selTagForm = document.getElementById("sel-tag-form");
+  const selTagInput = document.getElementById("sel-tag-input");
+  const selTagList = document.getElementById("sel-tag-list");
+  const selJobForm = document.getElementById("sel-job-form");
+  const selJobSelect = document.getElementById("sel-job-select");
+  const selClear = document.getElementById("sel-clear");
+  const selStatus = document.getElementById("sel-status");
+  let selForm = null; // the open form in the bar (tag or job), or null for the buttons
+  let changingMany = false;
+
+  const num = (n) => n.toLocaleString("en-AU");
+  const photosWord = (n) => num(n) + (n === 1 ? " photo" : " photos");
+
+  function sayTicked(message, kind) {
+    selStatus.textContent = message;
+    selStatus.className = "status sel-status" + (kind ? " " + kind : "");
+  }
+
+  // Matches the tick boxes and the bar to `ticked`. The bar stays up for the result of the last change
+  // even when nothing is ticked any more.
+  function showTicks() {
+    for (const box of tbody.querySelectorAll(".sel-tick")) {
+      box.checked = ticked.has(Number(box.value));
+      box.closest("tr").classList.toggle("sel-on", box.checked);
+    }
+    const shown = visiblePhotos();
+    const on = shown.reduce((n, p) => n + (ticked.has(p.id) ? 1 : 0), 0);
+    selectAll.disabled = shown.length === 0;
+    selectAll.checked = on > 0 && on === shown.length;
+    selectAll.indeterminate = on > 0 && on < shown.length;
+
+    if (ticked.size === 0) selForm = null;
+    selBar.hidden = ticked.size === 0 && !changingMany && selStatus.textContent === "";
+    selCount.textContent = num(ticked.size) + " selected";
+    selCount.hidden = ticked.size === 0;
+    selActions.hidden = ticked.size === 0 || selForm !== null;
+    selTagForm.hidden = selForm !== selTagForm;
+    selJobForm.hidden = selForm !== selJobForm;
+    selClear.textContent = ticked.size === 0 ? "Close" : "Clear";
+    for (const el of selBar.querySelectorAll("button, input, select")) el.disabled = changingMany;
+  }
+
+  tbody.addEventListener("change", (e) => {
+    if (!e.target.classList.contains("sel-tick")) return;
+    const id = Number(e.target.value);
+    if (e.target.checked) ticked.add(id);
+    else ticked.delete(id);
+    sayTicked("");
+    showTicks();
+  });
+
+  selectAll.addEventListener("change", () => {
+    ticked.clear();
+    if (selectAll.checked) for (const p of visiblePhotos()) ticked.add(p.id);
+    sayTicked("");
+    showTicks();
+  });
+
+  selClear.addEventListener("click", () => {
+    ticked.clear();
+    sayTicked("");
+    showTicks();
+    selectAll.focus({ preventScroll: true });
+  });
+
+  // Sends one change for every ticked photo, up to 500 at a time. If a batch fails, the ones already done
+  // lose their tick and the rest keep it, so the same button carries on from there.
+  async function changeTicked(set, doneWords) {
+    if (changingMany || ticked.size === 0) return;
+    const ids = [...ticked];
+    let done = 0;
+    let changed = 0;
+    let error = null;
+    changingMany = true;
+    pageEl.inert = true; // filters, ticks and rows hold still until it finishes
+    sayTicked("Saving " + photosWord(ids.length) + "…");
+    showTicks();
+    while (done < ids.length) {
+      const batch = ids.slice(done, done + BULK_SIZE);
+      try {
+        const res = await authFetch("/api/photos/bulk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: batch, set }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || "The server couldn't save the change.");
+        const saved = new Map(body.photos.map((p) => [p.id, p]));
+        for (const p of photos) if (saved.has(p.id)) Object.assign(p, saved.get(p.id));
+        changed += body.changed;
+      } catch (e) {
+        error = e instanceof TypeError ? "Couldn't reach Crosscuts." : e.message;
+        break;
+      }
+      done += batch.length;
+      if (done < ids.length) sayTicked("Saved " + num(done) + " of " + num(ids.length) + "…");
+    }
+    changingMany = false;
+    pageEl.inert = false;
+    if (error) {
+      for (const id of ids.slice(0, done)) ticked.delete(id);
+      sayTicked(done ? num(done) + " of " + num(ids.length) + " done, then it stopped. " + error + " The rest are still ticked." : error, "error");
+    } else {
+      const same = ids.length - changed;
+      sayTicked(photosWord(changed) + " " + doneWords + (same ? ", " + num(same) + " already " + (same === 1 ? "was" : "were") : "") + ".", "ok");
+      selForm = null;
+    }
+    if (done) {
+      renderTable({ keepTicks: true });
+      refreshCounts();
+    } else {
+      showTicks();
+    }
+    // The buttons were off while it ran, which drops the focus.
+    if (document.activeElement === document.body) selClear.focus({ preventScroll: true });
+  }
+
+  function openSelForm(form, field) {
+    selForm = form;
+    sayTicked("");
+    showTicks();
+    field.focus();
+  }
+
+  document.getElementById("sel-finished").addEventListener("click", () => changeTicked({ wip: false }, "marked Finished"));
+  document.getElementById("sel-wip").addEventListener("click", () => changeTicked({ wip: true }, "marked WIP"));
+
+  const selTagBtn = document.getElementById("sel-tag");
+  selTagBtn.addEventListener("click", () => {
+    selTagInput.value = "";
+    selTagList.textContent = "";
+    for (const t of tagCounts) {
+      const opt = document.createElement("option");
+      opt.value = t.tag;
+      selTagList.appendChild(opt);
+    }
+    openSelForm(selTagForm, selTagInput);
+  });
+  selTagForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const tags = splitTags(selTagInput.value).join(", ");
+    if (!tags) {
+      sayTicked("Type a tag first.", "error");
+      showTicks();
+      selTagInput.focus();
+      return;
+    }
+    changeTicked({ addTag: tags }, "tagged " + tags);
+  });
+
+  selJobBtn.addEventListener("click", () => {
+    fillJobOptions(selJobSelect, null);
+    selJobSelect.options[0].textContent = "No job (remove the link)";
+    const pick = document.createElement("option");
+    pick.value = "pick";
+    pick.textContent = "Choose a job";
+    pick.disabled = true;
+    selJobSelect.prepend(pick);
+    selJobSelect.value = "pick";
+    openSelForm(selJobForm, selJobSelect);
+  });
+  selJobForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const value = selJobSelect.value;
+    if (value === "pick") {
+      sayTicked("Choose a job first.", "error");
+      showTicks();
+      selJobSelect.focus();
+      return;
+    }
+    if (value === "") changeTicked({ jobId: null }, "unlinked");
+    else changeTicked({ jobId: Number(value) }, "linked to " + selJobSelect.selectedOptions[0].textContent);
+  });
+
+  for (const back of selBar.querySelectorAll("[data-sel-back]")) {
+    back.addEventListener("click", () => {
+      const opener = selForm === selTagForm ? selTagBtn : selJobBtn;
+      selForm = null;
+      sayTicked("");
+      showTicks();
+      opener.focus();
+    });
   }
 
   async function loadPhotos() {
-    const cols = canJobs ? 6 : 5;
+    const cols = canJobs ? 7 : 6;
     tbody.innerHTML = '<tr><td colspan="' + cols + '" class="text-muted">Loading…</td></tr>';
     const mine = ++countSeq;
     try {
@@ -963,6 +1189,7 @@
       jobField.hidden = false;
       jobFilterField.hidden = false;
       jobTh.hidden = false;
+      selJobBtn.hidden = false;
       await loadJobs();
     }
     await loadPhotos();

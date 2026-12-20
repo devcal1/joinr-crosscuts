@@ -42,6 +42,7 @@ req GET /shift.html "$ORDR"
 expect_status 403 "nor the page"
 req GET /shift.html "$WSHOP"
 expect_status 200 "the workshop login opens the shift page"
+case $BODY in *'id="shSent"'*'id="shAddBtn"'*'id="shNote"'*'id="shBar"'*'id="shNoteBtn"'*'id="shSendBtn"'*) ok ;; *) fail "the shift page lacks the status line or the foot bar with Add note and Send report" ;; esac
 req GET /shell/shell.js "$WSHOP"
 case $BODY in *'href: "/shift.html", key: "shift.report"'*) ok ;; *) fail "shell.js has no End of shift link" ;; esac
 
@@ -173,8 +174,8 @@ expect_status 200 "off"
 expect_jq '.shift.reminderTime == ""' "empty is off"
 req PUT /api/settings "$ADMIN" '{"shift":{"reminderTime":"16:00"}}'
 expect_status 200 "back to 16:00"
-req GET /users.html "$ADMIN"
-case $BODY in *'id="setShiftTime"'*) ok ;; *) fail "users.html has no shift reminder field" ;; esac
+req GET /settings.html "$ADMIN"
+case $BODY in *'id="setShiftTime"'*) ok ;; *) fail "settings.html has no shift reminder field" ;; esac
 
 echo "--- the install-day reminder ---"
 req POST /api/shift/reminder/run "$WSHOP" '{}'

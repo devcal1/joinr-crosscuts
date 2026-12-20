@@ -36,8 +36,8 @@ expect_status 403 "only users.admin"
 req PUT /api/settings "$ADMIN" '{"board":{"leadWeeks":2}}'
 expect_status 200 "two weeks"
 expect_jq '.board.leadWeeks == 2' "saved"
-req GET /users.html "$ADMIN"
-case $BODY in *'id="setLeadWeeks"'*) ok ;; *) fail "users.html has no board lead field" ;; esac
+req GET /settings.html "$ADMIN"
+case $BODY in *'id="setLeadWeeks"'*) ok ;; *) fail "settings.html has no board lead field" ;; esac
 
 # m24_job NAME: a Won job with a value, owned by dpm, a requested date and two lines; prints its id.
 req GET /api/auth/me "$DPM"; M24_DPM_ID=$(jqr '.user.id')

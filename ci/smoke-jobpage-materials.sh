@@ -411,8 +411,8 @@ case $BODY in *'id="jmToOrders"'*|*'id="jmOrderBar"'*) fail "job.html still has 
 req GET /jobmaterials.js "$DPM"
 case $BODY in *'/project/send-preview'*) ok ;; *) fail "jobmaterials.js does not call send-preview" ;; esac
 case $BODY in *'OrderCard.open'*) ok ;; *) fail "jobmaterials.js does not open the Send to order card popup (0.2.44)" ;; esac
-req GET /users.html "$ADMIN"
-case $BODY in *'id="msGrid"'*) ok ;; *) fail "users.html has no section defaults card" ;; esac
+req GET /settings.html "$ADMIN"
+case $BODY in *'id="msGrid"'*) ok ;; *) fail "settings.html has no section defaults card" ;; esac
 
 # Put the defaults back to blank.
 req PUT /api/material-section-suppliers "$ADMIN" '{"sections":{"boards":"","handles":""}}'

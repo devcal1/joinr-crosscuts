@@ -20,30 +20,33 @@
       <h1 id="mtTitle" tabindex="-1">Maintenance</h1>
       <button id="mtAdd" class="hs-btn hs-btn-primary" type="button">Add maintenance item</button>
     </div>
-    <p class="mt-intro">The workshop's maintenance schedule. Each item repeats and shows on the Workshop Planner layer on its due date. When it is done, confirm it actioned here (with a note if there is something to say). Only the workshop manager confirms. Anything a week or more overdue is sent to admin once a week.</p>
+    <details class="mt-how">
+      <summary>How this works</summary>
+      <p class="mt-intro">The workshop's maintenance schedule. Each item repeats and shows on the Workshop Planner layer on its due date. When it is done, confirm it actioned here (with a note if there is something to say). Only the workshop manager confirms. Anything a week or more overdue is sent to admin once a week. Click an item to change, pause or delete it.</p>
+    </details>
     <p id="mtStatus" class="mt-status" role="status" aria-live="polite">Loading...</p>
 
     <div id="mtWrap" class="mt-wrap" hidden>
-      <table class="hs-table mt-table">
-        <thead>
-          <tr>
-            <th scope="col">Item</th>
-            <th scope="col">Repeats</th>
-            <th scope="col">Next due</th>
-            <th scope="col">Last done</th>
-            <th scope="col">Due now</th>
-            <th scope="col"><span class="mt-sr">Actions</span></th>
-          </tr>
-        </thead>
-        <tbody id="mtRows"></tbody>
-      </table>
+      <section aria-labelledby="mtDueH">
+        <h2 id="mtDueH" class="mt-h2">Due now <b id="mtDueN"></b></h2>
+        <div id="mtDue" class="mt-dues"></div>
+        <p id="mtDueNone" class="mt-empty" hidden>Nothing due.</p>
+      </section>
+      <section id="mtNextSec" aria-labelledby="mtNextH">
+        <h2 id="mtNextH" class="mt-h2">Coming up</h2>
+        <ul id="mtRows" class="mt-list"></ul>
+      </section>
+      <details id="mtPausedFold" class="mt-fold" hidden>
+        <summary id="mtPausedH">Paused</summary>
+        <ul id="mtPaused" class="mt-list"></ul>
+      </details>
     </div>
     <p id="mtEmpty" class="mt-empty" hidden>No maintenance items yet. Add the first one.</p>
   </main>
 
   <dialog id="mtDlg" class="cc-dialog mt-dialog" aria-labelledby="mtDlgTitle">
     <form id="mtForm" class="cc-dialog-form" method="dialog" novalidate>
-      <h2 class="cc-dialog-title" id="mtDlgTitle">Add maintenance item</h2>
+      <h2 class="cc-dialog-title" id="mtDlgTitle" tabindex="-1">Add maintenance item</h2>
       <label class="mt-field"><span class="hs-label">Item</span>
         <input id="mTitle" class="hs-input" type="text" maxlength="200" required>
       </label>
@@ -83,10 +86,15 @@
       <label class="mt-field"><span class="hs-label">Show it this many days before it is due (0 to 60)</span>
         <input id="mLead" class="hs-input mt-num" type="number" min="0" max="60" step="1" value="0">
       </label>
+      <p id="mFacts" class="cc-dialog-note" hidden></p>
       <p id="mError" class="cc-dialog-error" role="alert"></p>
       <div class="cc-dialog-actions">
         <button id="mCancel" class="hs-btn hs-btn-quiet" type="button">Cancel</button>
         <button id="mSave" class="hs-btn hs-btn-primary" type="submit">Save</button>
+      </div>
+      <div id="mMore" class="mt-more" hidden>
+        <button id="mToggle" class="hs-btn" type="button">Pause</button>
+        <button id="mDelete" class="hs-btn hs-btn-stop" type="button">Delete</button>
       </div>
     </form>
   </dialog>

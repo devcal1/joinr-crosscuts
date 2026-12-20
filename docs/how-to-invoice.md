@@ -4,7 +4,7 @@ For Todd and the accounts team (Chloe, Tracy, Jill). Crosscuts issues the tax in
 
 ## Before the first invoice (Todd, once)
 
-1. Open **Users**. Under **Business details and invoicing**, fill in:
+1. Open **Admin > Settings**. Under **Business and invoices**, open each line and fill in:
    - trading name, legal name, ABN and address (Crosscuts won't issue without these);
    - phone, email, bank account name, BSB and account number, and the payment terms wording;
    - under **Contact and payment on invoices** (all optional): the accounts contact name, email and phone (they print on every invoice; a blank email or phone uses the business one above), a PayID, the website, a terms reference and the late payment wording. Anything left blank is simply left off the invoice;
@@ -121,7 +121,7 @@ Every Friday at 12:00 (Sydney time) everyone in accounts gets one alert listing:
 - what is overdue;
 - what isn't in MYOB yet.
 
-It repeats every Friday until the list is clear. Todd can also send it at any time with **Run round-up now** on the Users page.
+It repeats every Friday until the list is clear. Todd can also send it at any time with **Run round-up now** on the Settings page, under Business and invoices.
 
 ## Sent and follow-up (0.2.7)
 

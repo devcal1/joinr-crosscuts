@@ -5,7 +5,7 @@ For Todd first, then everyone with ordering access. The Ordering helper is a Cla
 ## 1. Turn it on (Todd, once)
 
 1. In the Claude Console (console.anthropic.com), the **crosscuts** workspace has a monthly spend limit of **US$50** (set 2026-12-07). The API key must be made in that workspace so the limit applies. This is the hard stop; Crosscuts' own cap is a second one.
-2. In Crosscuts open **Users** (as an administrator or the owner) and find **Department helpers**.
+2. In Crosscuts open **Admin > Settings** (as an administrator or the owner), then **Connections**, and find **Department helpers**.
 3. Paste the API key into **Claude API key** and press **Save**. The hint under the box then shows only that a key is set. The key is stored in `data/config/anthropic-api-key` on the Umbrel, never in the database, and is never shown again. **Remove key** deletes it.
 4. Check **Monthly cap (US$)** says 50. **This month so far** shows what Crosscuts has used since the 1st (Sydney time).
 5. Tick **Helpers on** and **Ordering helper on**, and press **Save**.
@@ -47,7 +47,7 @@ If you ask for a change you don't have the key for, the card becomes a **suggest
 
 ## 6. The handbook
 
-The helper works from the Ordering handbook: how TH Cabinets orders, suppliers, rules of thumb. Open it from **Handbook** in the helper panel or **Ordering handbook** in Users. Everyone with the key can read it; only the owner can **Edit**. Every save keeps the previous version, and **Versions** can put an old one back. If the helper gets something wrong about how you work, fix the handbook rather than arguing with it.
+The helper works from the Ordering handbook: how TH Cabinets orders, suppliers, rules of thumb. Open it from **Handbook** in the helper panel or **Ordering handbook** in Settings. Everyone with the key can read it; only the owner can **Edit**. Every save keeps the previous version, and **Versions** can put an old one back. If the helper gets something wrong about how you work, fix the handbook rather than arguing with it.
 
 ## 7. If it goes wrong
 
@@ -68,8 +68,8 @@ How the summary is made: the code counts everything, and Claude only words it. C
 When nothing goes out:
 
 - Every figure is zero.
-- The helpers (or the Ordering helper) are switched off on the Users page: then there's no digest at all (Todd, 2026-12-08).
+- The helpers (or the Ordering helper) are switched off on the Settings page: then there's no digest at all (Todd, 2026-12-08).
 - If the server was off at 7:00 on Monday, the digest goes when it starts, any time up to the next Monday. It never goes twice for the same week.
 
-**Testing it (owner and admins, Users > Department helpers > Monday Ordering digest):** **Preview digest** builds one and shows it without storing or sending it. **Send digest now** sends one straight away (bells, channel post and page); Monday's still goes out as usual. **Past digests** opens the list.
+**Testing it (owner and admins, Settings > Connections > Department helpers > Monday Ordering digest):** **Preview digest** builds one and shows it without storing or sending it. **Send digest now** sends one straight away (bells, channel post and page); Monday's still goes out as usual. **Past digests** opens the list.
 

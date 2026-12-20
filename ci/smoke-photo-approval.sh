@@ -110,6 +110,10 @@ ok
 
 echo "--- tagging: typed tags win ---"
 PA_TYPED=$(m25_q "SELECT id FROM photos WHERE job_id = ? AND source = 'shift' AND id != ?" "$M25_J" "$M25_P1" | jq -r '.[0].id')
+req POST /api/photos/bulk "$DPM" "{\"ids\":[$PA_TYPED],\"set\":{\"addTag\":\"pa shared\"}}"
+expect_status 200 "dpm adds a shared tag to a waiting photo (0.2.60)"
+pa_row "$PA_TYPED"
+expect_eq "$(jq -r .tag_state <<<"$PA_ROW")" "waiting" "a shared tag leaves it waiting for the machine"
 req PATCH "/api/photos/$PA_TYPED" "$DPM" '{"tags":"my own tags"}'
 expect_status 200 "dpm types tags on a waiting photo"
 

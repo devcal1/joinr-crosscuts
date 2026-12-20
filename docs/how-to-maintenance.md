@@ -21,13 +21,13 @@ Open **Workshop**, then **Maintenance**.
 
 Each time an item is due, it becomes a Workshop task, the Workshop Manager gets a bell, and it shows on the **Workshop** layer of the Planner on its due date. Nothing is made for dates before the item was added.
 
-**Edit** changes an item; **Pause** stops it (Resume starts it again from today); **Delete** stops it for good and cancels its open Workshop tasks. What has been recorded stays.
+What is due now is at the top, then what is coming up by date; paused items are folded at the foot. Click an item to open it: **Edit** changes it; **Pause** stops it (Resume starts it again from today); **Delete** stops it for good and cancels its open Workshop tasks. What has been recorded stays.
 
-Maintenance items are not on **Admin > Tasks**; that page keeps the other recurring tasks.
+Maintenance items are not on **Admin > Recurring tasks**; that page keeps the other recurring tasks.
 
 ### Confirming it actioned
 
-When the job is done, find the item, press **Confirm actioned** beside its due date, add a note if there is something to say (for example "Blade changed too"), and press **Confirm actioned**. The page then shows who did it, when, and the note under **Last done**.
+When the job is done, press **Confirm actioned** beside it under **Due now**, add a note if there is something to say (for example "Blade changed too"), and press **Confirm actioned**. The page then shows who did it, when, and the note under **Last done**.
 
 Only the Workshop Manager (or admin) can confirm. The Tasks page's Done button on a maintenance task is refused for anyone else.
 

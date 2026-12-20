@@ -128,3 +128,9 @@ Todd answered each of these one at a time:
 - Photo search gets a three-way slider, Finished / All / WIP (mockup A, `review/photos-wip/`). It always starts on Finished.
 - End of shift photos go in as WIP. Photos added on a job's page will too, and both wait for approval before photo search (`photo-approval-plan.md`).
 - Anyone with Photo admin can approve. Two ways to say no: Keep off search (stays on the job) and Delete.
+
+## 2026-12-20: simpler pages
+
+- Staff find Crosscuts too confusing: too much information, too many menus. Every page gets simpler **without losing a function** (`simplify-plan.md`).
+- Build **stage 1 (quick relief)** first. Page merges, menu changes and defaults wait for Todd's answers, one at a time.
+- **All automated sends stay off** until Todd turns them on himself. New automatic messages ship switched off.
