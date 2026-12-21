@@ -287,6 +287,8 @@
     dupBox.open = open;
   }
   document.addEventListener("cc:ready", loadDuplicates); // shell.js loads after this file
+  // 0.2.65: the job page changed the open job in place (the Changed in Joinr choice): redraw the list's row.
+  document.addEventListener("cc:job-changed", () => load());
 
   // ---- start: the remembered filter, else My jobs for a project manager on a live job, else All ----
   async function start() {

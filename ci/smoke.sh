@@ -113,6 +113,7 @@ SUITES=(
   agents
   agents-digest
   joinr-guard
+  joinr-choose # 0.2.65: Changed in Joinr, choose the right version (after joinr-guard: the stand-in Joinr's port)
   invoice-lanes
   catchup-quick # 0.2.64: MYOB catch-up one-click Paid and Archive job
   backup
@@ -133,6 +134,7 @@ declare -A SUITE_NEEDS=(
   [jobs-tradify]="m6-intake"               # the stand-in Joinr's key
   [employees]="m8-payruns"                 # timesheet rows in the audit log
   [joinr-guard]="m2-invoices"              # the business details
+  [joinr-choose]="m2-invoices"             # the business details (the issued deposit)
   [invoice-lanes]="m2-invoices"            # the business details
 )
 SUITE_DIR=$(dirname "$0")

@@ -18,6 +18,7 @@ const { DATE_RE, parseDateUTC, formatDateUTC, sydneyToday } = require("../lib/ti
 
 const jobprogress = require("../lib/jobprogress");
 const joinrguard = require("../lib/joinrguard");
+const joinrchoose = require("../lib/joinrchoose");
 const r = defineRoutes("/api/job-records");
 
 // Stage lists and rules live in lib/jobstage.js. on_board / complete / invoiced
@@ -469,6 +470,23 @@ r.post("/:id/joinr/use-revision", "jobs.edit", handle((req, res) => {
   const id = parseId(req);
   if (!id) return res.status(404).json({ error: "Not found" });
   const out = joinrguard.useRevision(db, req, id, req.body);
+  res.json({ ...out, job: loadOne(req, id) });
+}));
+
+// 0.2.65 (docs/plans/joinr-choose-plan.md): Changed in Joinr, choose the right version (lib/joinrchoose.js).
+// GET  /:id/joinr/choices -> the differences, a Materials row, the revision, issued invoices, a token.
+// POST /:id/joinr/choices {token, take: [field...], materials: 'joinr'|'job'} -> applies them in one
+//      transaction (the value needs jobs.value, 403), clears the alert; 409 if Joinr changed since GET.
+r.get("/:id/joinr/choices", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  res.json(joinrchoose.choices(db, req, id));
+}));
+
+r.post("/:id/joinr/choices", "jobs.edit", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  const out = joinrchoose.choose(db, req, id, req.body);
   res.json({ ...out, job: loadOne(req, id) });
 }));
 

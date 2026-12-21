@@ -38,6 +38,20 @@ While the banner is up, nobody can mark order lines ordered, add Materials to or
 
 **Going ahead anyway (admins only).** If the work has to go ahead before Joinr is sorted out, an admin presses **Go ahead anyway** and types a reason (up to 300 characters). Ordering and invoicing open for that job until Joinr changes the quote again; the banner stays, showing who overrode it, when and why, and the reason is in the audit log.
 
+## Changed in Joinr: choose which is right
+
+When a quote changes in Joinr after its job was made, the job's **Quote** tab shows a **Changed in Joinr** box in the From Joinr section. You need to be able to edit jobs to answer it.
+
+**The quote was edited, or a new revision won.** The box lists every difference: client, site, phone, email, value inc GST, sheets, two-pac, benchtop, job type, and a **Materials list** row when Joinr's lines differ from the job's. Each row has a **Job / Joinr** switch, set to Joinr to start (it can be moved with the arrow keys). **All Joinr** and **All job** set every row at once. **Save choices** applies the Joinr rows to the job in one go, clears the alert and records in the audit log what was kept and what was taken.
+
+- **Value:** taking it needs the right to see prices. Without it the row says "Ask someone who can see prices" and stays on Job. Invoices not yet issued follow the new value; issued invoices never change, and the box names them in orange so Accounts can credit or adjust them by hand.
+- **Materials list:** taking Joinr's lines works as Update materials from Joinr: lines edited by hand are kept, new lines are added, lines Joinr dropped are marked No longer in Joinr, nothing is deleted.
+- **A different revision won:** taking Joinr for the value or the Materials list also does what Use revision N does: the job is built from the new revision, comes back into step, and the hold on ordering and invoicing lifts. (If neither the value nor the Materials differ, taking any row, or saving with nothing listed, does the same.) Keeping both as the job leaves it on the old revision, still out of step and on hold, as before; Use revision N and Go ahead anyway still work. If the value differs and you can't see prices, your other choices save but the job stays out of step until someone who can see prices takes the value or presses Use revision N.
+
+**The quote isn't won any more, or was deleted.** There's nothing to take. The box offers **The job is still going: keep it** (clears the alert; the hold stays until Joinr is put right or an admin goes ahead), **Open in Joinr**, and **Move the job to Lost...** (the same move as under More, with its confirm).
+
+**After the alert is cleared.** While the job and Joinr still differ, a quiet line stays on the Quote tab: "This job differs from Joinr in N places (...)". **Choose which is right...** opens the same table, so a job acknowledged by mistake can still be put right. It isn't a Needs attention item. (A value difference counts only for people who can see prices.)
+
 ## Move a job into Projects
 
 Drag the tile from **Won** to **Projects** on the Pipeline, or press **Move** on its card. On the job page, click the stage in **Progress**: it asks first. Lost and Archived are under **More**, with the stage history, Merge and Link to a Joinr quote.

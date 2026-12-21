@@ -535,6 +535,31 @@ function fillFromJoinr(db, jobId, payload, req, opts = {}) {
   })();
 }
 
+// 0.2.65 (docs/plans/joinr-choose-plan.md): would fillFromJoinr change anything? Read only, the same
+// rules as the merge above (a removed or overridden line is never touched, a gone line stays gone), so
+// the "Changed in Joinr" choice offers a Materials row only when Joinr's lines differ from the job's.
+// Returns null when they don't, else {jobLines, editedLines, joinrLines, add, update, gone}.
+function joinrDifference(db, jobId, payload, quote) {
+  const desired = linesFromPayload(payload, quote || null);
+  const existing = db.prepare("SELECT * FROM job_materials WHERE job_id = ? AND source = 'joinr'").all(jobId);
+  const byKey = new Map(existing.map((r) => [r.joinr_key, r]));
+  const seen = new Set();
+  const n = { add: 0, update: 0, gone: 0 };
+  for (const d of desired) {
+    seen.add(d.key);
+    const ex = byKey.get(d.key);
+    if (!ex) n.add += 1;
+    else if (ex.removed_at || ex.overridden) continue;
+    else if (ex.section !== d.section || ex.name !== d.name || ex.qty !== d.qty || ex.unit !== d.unit || ex.notes !== d.notes || ex.gone_from_joinr) n.update += 1;
+  }
+  for (const ex of existing) {
+    if (!seen.has(ex.joinr_key) && !ex.removed_at && !ex.overridden && !ex.gone_from_joinr) n.gone += 1;
+  }
+  if (!n.add && !n.update && !n.gone) return null;
+  const edited = existing.filter((r) => !r.removed_at && r.overridden).length;
+  return { jobLines: liveCount(db, jobId), editedLines: edited, joinrLines: desired.length, ...n };
+}
+
 // The job page's "Fill from Joinr" and "Update materials from Joinr": merges the job's Joinr
 // record (its latest stored payload) into the list.
 function syncFromJoinr(db, req, jobId, { action = "material.fill" } = {}) {
@@ -810,6 +835,7 @@ module.exports = {
   update,
   remove,
   fillFromJoinr,
+  joinrDifference,
   syncFromJoinr,
   toOrders,
   prefill,

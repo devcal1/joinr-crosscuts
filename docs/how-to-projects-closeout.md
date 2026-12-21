@@ -26,6 +26,6 @@ Under the list is **New from Joinr** (it was called Intake). Quotes won in Joinr
 
 - **Needs a project manager**: jobs made from a quote that nobody looks after yet. Choose a person.
 - **Waiting for a person**: a quote Crosscuts could not handle by itself. Accept it, link it to a job, or ignore it.
-- **Changed in Joinr**: a quote that changed after its job was made. **Acknowledge** marks it as seen.
+- **Changed in Joinr**: a quote that changed after its job was made. **Acknowledge** marks it as seen. To take Joinr's new details onto the job, open the job instead: its Quote tab lets you choose, row by row, which version is right (see `how-to-project-jobs.md`).
 
 **Already dealt with** opens the three lists nobody needs to act on: Made into jobs, Ignored and Withdrawn. **Sync now** checks Joinr straight away.

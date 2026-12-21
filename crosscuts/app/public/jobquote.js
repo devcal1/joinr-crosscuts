@@ -410,12 +410,13 @@
   function start(opts) {
     const folds = {};
     folds.breakdown = makeFold($("fullquote"), true);
-    // "From Joinr" is folded unless it has a change waiting to be acknowledged (job.js draws it, after we do).
+    // "From Joinr" is folded unless it has a change waiting to be acknowledged (job.js draws it, after we do),
+    // or (0.2.65) the job still differs from Joinr (the "Choose which is right" line).
     folds.joinr = makeFold($("joinr"), false);
     const body = $("joinrBody");
     if (folds.joinr && body) {
       const check = () => {
-        if (!folds.joinr.touched && body.querySelector(".jo-joinr-changed")) folds.joinr.set(true);
+        if (!folds.joinr.touched && body.querySelector(".jo-joinr-changed, .jo-joinr-differs")) folds.joinr.set(true);
       };
       new MutationObserver(check).observe(body, { childList: true });
       check();

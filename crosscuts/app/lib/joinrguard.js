@@ -230,6 +230,18 @@ function revisionPreview(db, req, jobId) {
   };
 }
 
+// The job is now built from the record's revision `f` (facts()): it remembers the revision, and any
+// override (given against the old state) ends. In the caller's transaction. Use revision N and, since
+// 0.2.65, the Changed in Joinr choice (lib/joinrchoose.js) when Joinr is taken for the value or Materials.
+function applyRevision(db, jobId, f, now) {
+  db.prepare(
+    `UPDATE jobs SET joinr_quote_id = ?, joinr_revision = ?, joinr_won_at = ?, joinr_applied_at = ?,
+            joinr_override_quote_id = NULL, joinr_override_status = NULL, joinr_override_by = NULL,
+            joinr_override_at = NULL, joinr_override_reason = NULL, updated_at = ?
+      WHERE id = ?`
+  ).run(f.quoteId, f.revision, f.wonAt, now, now, jobId);
+}
+
 // POST .../joinr/use-revision {quoteId?}: brings the job into step with the won revision, in one
 // transaction: value (needs jobs.value when it changes), Materials (the Update materials from Joinr
 // merge), drawers, then the job remembers the revision and the Changed in Joinr flag clears.
@@ -261,12 +273,7 @@ function useRevision(db, req, jobId, body) {
     const mat = materials.fillFromJoinr(db, job.id, rec.payload, req, { action: "material.joinr_update", quote: snap ? snap.quote : null });
     // 0.2.43 (Todd 2026-12-09): drawer grids are retired; the drawers are Materials lines (merged above).
     const dr = { created: [], refilled: [] };
-    db.prepare(
-      `UPDATE jobs SET joinr_quote_id = ?, joinr_revision = ?, joinr_won_at = ?, joinr_applied_at = ?,
-              joinr_override_quote_id = NULL, joinr_override_status = NULL, joinr_override_by = NULL,
-              joinr_override_at = NULL, joinr_override_reason = NULL, updated_at = ?
-        WHERE id = ?`
-    ).run(f.quoteId, f.revision, f.wonAt, now, now, job.id);
+    applyRevision(db, job.id, f, now);
     db.prepare("UPDATE joinr_intake SET changed = 0 WHERE id = ?").run(rec.id);
     const issued = issuedInvoices(db, job.id, true);
     audit.log(req, {
@@ -326,6 +333,9 @@ module.exports = {
   assertJob,
   assertJobs,
   markApplied,
+  applyRevision,
+  latestRecord,
+  issuedInvoices,
   facts,
   revisionPreview,
   useRevision,

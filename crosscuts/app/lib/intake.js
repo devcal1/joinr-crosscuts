@@ -99,32 +99,38 @@ function fmtMoney(c) {
 
 // Where the job and the Joinr quote disagree, for a record Joinr changed after a decision.
 // Joinr-side fields that are empty are skipped. Value only for users who may see it.
+// 0.2.65 (joinr-choose-plan.md): each row also names its field (the job-records body key) and job
+// column, and carries Joinr's value as it would be stored (`set`), for the Changed in Joinr choice
+// (lib/joinrchoose.js). Pages show only label, job and joinr.
 function differences(quote, job, showValue) {
   if (!job) return [];
   const out = [];
-  const text = (label, joinr, mine) => {
+  const text = (field, col, label, joinr, mine, set) => {
     if (joinr != null && joinr !== "" && String(joinr).trim().toLowerCase() !== String(mine == null ? "" : mine).trim().toLowerCase()) {
-      out.push({ label, job: mine == null || mine === "" ? "Empty" : String(mine), joinr: String(joinr) });
+      out.push({ field, col, label, job: mine == null || mine === "" ? "Empty" : String(mine), joinr: String(joinr), set: set === undefined ? joinr : set });
     }
   };
-  text("Client", quote.clientName, job.client_name);
-  text("Site", quote.siteAddress, job.site_address);
-  text("Phone", quote.clientPhone, job.client_phone);
-  text("Email", quote.clientEmail, job.client_email);
+  text("clientName", "client_name", "Client", quote.clientName, job.client_name);
+  text("siteAddress", "site_address", "Site", quote.siteAddress, job.site_address);
+  text("clientPhone", "client_phone", "Phone", quote.clientPhone, job.client_phone);
+  text("clientEmail", "client_email", "Email", quote.clientEmail, job.client_email);
   if (showValue && quote.valueIncGstCents != null && quote.valueIncGstCents !== job.value_cents) {
     out.push({
+      field: "valueCents",
+      col: "value_cents",
       label: "Value inc GST",
       job: job.value_cents == null ? "Empty" : fmtMoney(job.value_cents),
       joinr: fmtMoney(quote.valueIncGstCents),
+      set: quote.valueIncGstCents,
     });
   }
-  text("Sheets", quote.spec.sheetCount, job.sheet_count);
+  text("sheetCount", "sheet_count", "Sheets", quote.spec.sheetCount, job.sheet_count);
   if (quote.spec.twoPac !== null) {
     const mine = job.is_two_pac == null ? null : job.is_two_pac ? "Yes" : "No";
-    text("Two-pac", quote.spec.twoPac ? "Yes" : "No", mine);
+    text("isTwoPac", "is_two_pac", "Two-pac", quote.spec.twoPac ? "Yes" : "No", mine, quote.spec.twoPac ? 1 : 0);
   }
-  text("Benchtop", quote.spec.benchtop, job.benchtop);
-  text("Job type", quote.spec.jobType, job.job_type);
+  text("benchtop", "benchtop", "Benchtop", quote.spec.benchtop, job.benchtop);
+  text("jobType", "job_type", "Job type", quote.spec.jobType, job.job_type);
   return out;
 }
 
@@ -170,7 +176,7 @@ function toObject(db, user, row) {
   };
   if (changed && (row.state === "accepted" || row.state === "linked") && row.job_id != null) {
     const job = db.prepare("SELECT * FROM jobs WHERE id = ?").get(row.job_id);
-    obj.differences = differences(quote, job, showValue);
+    obj.differences = differences(quote, job, showValue).map((d) => ({ field: d.field, label: d.label, job: d.job, joinr: d.joinr }));
   } else {
     obj.differences = [];
   }
@@ -276,6 +282,9 @@ function forJob(db, user, jobId) {
   const obj = toObject(db, user, row);
   // 0.2.42: the job's Joinr revision guard state (lib/joinrguard.js), for the job page's From Joinr section.
   obj.guard = joinrguard.stateFor(db, n);
+  // 0.2.65 (joinr-choose-plan.md section 3): after the alert is cleared, where the job still differs
+  // from the won quote ({count, labels} or null), for the Quote tab's "Choose which is right" line.
+  obj.differs = obj.changed ? null : require("./joinrchoose").differsFor(db, user, n);
   return obj;
 }
 
@@ -675,4 +684,4 @@ function acknowledge(db, req, id) {
   return get(db, user, id);
 }
 
-module.exports = { list, counts, get, matches, accept, link, linkTx, autoDecide, ignore, acknowledge, undoOwner, forJob, quoteOf, httpUrl, SYSTEM_REQ, VIEWS };
+module.exports = { list, counts, get, matches, accept, link, linkTx, autoDecide, ignore, acknowledge, undoOwner, forJob, quoteOf, differences, userCan, httpUrl, SYSTEM_REQ, VIEWS };

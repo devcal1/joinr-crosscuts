@@ -1741,42 +1741,72 @@
     if (tops.length) items.push(sumItem("Benchtop (as typed)", el("span", { class: "jo-sumval jt-astyped", text: tops.join("; ") })));
     const nodes = [el("div", { class: "jo-summary jo-joinr" }, ...items)];
 
+    // 0.2.65 (docs/plans/joinr-choose-plan.md): Acknowledge is replaced by a choice. Edited or re-won: a
+    // Job / Joinr table (joinrchoose.js). No longer won or deleted: keep it, Open in Joinr, or Move to Lost.
+    // After the alert is cleared, a line stays while the job and Joinr still differ.
+    const edit = can("jobs.edit");
+    const gone = !!(g && g.reason === "not_won");
     if (it.changed) {
       const note = el(
         "div",
         { class: "hs-callout hs-callout-orange jo-joinr-changed" },
         el("h3", { text: "Changed in Joinr" }),
-        el("p", { class: "jo-joinr-p", text: joinrEventText(it) }),
-        el("p", { class: "jo-joinr-p muted", text: "This job has not been changed." })
+        el("p", { class: "jo-joinr-p", text: joinrEventText(it) })
       );
-      if (it.differences && it.differences.length) {
-        const ul = el("ul", { class: "jo-joinr-diff" });
-        for (const d of it.differences) {
-          ul.append(el("li", {}, el("b", { text: d.label + ": " }), document.createTextNode("job " + d.job + ", Joinr " + d.joinr)));
+      if (gone) {
+        if (g.blocked) note.append(el("p", { class: "jo-joinr-p muted", text: "Ordering and invoicing are on hold until this is settled." }));
+        if (edit) {
+          const acts = el("div", { class: "jo-joinr-acts" });
+          const keep = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "The job is still going: keep it" });
+          keep.addEventListener("click", () => ackJoinr(it, keep));
+          acts.append(keep);
+          if (url) acts.append(el("a", { class: "hs-btn", href: url, target: "_blank", rel: "noopener noreferrer", text: "Open in Joinr" }));
+          if (job && moveTargets().has("lost")) {
+            const lost = el("button", { type: "button", class: "hs-btn", text: "Move the job to Lost..." });
+            lost.addEventListener("click", () => moveStageTo("lost"));
+            acts.append(lost);
+          }
+          note.append(acts, el("p", { class: "jo-joinr-p muted jo-joinr-small", text: "Keep it clears the alert. If Joinr marks the quote won again, the choice of version appears here." }));
         }
-        note.append(el("p", { class: "jo-joinr-p muted", text: "Where this job and Joinr now differ:" }), ul);
-      }
-      if (can("jobs.edit")) {
-        const btn = el("button", { type: "button", class: "hs-btn hs-btn-check", text: "Acknowledge" });
-        btn.addEventListener("click", () => ackJoinr(it, btn));
-        const acts = el("div", { class: "jo-joinr-acts" });
-        // The Materials list is never rewritten by itself: this refreshes the lines Joinr made (not the
-        // ones a person edited or removed) and flags the ones the quote no longer has.
-        // 0.2.42: the same Use revision N as the banner at the top (jobguard.js).
-        if (g && g.reason === "revision" && window.JobGuard) {
-          const ubtn = el("button", { type: "button", class: "hs-btn hs-btn-check", text: "Use revision " + (g.joinrRevision == null ? "" : g.joinrRevision) });
-          ubtn.addEventListener("click", () => window.JobGuard.useRevision(ubtn));
-          acts.append(ubtn);
+      } else if (edit && window.JoinrChoose) {
+        const host = el("div", { class: "jc" });
+        note.append(host);
+        window.JoinrChoose.table(host, { jobId, quoteNumber: it.quoteNumber, onSaved: choiceSaved });
+      } else {
+        note.append(el("p", { class: "jo-joinr-p muted", text: "This job has not been changed." }));
+        if (it.differences && it.differences.length) {
+          const ul = el("ul", { class: "jo-joinr-diff" });
+          for (const d of it.differences) {
+            ul.append(el("li", {}, el("b", { text: d.label + ": " }), document.createTextNode("job " + d.job + ", Joinr " + d.joinr)));
+          }
+          note.append(el("p", { class: "jo-joinr-p muted", text: "Where this job and Joinr now differ:" }), ul);
         }
-        if (window.JobMaterials) {
-          const mbtn = el("button", { type: "button", class: "hs-btn", text: "Update materials from Joinr" });
-          mbtn.addEventListener("click", () => updateMaterialsFromJoinr(mbtn));
-          acts.append(mbtn);
-        }
-        acts.append(btn);
-        note.append(acts);
       }
       nodes.push(note);
+    } else if (!gone && it.differs && it.differs.count) {
+      const n = it.differs.count;
+      const line = el(
+        "div",
+        { class: "jo-joinr-differs" },
+        el(
+          "p",
+          { class: "jo-joinr-p" },
+          el("b", { text: "This job differs from Joinr" }),
+          document.createTextNode(" "),
+          el("span", { class: "muted", text: `in ${n} ${n === 1 ? "place" : "places"} (${it.differs.labels.join(", ")}).` })
+        )
+      );
+      if (edit && window.JoinrChoose) {
+        const open = el("button", { type: "button", class: "hs-btn", text: "Choose which is right..." });
+        open.addEventListener("click", () => {
+          open.hidden = true;
+          const host = el("div", { class: "jc" });
+          line.append(host);
+          window.JoinrChoose.table(host, { jobId, quoteNumber: it.quoteNumber, onSaved: choiceSaved });
+        });
+        line.firstChild.append(document.createTextNode(" "), open);
+      }
+      nodes.push(line);
     }
     $("joinrBody").replaceChildren(...nodes);
   }
@@ -1812,13 +1842,22 @@
     renderJoinr(it);
   }
 
-  async function updateMaterialsFromJoinr(btn) {
-    const status = $("joinrStatus");
-    btn.disabled = true;
-    setLine(status, "Updating materials from Joinr...", "muted");
-    const r = await window.JobMaterials.updateFromJoinr();
-    setLine(status, r.text, r.ok ? "ok" : "err");
-    btn.disabled = false;
+  // 0.2.65: after Save choices, the parts the choice can change: the details and value, the From Joinr
+  // section, the guard banner, the Materials lanes and the invoices.
+  async function choiceSaved(out, d) {
+    if (out && out.job) {
+      adoptJob(out.job);
+      if (openCard) applyAccess();
+      else fill();
+      renderMeta();
+    }
+    if (window.JobTabs) window.JobTabs.refreshFacts();
+    document.dispatchEvent(new CustomEvent("cc:job-changed")); // the job list's row (jobs.js): name, Out of step tag
+    await loadJoinr(true);
+    setLine($("joinrStatus"), window.JoinrChoose.savedText(out, d), "ok");
+    if (window.JobGuard) window.JobGuard.render();
+    if (window.JobMaterials) window.JobMaterials.refresh();
+    loadInvoices();
   }
 
   async function ackJoinr(it, btn) {
@@ -1827,7 +1866,7 @@
     setLine(status, "Saving...", "muted");
     try {
       await api("/api/joinr/intake/" + it.id + "/acknowledge", { method: "POST", body: "{}" });
-      setLine(status, "Acknowledged.", "ok");
+      setLine(status, "Kept. The alert is cleared.", "ok");
     } catch (e) {
       setLine(status, e.message, "err");
       btn.disabled = false;
