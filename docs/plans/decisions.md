@@ -153,3 +153,8 @@ Todd answered each of these one at a time:
 
 - **Delete job…** in the job's More menu, below Link to a Joinr quote. **Admins only**, and only a job with **nothing attached**; otherwise it says what the job has and offers Archive or Merge. Can't be undone; the audit log keeps the job's details. No Select on the Jobs list.
 - 0.2.63 build (Todd, 2026-12-21): **untouched invoices Crosscuts made by itself** (never issued, sent, paid or edited) **go with a deleted job**; any other invoice still blocks. **No job number is ever reused**, typed quote numbers included: a number that belonged to a deleted job is refused, and an automatic path (Joinr) gets a J- number instead.
+
+## MYOB catch-up quick buttons (Todd, 2026-12-21; `catchup-quick-plan.md`)
+
+- One-click **Paid** per part: suggested amount, no number, issue and paid dates **not known** (kept out of date-based reports); parts with no suggested amount can't use it.
+- **Archive job** per job on MYOB catch-up, open to `invoices.edit` holders on that page only (board-day jobs still need an admin).
