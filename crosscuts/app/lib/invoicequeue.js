@@ -199,7 +199,7 @@ function jobSplit(db, jobId) {
     const no = Math.min(split.partNoOf(inv, n), n);
     const o = out[no - 1];
     o.invoice = { id: inv.id, status: inv.status, number: inv.number, sentDate: inv.sent_date || null };
-    o.locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date;
+    o.locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date || !!inv.number; // 0.2.66: an un-issued draft keeps its number
   }
   const extras = db
     .prepare("SELECT COUNT(DISTINCT i.id) AS n, COALESCE(SUM(l.amount_cents), 0) AS cents FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.job_id = ? AND i.kind = 'extra' AND i.status <> 'void'")
@@ -234,7 +234,7 @@ function saveJobSplit(db, jobId, input, req) {
     const invs = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind <> 'extra' AND status <> 'void' ORDER BY id").all(jobId).filter((inv) => !split.isRemoved(inv, nb));
     for (const inv of invs) {
       const no = Math.min(split.partNoOf(inv, nb), nb);
-      const locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date;
+      const locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date || !!inv.number;
       if (locked) {
         if (no > n) throw conflict(`Part ${no} is already invoiced, so the split needs at least ${no} parts`);
         const was = before[no - 1];
@@ -249,7 +249,7 @@ function saveJobSplit(db, jobId, input, req) {
     // Unissued rows past the new end are waived (never deleted); the rest take their new kind and part.
     for (const inv of invs) {
       const no = Math.min(split.partNoOf(inv, nb), nb);
-      const locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date;
+      const locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date || !!inv.number;
       if (locked) {
         if (inv.part_no == null) db.prepare("UPDATE invoices SET part_no = ? WHERE id = ?").run(no, inv.id);
         continue;

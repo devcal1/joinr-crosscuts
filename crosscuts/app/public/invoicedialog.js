@@ -44,6 +44,18 @@
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
     return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
   }
+  // "21 Dec", for the un-issue words (0.2.66).
+  function shortDate(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+    return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]}` : "";
+  }
+  // "Un-issued 21 Dec (was sent 20 Dec)" for a draft that keeps its number, else "".
+  function unissuedLine(inv) {
+    const u = inv.unissued;
+    if (!u) return "";
+    return `Un-issued ${shortDate(u.date)}${u.wasSentDate ? ` (was sent ${shortDate(u.wasSentDate)})` : ""}`;
+  }
+
   // Today's date in Sydney, YYYY-MM-DD (en-CA formats as ISO).
   function todayISO() {
     return new Intl.DateTimeFormat("en-CA", {
@@ -187,8 +199,17 @@
 
     root.append(head(`${KIND[inv.kind]} invoice: ${job.name}`, inv));
     root.append(
-      el("p", { class: "ac-dsub", text: [job.clientName, job.valueCents != null ? "Job value " + fmtMoney(job.valueCents) : ""].filter(Boolean).join(" | ") })
+      el("p", { class: "ac-dsub", text: [inv.number, job.clientName, job.valueCents != null ? "Job value " + fmtMoney(job.valueCents) : ""].filter(Boolean).join(" | ") })
     );
+    // 0.2.66: an un-issued draft keeps its number until it is issued again.
+    if (inv.number) {
+      const u = inv.unissued;
+      const bits = [(unissuedLine(inv) || "Un-issued") + `. It keeps ${inv.number} and is issued again with the same number.`];
+      if (u && u.wasSentDate) bits.push("The client has the old copy: re-send the corrected one.");
+      if (u && u.wasInMyob) bits.push(`Fix ${inv.number} in MYOB too.`);
+      if (u && u.reason) bits.push("What was wrong: " + u.reason);
+      root.append(el("div", { class: "ac-panel warn ac-unissued" }, ...bits.map((t) => el("p", { text: t }))));
+    }
     if (waitingForValue(inv)) {
       root.append(el("p", { class: "ac-hint", text: "Waiting for the job value: set it on the job and this falls due straight away." }));
     } else if (inv.status === "pending") {
@@ -319,7 +340,11 @@
     const issueGo = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Issue invoice" });
     const issueNo = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
     issuePanel.append(
-      el("p", { text: "This gives it the next number and locks it. Lines, bill-to and amounts can't be changed after this." }),
+      el("p", {
+        text: inv.number
+          ? `This issues it again as ${inv.number} and locks it. Lines, bill-to and amounts can't be changed after this.`
+          : "This gives it the next number and locks it. Lines, bill-to and amounts can't be changed after this.",
+      }),
       el("div", { class: "ac-row" }, issueGo, issueNo)
     );
     const waivePanel = el("div", { class: "ac-panel stop", hidden: true });
@@ -338,7 +363,8 @@
     const saveBtn = el("button", { type: "button", class: "hs-btn", text: "Save" });
     const waiveBtn = el("button", { type: "button", class: "hs-btn hs-btn-stop", text: "Waive" });
     const issueBtn = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Issue" });
-    const actions = el("div", { class: "cc-dialog-actions" }, closeBtn(), waiveBtn, previewBtn, saveBtn);
+    // 0.2.66: an un-issued one has a number the client and MYOB may have, so it is never waived (issue it again and void it).
+    const actions = el("div", { class: "cc-dialog-actions" }, closeBtn(), inv.number ? null : waiveBtn, previewBtn, saveBtn);
     if (inv.status === "due") actions.append(issueBtn);
     root.append(actions);
 
@@ -664,6 +690,7 @@
 
     // void
     let voidPanel = null;
+    let unissuePanel = null;
     const actions = el("div", { class: "cc-dialog-actions" }, closeBtn());
     if (live && edit) {
       if (inv.status === "issued") {
@@ -698,6 +725,16 @@
           })
         );
         actions.append(voidBtn);
+        if (inv.canUnissue) {
+          unissuePanel = unissueConfirm(inv, root, err, actions);
+          const unBtn = el("button", { type: "button", class: "hs-btn", text: "Un-issue\u2026" });
+          unBtn.addEventListener("click", () => {
+            unissuePanel.hidden = false;
+            actions.hidden = true;
+            unissuePanel.querySelector("textarea").focus();
+          });
+          actions.append(unBtn);
+        }
       } else {
         root.append(el("p", { class: "ac-hint", text: "A paid invoice can't be voided. Mark it unpaid first." }));
       }
@@ -721,6 +758,7 @@
       actions.append(el("a", { class: "hs-btn", href: "/invoice.html?id=" + inv.id, target: "_blank", rel: "noopener", text: "Preview" }));
     }
     if (voidPanel) root.append(voidPanel);
+    if (unissuePanel) root.append(unissuePanel);
     // 0.2.13: Send invoice by email, and the email history with its bounce alert.
     if (live) {
       const sendBtn = el("button", { type: "button", class: "hs-btn hs-btn-primary", hidden: true, text: "Send invoice" });
@@ -733,6 +771,31 @@
     }
     root.append(err, actions);
     dlg.replaceChildren(root);
+  }
+
+  // 0.2.66 (docs/plans/invoice-unissue-plan.md): the Un-issue confirm. Back to a draft that keeps its number.
+  function unissueConfirm(inv, root, err, actions) {
+    const panel = el("div", { class: "ac-panel warn", hidden: true });
+    const no = inv.number || "this invoice";
+    panel.append(el("p", { text: `Un-issue ${no}? It goes back to a draft you can edit, keeps its number, and is issued again with the same number.` }));
+    if (inv.sentDate) panel.append(el("p", { text: `It was sent on ${shortDate(inv.sentDate)}: the client has the old copy, so re-send the corrected one.` }));
+    if (inv.myobEnteredDate) panel.append(el("p", { text: "It's marked Entered in MYOB: that tick will be cleared. Fix it in MYOB too." }));
+    const reason = el("textarea", { id: "unissue-reason", class: "hs-input", maxlength: "300", "aria-label": "What was wrong? (optional)", placeholder: "What was wrong? (optional)" });
+    const go = el("button", { type: "button", class: "hs-btn hs-btn-primary", text: "Un-issue" });
+    const cancel = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
+    panel.append(field("What was wrong? (optional)", reason, "unissue-reason", true), el("div", { class: "ac-row" }, go, cancel));
+    cancel.addEventListener("click", () => {
+      panel.hidden = true;
+      actions.hidden = false;
+    });
+    go.addEventListener("click", () =>
+      busy(root, err, async () => {
+        const out = await api("/api/invoices/" + inv.id + "/unissue", { method: "POST", body: JSON.stringify({ reason: reason.value.trim() || null }) });
+        toast(`Un-issued ${inv.number || ""}. It is a draft again.` + (out.myobReminder ? " " + out.myobReminder : ""));
+        await refreshOpen(inv.id);
+      })
+    );
+    return panel;
   }
 
   // --- new invoice / add extra ----------------------------------------------------------------

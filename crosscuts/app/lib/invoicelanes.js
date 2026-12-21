@@ -78,6 +78,7 @@ function lanes(db, { remind = false } = {}) {
       return {
         invoiceId: inv.id,
         origin: inv.origin,
+        status: inv.status, // 0.2.66: a ready part with a number may be an un-issued draft (status due), not issued
         state,
         cents: unknown ? null : total,
         ...(unknown ? { paidCents: 0, balanceCents: null } : invoices.paidFields(inv, total, alloc.get(inv.id))),
@@ -86,6 +87,7 @@ function lanes(db, { remind = false } = {}) {
         sentDate: inv.sent_date || null,
         dueDate: inv.due_date || null,
         paidDate: inv.paid_date || null,
+        ...(inv.status === "due" && inv.number ? { unissued: invoices.unissuedNote(db, inv) } : {}),
         ...(ctx && state === "overdue" ? { canRemind: reminders.evaluate(db, inv, ctx, job).manualWhy === null } : {}),
       };
     };
@@ -192,7 +194,8 @@ function setNoInvoice(db, req, jobId) {
     const job = loadJob(db, jobId);
     if (job.no_invoice_at) return job;
     const rows = db.prepare("SELECT * FROM invoices WHERE job_id = ? AND status <> 'void' ORDER BY id").all(job.id);
-    const blocking = rows.find((r) => r.status === "issued" || r.status === "paid");
+    // 0.2.66: an un-issued draft keeps its number, so it was issued before and blocks this too.
+    const blocking = rows.find((r) => r.status === "issued" || r.status === "paid" || (r.status === "due" && r.number));
     if (blocking) throw conflict(`This job already has an issued invoice${blocking.number ? " (" + blocking.number + ")" : ""}, so it can't be marked No invoice needed`);
     const now = nowIso();
     const waived = [];
@@ -239,7 +242,7 @@ function catchUpList(db) {
   for (const e of lanes(db).jobs) {
     if (e.job.noInvoice) continue;
     for (const p of e.parts) {
-      const draft = p.state === "ready" && !p.issueDate;
+      const draft = p.state === "ready" && !p.issueDate && !p.number; // 0.2.66: an un-issued draft is Crosscuts' own
       if (!draft && p.state !== "not_raised" && p.state !== "needs_value") continue;
       out.push({
         job: { id: e.job.id, name: e.job.name, clientName: e.job.clientName, jobNumber: e.job.jobNumber, stage: e.job.stage, valueCents: e.job.valueCents },
@@ -282,6 +285,7 @@ function record(db, req, b) {
     if (have && have.status !== "pending" && have.status !== "due") {
       throw conflict(`This part already has an invoice (${have.number || have.status}). Nothing to catch up`);
     }
+    if (have && have.number) throw conflict(`This part has invoice ${have.number}, un-issued in Crosscuts. Issue it again instead`);
     if (how === "not_sent") {
       if (have) return { invoice: have, raised: false };
       if (job.archived || split.idx(jobstage.pipelineStage(job)) < 0) throw conflict("This job is lost or archived");

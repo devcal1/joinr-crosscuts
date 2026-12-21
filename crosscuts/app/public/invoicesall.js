@@ -57,6 +57,7 @@
   const waitingForValue = (inv) => inv.status === "pending" && inv.kind !== "extra";
   function statusLabel(c) {
     if (c.overdue) return "Overdue";
+    if (c.unissued) return "Un-issued"; // 0.2.66: a draft that keeps its number
     return waitingForValue(c) ? "Needs value" : STATUS[c.status] || c.status;
   }
 

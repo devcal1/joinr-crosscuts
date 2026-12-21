@@ -1202,4 +1202,5 @@ module.exports = {
   queue,
   skip,
   queuedCount,
+  cancelQueued, // 0.2.66: un-issue cancels an invoice's queued reminders
 };

@@ -116,6 +116,7 @@ SUITES=(
   joinr-choose # 0.2.65: Changed in Joinr, choose the right version (after joinr-guard: the stand-in Joinr's port)
   invoice-lanes
   catchup-quick # 0.2.64: MYOB catch-up one-click Paid and Archive job
+  invoice-unissue # 0.2.66: un-issue an invoice (back to a draft, keeping its number)
   backup
   statics
   clock # 0.2.62: the workshop clock; last, as it makes the current fortnight's pay run if there is none
@@ -130,6 +131,7 @@ declare -A SUITE_NEEDS=(
   [m24-board-money]="m22-project-jobs"     # board lead 0
   [m27-workshop-manager]="m11-stock"       # its m11_st_free helper
   [m28-accounts-vehicles]="m2-invoices"    # the business details
+  [invoice-unissue]="m2-invoices"          # the business details
   [photo-approval]="m25-shift"             # the shift photos
   [jobs-tradify]="m6-intake"               # the stand-in Joinr's key
   [employees]="m8-payruns"                 # timesheet rows in the audit log

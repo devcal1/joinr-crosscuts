@@ -260,6 +260,9 @@ function present(db, inv, today) {
   }
   out.job = presentJob(job);
   out.replacedById = replacedBy ? replacedBy.id : null;
+  // 0.2.66: a draft that was issued before (it keeps its number), and whether this one may be un-issued.
+  out.unissued = unissuedNote(db, inv);
+  out.canUnissue = inv.status === "issued" && unissueProblem(db, inv) === null;
   // 0.2.7 (docs/plans/m28-contracts.md section 3): the follow-up interval in force and needs follow-up.
   delete out.followupDays;
   Object.assign(out, require("./followup").fieldsFor(db, inv, job ? job.client_name : null, t));
@@ -285,6 +288,7 @@ function cellOf(db, inv, job, stored, today, allocated) {
     paidDate: inv.paid_date,
     overdue: isOverdue(inv, today),
     myobEntered: !!inv.myob_entered_date,
+    unissued: inv.status === "due" && !!inv.number, // 0.2.66: a draft that keeps the number it was issued with
     description: lines.length ? lines[0].description : "",
   };
 }
@@ -420,6 +424,8 @@ function syncReady(db, jobId, req) {
 // (e.g. the job is on the board) leaves the stage alone and the send stands.
 function onSent(db, invoiceId, req) {
   return hook(db, "onSent", () => {
+    // 0.2.66: the corrected copy of an un-issued invoice that was already sent never moves the job a second time.
+    if (wasSentBefore(db, invoiceId)) return false;
     const inv = getInvoice(db, invoiceId);
     const job = getJob(db, inv.job_id);
     const p = partOf(inv, job);
@@ -587,17 +593,21 @@ function issue(db, id, req, opts) {
     }
     const gst = Math.round(total / 11);
 
-    // Take the next number (the series is locked once issuing starts).
-    const prefixSetting = settings.get(db, "invoice.prefix");
-    const prefix = prefixSetting == null ? "CC-" : prefixSetting;
-    const pad = parseInt(settings.get(db, "invoice.pad"), 10) || 4;
-    let n = parseInt(settings.get(db, "invoice.next_number"), 10) || 1;
-    let number;
-    do {
-      number = prefix + String(n).padStart(pad, "0");
-      n += 1;
-    } while (db.prepare("SELECT 1 AS x FROM invoices WHERE number = ?").get(number));
-    settings.set(db, "invoice.next_number", n, req, { audit: false });
+    // Take the next number (the series is locked once issuing starts). 0.2.66: an un-issued invoice keeps the
+    // number it had, so issuing it again takes none and leaves the series where it is.
+    const reissue = !!inv.number;
+    let number = inv.number;
+    if (!reissue) {
+      const prefixSetting = settings.get(db, "invoice.prefix");
+      const prefix = prefixSetting == null ? "CC-" : prefixSetting;
+      const pad = parseInt(settings.get(db, "invoice.pad"), 10) || 4;
+      let n = parseInt(settings.get(db, "invoice.next_number"), 10) || 1;
+      do {
+        number = prefix + String(n).padStart(pad, "0");
+        n += 1;
+      } while (db.prepare("SELECT 1 AS x FROM invoices WHERE number = ?").get(number));
+      settings.set(db, "invoice.next_number", n, req, { audit: false });
+    }
 
     // Materialise the lines (a live standard line becomes stored rows).
     if (!inv.lines_custom) {
@@ -635,7 +645,7 @@ function issue(db, id, req, opts) {
       entityType: "invoice",
       entityId: id,
       before: { status: "due" },
-      after: { status: "issued", number, kind: inv.kind, jobId: inv.job_id, totalCents: total, gstCents: gst, issueDate: today, dueDate },
+      after: { status: "issued", number, kind: inv.kind, jobId: inv.job_id, totalCents: total, gstCents: gst, issueDate: today, dueDate, ...(reissue ? { reissued: true } : {}) },
     });
     // 0.2.37: issuing no longer moves the stage; sending does (onSent).
     return getInvoice(db, id);
@@ -652,7 +662,7 @@ function needReason(reason) {
 // The bill-to fields a person typed on an invoice: {column: value}. Issuing fills the blank ones from the job,
 // so the row alone can't say which were typed; the audit log's last word on each field does.
 const TYPED_COLS = ["bill_to_name", "bill_to_address", "bill_to_abn", "site_address"];
-function typedBillTo(db, inv) {
+function typedBillTo(db, inv, cols = TYPED_COLS) {
   const out = {};
   const rows = db
     .prepare(
@@ -666,7 +676,7 @@ function typedBillTo(db, inv) {
     } catch {
       continue;
     }
-    for (const c of TYPED_COLS) {
+    for (const c of cols) {
       if (!after || after[c] === undefined) continue;
       if (after[c]) out[c] = inv[c];
       else delete out[c];
@@ -726,6 +736,8 @@ function waive(db, id, reason, req) {
     if (inv.status !== "pending" && inv.status !== "due") {
       throw conflict(`Only a pending or due invoice can be waived (this one is ${inv.status})`);
     }
+    // 0.2.66: an un-issued invoice keeps its number, which the client and MYOB may have; it is issued again and voided instead.
+    if (inv.number) throw conflict(`${inv.number} was issued before, so it can't be waived. Issue it again and void it instead`);
     db.prepare("UPDATE invoices SET status = 'waived', waive_reason = ?, updated_at = ? WHERE id = ?").run(
       why,
       nowIso(),
@@ -813,6 +825,119 @@ function scheduleOf(db, inv) {
       current: !!mine && mine.partNo === partNo,
     };
   });
+}
+
+// --- 0.2.66: un-issue (docs/plans/invoice-unissue-plan.md) -----------------------------------------------------
+// An issued invoice with nothing paid goes back to a draft (due) that can be edited, keeping its number; issue()
+// gives it the same number again. What it was is kept in the audit row (invoice.unissue), which also says it was
+// un-issued and, if it was sent, when.
+
+const UNISSUE_REASON_MAX = 300;
+
+// The invoice.unissue audit rows of an invoice, oldest first: [{at, before, after}].
+function unissueHistory(db, id) {
+  return db
+    .prepare("SELECT at, before_json, after_json FROM audit_log WHERE entity_type = 'invoice' AND entity_id = ? AND action = 'invoice.unissue' ORDER BY id")
+    .all(String(id))
+    .map((r) => {
+      const parse = (j) => {
+        try {
+          return JSON.parse(j) || {};
+        } catch {
+          return {};
+        }
+      };
+      return { at: r.at, before: parse(r.before_json), after: parse(r.after_json) };
+    });
+}
+
+// Was this invoice sent before it was un-issued? (Then sending the corrected copy moves no stage.)
+function wasSentBefore(db, id) {
+  return unissueHistory(db, id).some((h) => !!h.before.sentDate);
+}
+
+// For a draft that keeps its number: {date, wasSentDate, wasInMyob, reason} from its last un-issue, else null.
+function unissuedNote(db, inv) {
+  if (inv.status !== "due" || !inv.number) return null;
+  const h = unissueHistory(db, inv.id);
+  if (!h.length) return null;
+  const last = h[h.length - 1];
+  const sent = h.map((x) => x.before.sentDate).filter(Boolean);
+  return {
+    date: sydneyToday(new Date(last.at)),
+    wasSentDate: sent.length ? sent[sent.length - 1] : null,
+    wasInMyob: !!last.before.myobEnteredDate,
+    reason: last.after.reason || null,
+  };
+}
+
+// Why this invoice can't be un-issued, as a sentence; null when it can.
+function unissueProblem(db, inv) {
+  if (inv.status === "paid") return "A paid invoice can't be un-issued";
+  if (inv.status !== "issued") return `Only an issued invoice can be un-issued (this one is ${inv.status})`;
+  if (inv.origin === "myob") return "This invoice was recorded from MYOB catch-up. Use Take back instead";
+  if (inv.paid_date) return "This invoice has a paid date, so it can't be un-issued";
+  if (allocatedCents(db, inv.id) > 0) return `This invoice has bank payments against it. ${UNDO_FIRST}`;
+  return null;
+}
+
+// POST /api/invoices/:id/unissue {reason?}. Back to due with its number kept and its lines kept as custom lines.
+// Cleared, to be worked out again on issue: the issue date, the totals, the frozen contract figures, the quote
+// description, client PO and reference, and the due date unless a person typed it. The sent date is cleared too (the
+// corrected copy is to be sent again; the old one is in the audit row and the email history), so is the MYOB tick,
+// and queued reminders are cancelled. Bill-to stays as it was (editable in the draft). The job's stage is untouched.
+// Returns {invoice, wasSentDate, myobReminder}.
+function unissue(db, id, reason, req) {
+  let why = null;
+  if (reason !== undefined && reason !== null) {
+    if (typeof reason !== "string") throw bad("reason must be text");
+    why = reason.trim() || null;
+    if (why && why.length > UNISSUE_REASON_MAX) throw bad(`reason is too long (${UNISSUE_REASON_MAX} characters at most)`);
+  }
+  return db.transaction(() => {
+    const inv = getInvoice(db, id);
+    const problem = unissueProblem(db, inv);
+    if (problem) throw conflict(problem);
+    const typedDue = typedBillTo(db, inv, ["due_date"]).due_date ? inv.due_date : null;
+    // issue() stored the lines; a live standard line before then is stored now, so the content is kept either way.
+    if (!inv.lines_custom && !db.prepare("SELECT 1 AS x FROM invoice_lines WHERE invoice_id = ? LIMIT 1").get(id)) {
+      const ins = db.prepare("INSERT INTO invoice_lines (invoice_id, sort_order, description, amount_cents) VALUES (?, ?, ?, ?)");
+      linesOf(db, inv).forEach((l, i) => ins.run(id, i, l.description, l.amountCents));
+    }
+    db.prepare(
+      `UPDATE invoices SET status = 'due', issue_date = NULL, due_date = ?, total_cents = NULL, gst_cents = NULL,
+         contract_value_cents = NULL, invoiced_before_cents = NULL, quote_description = NULL, client_po = NULL,
+         reference = NULL, sent_date = NULL, myob_entered_date = NULL, lines_custom = 1, updated_at = ? WHERE id = ?`
+    ).run(typedDue, nowIso(), id);
+    const cancelled = require("./invoicereminders").cancelQueued(db, req, "invoice un-issued", "AND invoice_id = ?", [id]);
+    audit.log(req, {
+      action: "invoice.unissue",
+      entityType: "invoice",
+      entityId: id,
+      before: {
+        status: "issued",
+        number: inv.number,
+        issueDate: inv.issue_date,
+        dueDate: inv.due_date,
+        totalCents: inv.total_cents,
+        gstCents: inv.gst_cents,
+        contractValueCents: inv.contract_value_cents,
+        invoicedBeforeCents: inv.invoiced_before_cents,
+        quoteDescription: inv.quote_description,
+        clientPo: inv.client_po,
+        reference: inv.reference,
+        sentDate: inv.sent_date,
+        myobEnteredDate: inv.myob_entered_date,
+        linesCustom: inv.lines_custom,
+      },
+      after: { status: "due", number: inv.number, dueDate: typedDue, reason: why, remindersCancelled: cancelled },
+    });
+    return {
+      invoice: getInvoice(db, id),
+      wasSentDate: inv.sent_date || null,
+      myobReminder: inv.myob_entered_date ? `Fix ${inv.number} in MYOB too.` : null,
+    };
+  })();
 }
 
 function markPaid(db, id, paidDate, req) {
@@ -919,6 +1044,10 @@ module.exports = {
   linesFor,
   issue,
   voidInvoice,
+  unissue,
+  unissueProblem,
+  unissuedNote,
+  wasSentBefore,
   waive,
   unwaive,
   markPaid,

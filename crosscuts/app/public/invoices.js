@@ -193,7 +193,9 @@
       case "later": return "Not due yet";
       case "not_raised": return `${lbl(p.readyStage) || "Ready"} stage reached, not raised`;
       case "needs_value": return "Needs a job value before it can be invoiced";
-      case "ready": return p.number ? `Issued ${p.number}, not sent yet` : "Ready to send, not issued yet";
+      case "ready":
+        if (isUnissued(p)) return `Draft ${p.number}: ${unissuedWords(p.unissued)}`;
+        return p.number ? `Issued ${p.number}, not sent yet` : "Ready to send, not issued yet";
       case "sent": return `Sent ${day(p.sentDate)}, due ${day(p.dueDate)}`;
       case "overdue": {
         const n = daysBetween(p.dueDate, lanes.today);
@@ -201,6 +203,13 @@
       }
       default: return p.state;
     }
+  }
+
+  // 0.2.66: a draft that was issued before keeps its number ("Un-issued 21 Dec, was sent 20 Dec").
+  const isUnissued = (p) => p.status === "due" && !!p.number;
+  function unissuedWords(u) {
+    if (!u) return "un-issued, to fix and issue again";
+    return `Un-issued ${day(u.date)}${u.wasSentDate ? ` (was sent ${day(u.wasSentDate)})` : ""}`;
   }
 
   // A part typed in dollars shows just its label; the others show their percentage.
@@ -317,7 +326,7 @@
     // Open shows the whole invoice (edit, void, waive, MYOB, Mark paid) in the full dialog. Everyone who sees the page may open it.
     if (p.invoiceId) row.append(btn("Open", "", () => window.ccInvoiceDialog.open(p.invoiceId)));
     if (row.childElementCount) block.append(row);
-    if (can("invoices.edit") && p.state === "ready" && !(j.job.splitProblem && !p.number) && movesTo(j, p)) {
+    if (can("invoices.edit") && p.state === "ready" && !(j.job.splitProblem && p.status !== "issued") && movesTo(j, p)) {
       block.append(el("div", { class: "iv-sm", text: `Once sent, ${j.job.name} moves to ${lbl(p.next)}.` }));
     }
     block.append(err);
@@ -347,7 +356,7 @@
   function buttons(j, p, row, block, err) {
     const what = p.extra ? "extra" : String(p.label || "part").toLowerCase();
     if (p.state === "ready" && p.invoiceId) {
-      if (!p.number) {
+      if (p.status !== "issued") { // a draft, or an un-issued one with its number (0.2.66)
         row.append(link("Preview", "/invoice.html?id=" + p.invoiceId, "", { target: "_blank", rel: "noopener" }));
         // A job whose split no longer fits its value can't issue anything until the split is fixed.
         if (!j.job.splitProblem) row.append(btn("Send " + what, "hs-btn-primary", () => openSend(j, p, true)));
@@ -482,7 +491,9 @@
         ]),
         el("p", {
           class: "cc-dialog-note",
-          text: issueFirst
+          text: issueFirst && inv.number
+            ? `Issuing it again keeps its number, ${inv.number}, and locks its figures. Nothing is emailed yet: the next window is the email, and it only goes when you press Send invoice there.`
+            : issueFirst
             ? "Issuing gives the invoice its number and locks its figures. Nothing is emailed yet: the next window is the email, and it only goes when you press Send invoice there."
             : `Invoice ${inv.number} is already issued. The next window is the email, and it only goes when you press Send invoice there. Mark sent on the card records a send that happened elsewhere.`,
         }),

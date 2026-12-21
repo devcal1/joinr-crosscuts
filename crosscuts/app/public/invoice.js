@@ -101,7 +101,8 @@
 
   // ---- what kind of invoice this is -----------------------------------------
 
-  // Never issued: a draft (pending or due) or waived. These carry no number and are not tax invoices.
+  // Never issued: a draft (pending or due) or waived. These are not tax invoices and carry no number, except an
+  // un-issued draft, which keeps the number it is issued with again (0.2.66).
   function isDraft(inv) {
     return inv.status === "pending" || inv.status === "due";
   }
@@ -111,7 +112,8 @@
 
   function fileTitle(inv) {
     var name = (inv.job && inv.job.name) || "";
-    var first = unissued(inv) || !inv.number ? "DRAFT" : inv.number;
+    // 0.2.66: an un-issued draft keeps its number, so it shows next to DRAFT.
+    var first = !inv.number ? "DRAFT" : unissued(inv) ? "DRAFT " + inv.number : inv.number;
     return (first + " " + name).trim();
   }
 
@@ -394,7 +396,7 @@
     var t = el("table");
     t.style.marginTop = "2pt";
     var tb = el("tbody");
-    tb.appendChild(row2("Invoice number", !unissued(inv) && has(inv.number) ? txt(inv.number) : "Assigned on issue"));
+    tb.appendChild(row2("Invoice number", has(inv.number) ? txt(inv.number) + (isDraft(inv) ? " (draft)" : "") : "Assigned on issue"));
     tb.appendChild(row2("Issue date", has(inv.issueDate) ? fmtDate(inv.issueDate) : unissued(inv) ? "On issue" : "Not known"));
     if (has(inv.clientPo)) tb.appendChild(row2("Your PO", txt(inv.clientPo)));
     t.appendChild(tb);
@@ -512,7 +514,7 @@
   // The statuses that need a banner and a word behind the text.
   function statusParts(inv) {
     if (isDraft(inv)) {
-      return { mark: "DRAFT - NOT A TAX INVOICE", banner: banner("DRAFT - NOT A TAX INVOICE", el("p", "inv-banner-text", "This is a preview. The invoice number and dates are set when it is issued.")) };
+      return { mark: "DRAFT - NOT A TAX INVOICE", banner: banner("DRAFT - NOT A TAX INVOICE", el("p", "inv-banner-text", has(inv.number) ? "This is a preview. It is issued again as " + txt(inv.number) + ", and its dates are set then." : "This is a preview. The invoice number and dates are set when it is issued.")) };
     }
     if (inv.status === "void") {
       var reason = has(inv.voidReason) ? el("p", "inv-banner-text inv-pre", "Reason: " + txt(inv.voidReason)) : null;

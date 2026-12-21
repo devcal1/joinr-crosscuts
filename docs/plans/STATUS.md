@@ -7,7 +7,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **093**.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
 - **Released: 0.2.62, the workshop clock** (migrations 091, 092). Todd: Update, clock login, PINs, one tablet, paper alongside.
-- **Released: 0.2.63, delete a job** (no migration). **Built, not pushed: 0.2.64** (catch-up Paid, Archive job), **0.2.65** (Changed in Joinr: choose per difference). No migrations.
+- **Released: 0.2.63, delete a job.** **Pushed: 0.2.64** (catch-up Paid, Archive job), **0.2.65** (Changed in Joinr). **Built, not pushed: 0.2.66** (un-issue an invoice). No migrations.
 - **Automated sends:** all off until Todd turns them on himself.
 - **Discord photos:** done 2026-12-20 (2,774 as WIP). Todd can remove its Discord bot. Check the next NAS copy (+1.6 GB).
 - **One source of truth for invoices** is done (`invoice-one-source-plan.md`). Todd's MYOB catch-up comes before any real invoice is sent.
@@ -32,7 +32,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23). Any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs; Joinr's weekly Dependency audit fails; dev's stored Crosscuts secret hash mismatch; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view.
-- **Review sheets (untracked):** one folder per feature under `review/`. Demo data: `.dev/joinrchoose-demo` (3298, stand-in Joinr 4993), `.dev/catchup-demo` (3296), `.dev/jobdel-demo` (3294), `.dev/clock-demo` (3292), `.dev/inv-demo` (3262), `.dev/agents-demo` (3272, stand-in Claude).
+- **Review sheets (untracked):** one folder per feature under `review/`. Demo data: `.dev/joinrchoose-demo` (3298, stand-in Joinr 4993), `.dev/catchup-demo` (3296), `.dev/jobdel-demo` (3294), `.dev/clock-demo` (3292), `.dev/inv-demo` (3262), `.dev/unissue-demo` (3302).
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (Todd to say).
 - **Loose folder:** `.claude/worktrees/agent-ac9491aae1dcf7179` (unlink its `node_modules` first).
 - **GitHub Support:** Todd to send `review/github-support/request.txt` (plan section 5).

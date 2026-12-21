@@ -523,6 +523,13 @@ r.post("/:id/void", "invoices.edit", handle((req, res) => {
   res.json({ voided: invoices.present(db, out.voided), replacement: invoices.present(db, out.replacement) });
 }));
 
+// 0.2.66 (docs/plans/invoice-unissue-plan.md): back to an editable draft, keeping its number. {reason?} up to 300.
+r.post("/:id/unissue", "invoices.edit", handle((req, res) => {
+  const inv = load(req);
+  const out = invoices.unissue(db, inv.id, body(req).reason, req);
+  res.json({ invoice: invoices.present(db, out.invoice), wasSentDate: out.wasSentDate, myobReminder: out.myobReminder });
+}));
+
 r.post("/:id/waive", "invoices.edit", handle((req, res) => {
   const inv = load(req);
   const out = db.transaction(() => invoices.waive(db, inv.id, body(req).reason, req))();

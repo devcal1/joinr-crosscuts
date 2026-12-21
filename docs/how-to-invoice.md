@@ -113,7 +113,13 @@ Type the payment into **Accounts > Invoices > Payments and overdue** and match i
 
 ## Mistakes
 
-- **Wrong details on an issued invoice:**
+- **Wrong details on an issued invoice, nothing paid yet: Un-issue (0.2.66).** Open it and press **Un-issue...** (next to Void), say what was wrong if you like, and confirm. It goes back to a draft you can edit (lines, amounts, bill-to, due date) and **keeps its number**: **Issue** gives it the same number again, so nothing is skipped and it still matches the client's copy and MYOB. Then:
+  - If it was **sent**, the client has the old copy: send the corrected one (**Send** on its card). The job's stage stays where it is, and sending again never moves it a second time.
+  - If it was ticked **Entered in MYOB**, the tick is cleared: fix it in MYOB too.
+  - While it is a draft it is never overdue, reminded, offered for a bank payment, waived or caught up from MYOB. Its card and window say "Un-issued 21 Dec (was sent 20 Dec)" until it is issued again.
+  - The due date is kept if someone typed it, otherwise it is worked out again on issue. The contract figures, client PO and quote description are taken again on issue too.
+  - Not for a paid or part-paid invoice (undo the payment first), a void or waived one, or one recorded from MYOB catch-up (use **Take back**).
+- **Wrong details on an issued invoice, the other way: Void.** Use Void when the invoice should stay on record as cancelled:
   1. Press **Void** and give a reason. That invoice keeps its number, is marked VOID, and a new draft copy opens for you to correct and issue under a new number. The copy keeps the lines and any **Bill to** details you typed (name, ABN, address, site address). The due date is worked out again when you issue it.
   2. Void the old one in MYOB too.
   3. If it was the final invoice, the job stays at "Invoiced" while the replacement is a draft. Issue the replacement promptly.
