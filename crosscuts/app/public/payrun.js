@@ -1020,8 +1020,30 @@
   }
 
   // Tab moves across (the browser's order); Enter moves down the same column, Shift+Enter up.
+  // The arrow keys move between the boxes too (Todd 2026-12-22): Up and Down always; Left and
+  // Right once the cursor is at that end of the box, or the whole entry is selected (as it is on
+  // arriving), so the cursor can still move within an entry being typed.
   function onKey(e, i, f) {
-    if (e.key !== "Enter" || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      if (e.shiftKey) return;
+      if (focusCell(i + (e.key === "ArrowDown" ? 1 : -1), f)) e.preventDefault();
+      return;
+    }
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+      if (e.shiftKey) return;
+      const input = e.target;
+      const len = input.value.length;
+      const a = input.selectionStart;
+      const b = input.selectionEnd;
+      const all = a === 0 && b === len;
+      const left = e.key === "ArrowLeft";
+      if (!all && (left ? !(a === 0 && b === 0) : !(a === len && b === len))) return;
+      const j = FIELDS.indexOf(f) + (left ? -1 : 1);
+      if (j >= 0 && j < FIELDS.length && focusCell(i, FIELDS[j])) e.preventDefault();
+      return;
+    }
+    if (e.key !== "Enter") return;
     e.preventDefault();
     if (e.shiftKey) {
       focusCell(i - 1, f);
