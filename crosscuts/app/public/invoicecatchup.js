@@ -3,6 +3,10 @@
 // or Not sent yet, fills in only what that needs, and saves it (POST /api/invoices/catch-up). A saved row stays
 // on the page with its result and an Undo (POST /api/invoices/:id/undo-catch-up) until the page is reloaded.
 // Nothing here emails anyone or moves a job. Everything is text content, never innerHTML.
+// 0.2.64 (docs/plans/catchup-quick-plan.md): Paid on the right of each part records it as already paid with the
+// suggested amount in one click (POST /api/invoices/catch-up {as: 'paid', quick: true}; the dates stay not known),
+// and Archive job on each job heading archives the job after the Projects confirmation
+// (/api/invoices/catch-up/archive/:jobId, open to invoices.edit as well as jobs.edit), with an Undo.
 (function () {
   "use strict";
 
@@ -72,6 +76,9 @@
     try { sessionStorage.setItem("ccCatchupDates", JSON.stringify(mem)); } catch {}
   };
   const lbl = (s) => stageLabel[s] || String(s || "").replace(/_/g, " ");
+  const can = (k) => !!(window.cc && typeof window.cc.can === "function" && window.cc.can(k));
+  const newRow = (p) => ({ part: p, choice: null, vals: { amount: dollars(p.suggestedCents) }, result: null, busy: false, error: "" });
+  let archived = null; // {job, closeoutId, stillListed} after Archive job, for the notice and its Undo
 
   async function load() {
     let list;
@@ -86,7 +93,7 @@
       const q = await api("/api/invoices/queue");
       stageLabel = Object.fromEntries(q.stages.map((s) => [s.value, s.label]));
     } catch {}
-    rows = list.parts.map((p) => ({ part: p, choice: null, vals: { amount: dollars(p.suggestedCents) }, result: null, busy: false, error: "" }));
+    rows = list.parts.map(newRow);
     render();
     if (focusJob != null) jumpToJob(focusJob);
   }
@@ -120,7 +127,8 @@
           "div",
           { class: "cu-jh" },
           el("a", { class: "cu-jn", href: "/job.html?id=" + id, text: j.name }),
-          el("span", { class: "cu-sm", text: [j.jobNumber, j.clientName, lbl(j.stage), j.valueCents != null ? "Job value " + money(j.valueCents) + " inc GST" : "No job value yet"].filter(Boolean).join(" · ") })
+          el("span", { class: "cu-sm", text: [j.jobNumber, j.clientName, lbl(j.stage), j.valueCents != null ? "Job value " + money(j.valueCents) + " inc GST" : "No job value yet"].filter(Boolean).join(" · ") }),
+          archiveBtn(j)
         )
       );
       for (const r of list) sec.append(rowEl(r));
@@ -203,10 +211,22 @@
     row.append(body);
 
     const act = el("div", { class: "cu-act" });
-    const sb = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary cu-save", text: r.busy ? "Saving..." : "Save" });
-    sb.disabled = !r.choice || r.busy;
+    // One-click Paid: the suggested amount, no number, dates not known. Off (with the reason) without a suggested amount.
+    const noAmount = p.suggestedCents == null;
+    const qb = el("button", {
+      type: "button",
+      class: "hs-btn hs-btn-sm cu-quick",
+      text: r.busy === "quick" ? "Saving..." : "Paid",
+      "aria-label": noAmount ? `Paid: needs a job value first` : `Paid: record ${p.label} of ${p.job.name} as already paid, ${money(p.suggestedCents)}, dates not known`,
+      title: noAmount ? "Needs a job value first; use Already paid and type the amount" : `Already paid, ${money(p.suggestedCents)}, dates not known`,
+    });
+    qb.disabled = noAmount || !!r.busy;
+    qb.addEventListener("click", () => quickPaid(r));
+    const sb = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-primary cu-save", text: r.busy === true ? "Saving..." : "Save" });
+    sb.disabled = !r.choice || !!r.busy;
     sb.addEventListener("click", () => save(r));
-    act.append(sb);
+    act.append(qb, sb);
+    if (noAmount) act.append(el("span", { class: "cu-sm cu-act-why", text: "Paid needs a job value" }));
     row.append(act);
     if (r.error) row.append(el("p", { class: "cu-err", role: "alert", text: r.error }));
     return row;
@@ -263,6 +283,25 @@
     }
   }
 
+  // One click: already paid in MYOB with the server's suggested amount and the dates not known.
+  async function quickPaid(r) {
+    if (r.busy || r.part.suggestedCents == null) return;
+    r.error = "";
+    r.busy = "quick";
+    redraw(r);
+    try {
+      const out = await api("/api/invoices/catch-up", { method: "POST", body: JSON.stringify({ jobId: r.part.job.id, partNo: r.part.partNo, as: "paid", quick: true }) });
+      r.result = { as: "paid", quick: true, invoice: out.invoice, raised: out.raised };
+      r.busy = false;
+      redraw(r);
+      nextRow(r);
+    } catch (e) {
+      r.busy = false;
+      r.error = e.message;
+      redraw(r, ".cu-quick");
+    }
+  }
+
   // After a save, the cursor goes to the answer group of the next part still to do.
   function nextRow(r) {
     const i = rows.indexOf(r);
@@ -281,7 +320,10 @@
     const { as, invoice, raised } = r.result;
     const bits = [];
     let head;
-    if (as === "paid") {
+    if (as === "paid" && r.result.quick) {
+      head = "Saved as already paid";
+      bits.push(money(invoice.totalCents), "dates not known");
+    } else if (as === "paid") {
       head = "Saved as already paid";
       bits.push(invoice.number, "issued " + day(invoice.issueDate), "paid " + day(invoice.paidDate), money(invoice.totalCents));
     } else if (as === "sent") {
@@ -300,11 +342,12 @@
         err.textContent = "";
         try {
           await api(`/api/invoices/${invoice.id}/undo-catch-up`, { method: "POST", body: "{}" });
+          const quick = !!r.result.quick;
           r.result = null;
           r.part = { ...r.part, invoiceId: null, state: r.part.job.valueCents == null ? "needs_value" : "not_raised" }; // Undo deletes the row
-          r.choice = as;
+          r.choice = quick ? null : as;
           toast("Undone. This part is back in the list.");
-          redraw(r, ".cu-radio:checked");
+          redraw(r, quick ? ".cu-quick" : ".cu-radio:checked");
         } catch (e) {
           err.textContent = e.message;
           u.disabled = false;
@@ -313,6 +356,148 @@
       wrap.append(u, err);
     }
     return wrap;
+  }
+
+  // ---- Archive job (0.2.64) ----------------------------------------------------------------------------------
+
+  const jobLabel = (j) => [j.jobNumber, j.name].filter(Boolean).join(" ");
+
+  function archiveBtn(j) {
+    if (j.stage === "archived" || !(can("invoices.edit") || can("jobs.edit"))) return null;
+    const b = el("button", { type: "button", class: "hs-btn hs-btn-sm cu-jh-act cu-archive", text: "Archive job", "aria-label": `Archive job ${jobLabel(j)}` });
+    b.addEventListener("click", () => archiveDialog(j, b));
+    return b;
+  }
+
+  // The Projects archive confirmation: what archiving changes (GET .../preview), then POST. The server rechecks.
+  async function archiveDialog(j, opener) {
+    const dlg = el("dialog", { class: "cc-dialog cu-dialog", "aria-label": "Archive job" });
+    document.body.append(dlg);
+    dlg.addEventListener("close", () => {
+      dlg.remove();
+      if (opener && opener.isConnected) opener.focus();
+    });
+    dlg.addEventListener("mousedown", (e) => { if (e.target === dlg) dlg.close(); });
+    const err = el("p", { class: "cc-dialog-error", role: "alert" });
+    const lead = el("p", { class: "cu-lead", text: "Checking…" });
+    const warn = el("div");
+    const cancel = el("button", { type: "button", class: "hs-btn hs-btn-quiet", text: "Cancel" });
+    cancel.addEventListener("click", () => dlg.close());
+    const go = el("button", { type: "button", class: "hs-btn", text: "Archive job" });
+    go.disabled = true;
+    dlg.append(el("div", { class: "cc-dialog-form" }, el("h2", { class: "cc-dialog-title", text: `Archive ${jobLabel(j)}?` }), lead, warn, err, el("div", { class: "cc-dialog-actions" }, cancel, go)));
+    dlg.showModal();
+    cancel.focus();
+    go.addEventListener("click", async () => {
+      go.disabled = true;
+      cancel.disabled = true;
+      err.textContent = "";
+      try {
+        const out = await api(`/api/invoices/catch-up/archive/${j.id}`, { method: "POST", body: "{}" });
+        dlg.close();
+        await afterArchive(j, out.closeoutId);
+      } catch (e) {
+        err.textContent = e.message;
+        go.disabled = false;
+        cancel.disabled = false;
+      }
+    });
+    let p;
+    try {
+      p = await api(`/api/invoices/catch-up/archive/${j.id}/preview`);
+    } catch (e) {
+      lead.textContent = "";
+      err.textContent = e.message;
+      return;
+    }
+    lead.textContent = "It leaves the live lists and the board's job picker, and its parts leave this page unless it is still owed money. You can undo it here straight afterwards.";
+    if (!p.allowed) {
+      err.textContent = p.why || "This job can't be archived now.";
+      return;
+    }
+    if (p.warnings && p.warnings.length) {
+      warn.append(el("p", { class: "cu-has", text: "Before you confirm" }), el("ul", { class: "cu-list" }, ...p.warnings.map((w) => el("li", { text: w }))));
+    }
+    go.disabled = false;
+    go.focus();
+  }
+
+  // Re-reads the list and brings one job's rows up to date: rows still listed (or saved this visit) stay, rows no
+  // longer listed go, and rows listed again come back in list order. The rest of the page is left as it is.
+  async function refreshJob(jobId) {
+    const list = await api("/api/invoices/catch-up");
+    const fresh = list.parts.filter((p) => p.job.id === jobId);
+    const fk = (p) => p.job.id + "-" + p.partNo;
+    const keys = new Set(fresh.map(fk));
+    const keep = rows.filter((r) => r.part.job.id === jobId && (isSaved(r) || keys.has(key(r))));
+    const job = fresh.length ? fresh[0].job : null;
+    for (const r of keep) if (job) r.part = { ...r.part, job };
+    const have = new Set(keep.map(key));
+    const mine = [...keep, ...fresh.filter((p) => !have.has(fk(p))).map(newRow)];
+    const at = rows.findIndex((r) => r.part.job.id === jobId);
+    const rest = rows.filter((r) => r.part.job.id !== jobId);
+    let pos = at >= 0 ? rows.slice(0, at).filter((r) => r.part.job.id !== jobId).length : -1;
+    if (pos < 0) {
+      // Not on the page now: before the first job that comes after it in the list.
+      const order = [...new Set(list.parts.map((p) => p.job.id))];
+      const mineAt = order.indexOf(jobId);
+      pos = rest.findIndex((r) => order.indexOf(r.part.job.id) > mineAt);
+      if (pos < 0) pos = rest.length;
+    }
+    rows = [...rest.slice(0, pos), ...mine, ...rest.slice(pos)];
+    return fresh.length > 0;
+  }
+
+  async function afterArchive(j, closeoutId) {
+    let still = false;
+    try {
+      still = await refreshJob(j.id);
+    } catch (e) {
+      rows = rows.filter((r) => r.part.job.id !== j.id || isSaved(r));
+    }
+    for (const r of rows) if (r.part.job.id === j.id) r.part = { ...r.part, job: { ...r.part.job, stage: "archived" } };
+    archived = { job: j, closeoutId, stillListed: still };
+    render();
+    showNotice();
+    toast(`Archived ${jobLabel(j)}.`);
+  }
+
+  function showNotice() {
+    const box = $("notice");
+    box.replaceChildren();
+    if (!archived) {
+      box.hidden = true;
+      return;
+    }
+    const a = archived;
+    const err = el("span", { class: "cu-err", role: "alert" });
+    const u = el("button", { type: "button", class: "hs-btn hs-btn-sm", text: "Undo" });
+    u.addEventListener("click", async () => {
+      u.disabled = true;
+      err.textContent = "";
+      try {
+        await api(`/api/invoices/catch-up/archive/${a.job.id}/undo/${a.closeoutId}`, { method: "POST", body: "{}" });
+        archived = null;
+        await refreshJob(a.job.id);
+        render();
+        showNotice();
+        toast(`${jobLabel(a.job)} is back as it was.`);
+        const sec = document.getElementById("job-" + a.job.id);
+        const t = sec && sec.querySelector(".cu-archive");
+        if (t) t.focus();
+      } catch (e) {
+        err.textContent = e.message;
+        u.disabled = false;
+      }
+    });
+    box.append(
+      el("span", {}, el("b", { text: `Archived ${jobLabel(a.job)}.` })),
+      el("span", { class: "cu-sm", text: a.stillListed ? "It stays listed here because it is still owed money." : "Its parts have left this page." }),
+      u,
+      err
+    );
+    box.hidden = false;
+    u.focus();
   }
 
   function jumpToJob(id) {

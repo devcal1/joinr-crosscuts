@@ -24,6 +24,7 @@ a.hs-btn:hover { text-decoration: none; }
 .cu-jh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 9px 14px; background: var(--raised); border-radius: var(--r-card) var(--r-card) 0 0; }
 .cu-jn { color: var(--white); font-weight: 700; font-size: 15px; }
 .cu-jn:hover { color: var(--teal-tint); }
+.cu-jh-act { margin-left: auto; align-self: center; }
 
 .cu-row {
   display: grid;
@@ -53,7 +54,16 @@ a.hs-btn:hover { text-decoration: none; }
 .cu-in-number { width: 130px; }
 .cu-in-amount { width: 110px; text-align: right; }
 input[type="date"].cu-in { width: 146px; }
-.cu-act { display: flex; justify-content: flex-end; }
+.cu-act { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 8px; }
+.cu-act-why { flex-basis: 100%; text-align: right; }
+
+/* 0.2.64: Archive job. The notice after archiving, and the confirmation (the shell's cc-dialog). */
+.cu-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 12px; padding: 9px 14px; background: var(--surface); border: 1px solid var(--teal); border-radius: var(--r-card); }
+.cu-notice b { color: var(--white); }
+.cc-dialog.cu-dialog { width: min(94vw, 600px); }
+.cu-lead { margin: 0; color: var(--body); font-size: 14px; }
+.cu-has { margin: 0; color: var(--orange-tint); font-size: 14px; }
+.cu-list { margin: 0; padding-left: 18px; color: var(--body); font-size: 14px; }
 .cu-err { grid-column: 1 / -1; margin: 0; color: var(--orange-tint); font-size: 12px; }
 .cu-err:empty { display: none; }
 
@@ -64,6 +74,8 @@ input[type="date"].cu-in { width: 146px; }
   .cu-row { grid-template-columns: minmax(0, 1fr); }
   .cu-saved { grid-template-columns: minmax(0, 1fr); }
   .cu-act { justify-content: flex-start; }
+  .cu-act-why { text-align: left; }
+  .cu-jh-act { margin-left: 0; }
   .cu-page { padding: 16px 10px 40px; }
   .cu-search { width: 100%; }
 }

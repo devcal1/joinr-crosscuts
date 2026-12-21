@@ -270,6 +270,7 @@ function centsOf(v) {
 // POST /api/invoices/catch-up {jobId, partNo, as: 'paid' | 'sent' | 'not_sent', ...}. Records what MYOB already
 // did for one part. A MYOB row keeps the number as typed, takes nothing from the CC- series, needs no business
 // details, emails no one and never moves the job's stage. Returns {invoice (the row), raised}.
+// 0.2.64: {as: 'paid', quick: true} is the one-click Paid (no amount, number or dates are read from the body).
 function record(db, req, b) {
   const how = b.as;
   if (!["paid", "sent", "not_sent"].includes(how)) throw bad("as must be paid, sent or not_sent");
@@ -289,13 +290,24 @@ function record(db, req, b) {
       return { invoice: invoices.getInvoice(db, id), raised: true };
     }
 
-    const amount = centsOf(b.amountCents);
-    const issueDate = dateOf(b.issueDate, "issueDate");
-    let number = typeof b.number === "string" ? b.number.trim() : "";
+    // 0.2.64 (docs/plans/catchup-quick-plan.md): one-click Paid. The amount is the server's own suggested amount
+    // for the part (never the client's), with no number and the issue and paid dates not known (NULL).
+    const quick = how === "paid" && b.quick === true;
+    let amount;
+    if (quick) {
+      const listed = catchUpList(db).parts.find((x) => x.job.id === job.id && x.partNo === b.partNo);
+      if (!listed) throw conflict("This part is not waiting for MYOB catch-up");
+      if (listed.suggestedCents == null || !(listed.suggestedCents > 0)) throw conflict("Needs a job value first; use Already paid and type the amount");
+      amount = listed.suggestedCents;
+    } else amount = centsOf(b.amountCents);
+    const issueDate = quick ? null : dateOf(b.issueDate, "issueDate");
+    let number = quick ? "" : typeof b.number === "string" ? b.number.trim() : "";
     if (number.length > 40) throw bad("number is too long");
     let dueDate = null;
     let paidDate = null;
-    if (how === "sent") {
+    if (quick) {
+      // nothing typed: the dates stay not known
+    } else if (how === "sent") {
       if (!number) throw bad("number is required");
       dueDate = dateOf(b.dueDate, "dueDate", { notFuture: false });
       if (dueDate < issueDate) throw bad("dueDate can't be before issueDate");
@@ -321,12 +333,14 @@ function record(db, req, b) {
       due_date: dueDate,
       paid_date: paidDate,
       sent_date: issueDate,
-      myob_entered_date: issueDate, // it was made in MYOB, so it never counts as "Not in MYOB"
+      // It was made in MYOB, so it never counts as "Not in MYOB". With the dates not known (one-click Paid) this is
+      // the day it was recorded here.
+      myob_entered_date: issueDate || sydneyToday(),
       followup_days: days != null ? days : followup.defaultDays(db),
       bill_to_name: job.client_name || null,
       reference: job.name || null,
       site_address: job.site_address || null,
-      became_due_date: have ? have.became_due_date || issueDate : issueDate,
+      became_due_date: have ? have.became_due_date || issueDate : issueDate, // NULL for one-click Paid on a never-raised part
       due_reason: have ? have.due_reason : "manual",
       part_no: b.partNo,
       ready_stage: part.ready,
@@ -353,7 +367,7 @@ function record(db, req, b) {
       entityType: "invoice",
       entityId: id,
       before: have ? { status: have.status } : null,
-      after: { as: how, jobId: job.id, partNo: b.partNo, number: number || null, totalCents: amount, issueDate, dueDate, paidDate },
+      after: { as: how, jobId: job.id, partNo: b.partNo, number: number || null, totalCents: amount, issueDate, dueDate, paidDate, ...(quick ? { quick: true } : {}) },
     });
     return { invoice: invoices.getInvoice(db, id), raised: false };
   })();

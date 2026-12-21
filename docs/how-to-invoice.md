@@ -66,6 +66,11 @@ Only people who can edit invoices can change the split.
 
 Press **MYOB catch-up** on the Invoices page. For each payment listed, say whether MYOB has it as **Already paid**, **Sent and unpaid**, or **Not sent yet**, fill in the boxes shown and press **Save**. This only records what happened: nobody is emailed and no job moves. **Undo** takes a wrong entry back. Do this before sending anything from Crosscuts, so no client is invoiced twice.
 
+Two quick buttons (0.2.64):
+
+- **Paid**, on the right of each payment: records it as already paid in one click, with the suggested amount, no number, and the issued and paid dates **not known**. It is greyed out, with the reason, when the job has no value yet: use **Already paid** and type the amount. Elsewhere such an invoice shows "Not known (MYOB catch-up)" for its dates (or "Not known" where space is short), is never overdue or owed, and is left out of anything that goes by date (This month, last paid). To take one back later, open it and press **Take back** (it goes back on the catch-up list); Mark unpaid isn't offered for it.
+- **Archive job**, on the right of each job's heading: the same archive as on Projects, with its confirmation and warnings, and an **Undo** straight afterwards. Anyone who can edit invoices can use it here, as well as anyone who can edit jobs. A job with days on the board still needs an administrator. The job's payments leave the list unless it is still owed money.
+
 ## When an invoice becomes due
 
 Crosscuts makes an invoice **due** by itself, and everyone in accounts gets an alert in **Alerts** in the menu bar:

@@ -429,12 +429,14 @@
   function paidRow(j) {
     const total = j.parts.reduce((a, p) => a + (p.paidCents || 0), 0);
     const last = j.parts.map((p) => p.paidDate).filter(Boolean).sort().pop();
+    // 0.2.64: a one-click Paid from MYOB catch-up has no paid date (not known); it is left out of "last".
+    const unknown = !last && j.parts.some((p) => p.state === "paid" && !p.paidDate);
     return el(
       "div",
       { class: "iv-row" },
       el("a", { class: "iv-jn", href: "/job.html?id=" + j.job.id, text: j.job.name }),
       el("span", { class: "iv-sm", text: subLine(j.job) }),
-      el("span", { class: "iv-sm iv-grow", text: `${money(total)} paid${last ? ", last " + day(last) : ""}` })
+      el("span", { class: "iv-sm iv-grow", text: `${money(total)} paid${last ? ", last " + day(last) : unknown ? ", dates not known (MYOB catch-up)" : ""}` })
     );
   }
 

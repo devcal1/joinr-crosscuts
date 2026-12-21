@@ -226,7 +226,7 @@
 
     if (inv.status === "paid") {
       add(b1, el("p", "inv-lbl", "Paid in full"), amountNode(total), el("p", "inv-small", gst));
-      add(b2, el("p", "inv-lbl", "Paid on"), el("p", "inv-when", has(inv.paidDate) ? fmtDate(inv.paidDate) : "-"),
+      add(b2, el("p", "inv-lbl", "Paid on"), el("p", "inv-when", has(inv.paidDate) ? fmtDate(inv.paidDate) : "Not known"),
         has(inv.issueDate) ? el("p", "inv-small", "Issued " + fmtDate(inv.issueDate)) : null);
       var thanks = el("div", "inv-b3");
       add(thanks, el("p", "inv-lbl", "Payment received"), el("p", "inv-thanks", "Thank you. Nothing further is owing on this invoice."));
@@ -273,7 +273,7 @@
     var paidPart = p.paidCents > 0 && p.state === "issued" ? "Part paid " + money(p.paidCents) : "";
     if (p.current) {
       lines.push("This invoice");
-      if (inv.status === "paid") lines.push("Paid " + fmtDate(inv.paidDate));
+      if (inv.status === "paid") lines.push(has(inv.paidDate) ? "Paid " + fmtDate(inv.paidDate) : "Paid"); // 0.2.64: date not known
       else if (inv.status === "void") lines.push("Void");
       else if (unissued(inv)) lines.push("Not issued yet");
       else {
@@ -395,7 +395,7 @@
     t.style.marginTop = "2pt";
     var tb = el("tbody");
     tb.appendChild(row2("Invoice number", !unissued(inv) && has(inv.number) ? txt(inv.number) : "Assigned on issue"));
-    tb.appendChild(row2("Issue date", has(inv.issueDate) ? fmtDate(inv.issueDate) : "On issue"));
+    tb.appendChild(row2("Issue date", has(inv.issueDate) ? fmtDate(inv.issueDate) : unissued(inv) ? "On issue" : "Not known"));
     if (has(inv.clientPo)) tb.appendChild(row2("Your PO", txt(inv.clientPo)));
     t.appendChild(tb);
     refs.appendChild(t);

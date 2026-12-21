@@ -742,9 +742,10 @@
           el("td", { text: inv.number || "" }),
           el("td", {}, el("span", { class: "hs-badge " + (inv.overdue ? "hs-badge-stop" : INVOICE_BADGE[inv.status] || "hs-badge-na"), text: status })),
           el("td", { class: "num", text: fmtMoneyCents(inv.totalCents) }),
-          el("td", { text: fmtDate(inv.issueDate) }),
+          // 0.2.64: a one-click Paid from MYOB catch-up has its dates not known.
+          el("td", { text: inv.issueDate ? fmtDate(inv.issueDate) : inv.origin === "myob" && inv.status === "paid" ? "Not known" : "" }),
           el("td", { text: fmtDate(inv.dueDate) }),
-          el("td", { text: fmtDate(inv.paidDate) })
+          el("td", { text: inv.paidDate ? fmtDate(inv.paidDate) : inv.status === "paid" ? "Not known" : "" })
         )
       );
     }

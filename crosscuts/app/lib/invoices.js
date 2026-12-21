@@ -843,6 +843,8 @@ function unmarkPaid(db, id, req) {
   return db.transaction(() => {
     const inv = getInvoice(db, id);
     if (inv.status !== "paid") throw conflict(`Only a paid invoice can be marked unpaid (this one is ${inv.status})`);
+    // 0.2.64: a one-click Paid from MYOB catch-up has no dates, so unpaid would leave a numberless invoice "to send".
+    if (inv.origin === "myob" && !inv.issue_date) throw conflict("This was recorded as paid from MYOB catch-up with the dates not known. Use Take back instead");
     noAllocations(db, id, "This invoice was paid from bank payments");
     db.prepare("UPDATE invoices SET status = 'issued', paid_date = NULL, updated_at = ? WHERE id = ?").run(nowIso(), id);
     audit.log(req, {

@@ -219,6 +219,29 @@ r.post("/catch-up", "invoices.edit", handle((req, res) => {
   res.status(201).json({ raised: out.raised, invoice: invoices.present(db, out.invoice) });
 }));
 
+// 0.2.64 (docs/plans/catchup-quick-plan.md): Archive job from MYOB catch-up. The Projects archive (lib/jobclose.js)
+// with catchUp set, so invoices.edit may archive here as well as jobs.edit; a job with board days still needs an
+// administrator, and /api/job-records/:id/close is unchanged. Archive only: no other close-out action.
+const jobclose = require("../lib/jobclose");
+const ARCHIVERS = ["invoices.edit", "jobs.edit"];
+r.get("/catch-up/archive/:jobId/preview", ARCHIVERS, handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  res.json(jobclose.preview(db, req, jobId, "archive", { catchUp: true }));
+}));
+
+r.post("/catch-up/archive/:jobId", ARCHIVERS, handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  res.json(jobclose.close(db, req, jobId, { action: "archive" }, { catchUp: true }));
+}));
+
+r.post("/catch-up/archive/:jobId/undo/:closeoutId", ARCHIVERS, handle((req, res) => {
+  const jobId = parseId(req.params.jobId);
+  if (!jobId) throw new HttpError(404, "Not found");
+  res.json(jobclose.undo(db, req, jobId, req.params.closeoutId, { catchUp: true }));
+}));
+
 r.get("/split-default", "accounts.view", handle((req, res) => {
   res.json({ parts: invoiceQueue.getDefault(db) });
 }));

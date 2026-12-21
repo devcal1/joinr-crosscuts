@@ -193,7 +193,7 @@ function issuedInvoices(db, jobId, showValue) {
   return db
     .prepare(
       `SELECT id, kind, number, issue_date, total_cents, contract_value_cents, status FROM invoices
-        WHERE job_id = ? AND status IN ('issued','paid') ORDER BY issue_date, id`
+        WHERE job_id = ? AND status IN ('issued','paid') ORDER BY issue_date IS NULL, issue_date, id` // 0.2.64: dates not known (MYOB catch-up) last
     )
     .all(jobId)
     .map((r) => ({

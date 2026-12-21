@@ -114,6 +114,7 @@ SUITES=(
   agents-digest
   joinr-guard
   invoice-lanes
+  catchup-quick # 0.2.64: MYOB catch-up one-click Paid and Archive job
   backup
   statics
   clock # 0.2.62: the workshop clock; last, as it makes the current fortnight's pay run if there is none

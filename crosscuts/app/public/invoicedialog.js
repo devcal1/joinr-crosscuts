@@ -513,13 +513,17 @@
     rows.push(["Total", `${fmtMoney(inv.totalCents)} (includes GST ${fmtMoney(inv.gstCents)})`]);
     if (inv.status === "issued" && inv.paidCents) rows.push(["Still owing", `${fmtMoney(inv.balanceCents)} (${fmtMoney(inv.paidCents)} paid)`]);
     if (inv.origin === "myob") rows.push(["Recorded from", "MYOB"]);
+    // 0.2.64: a one-click Paid from MYOB catch-up has its issue and paid dates not known.
+    const notKnown = inv.origin === "myob" && inv.status === "paid" && !inv.issueDate;
     if (inv.issueDate) rows.push(["Issued", fmtDate(inv.issueDate)]);
+    else if (notKnown) rows.push(["Issued", "Not known (MYOB catch-up)"]);
     if (inv.dueDate) {
       rows.push(["Payment due", fmtDate(inv.dueDate) + (inv.overdue ? " (overdue)" : "")]);
     }
     if (inv.paidDate) rows.push(["Paid", fmtDate(inv.paidDate)]);
+    else if (notKnown) rows.push(["Paid", "Not known (MYOB catch-up)"]);
     // 0.2.7 (m28-contracts.md section 3): sent and the follow-up interval.
-    if (live) rows.push(["Sent", inv.sentDate ? fmtDate(inv.sentDate) : "Not marked sent"]);
+    if (live && !notKnown) rows.push(["Sent", inv.sentDate ? fmtDate(inv.sentDate) : "Not marked sent"]);
     if (live) {
       const from = { invoice: "set on this invoice", client: "the client's terms", default: "the default" }[inv.followUpDaysFrom] || "";
       rows.push(["Follow up every", inv.followUpDaysEffective + " days (" + from + ")" + (inv.needsFollowUp ? ", needs follow-up now" : "")]);
@@ -617,6 +621,19 @@
           })
         );
         panel.append(el("div", { class: "ac-row" }, el("label", { class: "cc-field-label", for: "paid-on", text: "Paid on" }), paidOn, paidBtn));
+      } else if (notKnown) {
+        // Mark unpaid would leave a numberless invoice to send, so it is taken back as on MYOB catch-up instead:
+        // the part goes back to the catch-up list.
+        const back = el("button", { type: "button", class: "hs-btn", text: "Take back" });
+        back.addEventListener("click", () =>
+          busy(root, err, async () => {
+            await api("/api/invoices/" + inv.id + "/undo-catch-up", { method: "POST", body: "{}" });
+            toast("Taken back. The part is on MYOB catch-up again.");
+            dlg.close();
+            refreshLists();
+          })
+        );
+        panel.append(el("div", { class: "ac-row" }, el("span", { text: "Paid, dates not known (MYOB catch-up)" }), back));
       } else {
         const unpaid = el("button", { type: "button", class: "hs-btn", text: "Mark unpaid" });
         unpaid.addEventListener("click", () =>

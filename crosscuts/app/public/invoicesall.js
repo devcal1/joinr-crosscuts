@@ -77,7 +77,8 @@
     b.append(el("span", { class: "ac-cell-amt", text: fmtMoney(c.totalCents) }));
     let sub = "";
     if (c.status === "issued") sub = `${c.number || ""}, due ${fmtDate(c.dueDate)}`;
-    else if (c.status === "paid") sub = `${c.number || ""}, paid ${fmtDate(c.paidDate)}`;
+    // 0.2.64: a one-click Paid from MYOB catch-up has no number and no paid date.
+    else if (c.status === "paid") sub = [c.number, c.paidDate ? "paid " + fmtDate(c.paidDate) : "paid, date not known"].filter(Boolean).join(", ");
     if (sub) b.append(el("span", { class: "ac-cell-sub", text: sub }));
     if (c.kind === "extra" && c.description) b.append(el("span", { class: "ac-cell-desc", text: c.description }));
     const live = c.status === "issued" || c.status === "paid";
