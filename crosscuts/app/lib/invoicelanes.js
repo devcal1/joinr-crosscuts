@@ -1,5 +1,5 @@
 // 0.2.49 (docs/plans/invoice-lanes-plan.md, docs/plans/invoice-lanes-contracts.md): the Accounts > Invoices
-// lanes, raising a never-raised part, "No invoice needed", and the MYOB catch-up.
+// lanes, raising a never-raised part, "No invoice needed", and taking back a MYOB-recorded invoice.
 //
 // A part's state: later | not_raised | needs_value | ready | sent | overdue | paid | waived. A job sits in the
 // lane of its most urgent part: overdue, then to_send (ready), then not_raised (not raised or needs value),
@@ -233,149 +233,9 @@ function undoNoInvoice(db, req, jobId) {
   })();
 }
 
-// --- MYOB catch-up ---------------------------------------------------------------------------------------
-
-// GET /api/invoices/catch-up: every part MYOB may already have dealt with: never raised, waiting for a value, or
-// raised here and due but not issued (state ready). An issued one is Crosscuts' own, so it is not listed. {parts: [{job, partNo, label, pct, readyStage, state, suggestedCents, invoiceId}]}.
-function catchUpList(db) {
-  const out = [];
-  for (const e of lanes(db).jobs) {
-    if (e.job.noInvoice) continue;
-    for (const p of e.parts) {
-      const draft = p.state === "ready" && !p.issueDate && !p.number; // 0.2.66: an un-issued draft is Crosscuts' own
-      if (!draft && p.state !== "not_raised" && p.state !== "needs_value") continue;
-      out.push({
-        job: { id: e.job.id, name: e.job.name, clientName: e.job.clientName, jobNumber: e.job.jobNumber, stage: e.job.stage, valueCents: e.job.valueCents },
-        partNo: p.partNo,
-        label: p.label,
-        pct: p.pct,
-        readyStage: p.readyStage,
-        state: p.state,
-        suggestedCents: p.cents,
-        invoiceId: p.invoiceId,
-      });
-    }
-  }
-  return { parts: out };
-}
-
-function dateOf(v, what, { notFuture = true } = {}) {
-  if (!invoices.validDate(v)) throw bad(`${what} must be a valid YYYY-MM-DD date`);
-  if (notFuture && v > sydneyToday()) throw bad(`${what} can't be in the future`);
-  return v;
-}
-
-function centsOf(v) {
-  if (!Number.isInteger(v) || v < 1 || v > 10_000_000_000) throw bad("amountCents must be a whole number of cents, more than zero");
-  return v;
-}
-
-// POST /api/invoices/catch-up {jobId, partNo, as: 'paid' | 'sent' | 'not_sent', ...}. Records what MYOB already
-// did for one part. A MYOB row keeps the number as typed, takes nothing from the CC- series, needs no business
-// details, emails no one and never moves the job's stage. Returns {invoice (the row), raised}.
-// 0.2.64: {as: 'paid', quick: true} is the one-click Paid (no amount, number or dates are read from the body).
-function record(db, req, b) {
-  const how = b.as;
-  if (!["paid", "sent", "not_sent"].includes(how)) throw bad("as must be paid, sent or not_sent");
-  return db.transaction(() => {
-    const job = loadJob(db, b.jobId);
-    if (job.no_invoice_at) throw conflict("This job is marked No invoice needed. Undo that first");
-    const { part, n } = partOfJob(job, b.partNo);
-    const have = liveRow(db, job, b.partNo, n);
-    if (have && have.status !== "pending" && have.status !== "due") {
-      throw conflict(`This part already has an invoice (${have.number || have.status}). Nothing to catch up`);
-    }
-    if (have && have.number) throw conflict(`This part has invoice ${have.number}, un-issued in Crosscuts. Issue it again instead`);
-    if (how === "not_sent") {
-      if (have) return { invoice: have, raised: false };
-      if (job.archived || split.idx(jobstage.pipelineStage(job)) < 0) throw conflict("This job is lost or archived");
-      const id = invoices.raise(db, job.id, split.kindFor(b.partNo, n), null, req, null, b.partNo, part.ready);
-      audit.log(req, { action: "invoice.catchup", entityType: "invoice", entityId: id, after: { as: how, jobId: job.id, partNo: b.partNo } });
-      return { invoice: invoices.getInvoice(db, id), raised: true };
-    }
-
-    // 0.2.64 (docs/plans/catchup-quick-plan.md): one-click Paid. The amount is the server's own suggested amount
-    // for the part (never the client's), with no number and the issue and paid dates not known (NULL).
-    const quick = how === "paid" && b.quick === true;
-    let amount;
-    if (quick) {
-      const listed = catchUpList(db).parts.find((x) => x.job.id === job.id && x.partNo === b.partNo);
-      if (!listed) throw conflict("This part is not waiting for MYOB catch-up");
-      if (listed.suggestedCents == null || !(listed.suggestedCents > 0)) throw conflict("Needs a job value first; use Already paid and type the amount");
-      amount = listed.suggestedCents;
-    } else amount = centsOf(b.amountCents);
-    const issueDate = quick ? null : dateOf(b.issueDate, "issueDate");
-    let number = quick ? "" : typeof b.number === "string" ? b.number.trim() : "";
-    if (number.length > 40) throw bad("number is too long");
-    let dueDate = null;
-    let paidDate = null;
-    if (quick) {
-      // nothing typed: the dates stay not known
-    } else if (how === "sent") {
-      if (!number) throw bad("number is required");
-      dueDate = dateOf(b.dueDate, "dueDate", { notFuture: false });
-      if (dueDate < issueDate) throw bad("dueDate can't be before issueDate");
-    } else {
-      paidDate = dateOf(b.paidDate, "paidDate");
-    }
-    if (number) {
-      const clash = db.prepare("SELECT id FROM invoices WHERE number = ? COLLATE NOCASE").get(number);
-      if (clash) throw conflict(`The number ${number} is already used (invoice #${clash.id})`);
-    }
-    const followup = require("./followup");
-    const days = followup.clientDays(db, job.client_name);
-    const kind = split.kindFor(b.partNo, n);
-    const now = nowIso();
-    const set = {
-      status: how === "paid" ? "paid" : "issued",
-      origin: "myob",
-      number: number || null,
-      total_cents: amount,
-      gst_cents: Math.round(amount / 11),
-      lines_custom: 1,
-      issue_date: issueDate,
-      due_date: dueDate,
-      paid_date: paidDate,
-      sent_date: issueDate,
-      // It was made in MYOB, so it never counts as "Not in MYOB". With the dates not known (one-click Paid) this is
-      // the day it was recorded here.
-      myob_entered_date: issueDate || sydneyToday(),
-      followup_days: days != null ? days : followup.defaultDays(db),
-      bill_to_name: job.client_name || null,
-      reference: job.name || null,
-      site_address: job.site_address || null,
-      became_due_date: have ? have.became_due_date || issueDate : issueDate, // NULL for one-click Paid on a never-raised part
-      due_reason: have ? have.due_reason : "manual",
-      part_no: b.partNo,
-      ready_stage: part.ready,
-      updated_at: now,
-    };
-    let id;
-    if (have) {
-      db.prepare("DELETE FROM invoice_lines WHERE invoice_id = ?").run(have.id);
-      const cols = Object.keys(set);
-      db.prepare(`UPDATE invoices SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`).run(...cols.map((c) => set[c]), have.id);
-      id = have.id;
-    } else {
-      const all = { job_id: job.id, kind, ...set };
-      const cols = Object.keys(all);
-      id = Number(db.prepare(`INSERT INTO invoices (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")})`).run(...cols.map((c) => all[c])).lastInsertRowid);
-    }
-    db.prepare("INSERT INTO invoice_lines (invoice_id, sort_order, description, amount_cents) VALUES (?, 0, ?, ?)").run(
-      id,
-      invoices.standardLine(job, kind, invoices.getInvoice(db, id)),
-      amount
-    );
-    audit.log(req, {
-      action: "invoice.catchup",
-      entityType: "invoice",
-      entityId: id,
-      before: have ? { status: have.status } : null,
-      after: { as: how, jobId: job.id, partNo: b.partNo, number: number || null, totalCents: amount, issueDate, dueDate, paidDate, ...(quick ? { quick: true } : {}) },
-    });
-    return { invoice: invoices.getInvoice(db, id), raised: false };
-  })();
-}
+// --- MYOB-recorded invoices ------------------------------------------------------------------------------
+// 0.2.66: the MYOB catch-up page and its catchUpList / record were removed (Todd 2026-12-21). The invoices it
+// recorded (origin 'myob') stay, and a wrong one can still be taken back.
 
 // POST /api/invoices/:id/undo-catch-up: takes a wrong MYOB entry away again (the part is then never raised once
 // more). Refused once bank payments are against it or it has follow-up history.
@@ -393,4 +253,4 @@ function undoCatchUp(db, req, id) {
   })();
 }
 
-module.exports = { lanes, LANES, raisePart, setNoInvoice, undoNoInvoice, catchUpList, record, undoCatchUp };
+module.exports = { lanes, LANES, raisePart, setNoInvoice, undoNoInvoice, undoCatchUp };

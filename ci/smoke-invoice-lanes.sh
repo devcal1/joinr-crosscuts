@@ -1,4 +1,4 @@
-# Invoice lanes, bank feeds and MYOB catch-up smoke (0.2.49, migration 086, docs/plans/invoice-lanes-plan.md and
+# Invoice lanes, bank feeds and MYOB-recorded invoices smoke (0.2.49, migration 086, docs/plans/invoice-lanes-plan.md and
 # docs/plans/invoice-lanes-contracts.md). Sourced by ci/smoke.sh after the Joinr guard suite, so it shares that
 # script's helpers (step, req, expect_status, expect_jq, expect_eq, jqr, create_user, login, own_password, new_jar,
 # fail, ok), the cookie jars ($ADMIN $ACCT $DPM $SHOW), $WORK and $CONTAINER, and the business details m2-a set.
@@ -7,14 +7,14 @@
 # built-in one at the end.
 #
 # Covered: access; GET /lanes (states, lanes, totals, lost and archived jobs, ordering); raising a part (idempotent);
-# No invoice needed and its undo; the MYOB catch-up (paid, sent, not sent, numbers, no CC- series, no PDF or email,
-# no reminders, undo); canRemind (agrees with manualAllowed, invoices.edit only); bank payments (create, edit, remove, not a client payment, reconcile rules, part payments,
+# No invoice needed and its undo; invoices recorded from MYOB, seeded as the removed (0.2.66) catch-up page wrote them
+# (paid, sent, no CC- series, no PDF or email, no reminders, Take back), and that page's address forwarding; canRemind (agrees with manualAllowed, invoices.edit only); bank payments (create, edit, remove, not a client payment, reconcile rules, part payments,
 # paid dates, undo exactness, cent-exact sums, suggestions); the refusals while payments exist; balances in the
 # table, the overdue list, the queue and the reminder; job merge; the client PO and the frozen quote description;
 # the invoice's payment schedule; the accounts contact settings; the link fix and migration 086 (ci/invoice-lanes-check.js).
 
 # ============================================================================
-step "invoice lanes. lanes, raise, no invoice needed, catch-up, bank feeds, part payments, settings"
+step "invoice lanes. lanes, raise, no invoice needed, MYOB-recorded invoices, bank feeds, part payments, settings"
 # ============================================================================
 
 IVL_TAG=$(date +%s)
@@ -106,7 +106,7 @@ new_jar "$IVLV"
 login "$IVLV" ivlview "Tmp-Ivl-Passw0rd-1"
 expect_status 200 "login ivlview"
 own_password "$IVLV" "Tmp-Ivl-Passw0rd-1" "Ivl-Passw0rd-1"
-for path in /api/invoices/lanes /api/invoices/catch-up /api/bank-payments; do
+for path in /api/invoices/lanes /api/bank-payments; do
   req GET "$path" ""
   expect_status 401 "logged out GET $path"
   req GET "$path" "$DPM"
@@ -116,12 +116,22 @@ for path in /api/invoices/lanes /api/invoices/catch-up /api/bank-payments; do
   req GET "$path" "$ACCT"
   expect_status 200 "accounts reads $path"
 done
-for path in /invoicecatchup.html; do
-  req GET "$path" "$ACCT"
-  expect_status 200 "accounts opens $path"
-  req GET "$path" "$IVLV"
-  expect_status 403 "accounts.view alone can't open $path"
-done
+# 0.2.66: MYOB catch-up was removed (Todd 2026-12-21): its old address forwards to Invoices, its routes are gone.
+req GET "/invoicecatchup.html?job=1" "$ACCT"
+expect_status 302 "the old MYOB catch-up address forwards"
+case $(tr -d '\r' <"$HDR_FILE") in *"/invoices.html"*) ok ;; *) fail "invoicecatchup.html doesn't forward to Invoices" ;; esac
+req GET /api/invoices/catch-up "$ACCT"
+expect_status 404 "GET /api/invoices/catch-up is gone"
+req POST /api/invoices/catch-up "$ACCT" '{"jobId":1,"partNo":1,"as":"not_sent"}'
+expect_status 404 "POST /api/invoices/catch-up is gone"
+req GET /api/invoices/catch-up/archive/1/preview "$ACCT"
+expect_status 404 "the catch-up archive routes are gone"
+req GET /invoices.html "$ACCT"
+case $BODY in *catchBtn*|*invoicecatchup*) fail "the Invoices page still has the MYOB catch-up button" ;; *) ok ;; esac
+req GET /invoicecatchup.js "$ACCT"
+expect_status 404 "the catch-up page's script is gone"
+req GET /invoices.js "$ACCT"
+case $BODY in *drawCatch*|*catchBtn*|*invoicecatchup*|*'/api/invoices/catch-up'*) fail "invoices.js still refers to MYOB catch-up" ;; *) ok ;; esac
 req GET /invoices.html "$IVLV"
 expect_status 200 "accounts.view alone opens /invoices.html"
 # 0.2.60: Settings on the Invoices page only ever held the default split, so it says so.
@@ -137,8 +147,6 @@ req POST /api/bank-payments "$DPM" "{\"paidDate\":\"$IVL_P5\",\"amountCents\":10
 expect_status 403 "dpm can't type a payment"
 req POST /api/invoices/raise "$IVLV" '{"jobId":1,"partNo":1}'
 expect_status 403 "accounts.view alone can't raise a part"
-req POST /api/invoices/catch-up "$IVLV" '{"jobId":1,"partNo":1,"as":"not_sent"}'
-expect_status 403 "accounts.view alone can't record a catch-up"
 req POST /api/invoices/job/1/no-invoice "$IVLV" '{}'
 expect_status 403 "accounts.view alone can't mark No invoice needed"
 req PUT /api/settings "$ACCT" '{"business":{"payId":"x"}}'
@@ -289,8 +297,6 @@ req GET "/api/invoices/job/$IVL_JK" "$ADMIN"
 expect_jq 'length == 1' "nothing more is raised for it"
 req POST /api/invoices/raise "$ACCT" "{\"jobId\":$IVL_JK,\"partNo\":2}"
 expect_status 409 "no raising on such a job"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JK,\"partNo\":2,\"as\":\"not_sent\"}"
-expect_status 409 "no catch-up on such a job"
 req POST /api/invoices "$ACCT" "{\"jobId\":$IVL_JK,\"kind\":\"final\"}"
 expect_status 409 "no hand-made invoice on such a job"
 req POST "/api/invoices/job/$IVL_JK/no-invoice" "$ACCT" '{}'
@@ -321,44 +327,20 @@ expect_jq '(.error | test("issued"))' "the refusal says why"
 req POST "/api/invoices/job/999999/no-invoice" "$ACCT" '{}'
 expect_status 404 "no such job"
 
-echo "--- MYOB catch-up ---"
+echo "--- invoices recorded from MYOB (the catch-up page went in 0.2.66; its rows stay) ---"
 req GET /api/settings "$ADMIN"
 IVL_NEXT_BEFORE=$(jqr '.invoice.nextNumber')
-req GET /api/invoices/catch-up "$ACCT"
-expect_status 200 "GET /api/invoices/catch-up"
-expect_jq "[.parts[] | select(.job.id == $IVL_JC)] | length == 3 and (map(.partNo) == [1,2,3]) and .[0].state == \"ready\" and .[0].invoiceId == $IVL_C1 and .[1].state == \"not_raised\" and .[1].suggestedCents == 500002 and .[1].invoiceId == null" "Charlie's raised but unissued deposit and two never-raised parts are listed"
-expect_jq "[.parts[] | select(.job.id == $IVL_JD)] | length == 3 and all(.state == \"needs_value\") and .[0].suggestedCents == null" "Delta's parts wait for a value and are listed"
-expect_jq "[.parts[] | select(.job.id == $IVL_JE or .job.id == $IVL_JG)] | length == 0" "lost and archived jobs are not listed"
-expect_jq "[.parts[] | select(.job.id == $IVL_JF)] | map([.partNo, .state]) == [[3,\"ready\"]]" "Foxtrot (not ready) is listed only for the part raised by hand"
-expect_jq "[.parts[] | select(.job.id == $IVL_JK)] | map([.partNo, .state]) == [[1,\"ready\"],[2,\"ready\"]]" "Kilo, back from No invoice needed, is listed for its two due parts"
-req POST /api/invoices/catch-up "$ACCT" '{"jobId":1,"partNo":1,"as":"maybe"}'
-expect_status 400 "as must be paid, sent or not_sent"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":1,\"as\":\"paid\",\"issueDate\":\"$IVL_P40\",\"paidDate\":\"$IVL_F1\",\"amountCents\":100000}"
-expect_status 400 "a paid date in the future is refused"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":2,\"as\":\"sent\",\"issueDate\":\"$IVL_P20\",\"dueDate\":\"$IVL_P10\",\"amountCents\":500002}"
-expect_status 400 "a sent invoice needs its number"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":2,\"as\":\"sent\",\"number\":\"MY-$IVL_TAG-2\",\"issueDate\":\"$IVL_P10\",\"dueDate\":\"$IVL_P20\",\"amountCents\":500002}"
-expect_status 400 "the due date can't be before the issue date"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":2,\"as\":\"sent\",\"number\":\"MY-$IVL_TAG-2\",\"issueDate\":\"$IVL_P20\",\"dueDate\":\"$IVL_P10\",\"amountCents\":0}"
-expect_status 400 "the amount must be more than zero"
-# Part 1: Charlie's raised (due) deposit becomes paid, keeping its row.
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":1,\"as\":\"paid\",\"number\":\"MY-$IVL_TAG-1\",\"issueDate\":\"$IVL_P40\",\"paidDate\":\"$IVL_P20\",\"amountCents\":100000}"
-expect_status 201 "record Charlie's deposit as already paid"
-expect_jq ".invoice.id == $IVL_C1 and .invoice.origin == \"myob\" and .invoice.status == \"paid\" and .invoice.number == \"MY-$IVL_TAG-1\" and .invoice.paidDate == \"$IVL_P20\" and .invoice.issueDate == \"$IVL_P40\" and .invoice.totalCents == 100000 and .invoice.paidCents == 100000 and .invoice.balanceCents == 0" "paid, number as typed, MYOB origin, the raised row converted"
-# Part 2: sent and unpaid, overdue.
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":2,\"as\":\"sent\",\"number\":\"MY-$IVL_TAG-2\",\"issueDate\":\"$IVL_P40\",\"dueDate\":\"$IVL_P10\",\"amountCents\":500002}"
-expect_status 201 "record Charlie's progress as sent"
-IVL_C2=$(jqr '.invoice.id')
+# As MYOB catch-up recorded them: Charlie's raised (due) deposit paid, keeping its row; its progress sent and overdue;
+# its final raised as a normal due invoice.
+IVL_X1=$(myob_seed "$IVL_JC" 1 deposit paid "MY-$IVL_TAG-1" "$IVL_P40" "" "$IVL_P20" 100000)
+expect_eq "$IVL_X1" "$IVL_C1" "the raised deposit row is the one recorded"
+req GET "/api/invoices/$IVL_C1" "$ACCT"
+expect_jq ".invoice.id == $IVL_C1 and .invoice.origin == \"myob\" and .invoice.status == \"paid\" and .invoice.number == \"MY-$IVL_TAG-1\" and .invoice.paidDate == \"$IVL_P20\" and .invoice.issueDate == \"$IVL_P40\" and .invoice.totalCents == 100000 and .invoice.paidCents == 100000 and .invoice.balanceCents == 0" "paid, its own number, MYOB origin"
+IVL_C2=$(myob_seed "$IVL_JC" 2 progress sent "MY-$IVL_TAG-2" "$IVL_P40" "$IVL_P10" "" 500002)
+req GET "/api/invoices/$IVL_C2" "$ACCT"
 expect_jq '.invoice.status == "issued" and .invoice.origin == "myob" and .invoice.kind == "progress" and .invoice.partNo == 2 and .invoice.sentDate != null and .invoice.balanceCents == 500002 and .invoice.overdue == true' "issued, sent, overdue, MYOB"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JD,\"partNo\":2,\"as\":\"sent\",\"number\":\"my-$IVL_TAG-2\",\"issueDate\":\"$IVL_P40\",\"dueDate\":\"$IVL_P10\",\"amountCents\":1000}"
-expect_status 409 "the same number again (any case) is a clash"
-expect_jq '(.error | test("already used"))' "the clash message is plain"
-# Part 3: not sent yet is raised, nothing more.
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":3,\"as\":\"not_sent\"}"
-expect_status 201 "record Charlie's final as not sent yet"
-expect_jq '.raised == true and .invoice.status == "due" and .invoice.origin == "crosscuts"' "raised as a normal due invoice"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":1,\"as\":\"not_sent\"}"
-expect_status 409 "a part that already has an invoice is refused"
+req POST /api/invoices/raise "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":3}"
+expect_status 201 "Charlie's final is raised as a normal due invoice"
 ivl_entry "$IVL_JC"
 ivl_ok '[.parts[].state] == ["paid","overdue","ready"] and .lane == "overdue" and .job.stage == "complete"' "Charlie's card: paid, overdue, ready, the job's stage untouched"
 req GET /api/settings "$ADMIN"
@@ -406,9 +388,9 @@ IVL_CANR=$(printf '%s' "$BODY" | jq -c '[.jobs[] | (.parts + .extras)[] | select
 req GET /api/invoices/overdue "$ACCT"
 expect_jq "([.[] | select(.canRemind and .invoice.sentDate != null) | .invoice.id] | sort) == $IVL_CANR" "the overdue report allows Remind on the same invoices as the lanes"
 
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JD,\"partNo\":1,\"as\":\"paid\",\"issueDate\":\"$IVL_P40\",\"paidDate\":\"$IVL_P20\",\"amountCents\":50000}"
-expect_status 201 "a paid record needs no number (and Delta's pending row is converted)"
-expect_jq '.invoice.number == null and .invoice.status == "paid"' "no number is stored as none"
+IVL_D1=$(myob_seed "$IVL_JD" 1 deposit paid "" "$IVL_P40" "" "$IVL_P20" 50000)
+req GET "/api/invoices/$IVL_D1" "$ACCT"
+expect_jq '.invoice.number == null and .invoice.status == "paid" and .invoice.origin == "myob"' "a MYOB paid record with no number (Delta's pending row converted)"
 # Undo a wrong entry.
 req POST "/api/invoices/$IVL_C2/undo-catch-up" "$IVLV" '{}'
 expect_status 403 "view-only can't undo"
@@ -420,9 +402,7 @@ req GET "/api/invoices/$IVL_C2" "$ACCT"
 expect_status 404 "the entry is gone"
 ivl_entry "$IVL_JC"
 ivl_ok '.parts[1].state == "not_raised"' "the part is not raised again"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$IVL_JC,\"partNo\":2,\"as\":\"sent\",\"number\":\"MY-$IVL_TAG-2\",\"issueDate\":\"$IVL_P40\",\"dueDate\":\"$IVL_P10\",\"amountCents\":500002}"
-expect_status 201 "the number can be typed again after the undo"
-IVL_C2=$(jqr '.invoice.id')
+IVL_C2=$(myob_seed "$IVL_JC" 2 progress sent "MY-$IVL_TAG-2" "$IVL_P40" "$IVL_P10" "" 500002) # recorded again, as later checks use it
 
 echo "--- bank payments: typing, editing, not a client ---"
 req POST /api/bank-payments "$ACCT" "{\"paidDate\":\"$IVL_F1\",\"amountCents\":100,\"reference\":\"x\"}"
@@ -849,7 +829,7 @@ req GET "/api/bank-payments?state=open" "$IVLV"
 expect_jq '(.counts.open | type) == "number"' "the payments to match are counted"
 
 echo "--- audit ---"
-for action in bank.payment_create bank.payment_update bank.payment_remove bank.payment_not_client bank.reconcile bank.undo invoice.catchup invoice.catchup_undo invoice.raise job.no_invoice; do
+for action in bank.payment_create bank.payment_update bank.payment_remove bank.payment_not_client bank.reconcile bank.undo invoice.catchup_undo invoice.raise job.no_invoice; do
   req GET "/api/audit?action=$action&limit=1" "$ADMIN"
   expect_status 200 "audit $action"
   expect_jq '.total >= 1' "the audit log has $action rows"

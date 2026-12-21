@@ -875,7 +875,7 @@ function unissuedNote(db, inv) {
 function unissueProblem(db, inv) {
   if (inv.status === "paid") return "A paid invoice can't be un-issued";
   if (inv.status !== "issued") return `Only an issued invoice can be un-issued (this one is ${inv.status})`;
-  if (inv.origin === "myob") return "This invoice was recorded from MYOB catch-up. Use Take back instead";
+  if (inv.origin === "myob") return "This invoice was recorded from MYOB. Use Take back instead";
   if (inv.paid_date) return "This invoice has a paid date, so it can't be un-issued";
   if (allocatedCents(db, inv.id) > 0) return `This invoice has bank payments against it. ${UNDO_FIRST}`;
   return null;
@@ -885,7 +885,7 @@ function unissueProblem(db, inv) {
 // Cleared, to be worked out again on issue: the issue date, the totals, the frozen contract figures, the quote
 // description, client PO and reference, and the due date unless a person typed it. The sent date is cleared too (the
 // corrected copy is to be sent again; the old one is in the audit row and the email history), so is the MYOB tick,
-// and queued reminders are cancelled. Bill-to stays as it was (editable in the draft). The job's stage is untouched.
+// queued reminders are cancelled and earlier ones reopened (the sequence starts again on re-issue). Bill-to stays as it was (editable in the draft). The job's stage is untouched.
 // Returns {invoice, wasSentDate, myobReminder}.
 function unissue(db, id, reason, req) {
   let why = null;
@@ -898,6 +898,9 @@ function unissue(db, id, reason, req) {
     const inv = getInvoice(db, id);
     const problem = unissueProblem(db, inv);
     if (problem) throw conflict(problem);
+    if (db.prepare("SELECT 1 AS x FROM invoice_reminders WHERE invoice_id = ? AND state = 'sending'").get(id)) {
+      throw conflict("A reminder for this invoice is being sent right now. Try again in a minute");
+    }
     const typedDue = typedBillTo(db, inv, ["due_date"]).due_date ? inv.due_date : null;
     // issue() stored the lines; a live standard line before then is stored now, so the content is kept either way.
     if (!inv.lines_custom && !db.prepare("SELECT 1 AS x FROM invoice_lines WHERE invoice_id = ? LIMIT 1").get(id)) {
@@ -910,6 +913,21 @@ function unissue(db, id, reason, req) {
          reference = NULL, sent_date = NULL, myob_entered_date = NULL, lines_custom = 1, updated_at = ? WHERE id = ?`
     ).run(typedDue, nowIso(), id);
     const cancelled = require("./invoicereminders").cancelQueued(db, req, "invoice un-issued", "AND invoice_id = ?", [id]);
+    // Todd 2026-12-21: once issued again, its overdue reminders start again from the first. invoice_reminders allows
+    // one row per step (no migration), so the earlier rows are kept but reopened as cancelled (which the sequence
+    // prepares afresh), with a note of what they were and a new send key; the reminder emails that went stay in
+    // invoice_emails, and this audit row lists them.
+    const earlier = db
+      .prepare("SELECT id, step, state, email_id, updated_at FROM invoice_reminders WHERE invoice_id = ? AND state <> 'cancelled' ORDER BY step")
+      .all(id);
+    for (const r of earlier) {
+      db.prepare("UPDATE invoice_reminders SET state = 'cancelled', idem_key = ?, tries = 0, note = ?, updated_at = ? WHERE id = ?").run(
+        `crosscuts-reminder-${id}-${r.step}-${require("crypto").randomUUID()}`,
+        `Was ${r.state} (${String(r.updated_at).slice(0, 10)}) before ${inv.number} was un-issued; reminders start again once it is issued again.`,
+        nowIso(),
+        r.id
+      );
+    }
     audit.log(req, {
       action: "invoice.unissue",
       entityType: "invoice",
@@ -929,6 +947,7 @@ function unissue(db, id, reason, req) {
         sentDate: inv.sent_date,
         myobEnteredDate: inv.myob_entered_date,
         linesCustom: inv.lines_custom,
+        reminders: earlier.map((r) => ({ step: r.step, state: r.state, emailId: r.email_id, at: r.updated_at })),
       },
       after: { status: "due", number: inv.number, dueDate: typedDue, reason: why, remindersCancelled: cancelled },
     });
@@ -969,7 +988,7 @@ function unmarkPaid(db, id, req) {
     const inv = getInvoice(db, id);
     if (inv.status !== "paid") throw conflict(`Only a paid invoice can be marked unpaid (this one is ${inv.status})`);
     // 0.2.64: a one-click Paid from MYOB catch-up has no dates, so unpaid would leave a numberless invoice "to send".
-    if (inv.origin === "myob" && !inv.issue_date) throw conflict("This was recorded as paid from MYOB catch-up with the dates not known. Use Take back instead");
+    if (inv.origin === "myob" && !inv.issue_date) throw conflict("This was recorded as paid from MYOB with the dates not known. Use Take back instead");
     noAllocations(db, id, "This invoice was paid from bank payments");
     db.prepare("UPDATE invoices SET status = 'issued', paid_date = NULL, updated_at = ? WHERE id = ?").run(nowIso(), id);
     audit.log(req, {

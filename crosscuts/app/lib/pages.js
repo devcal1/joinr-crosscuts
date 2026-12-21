@@ -26,7 +26,7 @@ const PAGE_ACCESS = {
   "/accounts.html": "accounts.view",
   "/invoice.html": "accounts.view",
   "/invoices.html": "accounts.view",
-  // 0.2.49 (docs/plans/invoice-lanes-plan.md): typed bank payments, and invoices MYOB already dealt with.
+  // 0.2.49 (docs/plans/invoice-lanes-plan.md): typed bank payments, and MYOB catch-up (removed 0.2.66; kept for its forward).
   "/bankfeeds.html": "invoices.edit",
   "/invoicecatchup.html": "invoices.edit",
   // 0.2.0 (Todd, 2026-10-24): the Projects dashboard moved under the Projects notes wall; the old
@@ -123,6 +123,7 @@ const FORWARDS = {
   "/benchtopadmin.html": "/settings.html#benchtop",
   "/catalogue.html": "/settings.html#catalogue",
   "/users.html": "/employees.html?filter=login", // People; the page sends #backups and the like on to Settings
+  "/invoicecatchup.html": () => "/invoices.html", // 0.2.66: MYOB catch-up removed (Todd 2026-12-21); its ?job= is dropped
 };
 
 // Any .html page not listed above.

@@ -115,7 +115,7 @@ SUITES=(
   joinr-guard
   joinr-choose # 0.2.65: Changed in Joinr, choose the right version (after joinr-guard: the stand-in Joinr's port)
   invoice-lanes
-  catchup-quick # 0.2.64: MYOB catch-up one-click Paid and Archive job
+  myob-rows # 0.2.66: invoices recorded from MYOB (the catch-up page was removed)
   invoice-unissue # 0.2.66: un-issue an invoice (back to a draft, keeping its number)
   backup
   statics
@@ -298,6 +298,44 @@ expect_eq() {
   local got=$1 want=$2 what=$3
   [ "$got" = "$want" ] || fail "$what: expected '$want', got '$got'"
   ok
+}
+
+# myob_seed JOB PARTNO KIND AS NUMBER ISSUE DUE PAID CENTS -> the invoice id. 0.2.66: the MYOB catch-up page and its
+# routes were removed, but the invoices it recorded (origin 'myob') stay, so suites seed such rows straight into the
+# database as it wrote them. AS is paid or sent; empty NUMBER, ISSUE, DUE or PAID are stored as NULL (a one-click
+# Paid had no number and no dates). The part's pending or due row becomes it, else a new row is made.
+myob_seed() {
+  docker exec "$CONTAINER" node -e '
+const D = require("better-sqlite3");
+const d = new D("/data/db/photos.db");
+d.pragma("busy_timeout = 5000");
+const [jobId, partNo, kind, as, number, issue, due, paid, cents] = process.argv.slice(1);
+const n = (v) => (v === "" ? null : v);
+const job = d.prepare("SELECT * FROM jobs WHERE id = ?").get(Number(jobId));
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney" }).format(new Date());
+const have = d.prepare("SELECT * FROM invoices WHERE job_id = ? AND kind = ? AND status IN (?, ?) AND COALESCE(part_no, ?) = ?").get(job.id, kind, "pending", "due", Number(partNo), Number(partNo));
+const amount = Number(cents);
+const set = {
+  status: as === "paid" ? "paid" : "issued", origin: "myob", number: n(number), total_cents: amount, gst_cents: Math.round(amount / 11),
+  lines_custom: 1, issue_date: n(issue), due_date: n(due), paid_date: n(paid), sent_date: n(issue), myob_entered_date: n(issue) || today,
+  bill_to_name: job.client_name || null, reference: job.name || null, site_address: job.site_address || null,
+  became_due_date: have ? have.became_due_date || n(issue) : n(issue), due_reason: have ? have.due_reason : "manual", part_no: Number(partNo),
+  updated_at: new Date().toISOString(),
+};
+let id;
+if (have) {
+  d.prepare("DELETE FROM invoice_lines WHERE invoice_id = ?").run(have.id);
+  const c = Object.keys(set);
+  d.prepare("UPDATE invoices SET " + c.map((k) => k + " = ?").join(", ") + " WHERE id = ?").run(...c.map((k) => set[k]), have.id);
+  id = have.id;
+} else {
+  const all = { job_id: job.id, kind, ...set };
+  const c = Object.keys(all);
+  id = Number(d.prepare("INSERT INTO invoices (" + c.join(", ") + ") VALUES (" + c.map(() => "?").join(", ") + ")").run(...c.map((k) => all[k])).lastInsertRowid);
+}
+d.prepare("INSERT INTO invoice_lines (invoice_id, sort_order, description, amount_cents) VALUES (?, 0, ?, ?)").run(id, kind + " recorded from MYOB: " + job.name, amount);
+console.log(String(id));
+d.close();' "$@" | tr -d '\r'
 }
 
 new_jar() {

@@ -48,7 +48,6 @@
   let stageLabel = {};
   let stageOrder = [];
   let search = "";
-  let catchCount = null;
   let reminding = false; // a Remind click is opening its dialog
   let view = "lanes"; // lanes | all
   let jobFilter = null; // ?job=ID: both views show only this job
@@ -79,19 +78,7 @@
     $("msg").textContent = "";
     if (view === "all" && ALL()) ALL().load();
     window.ccInvoiceTabs.refresh(can("invoices.edit"));
-    if (can("invoices.edit")) {
-      api("/api/invoices/catch-up")
-        .then((c) => { catchCount = c.parts.length; drawCatch(); })
-        .catch(() => {});
-    }
     render();
-  }
-  function drawCatch() {
-    const b = $("catchBtn");
-    if (!can("invoices.edit")) return;
-    b.hidden = false;
-    b.textContent = "MYOB catch-up" + (catchCount == null ? "" : " · " + catchCount);
-    b.title = catchCount == null ? "" : plural(catchCount, "part", "parts") + " MYOB may already have dealt with";
   }
 
   function hit(j) {
@@ -368,7 +355,6 @@
         row.append(ms);
       }
     } else if (p.state === "not_raised") {
-      row.append(btn("Already sent", "", () => { location.href = "/invoicecatchup.html?job=" + j.job.id; }));
       const rb = btn("Raise " + what, "hs-btn-check", () =>
         run(rb, err, () => api("/api/invoices/raise", { method: "POST", body: JSON.stringify({ jobId: j.job.id, partNo: p.partNo }) }), `Raised the ${what} for ${j.job.name}. It is ready to send.`)
       );
@@ -445,7 +431,7 @@
       { class: "iv-row" },
       el("a", { class: "iv-jn", href: "/job.html?id=" + j.job.id, text: j.job.name }),
       el("span", { class: "iv-sm", text: subLine(j.job) }),
-      el("span", { class: "iv-sm iv-grow", text: `${money(total)} paid${last ? ", last " + day(last) : unknown ? ", dates not known (MYOB catch-up)" : ""}` })
+      el("span", { class: "iv-sm iv-grow", text: `${money(total)} paid${last ? ", last " + day(last) : unknown ? ", dates not known (recorded from MYOB)" : ""}` })
     );
   }
 
@@ -636,7 +622,6 @@
     const sb = $("settingsBtn");
     sb.hidden = !can("invoices.edit");
     sb.addEventListener("click", () => (meta ? openSettings() : toast("Still loading, try again in a moment.")));
-    drawCatch();
     const edit = can("invoices.edit");
     $("newInvoice").hidden = !edit;
     $("addExtra").hidden = !edit;

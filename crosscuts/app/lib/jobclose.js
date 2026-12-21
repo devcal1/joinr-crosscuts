@@ -11,9 +11,8 @@
 // (an installed job) or jobstage.onFinishedComplete (an administrator). Archive is stage 'archived' plus the
 // archived flag. What a close changed is kept server-side in job_closeouts, so Undo never trusts the client.
 //
-// opts.catchUp (0.2.64, docs/plans/catchup-quick-plan.md): called from Accounts > Invoices > MYOB catch-up, where
-// invoices.edit may Archive (and undo that Archive) as well as jobs.edit. Nothing else is widened: Cancel and
-// Complete keep their rules, and a job with board days still needs an administrator.
+// 0.2.64 let MYOB catch-up archive with invoices.edit; that went with the page in 0.2.66. Close-outs made then may
+// carry `via: 'myob_catchup'` in their snapshot, which nothing reads now.
 //
 // Board days: a job with today's or later days on the board cannot be moved by hand (jobstage ON_BOARD_MSG).
 // Cancel and Archive remove those days (past days stay) in the same transaction; only an administrator may.
@@ -100,16 +99,15 @@ function jobRow(db, id) {
 const isOwner = (req, job) => job.project_owner_id != null && Number(job.project_owner_id) === Number(userId(req));
 
 // What this user may press on this job. Pure reads; the route rechecks everything.
-function availability(db, req, job, opts = {}) {
+function availability(db, req, job) {
   const edit = can(req, "jobs.edit");
-  const archiveEdit = edit || (!!opts.catchUp && can(req, "invoices.edit"));
   const admin = can(req, "users.admin");
   const live = LIVE.includes(job.stage) && !job.archived;
   const board = hasBoardDays(db, job.id);
   const no = (why) => ({ ok: false, why });
   const yes = { ok: true, why: null };
-  const cancelArchive = (stageOk, stageWhy, mayEdit = edit) => {
-    if (!mayEdit) return no("You need access to edit jobs");
+  const cancelArchive = (stageOk, stageWhy) => {
+    if (!edit) return no("You need access to edit jobs");
     if (!stageOk) return no(stageWhy);
     if (board && !admin) return no("This job has days on the board: ask an administrator");
     return yes;
@@ -123,7 +121,7 @@ function availability(db, req, job, opts = {}) {
   return {
     cancel: cancelArchive(live, "The job is not live"),
     complete,
-    archive: cancelArchive(!job.archived && (live || ["complete", "invoiced", "lost"].includes(job.stage)), "The job is already archived", archiveEdit),
+    archive: cancelArchive(!job.archived && (live || ["complete", "invoiced", "lost"].includes(job.stage)), "The job is already archived"),
   };
 }
 
@@ -176,18 +174,18 @@ function checkAction(action) {
   if (!ACTIONS.includes(action)) throw bad(`action must be one of ${ACTIONS.join(", ")}`);
 }
 
-function assertAllowed(db, req, job, action, opts) {
-  const a = availability(db, req, job, opts)[action];
+function assertAllowed(db, req, job, action) {
+  const a = availability(db, req, job)[action];
   if (a.ok) return;
   // 403 when the user lacks the access, 409 when the job is not in a state for it.
   if (/access|administrator|project manager/i.test(a.why || "")) throw Object.assign(forbidden(), { message: a.why });
   throw conflict(a.why);
 }
 
-function preview(db, req, id, action, opts = {}) {
+function preview(db, req, id, action) {
   checkAction(action);
   const job = jobRow(db, id);
-  const a = availability(db, req, job, opts)[action];
+  const a = availability(db, req, job)[action];
   const plan = boardPlan(db, id, sydneyToday());
   return {
     action,
@@ -199,13 +197,13 @@ function preview(db, req, id, action, opts = {}) {
   };
 }
 
-function close(db, req, id, { action, reason } = {}, opts = {}) {
+function close(db, req, id, { action, reason } = {}) {
   checkAction(action);
   const why = typeof reason === "string" ? reason.trim() : "";
   if (why.length > 300) throw bad("The reason is too long (300 characters at most)");
   return db.transaction(() => {
     const job = jobRow(db, id);
-    assertAllowed(db, req, job, action, opts);
+    assertAllowed(db, req, job, action);
     const today = sydneyToday();
     const snapshot = {
       jobId: id,
@@ -219,8 +217,6 @@ function close(db, req, id, { action, reason } = {}, opts = {}) {
       backlog: null,
       rows: [],
       fromMonday: sydneyMonday(today),
-      // 0.2.64: an archive made from MYOB catch-up, which invoices.edit alone may undo (Todd 2026-12-21).
-      ...(opts.catchUp ? { via: "myob_catchup" } : {}),
     };
     const removed = { days: 0, rows: 0 };
 
@@ -273,13 +269,13 @@ function close(db, req, id, { action, reason } = {}, opts = {}) {
       entityType: "job",
       entityId: id,
       before: { stage: job.stage },
-      after: { stage: after, closeAction: action, reason: why || null, boardDaysRemoved: removed.days, closeoutId: Number(info.lastInsertRowid), ...(opts.catchUp ? { via: "myob_catchup" } : {}) },
+      after: { stage: after, closeAction: action, reason: why || null, boardDaysRemoved: removed.days, closeoutId: Number(info.lastInsertRowid) },
     });
     return { closeoutId: Number(info.lastInsertRowid), action };
   })();
 }
 
-function undo(db, req, id, closeoutId, opts = {}) {
+function undo(db, req, id, closeoutId) {
   const cid = Number(closeoutId);
   if (!Number.isInteger(cid) || cid <= 0) throw bad("closeoutId is required");
   return db.transaction(() => {
@@ -289,12 +285,7 @@ function undo(db, req, id, closeoutId, opts = {}) {
     const job = jobRow(db, id);
     const snap = JSON.parse(co.snapshot);
     // Same access as the close itself.
-    // 0.2.64: without jobs.edit, invoices.edit may undo only an archive that was made from MYOB catch-up.
-    const catchUpArchive = !!opts.catchUp && co.action === "archive" && can(req, "invoices.edit");
-    if (catchUpArchive && !can(req, "jobs.edit") && snap.via !== "myob_catchup") {
-      throw Object.assign(forbidden(), { message: "This archive was made on Projects; undo it there" });
-    }
-    if (!can(req, "jobs.edit") && !catchUpArchive && !(co.action === "complete" && isOwner(req, job))) throw forbidden();
+    if (!can(req, "jobs.edit") && !(co.action === "complete" && isOwner(req, job))) throw forbidden();
     if (snap.rows.length && !can(req, "users.admin")) throw forbidden();
     if (co.action === "complete" && !can(req, "users.admin") && !isOwner(req, job)) throw forbidden();
     // Has anything changed since? Then it is not ours to put back.
@@ -368,7 +359,7 @@ function undo(db, req, id, closeoutId, opts = {}) {
       entityType: "job",
       entityId: id,
       before: { stage: snap.afterStage, closeAction: co.action },
-      after: { stage: snap.prevStage, closeoutId: cid, ...(opts.catchUp ? { via: "myob_catchup" } : {}) },
+      after: { stage: snap.prevStage, closeoutId: cid },
     });
     return { undone: true, action: co.action };
   })();

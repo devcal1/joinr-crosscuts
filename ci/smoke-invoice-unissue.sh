@@ -5,11 +5,11 @@
 # reads only its own rows. Needs the business details (m2-invoices), without which nothing is issued.
 #
 # Covered: un-issue is allowed for an issued invoice, sent or not, and refused (409) for a due, paid, part-paid
-# (bank payment), void, waived and MYOB catch-up one, and (403) without invoices.edit. It goes back to due keeping
+# (bank payment), void, waived and MYOB-recorded one, and (403) without invoices.edit. It goes back to due keeping
 # its number, with its lines kept and editable, the issue date, totals and sent date cleared, the due date kept only
 # when typed, the MYOB tick cleared with "Fix <number> in MYOB too.", and an audit row with the reason. Issuing it
 # again reuses its number and leaves the series where it is, and re-freezes the totals, dates and contract figures.
-# The draft is never overdue or remindable, and can't be waived or caught up from MYOB. The job's stage is not
+# The draft is never overdue or remindable, and can't be waived. The job's stage is not
 # changed by un-issuing, nor by sending the corrected copy (even after the job is moved back by hand).
 
 # ============================================================================
@@ -18,7 +18,7 @@ step "uni. Un-issue an invoice"
 
 UNI_TAG="uni$(date +%s)"
 UNI_TODAY=$(TZ=Australia/Sydney date +%F)
-UNI_PAST=$(date -u -d "$UNI_TODAY -20 days" +%F)
+UNI_PAST=$(date -u -d "$UNI_TODAY -1 days" +%F)
 UNI_LATER=$(date -u -d "$UNI_TODAY +30 days" +%F)
 UNI_BUILTIN='[{"label":"Deposit","pct":10,"ready":"won","next":"projects"},{"label":"Progress payment","pct":50,"ready":"ordering","next":"ready_to_cut"},{"label":"Final payment","pct":40,"ready":"complete","next":"invoiced"}]'
 req PUT /api/invoices/split-default "$ACCT" "{\"parts\":$UNI_BUILTIN}"
@@ -44,6 +44,15 @@ uni_stage() { # JOB -> UNI_STAGE (its shown stage on the lanes)
   req GET /api/invoices/lanes "$ACCT"
   expect_status 200 "lanes"
   UNI_STAGE=$(printf '%s' "$BODY" | jq -r ".jobs[] | select(.job.id == $1) | .job.stage")
+}
+uni_x() { # SQL [args...] (a write, for seeding a reminder row)
+  docker exec "$CONTAINER" node -e '
+const D = require("better-sqlite3");
+const d = new D("/data/db/photos.db");
+d.pragma("busy_timeout = 5000");
+const [sql, ...args] = process.argv.slice(1);
+console.log(String(d.prepare(sql).run(...args).lastInsertRowid));
+d.close();' "$@" | tr -d '\r'
 }
 uni_digits() { printf '%s' "$1" | tr -cd '0-9' | sed 's/^0*//'; }
 
@@ -83,7 +92,7 @@ expect_jq "(.rows | length) == 1 and .rows[0].before.number == \"$UNI_NA\" and .
 req POST "/api/invoices/$UNI_IA/unissue" "$ACCT" '{}'
 expect_status 409 "a due invoice can't be un-issued"
 
-echo "--- the draft: edit, never waived or caught up ---"
+echo "--- the draft: edit, never waived ---"
 req PATCH "/api/invoices/$UNI_IA" "$ACCT" '{"billToName":"Uni Right Name","lines":[{"description":"Deposit, corrected","amountCents":90000},{"description":"Delivery","amountCents":11000}]}'
 expect_status 200 "the draft can be edited (bill-to and lines)"
 expect_jq '.totalCents == 101000 and .billToName == "Uni Right Name" and .status == "due"' "the edits show"
@@ -93,11 +102,6 @@ expect_jq ".jobs[] | select(.job.id == $UNI_JA) | .lane == \"to_send\" and .part
 req GET "/api/invoices/table?filter=due&q=$UNI_TAG" "$ACCT"
 expect_status 200 "the table, due filter"
 expect_jq ".rows[] | select(.job.id == $UNI_JA) | .deposit | .status == \"due\" and .unissued == true and .number == \"$UNI_NA\"" "the table cell is a due draft with its number"
-req GET /api/invoices/catch-up "$ACCT"
-expect_status 200 "catch-up list"
-expect_jq "[.parts[] | select(.job.id == $UNI_JA)] | length == 0" "an un-issued draft is not on MYOB catch-up"
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$UNI_JA,\"partNo\":1,\"as\":\"paid\",\"quick\":true}"
-expect_status 409 "it can't be recorded from MYOB catch-up"
 req POST "/api/invoices/$UNI_IA/waive" "$ACCT" '{"reason":"try"}'
 expect_status 409 "an un-issued draft can't be waived"
 req POST "/api/invoices/job/$UNI_JA/no-invoice" "$ACCT" '{}'
@@ -151,6 +155,10 @@ req POST "/api/invoices/$UNI_ID/sent" "$ACCT" '{}'
 expect_status 200 "mark Delta's deposit sent"
 req GET /api/invoices/overdue "$ACCT"
 expect_jq "[.[] | select(.invoice.id == $UNI_ID)] | length == 1" "issued and sent, it is overdue"
+# Reminder 1 went (seeded as the reminder run records it: the stand-in email service belongs to other suites).
+uni_x "INSERT INTO invoice_reminders (invoice_id, step, days_overdue, state, how, idem_key) VALUES (?, 1, 1, 'sent', 'manual', ?)" "$UNI_ID" "crosscuts-reminder-$UNI_ID-1" >/dev/null
+req GET "/api/invoices/$UNI_ID/reminders" "$ACCT"
+expect_jq '.nextStep == 2' "after reminder 1 the next is reminder 2"
 req POST "/api/invoices/$UNI_ID/unissue" "$ACCT" '{"reason":"Wrong amount"}'
 expect_status 200 "un-issue Delta's deposit"
 expect_jq ".invoice.dueDate == \"$UNI_PAST\" and .invoice.overdue == false" "the typed due date is kept; the draft is not overdue"
@@ -171,13 +179,19 @@ expect_status 409 "nor emailed"
 req POST "/api/invoices/$UNI_ID/issue" "$ACCT" '{}'
 expect_status 409 "issuing it again with the due date past asks first"
 expect_jq '.needsConfirm == "dueDate"' "it asks to confirm the due date"
-req PATCH "/api/invoices/$UNI_ID" "$ACCT" "{\"dueDate\":\"$UNI_LATER\"}"
-expect_status 200 "the due date is corrected"
-uni_issue "$UNI_ID"
+uni_issue "$UNI_ID" "{\"confirmDueDate\":\"$UNI_PAST\"}"
+req POST "/api/invoices/$UNI_ID/sent" "$ACCT" '{}'
+expect_status 200 "the corrected copy is marked sent"
 req GET "/api/invoices/$UNI_ID" "$ACCT"
-expect_jq ".invoice.dueDate == \"$UNI_LATER\" and .invoice.overdue == false" "issued again with the corrected due date"
+expect_jq ".invoice.dueDate == \"$UNI_PAST\" and .invoice.overdue == true" "issued again, overdue again"
+req GET "/api/invoices/$UNI_ID/reminders" "$ACCT"
+expect_status 200 "its reminders"
+expect_jq '.nextStep == 1 and .manualAllowed == true and .draft.step == 1' "the reminders start again from the first (Todd 2026-12-21)"
+expect_jq '[.steps[] | select(.step == 1)][0] | (.state == "cancelled" or .state == null)' "the earlier reminder 1 is kept, reopened"
+req GET "/api/audit?action=invoice.unissue&entityId=$UNI_ID&limit=5" "$ADMIN"
+expect_jq '.rows[0].before.reminders | length == 1 and .[0].step == 1 and .[0].state == "sent"' "the un-issue audit row lists the reminder that went"
 
-echo "--- refused: paid, part paid, void, waived, MYOB catch-up ---"
+echo "--- refused: paid, part paid, void, waived, recorded from MYOB ---"
 req POST "/api/invoices/$UNI_IC/paid" "$ACCT" '{}'
 expect_status 200 "Charlie's deposit is marked paid"
 req POST "/api/invoices/$UNI_IC/unissue" "$ACCT" '{}'
@@ -218,10 +232,10 @@ req POST "/api/invoices/$UNI_IG/unissue" "$ACCT" '{}'
 expect_status 409 "a waived invoice can't be un-issued"
 
 uni_job "Hotel" 800000; UNI_JH=$UNI_J
-req POST /api/invoices/catch-up "$ACCT" "{\"jobId\":$UNI_JH,\"partNo\":1,\"as\":\"sent\",\"amountCents\":80000,\"number\":\"M-$UNI_TAG\",\"issueDate\":\"$UNI_TODAY\",\"dueDate\":\"$UNI_LATER\"}"
-expect_status 201 "a deposit recorded from MYOB as sent"
-UNI_IH=$(jqr '.invoice.id')
+UNI_IH=$(myob_seed "$UNI_JH" 1 deposit sent "M-$UNI_TAG" "$UNI_TODAY" "$UNI_LATER" "" 80000) # as MYOB catch-up recorded it (page removed 0.2.66)
+req GET "/api/invoices/$UNI_IH" "$ACCT"
+expect_jq '.invoice.origin == "myob" and .invoice.status == "issued" and .invoice.canUnissue == false' "a deposit recorded from MYOB as sent"
 req POST "/api/invoices/$UNI_IH/unissue" "$ACCT" '{}'
-expect_status 409 "a MYOB catch-up invoice can't be un-issued"
+expect_status 409 "a MYOB-recorded invoice can't be un-issued"
 expect_jq '.error | contains("Take back")' "it says to use Take back"
 ok

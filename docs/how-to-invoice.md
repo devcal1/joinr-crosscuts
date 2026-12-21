@@ -36,7 +36,7 @@ The lanes show one card per job, in the lane of its most urgent invoice:
 
 | Lane | What is in it | What to do |
 |---|---|---|
-| **Not raised** | the job reached the stage for a payment, but no invoice was made, or the job has no value yet | **Raise**, or **Already sent** if MYOB did it; **Set value** or **No invoice needed** |
+| **Not raised** | the job reached the stage for a payment, but no invoice was made, or the job has no value yet | **Raise**; **Set value** or **No invoice needed** |
 | **To send** | ready to go to the client | **Preview**, then **Send** |
 | **Sent, waiting** | sent and not due yet | **Match payment** when the money arrives; **Resend** |
 | **Overdue** | sent and past its due date | **Match payment**, **Remind** or **Resend** |
@@ -62,14 +62,9 @@ The bar at the top is the job's split. Click a part to change its name, its **%*
 
 Only people who can edit invoices can change the split.
 
-## Invoices MYOB already dealt with (once)
+## Invoices MYOB already dealt with
 
-Press **MYOB catch-up** on the Invoices page. For each payment listed, say whether MYOB has it as **Already paid**, **Sent and unpaid**, or **Not sent yet**, fill in the boxes shown and press **Save**. This only records what happened: nobody is emailed and no job moves. **Undo** takes a wrong entry back. Do this before sending anything from Crosscuts, so no client is invoiced twice.
-
-Two quick buttons (0.2.64):
-
-- **Paid**, on the right of each payment: records it as already paid in one click, with the suggested amount, no number, and the issued and paid dates **not known**. It is greyed out, with the reason, when the job has no value yet: use **Already paid** and type the amount. Elsewhere such an invoice shows "Not known (MYOB catch-up)" for its dates (or "Not known" where space is short), is never overdue or owed, and is left out of anything that goes by date (This month, last paid). To take one back later, open it and press **Take back** (it goes back on the catch-up list); Mark unpaid isn't offered for it.
-- **Archive job**, on the right of each job's heading: the same archive as on Projects, with its confirmation and warnings, and an **Undo** straight afterwards. Anyone who can edit invoices can use it here, as well as anyone who can edit jobs. A job with days on the board still needs an administrator. The job's payments leave the list unless it is still owed money.
+The **MYOB catch-up** page and its button were removed in 0.2.66 (Todd, 2026-12-21); its old address opens the Invoices page. The invoices it recorded stay as they are: they show "Recorded from MYOB", keep the number typed for them, are never emailed or reminded from Crosscuts, and one paid in one click shows its dates as "Not known (recorded from MYOB)", is never overdue or owed, and is left out of anything that goes by date. To take a wrong one back, open it and press **Take back** (the part is then not raised again); Mark unpaid isn't offered for one with its dates not known. A part MYOB already invoiced is no longer recorded here: raise and issue it in Crosscuts only if the client is to be invoiced from here.
 
 ## When an invoice becomes due
 
@@ -116,9 +111,9 @@ Type the payment into **Accounts > Invoices > Payments and overdue** and match i
 - **Wrong details on an issued invoice, nothing paid yet: Un-issue (0.2.66).** Open it and press **Un-issue...** (next to Void), say what was wrong if you like, and confirm. It goes back to a draft you can edit (lines, amounts, bill-to, due date) and **keeps its number**: **Issue** gives it the same number again, so nothing is skipped and it still matches the client's copy and MYOB. Then:
   - If it was **sent**, the client has the old copy: send the corrected one (**Send** on its card). The job's stage stays where it is, and sending again never moves it a second time.
   - If it was ticked **Entered in MYOB**, the tick is cleared: fix it in MYOB too.
-  - While it is a draft it is never overdue, reminded, offered for a bank payment, waived or caught up from MYOB. Its card and window say "Un-issued 21 Dec (was sent 20 Dec)" until it is issued again.
+  - While it is a draft it is never overdue, reminded, offered for a bank payment or waived. Once issued again, its overdue reminders start again from the first (the earlier ones stay in its email history). Its card and window say "Un-issued 21 Dec (was sent 20 Dec)" until it is issued again.
   - The due date is kept if someone typed it, otherwise it is worked out again on issue. The contract figures, client PO and quote description are taken again on issue too.
-  - Not for a paid or part-paid invoice (undo the payment first), a void or waived one, or one recorded from MYOB catch-up (use **Take back**).
+  - Not for a paid or part-paid invoice (undo the payment first), a void or waived one, or one recorded from MYOB (use **Take back**).
 - **Wrong details on an issued invoice, the other way: Void.** Use Void when the invoice should stay on record as cancelled:
   1. Press **Void** and give a reason. That invoice keeps its number, is marked VOID, and a new draft copy opens for you to correct and issue under a new number. The copy keeps the lines and any **Bill to** details you typed (name, ABN, address, site address). The due date is worked out again when you issue it.
   2. Void the old one in MYOB too.

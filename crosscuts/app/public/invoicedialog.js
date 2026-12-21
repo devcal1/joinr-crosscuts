@@ -542,12 +542,12 @@
     // 0.2.64: a one-click Paid from MYOB catch-up has its issue and paid dates not known.
     const notKnown = inv.origin === "myob" && inv.status === "paid" && !inv.issueDate;
     if (inv.issueDate) rows.push(["Issued", fmtDate(inv.issueDate)]);
-    else if (notKnown) rows.push(["Issued", "Not known (MYOB catch-up)"]);
+    else if (notKnown) rows.push(["Issued", "Not known (recorded from MYOB)"]);
     if (inv.dueDate) {
       rows.push(["Payment due", fmtDate(inv.dueDate) + (inv.overdue ? " (overdue)" : "")]);
     }
     if (inv.paidDate) rows.push(["Paid", fmtDate(inv.paidDate)]);
-    else if (notKnown) rows.push(["Paid", "Not known (MYOB catch-up)"]);
+    else if (notKnown) rows.push(["Paid", "Not known (recorded from MYOB)"]);
     // 0.2.7 (m28-contracts.md section 3): sent and the follow-up interval.
     if (live && !notKnown) rows.push(["Sent", inv.sentDate ? fmtDate(inv.sentDate) : "Not marked sent"]);
     if (live) {
@@ -648,18 +648,18 @@
         );
         panel.append(el("div", { class: "ac-row" }, el("label", { class: "cc-field-label", for: "paid-on", text: "Paid on" }), paidOn, paidBtn));
       } else if (notKnown) {
-        // Mark unpaid would leave a numberless invoice to send, so it is taken back as on MYOB catch-up instead:
-        // the part goes back to the catch-up list.
+        // Mark unpaid would leave a numberless invoice to send, so it is taken back instead (0.2.64; the MYOB
+        // catch-up page itself went in 0.2.66): the part is not raised again.
         const back = el("button", { type: "button", class: "hs-btn", text: "Take back" });
         back.addEventListener("click", () =>
           busy(root, err, async () => {
             await api("/api/invoices/" + inv.id + "/undo-catch-up", { method: "POST", body: "{}" });
-            toast("Taken back. The part is on MYOB catch-up again.");
+            toast("Taken back. The part is not raised again.");
             dlg.close();
             refreshLists();
           })
         );
-        panel.append(el("div", { class: "ac-row" }, el("span", { text: "Paid, dates not known (MYOB catch-up)" }), back));
+        panel.append(el("div", { class: "ac-row" }, el("span", { text: "Paid, dates not known (recorded from MYOB)" }), back));
       } else {
         const unpaid = el("button", { type: "button", class: "hs-btn", text: "Mark unpaid" });
         unpaid.addEventListener("click", () =>

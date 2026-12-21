@@ -7,11 +7,11 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **093**.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
 - **Released: 0.2.62, the workshop clock** (migrations 091, 092). Todd: Update, clock login, PINs, one tablet, paper alongside.
-- **Released: 0.2.63, delete a job.** **Pushed: 0.2.64** (catch-up Paid, Archive job), **0.2.65** (Changed in Joinr). **Built, not pushed: 0.2.66** (un-issue an invoice). No migrations.
+- **Released: 0.2.65** (with 0.2.64; Changed in Joinr). **Built, not pushed: 0.2.66**: un-issue an invoice, MYOB catch-up removed (its rows stay), reminders restart after a re-issue. No migrations.
 - **Automated sends:** all off until Todd turns them on himself.
 - **Discord photos:** done 2026-12-20 (2,774 as WIP). Todd can remove its Discord bot. Check the next NAS copy (+1.6 GB).
-- **One source of truth for invoices** is done (`invoice-one-source-plan.md`). Todd's MYOB catch-up comes before any real invoice is sent.
-- **Resend works.** Next for Todd: the MYOB catch-up, the checks in `invoice-lanes-plan.md` section 3, a manual test reminder, then reminders when he's ready. Leftovers: `review-2026-12-18.md`.
+- **One source of truth for invoices** is done (`invoice-one-source-plan.md`).
+- **Resend works.** Next for Todd: the checks in `invoice-lanes-plan.md` section 3, a manual test reminder, then reminders when he's ready. Leftovers: `review-2026-12-18.md`.
 - **Check:** the NAS copy of 2026-12-19, and backups since umbrelOS 2.1.1.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
@@ -32,7 +32,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23). Any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs; Joinr's weekly Dependency audit fails; dev's stored Crosscuts secret hash mismatch; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view.
-- **Review sheets (untracked):** one folder per feature under `review/`. Demo data: `.dev/joinrchoose-demo` (3298, stand-in Joinr 4993), `.dev/catchup-demo` (3296), `.dev/jobdel-demo` (3294), `.dev/clock-demo` (3292), `.dev/inv-demo` (3262), `.dev/unissue-demo` (3302).
+- **Review sheets (untracked):** one folder per feature under `review/`. Demo data: `.dev/joinrchoose-demo` (3298, stand-in Joinr 4993), `.dev/jobdel-demo` (3294), `.dev/clock-demo` (3292), `.dev/inv-demo` (3262), `.dev/unissue-demo` (3302).
 - **Light/Teal follow-ups:** in Teal a purple-hued worker's pale chip is close to the lavender ground (Todd to say).
 - **Loose folder:** `.claude/worktrees/agent-ac9491aae1dcf7179` (unlink its `node_modules` first).
 - **GitHub Support:** Todd to send `review/github-support/request.txt` (plan section 5).
