@@ -7,7 +7,7 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **093**.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
 - **Released: 0.2.62, the workshop clock** (migrations 091, 092). Todd: Update, clock login, PINs, one tablet, paper alongside.
-- **Released: 0.2.65** (with 0.2.64; Changed in Joinr). **Built, not pushed: 0.2.66**: un-issue an invoice, MYOB catch-up removed (its rows stay), reminders restart after a re-issue. No migrations.
+- **Released: 0.2.65** (with 0.2.64; Changed in Joinr). **Released: 0.2.66** (2026-12-21): un-issue an invoice, MYOB catch-up removed (its rows stay), reminders restart after a re-issue. No migrations.
 - **Automated sends:** all off until Todd turns them on himself.
 - **Discord photos:** done 2026-12-20 (2,774 as WIP). Todd can remove its Discord bot. Check the next NAS copy (+1.6 GB).
 - **One source of truth for invoices** is done (`invoice-one-source-plan.md`).
