@@ -158,3 +158,8 @@ Todd answered each of these one at a time:
 
 - One-click **Paid** per part: suggested amount, no number, issue and paid dates **not known** (kept out of date-based reports); parts with no suggested amount can't use it.
 - **Archive job** per job on MYOB catch-up, open to `invoices.edit` holders on that page only (board-day jobs still need an admin).
+
+## Changed in Joinr: choose the right version (Todd, 2026-12-21; `joinr-choose-plan.md`, mockup `review/joinr-choose/`)
+
+- Acknowledge is replaced by a Job / Joinr choice per difference (starting on Joinr), with All Joinr, All job and Save choices. Not won or deleted: keep it, open in Joinr, or move to Lost. A "Choose which is right…" line stays while the job and Joinr differ. Issued invoices never change.
+- MYOB catch-up: Accounts may undo only archives made on the catch-up page (0.2.64).
