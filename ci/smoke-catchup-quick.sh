@@ -8,7 +8,7 @@
 # paid and sent dates not known, as in MYOB; refused without a suggested amount and without invoices.edit; such an
 # invoice is paid (never overdue, never owed), shows in the lanes and the table, is left out of the month and
 # overdue filters and the overdue list, can't be marked unpaid, and Undo takes it back. Archive job from catch-up
-# works for accounts (invoices.edit, no jobs.edit) with an Undo, still needs an administrator for a job with board
+# works for accounts (invoices.edit, no jobs.edit) with an Undo (of catch-up archives only), still needs an administrator for a job with board
 # days, is refused for a login with neither key, and /api/job-records/:id/close still refuses accounts.
 
 # ============================================================================
@@ -150,6 +150,27 @@ req GET "/api/job-records/$CUQ_D" "$ADMIN"
 expect_jq '.stage == "won" and (.archived | not or . == 0)' "back as it was"
 req GET /api/invoices/catch-up "$ACCT"
 expect_jq "[.parts[] | select(.job.id == $CUQ_D)] | length >= 1" "and back on the catch-up list"
+
+echo "--- accounts undoes only archives made from MYOB catch-up ---"
+cuq_job "Archived on Projects" 300000; CUQ_F=$CUQ_J
+req POST "/api/job-records/$CUQ_F/close" "$ADMIN" '{"action":"archive"}'
+expect_status 200 "an administrator archives on Projects"
+CUQ_CO3=$(jqr '.closeoutId')
+req POST "/api/invoices/catch-up/archive/$CUQ_F/undo/$CUQ_CO3" "$ACCT" '{}'
+expect_status 403 "accounts can't undo a Projects archive from catch-up"
+expect_jq '.error == "This archive was made on Projects; undo it there"' "it says where to undo it"
+req GET "/api/job-records/$CUQ_F" "$ADMIN"
+expect_jq '.stage == "archived"' "the job stays archived"
+req POST "/api/invoices/catch-up/archive/$CUQ_F/undo/$CUQ_CO3" "$ADMIN" '{}'
+expect_status 200 "jobs.edit keeps today's rules: the administrator undoes it from catch-up"
+req GET "/api/job-records/$CUQ_F" "$ADMIN"
+expect_jq '.stage == "won"' "back as it was"
+# An archive made from catch-up by a jobs.edit holder: accounts may undo it.
+req POST "/api/invoices/catch-up/archive/$CUQ_F" "$ADMIN" '{}'
+expect_status 200 "an administrator archives from catch-up"
+CUQ_CO4=$(jqr '.closeoutId')
+req POST "/api/invoices/catch-up/archive/$CUQ_F/undo/$CUQ_CO4" "$ACCT" '{}'
+expect_status 200 "accounts undoes a catch-up archive made by someone else"
 
 echo "--- a job with board days still needs an administrator ---"
 cuq_job "On the board" 800000; CUQ_E=$CUQ_J

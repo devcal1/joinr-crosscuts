@@ -219,6 +219,8 @@ function close(db, req, id, { action, reason } = {}, opts = {}) {
       backlog: null,
       rows: [],
       fromMonday: sydneyMonday(today),
+      // 0.2.64: an archive made from MYOB catch-up, which invoices.edit alone may undo (Todd 2026-12-21).
+      ...(opts.catchUp ? { via: "myob_catchup" } : {}),
     };
     const removed = { days: 0, rows: 0 };
 
@@ -287,7 +289,11 @@ function undo(db, req, id, closeoutId, opts = {}) {
     const job = jobRow(db, id);
     const snap = JSON.parse(co.snapshot);
     // Same access as the close itself.
+    // 0.2.64: without jobs.edit, invoices.edit may undo only an archive that was made from MYOB catch-up.
     const catchUpArchive = !!opts.catchUp && co.action === "archive" && can(req, "invoices.edit");
+    if (catchUpArchive && !can(req, "jobs.edit") && snap.via !== "myob_catchup") {
+      throw Object.assign(forbidden(), { message: "This archive was made on Projects; undo it there" });
+    }
     if (!can(req, "jobs.edit") && !catchUpArchive && !(co.action === "complete" && isOwner(req, job))) throw forbidden();
     if (snap.rows.length && !can(req, "users.admin")) throw forbidden();
     if (co.action === "complete" && !can(req, "users.admin") && !isOwner(req, job)) throw forbidden();
