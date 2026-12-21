@@ -148,3 +148,7 @@ Todd answered each of these one at a time:
 - Times are **rounded to the nearest 15 minutes**, and the exact press is kept too. Clock times **pre-fill** Start, Finish and Lunch on the pay run; Accounts checks and corrects. A forgotten clock-out is flagged (Check) and the person is asked next morning; a pay run can't be finalised while a day says Check. On-site days stay typed by Accounts.
 - The tablets use their own "Workshop clock" login, under the six-month password rule (no exemption, as the TV).
 - 0.2.62 build (Todd, 2026-12-21): **migration 092 OK** (rebuilds `user_roles` for the `clock` role, as 017 and 021; no row changed). **Admins keep `clock.use`** (they can open the clock page; clocking still needs the person's PIN). **A day still open or not clocked out says Check and blocks finalise** until Accounts types the finish and presses Looks right.
+
+## Delete a job (Todd, 2026-12-21; `job-delete-plan.md`, mockups `review/job-delete/`)
+
+- **Delete job…** in the job's More menu, below Link to a Joinr quote. **Admins only**, and only a job with **nothing attached**; otherwise it says what the job has and offers Archive or Merge. Can't be undone; the audit log keeps the job's details. No Select on the Jobs list.
