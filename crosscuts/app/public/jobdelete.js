@@ -58,7 +58,7 @@
     });
     form(dlg, `Delete ${label(c.job)}?`,
       el("p", { class: "jx-lead", text: "It has nothing attached. Deleting can't be undone; the audit log keeps a record of the job's details." }),
-      c.goes.length ? el("p", { class: "jx-muted", text: `Its ${c.goes.map(line).join(", ")} go with it.` }) : null,
+      c.goes.length ? el("p", { class: "jx-muted", text: `Its ${c.goes.map(line).join(", ")} ${c.goes.length === 1 && c.goes[0].count === 1 ? "goes" : "go"} with it.` }) : null,
       err,
       el("div", { class: "cc-dialog-actions" }, cancel, yes));
     yes.focus();

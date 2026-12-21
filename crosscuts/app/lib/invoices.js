@@ -880,7 +880,25 @@ function setMyob(db, id, dateOrNull, req) {
   })();
 }
 
+// Has anyone worked on this invoice? (Shared by lib/jobmerge.js and lib/jobdelete.js, 0.2.63.) An invoice
+// Crosscuts raised by itself (deposit, progress or final, pending a value or due) that nobody has touched
+// is not: no number, never issued, sent, paid, waived or voided, no custom lines, notes, typed bill-to or
+// dates, no MYOB entry, no emails, contacts, reminders or bank payments. Losing one of those loses nothing.
+const HAND_COLS = [
+  "number", "issue_date", "due_date", "paid_date", "total_cents", "bill_to_name", "bill_to_address", "bill_to_abn",
+  "site_address", "myob_entered_date", "external_id", "last_contacted_date", "followup_days", "sent_date",
+  "replaces_id", "reference", "client_po", "void_reason", "waive_reason",
+];
+function workedOn(db, inv) {
+  if (!["pending", "due"].includes(inv.status) || inv.kind === "extra") return true;
+  if ((inv.origin || "crosscuts") !== "crosscuts" || inv.lines_custom || inv.notes || inv.follow_up_notes || inv.reminders_paused) return true;
+  if (HAND_COLS.some((c) => inv[c] != null && inv[c] !== "")) return true;
+  const any = (t) => !!db.prepare(`SELECT 1 AS x FROM ${t} WHERE invoice_id = ? LIMIT 1`).get(inv.id);
+  return ["bank_allocations", "invoice_lines", "invoice_contacts", "invoice_emails", "invoice_reminders"].some(any);
+}
+
 module.exports = {
+  workedOn,
   // contract
   onScheduled,
   onOrderListSent,

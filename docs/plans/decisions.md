@@ -152,3 +152,4 @@ Todd answered each of these one at a time:
 ## Delete a job (Todd, 2026-12-21; `job-delete-plan.md`, mockups `review/job-delete/`)
 
 - **Delete job…** in the job's More menu, below Link to a Joinr quote. **Admins only**, and only a job with **nothing attached**; otherwise it says what the job has and offers Archive or Merge. Can't be undone; the audit log keeps the job's details. No Select on the Jobs list.
+- 0.2.63 build (Todd, 2026-12-21): **untouched invoices Crosscuts made by itself** (never issued, sent, paid or edited) **go with a deleted job**; any other invoice still blocks. **No job number is ever reused**, typed quote numbers included: a number that belonged to a deleted job is refused, and an automatic path (Joinr) gets a J- number instead.

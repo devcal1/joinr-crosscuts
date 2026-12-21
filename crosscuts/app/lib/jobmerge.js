@@ -40,16 +40,8 @@ const empty = (v) => v == null || v === "";
 const one = (db, sql, ...a) => db.prepare(sql).get(...a);
 const n = (db, sql, ...a) => (one(db, sql, ...a) || { n: 0 }).n;
 
-// A live invoice nobody has worked on: raised by the system when the job was placed on the board
-// (pending a value, or due), with no number, no custom lines, no notes, no emails, contacts or reminders.
-// Losing one of these loses nothing, so it never blocks a merge.
-function touched(db, inv) {
-  if (!["pending", "due"].includes(inv.status) || inv.number || inv.lines_custom || inv.notes || inv.follow_up_notes) return true;
-  if (n(db, "SELECT COUNT(*) AS n FROM bank_allocations WHERE invoice_id = ?", inv.id)) return true; // bank payments are never dropped
-  return ["invoice_lines", "invoice_contacts", "invoice_emails", "invoice_reminders"].some((t) =>
-    n(db, `SELECT COUNT(*) AS n FROM ${t} WHERE invoice_id = ?`, inv.id)
-  );
-}
+// A live invoice nobody has worked on never blocks a merge: lib/invoices.js workedOn (shared with deleting a job).
+const touched = (db, inv) => invoices.workedOn(db, inv);
 
 // The invoices both jobs hold a live (not void, not extra) one of: [{kind, dup, keep}] (the rows). A deposit
 // or a final is one per job; a split of four or more parts has several progress payments, so those pair
@@ -372,6 +364,7 @@ function merge(db, req, dupId, keepId) {
     db.prepare("DELETE FROM jobs WHERE id = ?").run(dup.id);
     // The kept job took the quote number while the duplicate still held it as its job number: now it is free.
     jobnumber.renumberFromQuote(db, req, keep.id);
+    jobnumber.guardDeleted(db, req, keep.id); // 0.2.63: a filled quote number never brings back a deleted job's number
 
     audit.log(req, {
       action: "job.merge",

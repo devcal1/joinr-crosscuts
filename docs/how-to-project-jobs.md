@@ -44,7 +44,7 @@ Drag the tile from **Won** to **Projects** on the Pipeline, or press **Move** on
 
 ## Delete a job
 
-Admins only. On the job page, open **More** and press **Delete job...**. A job with nothing attached (no invoice, photo, order, board day, note, task, Joinr link and the like) asks once, then is deleted: its ticked project steps, names and other rows Crosscuts made go with it, and the audit log keeps its details. Its number is never given to another job. A job with anything attached can't be deleted: the window lists what it has, with **Archive** (finished with) and **Merge into...** (a duplicate).
+Admins only. On the job page, open **More** and press **Delete job...**. A job with nothing attached (no photo, order, board day, note, task, Joinr link, invoice someone has worked on, and the like) asks once, then is deleted: the unissued invoices Crosscuts made for it, its ticked project steps, names and other rows Crosscuts made go with it, and the audit log keeps its details. Its number is never used again: typing a quote number that would bring it back is refused ("... was used by a deleted job"), and a Joinr quote with that number gets a J- number instead, the quote number kept in its own field. A job with anything attached can't be deleted: the window lists what it has, with **Archive** (finished with) and **Merge into...** (a duplicate).
 
 ## Read the job page
 

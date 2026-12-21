@@ -486,6 +486,8 @@ r.post("/", "jobs.edit", handle((req, res) => {
   const asked = body.stage === undefined || body.stage === null ? "quoted" : parseStage(req, body.stage);
   const stage = VIRTUAL.has(asked) ? "design_ordering" : asked;
   if (asked === "ordering") values.sent_to_ordering_at = new Date().toISOString();
+  // 0.2.63: a typed quote number that would become a deleted job's number is refused.
+  if (values.quote_number != null) jobnumber.refuseDeleted(db, null, values.quote_number);
 
   // Entry effects of a manual stage (the same as a hand move into it): the
   // stage's key date if the body didn't send one, and archived for the
@@ -528,6 +530,7 @@ r.patch("/:id", "jobs.edit", handle((req, res) => {
   const values = parseBody(req, body);
   if ("name" in values && !values.name) throw bad("name is required");
   const newStage = body.stage === undefined ? undefined : parseStage(req, body.stage);
+  if (values.quote_number != null && values.quote_number !== existing.quote_number) jobnumber.refuseDeleted(db, existing, values.quote_number);
 
   db.transaction(() => {
     // Only fields whose value actually changes are written and audited.

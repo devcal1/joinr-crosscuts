@@ -402,6 +402,8 @@ function acceptTx(db, req, id) {
     joinrguard.markApplied(db, newId, row.id);
 
     audit.log(req, { action: "job.create", entityType: "job", entityId: newId, after: values });
+    // 0.2.63: never a deleted job's number; the job keeps its J- number then (audited as job.renumber).
+    require("./jobnumber").guardDeleted(db, req, newId);
     // 0.2.37: a Won job's deposit (or whatever part is ready at Won) falls due (never throws).
     invoices.syncReady(db, newId, req);
     audit.log(req, {

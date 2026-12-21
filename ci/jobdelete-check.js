@@ -8,7 +8,9 @@
 //  2. A row in any ATTACHED table (and a comment, a shift report, a Joinr link) refuses the delete with 409,
 //     and the job stays.
 //  3. A job with only AUTO rows (plus follows and notifications) is deleted with them; an audit row keeps it.
-//  4. Job numbers are not reused: deleting the newest job does not hand its id or J- number to the next.
+//  4. Job numbers are not reused: deleting the newest job does not hand its id or J- number to the next, and a
+//     deleted job's quote-made number is refused for a person and avoided by the automatic paths.
+//  5. Invoices: untouched ones Crosscuts made go with the job; any worked-on one blocks, named.
 "use strict";
 const fs = require("fs");
 const os = require("os");
@@ -21,6 +23,7 @@ process.env.CONFIG_DIR = path.join(tmp, "config");
 const APP = process.cwd();
 const db = require(path.join(APP, "db"));
 const jobdelete = require(path.join(APP, "lib", "jobdelete"));
+const jobnumber = require(path.join(APP, "lib", "jobnumber"));
 
 let asserted = 0;
 function fail(msg) {
@@ -151,6 +154,50 @@ for (const bad of [999999, 0, -1]) {
   try { jobdelete.remove(db, REQ, bad); fail(`remove ${bad} should be 404`); } catch (e) { ok(e.status === 404, `remove ${bad}: wanted 404, got ${e.status}`); }
 }
 
+// ---- 2b. invoices ----
+const inv = (jobId, cols) => {
+  const c = { job_id: jobId, kind: "deposit", status: "pending", ...(cols || {}) };
+  const k = Object.keys(c);
+  return Number(db.prepare(`INSERT INTO invoices (${k.join(", ")}) VALUES (${k.map(() => "?").join(", ")})`).run(...k.map((x) => c[x])).lastInsertRowid);
+};
+{
+  const id = job("untouched invoices", { value_cents: 1000000 });
+  inv(id, { kind: "deposit", status: "due", became_due_date: "2026-12-01", due_reason: "scheduled", part_no: 1 });
+  inv(id, { kind: "progress", status: "pending", part_no: 2 });
+  const c = jobdelete.check(db, id);
+  ok(c.canDelete, "untouched invoices Crosscuts made don't block: " + JSON.stringify(c.attached));
+  ok(c.goes.some((g) => g.what === "unissued invoices Crosscuts made" && g.count === 2), "they are listed as going with it: " + JSON.stringify(c.goes));
+  jobdelete.remove(db, REQ, id);
+  ok(count("SELECT COUNT(*) AS n FROM invoices WHERE job_id = ?", id) === 0, "the untouched invoices are gone");
+  const a = JSON.parse(one("SELECT after_json FROM audit_log WHERE action = 'job.delete' AND entity_id = ?", String(id)).after_json);
+  ok(Array.isArray(a.removed.invoices) && a.removed.invoices.length === 2 && a.removed.invoices[0].kind === "deposit" && "suggestedCents" in a.removed.invoices[0], "the audit row lists the invoices removed: " + JSON.stringify(a.removed.invoices));
+}
+for (const [why, cols, word, child] of [
+  ["an issued invoice", { status: "issued", number: "CC-9001", issue_date: "2026-12-01", total_cents: 100 }, "issued invoice"],
+  ["a paid invoice", { status: "paid", number: "CC-9002", paid_date: "2026-12-02" }, "paid invoice"],
+  ["a void invoice", { status: "void", void_reason: "x" }, "void invoice"],
+  ["an extra", { kind: "extra", status: "due" }, "extra invoice"],
+  ["notes typed on it", { notes: "call first" }, "invoice someone has worked on"],
+  ["a typed due date", { due_date: "2026-12-20" }, "invoice someone has worked on"],
+  ["custom lines", { lines_custom: 1 }, "invoice someone has worked on"],
+  ["an email row", {}, "invoice someone has worked on", "invoice_emails"],
+  ["an invoice line", {}, "invoice someone has worked on", "invoice_lines"],
+]) {
+  const id = job("worked-on invoice: " + why);
+  const iid = inv(id, cols);
+  if (child) seed(child, null, { invoice_id: iid });
+  refused(id, why, word);
+  ok(count("SELECT COUNT(*) AS n FROM invoices WHERE id = ?", iid) === 1, `${why}: the invoice stays`);
+}
+{
+  // A worked-on invoice blocks even beside an untouched one, and the untouched one stays too.
+  const id = job("mixed invoices");
+  inv(id, { kind: "deposit", status: "due" });
+  inv(id, { kind: "progress", status: "issued", number: "CC-9003" });
+  refused(id, "issued beside untouched", "issued invoice");
+  ok(count("SELECT COUNT(*) AS n FROM invoices WHERE job_id = ?", id) === 2, "a refused delete removes nothing");
+}
+
 // ---- 3. only auto rows: deleted with the job ----
 {
   const id = job("auto rows only");
@@ -196,6 +243,50 @@ for (const bad of [999999, 0, -1]) {
   ok(cRow.id > b, `the next job's id (${cRow.id}) should be past the deleted one's (${b})`);
   ok(cRow.job_number !== bNum, `the next job took the deleted job's number ${bNum}`);
   ok(exists(a), "the older job stays");
+}
+{
+  // A number from a quote: kept in the delete's audit row, refused for a person, avoided automatically.
+  const q = job("quote numbered", { quote_number: "Q-777" });
+  ok(one("SELECT job_number FROM jobs WHERE id = ?", q).job_number === "Q-777", "a quote number becomes the job number");
+  jobdelete.remove(db, REQ, q);
+  const h = jobnumber.deletedHolder(db, " q-777 ");
+  ok(h && h.jobNumber === "Q-777" && h.name === "quote numbered", "the deleted number is found, trimmed, any case: " + JSON.stringify(h));
+  const refusedFor = (j, qn) => { try { jobnumber.refuseDeleted(db, j, qn); return null; } catch (e) { return e; } };
+  const e1 = refusedFor(null, "q-777");
+  ok(e1 && e1.status === 400 && /^Q-777 was used by a deleted job \(quote numbered, deleted \d{4}-\d{2}-\d{2}\)\. Use another number\.$/.test(e1.message), "a new job typing it is refused: " + (e1 && e1.message));
+  const g = job("generic one");
+  const gRow = one("SELECT * FROM jobs WHERE id = ?", g);
+  ok(refusedFor(gRow, "Q-777"), "a generic job typing it is refused");
+  const named = job("named one", { quote_number: "Q-888" });
+  ok(!refusedFor(one("SELECT * FROM jobs WHERE id = ?", named), "Q-777"), "a job that keeps its own number may hold it as a quote number");
+  ok(!refusedFor(null, "Q-779"), "another number is fine");
+  // The automatic paths: the insert trigger takes the free number, the guard puts the J- number back.
+  const auto = job("from joinr", { quote_number: "Q-777", source: "joinr" });
+  ok(one("SELECT job_number FROM jobs WHERE id = ?", auto).job_number === "Q-777", "(the trigger took it)");
+  ok(jobnumber.guardDeleted(db, REQ, auto) === true, "the guard changes it");
+  const after = one("SELECT job_number, quote_number FROM jobs WHERE id = ?", auto);
+  ok(/^J-\d+$/.test(after.job_number) && after.quote_number === "Q-777", "the job keeps a J- number and its quote number: " + JSON.stringify(after));
+  ok(count("SELECT COUNT(*) AS n FROM audit_log WHERE action = 'job.renumber' AND entity_id = ? AND after_json LIKE '%deleted job%'", String(auto)) === 1, "the change is in the job's history");
+  ok(jobnumber.renumberFromQuote(db, REQ, g) === null || one("SELECT job_number FROM jobs WHERE id = ?", g).job_number !== "Q-777", "renumberFromQuote never takes it");
+  db.prepare("UPDATE jobs SET quote_number = 'Q-777' WHERE id = ?").run(g);
+  jobnumber.auditAfterWrite(db, REQ, g, gRow.job_number);
+  ok(one("SELECT job_number FROM jobs WHERE id = ?", g).job_number === gRow.job_number, "a quote number set through the write path leaves the J- number");
+  // A merge's job.delete (reason merged) frees its number on purpose: not reserved.
+  db.prepare("INSERT INTO audit_log (action, entity_type, entity_id, before_json, after_json) VALUES ('job.delete', 'job', '9999', ?, ?)")
+    .run(JSON.stringify({ job_number: "Q-555", name: "merged dup" }), JSON.stringify({ reason: "merged", intoId: 1 }));
+  ok(!jobnumber.deletedHolder(db, "Q-555"), "a merged duplicate's number stays free");
+}
+{
+  // Speed: the look-up with many job audit rows.
+  const ins = db.prepare("INSERT INTO audit_log (action, entity_type, entity_id, before_json, after_json) VALUES (?, 'job', ?, ?, ?)");
+  db.transaction(() => {
+    for (let i = 0; i < 60000; i++) ins.run(i % 50 ? "job.update" : "job.delete", String(100000 + i), JSON.stringify({ job_number: "P-" + i, name: "n" }), JSON.stringify({ reason: i % 100 ? "deleted" : "merged" }));
+  })();
+  const t0 = Date.now();
+  for (let i = 0; i < 20; i++) jobnumber.deletedHolder(db, "P-" + (i * 50));
+  const ms = (Date.now() - t0) / 20;
+  console.log(`jobdelete-check: deletedHolder over 60,000 job audit rows: ${ms.toFixed(1)} ms a look-up`);
+  ok(ms < 250, `deletedHolder is too slow: ${ms} ms`);
 }
 
 console.log(`jobdelete-check: ok (${asserted} assertions)`);
