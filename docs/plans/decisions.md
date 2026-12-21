@@ -164,3 +164,7 @@ Todd answered each of these one at a time:
 - Acknowledge is replaced by a Job / Joinr choice per difference (starting on Joinr), with All Joinr, All job and Save choices. Not won or deleted: keep it, open in Joinr, or move to Lost. A "Choose which is right…" line stays while the job and Joinr differ. Issued invoices never change.
 - MYOB catch-up: Accounts may undo only archives made on the catch-up page (0.2.64).
 - 0.2.65 rule (Todd, 2026-12-21): when a newer revision is won, taking Joinr's **value or materials** moves the job onto it and lifts the hold; keeping both as the job leaves it on the old revision, still on hold.
+
+## Un-issue an invoice (Todd, 2026-12-21; `invoice-unissue-plan.md`)
+
+- An issued invoice, sent or not, with nothing paid, can be put back to draft and corrected. It keeps its number; the job's stage is left alone; a MYOB tick is cleared with a reminder to fix MYOB.
