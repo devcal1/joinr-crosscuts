@@ -92,6 +92,7 @@ SUITES=(
   m28-accounts-vehicles
   jobs-tradify
   jobmerge
+  jobdelete # 0.2.63: delete a job with nothing attached
   projects-closeout
   amex
   invoice-send

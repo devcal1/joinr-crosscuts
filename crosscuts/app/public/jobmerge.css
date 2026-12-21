@@ -47,3 +47,13 @@
 .jd-dupwhat b { color: var(--teal-tint); }
 .jd-dupkind { color: var(--label); font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; margin-left: 4px; }
 .jd-dupbtns { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Delete job (jobdelete.js, 0.2.63): the More menu line and its dialogs. Red is only for the line and the
+   Delete job button (the destructive action). */
+.jx-box { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--hairline); }
+.jx-mi { font-weight: 700; }
+.jx-hint { display: block; padding: 0 10px 6px; color: var(--muted); font-size: 12px; }
+.jx-lead { margin: 0; color: var(--body); font-size: 14px; }
+.jx-muted { margin: 0; color: var(--muted); font-size: 13px; }
+.jx-has { margin: 0; color: var(--orange-tint); font-size: 14px; }
+.jx-list { margin: 0; padding-left: 18px; color: var(--body); font-size: 14px; }

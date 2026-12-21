@@ -410,6 +410,21 @@ r.post("/:id/merge", "jobs.edit", handle((req, res) => {
   res.json({ ...done, job: loadOne(req, done.kept) });
 }));
 
+// 0.2.63 (docs/plans/job-delete-plan.md): delete a job with nothing attached. Admins only. The list of what
+// counts as attached, and what goes with the job, is lib/jobdelete.js.
+const jobdelete = require("../lib/jobdelete");
+r.get("/:id/delete-check", "users.admin", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  res.json(jobdelete.check(db, id));
+}));
+
+r.delete("/:id", "users.admin", handle((req, res) => {
+  const id = parseId(req);
+  if (!id) return res.status(404).json({ error: "Not found" });
+  res.json({ deleted: jobdelete.remove(db, req, id) });
+}));
+
 r.post("/:id/link-quote", "jobs.edit", handle((req, res) => {
   const id = parseId(req);
   if (!id) return res.status(404).json({ error: "Not found" });

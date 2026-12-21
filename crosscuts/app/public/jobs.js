@@ -40,6 +40,18 @@
     sset("localStorage", "cc.jobs.last", String(jobId));
   }
 
+  // 0.2.63: after a job is deleted (jobdelete.js), a short "Deleted J... name" line at the top of the list,
+  // and the list stays open instead of opening a job.
+  const deletedNote = !onJobPage && params.get("deleted") === "1" ? sget("sessionStorage", "cc.jobs.deleted") : null;
+  if (!onJobPage && params.has("deleted")) {
+    try { sessionStorage.removeItem("cc.jobs.deleted"); } catch (e) { /* blocked */ }
+    history.replaceState(null, "", location.pathname);
+  }
+  if (deletedNote) {
+    $("jdList").prepend(el("p", { class: "jd-deleted", role: "status", text: deletedNote + "." }));
+    const pick = $("jdPick");
+    if (pick) pick.textContent = deletedNote + ". Choose a job from the list.";
+  }
   const qEl = $("q");
   const stageEl = $("stage");
   const rowsEl = $("rows");
@@ -293,7 +305,7 @@
     }
     const jobs = await load();
     // jobs.html on a wide screen opens your most recent job, else the first in the list. On a phone it is the list.
-    if (!onJobPage && !phone.matches) {
+    if (!onJobPage && !phone.matches && !deletedNote) {
       let target = Number(sget("localStorage", "cc.jobs.last"));
       if (!(Number.isInteger(target) && target > 0) || !(jobs || []).some((j) => j.id === target)) {
         // Not in the list as filtered: check it still exists before opening it.

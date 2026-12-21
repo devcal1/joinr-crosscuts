@@ -42,6 +42,10 @@ While the banner is up, nobody can mark order lines ordered, add Materials to or
 
 Drag the tile from **Won** to **Projects** on the Pipeline, or press **Move** on its card. On the job page, click the stage in **Progress**: it asks first. Lost and Archived are under **More**, with the stage history, Merge and Link to a Joinr quote.
 
+## Delete a job
+
+Admins only. On the job page, open **More** and press **Delete job...**. A job with nothing attached (no invoice, photo, order, board day, note, task, Joinr link and the like) asks once, then is deleted: its ticked project steps, names and other rows Crosscuts made go with it, and the audit log keeps its details. Its number is never given to another job. A job with anything attached can't be deleted: the window lists what it has, with **Archive** (finished with) and **Merge into...** (a duplicate).
+
 ## Read the job page
 
 - **Needs attention**, at the top of Overview, lists what the job is waiting on: no project manager, lines with no supplier or colour, an overdue order, an open issue, a task due this week, money ready to invoice. Overdue things are red and come first. Each line links to the tab that fixes it. You only see lines for parts you may open.

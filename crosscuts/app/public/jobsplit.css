@@ -77,6 +77,8 @@
 .jd-rowstage .hs-pct { margin-left: auto; letter-spacing: normal; }
 .jd-empty-row { padding: 10px; color: var(--label); font-size: 14px; }
 .jd-count { font-size: 13px; margin: 10px 0 0; }
+/* 0.2.63: "Deleted J... name" after a job is deleted (jobs.js). */
+.jd-deleted { margin: 0 0 10px; padding: 8px 10px; border-left: 3px solid var(--teal); background: var(--surface); color: var(--white); font-size: 13px; overflow-wrap: anywhere; }
 
 /* The job on the right: left-aligned, wider than the old centred column. */
 .jd > main.jobs-page { margin: 0; width: 100%; max-width: 1100px; box-sizing: border-box; padding: 20px 26px 48px; min-width: 0; }
