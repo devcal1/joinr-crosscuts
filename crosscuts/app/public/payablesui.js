@@ -162,7 +162,8 @@
           // On the monthly list from this month, or the invoice's month if later (Todd 2026-12-18).
           const cur = P.currentPeriod(todayISO());
           const from = line.period > cur ? line.period : cur;
-          if (!confirm(`Add ${line.payee} to Monthly suppliers from ${P.longLabel(from)}? This invoice moves up into its supplier line for ${P.longLabel(line.period)}, with its amount, ticks, file, description and dates.`)) return;
+          const stops = line.recurrence && line.recurrence.active ? " It stops repeating here; later repeats not yet edited or paid are removed." : "";
+          if (!confirm(`Add ${line.payee} to Monthly suppliers from ${P.longLabel(from)}? This invoice moves up into its supplier line for ${P.longLabel(line.period)}, with its amount, ticks, file, description and dates.${stops}`)) return;
           try {
             await call("POST", `/api/payables/${line.id}/convert`, {});
             d.close();

@@ -37,6 +37,13 @@ r.post("/recurrences/:id/stop", EDIT, handle((req, res) => {
   res.status(204).end();
 }));
 
+// Moves a supplier's line in that month down to an individual invoice (the reverse of convert).
+// 201 {payable, supplier, keptLater}. A Paid line is users.admin only (403).
+r.post("/from-supplier/:period/:supplierId", EDIT, handle((req, res) => {
+  const period = payables.periodOr404(req.params.period);
+  res.status(201).json(payables.fromSupplier(db, req, period, idOr404(req.params.supplierId), suppliers));
+}));
+
 r.get("/:id", VIEW, handle((req, res) => {
   res.json(payables.get(db, idOr404(req.params.id)));
 }));

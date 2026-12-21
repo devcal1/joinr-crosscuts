@@ -331,8 +331,8 @@ a.hs-btn:hover { text-decoration: none; }
 }
 .su-det-note .su-in-note { height: 26px; font-size: 13px; }
 .su-det-file { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; overflow-wrap: anywhere; }
-/* Remove from <month> wraps rather than spill out of a narrow month. */
-.su-det-del { min-width: 0; }
+/* Move to individual invoices and Remove from <month> wrap rather than spill out of a narrow month. */
+.su-det-del { min-width: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
 .su-det-del .hs-btn { max-width: 100%; white-space: normal; text-align: left; }
 .su-note-ro { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 .su-file { font-size: 13px; line-height: 1.3; }

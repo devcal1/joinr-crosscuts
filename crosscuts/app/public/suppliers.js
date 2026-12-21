@@ -290,7 +290,13 @@
         "aria-label": `Remove ${R.name} from ${P.longLabel(pane.period)}`,
       });
       del.addEventListener("click", () => removeLine(R));
-      R.detailTr.firstChild.firstChild.append(el("span", { class: "su-det-label" }), el("div", { class: "su-det-del" }, del));
+      // Todd 2026-12-22: a line put in the wrong section moves down to Individual invoices.
+      const move = el("button", {
+        type: "button", class: "hs-btn su-mini", text: "Move to individual invoices",
+        "aria-label": `Move ${R.name} in ${P.longLabel(pane.period)} to individual invoices`,
+      });
+      move.addEventListener("click", () => moveDown(R));
+      R.detailTr.firstChild.firstChild.append(el("span", { class: "su-det-label" }), el("div", { class: "su-det-del" }, move, del));
     }
     R.detailTr.hidden = true;
 
@@ -1051,6 +1057,58 @@
         : `Removed ${R.name} from ${month}.`;
       pane.setStatus(s, { undo: { id: R.id, name: R.name } });
       say(s);
+    });
+  }
+
+  // Moves the line down to an individual invoice in the same month, with its amount, ticks, note
+  // and file; the supplier comes off Monthly suppliers from then on (Todd 2026-12-22). Make a
+  // supplier account on the invoice moves it back.
+  function moveDown(R) {
+    if (R.dead) return;
+    const pane = R.pane;
+    const month = P.longLabel(pane.period);
+    if (R.server.paid && !canPay()) {
+      R.error = `${R.name} is marked Paid in ${month}. Only an admin can move it.`;
+      renderMsg(R);
+      say(R.error);
+      return;
+    }
+    if (isDirty(R)) {
+      R.error = "Save or undo the changes on this line first.";
+      renderMsg(R);
+      say(R.error);
+      return;
+    }
+    const cur = P.currentPeriod(todayISO());
+    const from = pane.period > cur ? pane.period : cur;
+    if (!confirm(`Move ${R.name} to individual invoices for ${month}? Its amount, ticks, note and file move with it, and ${R.name} comes off Monthly suppliers from ${P.longLabel(from)} on. Make a supplier account on the invoice moves it back.`)) return;
+    enqueue(R, async () => {
+      if (R.dead) return;
+      R.busyText = "Moving...";
+      renderMsg(R);
+      let out;
+      try {
+        out = await call("POST", `/api/payables/from-supplier/${pane.period}/${R.id}`, {});
+      } catch (e) {
+        R.busyText = "";
+        R.error = `Not moved. ${e.message}`;
+        renderMsg(R);
+        say(R.error);
+        return;
+      }
+      R.busyText = "";
+      loadSuppliers();
+      loadOwing();
+      for (const q of panes) {
+        if (!q) continue;
+        if (q.refresh) q.refresh().catch((e) => toast(`Error: ${e.message}`));
+        if (q.ind) q.ind.load();
+      }
+      const kept = (out && out.keptLater) || [];
+      let msg = `Moved ${R.name} to individual invoices for ${month}.`;
+      if (kept.length) msg += ` It stays in ${kept.map((p) => P.longLabel(p)).join(", ")}, which already had a line for it.`;
+      pane.setStatus(msg);
+      say(msg);
     });
   }
 

@@ -2,6 +2,7 @@
 
 Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
 
+- 2026-12-22 (Todd): **supplier lines and individual invoices move both ways** (0.2.67): Move to individual invoices takes the supplier off Monthly suppliers from then on (no repeat made); Make a supplier account on a payee that is already a supplier goes back to that supplier, and a repeating invoice stops repeating.
 - 2026-12-21 (Todd): **MYOB catch-up removed**: page, button, routes; recorded MYOB invoices stay (Take back stays for them).
 - 2026-12-21 (Todd): **after un-issue and re-issue, overdue reminders start again from the first.**
 - 2026-12-21 (Todd): **un-issue an invoice** (`invoice-unissue-plan.md`, 0.2.66): an issued invoice, sent or not, with nothing paid can go back to an editable draft; it keeps its number and is issued again with the same one; the job's stage is left as it is (re-sending doesn't move it again); a ticked Entered in MYOB is cleared with a reminder to fix it in MYOB.

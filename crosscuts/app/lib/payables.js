@@ -396,12 +396,15 @@ function movedNote(r) {
   if (desc.length > room) desc = desc.slice(0, Math.max(0, room - 3)).trimEnd() + "...";
   return [desc, tail].filter(Boolean).join("; ");
 }
+// A payee that is already a supplier (one moved down by mistake, Todd 2026-12-22) goes back to that
+// supplier, put back on the monthly list (suppliers.takeIn). A repeating invoice stops repeating, as
+// the supplier is listed every month from now on; its later repeats go as Stop repeating does.
 function convert(db, req, id, suppliers) {
   return db.transaction(() => {
     const r = row(db, id);
     if (r.supplier_id != null) throw conflict("This payee is already a supplier account");
-    const current = Periods.currentPeriod(sydneyToday());
-    const supplier = suppliers.create(db, req, { name: r.payee, fromPeriod: r.period > current ? r.period : current });
+    const supplier = suppliers.takeIn(db, req, r.period, r.payee);
+    if (r.recurrence_id != null && r.r_stopped == null) stopRecurrence(db, req, r.recurrence_id);
     const now = nowIso();
     const fileId = r.f_id == null ? null : r.f_id;
     // The invoice lets go of its file first: file_id is UNIQUE on both tables.
@@ -431,6 +434,38 @@ function convert(db, req, id, suppliers) {
     });
     const gone = db.prepare(`${SELECT} WHERE p.id = ?`).get(id);
     return { payable: toPayable(gone), supplier, line };
+  })();
+}
+
+// Moves a supplier's line in `period` down to an individual invoice in the same month (Todd
+// 2026-12-22), the reverse of convert(): the payee is the supplier's name, the note becomes the
+// description, and the amount, Reconciled, Paid (dated the day the line was last saved), MYOB and
+// the same file move with it. suppliers.moveOut() takes the line off the month and the supplier off
+// the monthly list from then on. One transaction. Returns {payable, supplier, keptLater}.
+function fromSupplier(db, req, period, supplierId, suppliers) {
+  return db.transaction(() => {
+    const out = suppliers.moveOut(db, req, period, supplierId);
+    const l = out.line;
+    const now = nowIso();
+    const paidDate = l.paid ? (l.updatedAt ? sydneyToday(new Date(l.updatedAt)) : sydneyToday()) : null;
+    const v = {
+      period,
+      payee: l.supplier.name.slice(0, PAYEE_MAX),
+      description: (l.note || "").slice(0, DESC_MAX),
+      amount_cents: l.state === "na" ? null : l.totalCents,
+      myob: l.myob ? 1 : 0,
+      reconciled: l.reconciled ? 1 : 0,
+      paid_date: paidDate,
+      paid_by: l.paid ? (l.updatedBy ? l.updatedBy.id : userId(req)) : null,
+      file_id: l.file ? l.file.id : null,
+    };
+    const cols = Object.keys(v);
+    const info = db
+      .prepare(`INSERT INTO payables (${cols.join(", ")}, added_by, created_at, updated_at) VALUES (${cols.map(() => "?").join(", ")}, ?, ?, ?)`)
+      .run(...cols.map((c) => v[c]), userId(req), now, now);
+    const pid = Number(info.lastInsertRowid);
+    audit.log(req, { action: "payable.create", entityType: "payable", entityId: pid, after: { ...v, fromSupplier: `${supplierId}:${period}` } });
+    return { payable: get(db, pid), supplier: out.supplier, keptLater: out.keptLater };
   })();
 }
 
@@ -497,6 +532,7 @@ module.exports = {
   attach,
   detach,
   convert,
+  fromSupplier,
   toPayThisMonth,
   noDueDateCount,
   periodOr404,

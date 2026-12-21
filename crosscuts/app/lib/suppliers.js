@@ -578,7 +578,11 @@ function moveIn(db, req, period, supplierId, fields, fileId, fromPayable) {
     const listed = listedRow(db, period, supplierId);
     const sup = supplierOr404(db, supplierId);
     const line = listed ? toLine(listed, period) : blankLine(sup, period);
-    if (line.saved) throw conflict(STALE, { line });
+    // A saved line may be filled only while it holds nothing (a Waiting line with no figure, note,
+    // file or tick), e.g. the hidden line left by moveOut(), put back by takeIn().
+    if (line.saved && !isBlank(line)) {
+      throw conflict(`${sup.name} already has a line in ${Periods.longLabel(period)} with details in it. Remove that line first, or edit it instead.`, { line });
+    }
     const next = { ...fieldsOf(line), ...fields };
     upsertLine(db, req, period, supplierId, line, next, fileId == null ? null : fileId);
     if (!onListIn(sup, period)) markOneOff(db, supplierId, period);
@@ -590,6 +594,95 @@ function moveIn(db, req, period, supplierId, fields, fileId, fromPayable) {
       after: { ...next, fileId: fileId == null ? null : fileId, fromPayable },
     });
     return lineOr404(db, period, supplierId);
+  })();
+}
+
+function isBlank(line) {
+  return line.state === "waiting" && line.totalCents == null && !line.note && !line.file && !line.reconciled && !line.paid && !line.myob;
+}
+
+// The supplier that an individual invoice moving up becomes (Make a supplier account, Todd
+// 2026-12-22): the supplier of that name if there is one (so a line moved down by mistake can go
+// back), else a new one. Either way it is on the monthly list from `period` or the current month,
+// whichever is later, and not taken off `period`. Runs inside the caller's transaction; returns
+// the supplier ({id, name, ...}, created: true for a new one).
+function takeIn(db, req, period, name) {
+  return db.transaction(() => {
+    const current = Periods.currentPeriod(sydneyToday());
+    const from = period > current ? period : current;
+    const folded = foldName(supplierName(name));
+    const match = db.prepare("SELECT * FROM suppliers WHERE kind = ?").all(KIND).find((r) => foldName(r.name) === folded);
+    if (!match) return { ...create(db, req, { name, fromPeriod: from }), created: true };
+    const hidden = db
+      .prepare(
+        `SELECT st.* FROM supplier_month_removed rm
+           LEFT JOIN supplier_statements st ON st.supplier_id = rm.supplier_id AND st.period = rm.period
+          WHERE rm.supplier_id = ? AND rm.period = ?`
+      )
+      .get(match.id, period);
+    if (hidden && hidden.period != null) {
+      const blank = hidden.state === "waiting" && hidden.total_cents == null && !hidden.note && hidden.file_id == null && !hidden.reconciled && !hidden.paid && !hidden.myob;
+      // A line taken off this month with Remove from <month> still holds its details: put it back first.
+      if (!blank) throw conflict(`${match.name} was removed from ${Periods.longLabel(period)} with details in it. Put it back with Add to ${Periods.longLabel(period)} first.`);
+    }
+    if (match.archived_from != null) update(db, req, match.id, { archived: false });
+    if (hidden) db.prepare("DELETE FROM supplier_month_removed WHERE supplier_id = ? AND period = ?").run(match.id, period);
+    return { ...toSupplier(supplierRow(db, match.id)), created: false };
+  })();
+}
+
+// Moves a supplier's line in `period` down to Individual invoices (Todd 2026-12-22: "allow me to
+// move items between the 'supplier' section and 'individual invoices' sections ... This should
+// change the future months also"). The line is taken off that month (hidden, as Remove from
+// <month>) and lets go of its file, and the supplier comes off the monthly list from `period` or
+// the current month, whichever is later; later months that already hold a saved line keep it, as
+// any list change (keptLater names them). Paid lines are admins only, as Remove. Runs inside the
+// caller's transaction (lib/payables.js fromSupplier), which makes the invoice. Returns
+// {line (as it was), supplier, keptLater: [period...]}.
+function moveOut(db, req, period, supplierId) {
+  return db.transaction(() => {
+    periodOr404(period, sydneyToday());
+    const line = lineOr404(db, period, supplierId);
+    if (line.paid && !can(req, "users.admin")) throw new HttpError(403, "Only an admin can move a line marked Paid.");
+    const sup = supplierOr404(db, supplierId);
+    const userId = req && req.user ? req.user.id : null;
+    const now = nowIso();
+    // The hidden line is cleared: its details now live on the invoice (and in the audit row), and a
+    // blank line lets Make a supplier account move it straight back.
+    if (line.saved) {
+      db.prepare(
+        `UPDATE supplier_statements SET state = 'waiting', total_cents = NULL, note = '', reconciled = 0, paid = 0, myob = 0,
+                file_id = NULL, updated_by = ?, updated_at = ? WHERE supplier_id = ? AND period = ?`
+      ).run(userId, nextStamp(line.updatedAt), supplierId, period);
+    }
+    db.prepare("INSERT OR IGNORE INTO supplier_month_removed (supplier_id, period, removed_by, removed_at) VALUES (?, ?, ?, ?)").run(
+      supplierId, period, userId, now
+    );
+    const current = Periods.currentPeriod(sydneyToday());
+    let cut = period > current ? period : current;
+    if (sup.from_period > cut) cut = sup.from_period;
+    const before = { fromPeriod: sup.from_period, archivedFrom: sup.archived_from || null };
+    if (sup.archived_from == null || sup.archived_from > cut) {
+      db.prepare("UPDATE suppliers SET archived_from = ?, updated_at = ? WHERE id = ?").run(cut, nextStamp(sup.updated_at), supplierId);
+      audit.log(req, { action: `${cfg.entity}.update`, entityType: cfg.entity, entityId: supplierId, before, after: { archivedFrom: cut } });
+    }
+    const keptLater = db
+      .prepare(
+        `SELECT st.period FROM supplier_statements st
+          WHERE st.supplier_id = ? AND st.period > ?
+            AND NOT EXISTS (SELECT 1 FROM supplier_month_removed rm WHERE rm.supplier_id = st.supplier_id AND rm.period = st.period)
+          ORDER BY st.period`
+      )
+      .all(supplierId, period)
+      .map((r) => r.period);
+    audit.log(req, {
+      action: `${cfg.statement}.remove`,
+      entityType: cfg.statement,
+      entityId: `${supplierId}:${period}`,
+      before: { name: line.supplier.name, ...fieldsOf(line), fileId: line.file ? line.file.id : null },
+      after: { movedToIndividual: true },
+    });
+    return { line, supplier: toSupplier(supplierRow(db, supplierId)), keptLater };
   })();
 }
 
@@ -795,7 +888,7 @@ function waitingCount(db, period) {
 }
 
 return {
-  list, create, update, month, outstanding, saveLine, removeLine, addToMonth, attach, detach, moveIn, waitingCount,
+  list, create, update, month, outstanding, saveLine, removeLine, addToMonth, attach, detach, moveIn, moveOut, takeIn, waitingCount,
   monthly, saveMonthly,
 };
 }

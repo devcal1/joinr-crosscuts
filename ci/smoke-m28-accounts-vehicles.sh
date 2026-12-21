@@ -217,6 +217,40 @@ req PUT "/api/suppliers/months/$M28_MONTH/$M28_S" "$ADMIN" "$(jq -nc --arg u "$M
 expect_status 200 "admin ticks it paid"
 expect_jq '.paid == true' "paid"
 
+echo "--- moving between Supplier accounts and Individual invoices (Todd 2026-12-22) ---"
+M28_NEXT=$(date -u -d "$M28_MONTH-01 +1 month" +%Y-%m)
+req POST "/api/payables/from-supplier/$M28_MONTH/$M28_S" "$ACCT" '{}'
+expect_status 403 "a Paid line moves down for admins only"
+req POST "/api/payables/from-supplier/$M28_MONTH/$M28_S" "$ADMIN" '{}'
+expect_status 201 "admin moves the line down to Individual invoices"
+expect_jq ".payable.payee == \"$M28_TAG plumber\" and .payable.amountCents == 5000 and .payable.paid == true and .payable.file.id == $M28_F and .payable.supplier == null and .supplier.archived == true" "amount, Paid and the same file move with it"
+M28_PB=$(jqr '.payable.id')
+req GET "/api/suppliers/months/$M28_MONTH" "$ACCT"
+expect_jq "[.lines[] | select(.supplier.id == $M28_S)] | length == 0" "gone from Supplier accounts this month"
+req GET "/api/suppliers/months/$M28_NEXT" "$ACCT"
+expect_jq "[.lines[] | select(.supplier.id == $M28_S)] | length == 0" "and from next month"
+req GET "/api/payables/months/$M28_MONTH" "$ACCT"
+expect_jq "[.lines[] | select(.id == $M28_PB)] | length == 1" "listed in Individual invoices"
+req POST "/api/payables/from-supplier/$M28_MONTH/$M28_S" "$ADMIN" '{}'
+expect_status 404 "only once: the line has moved"
+req POST "/api/payables/$M28_PB/convert" "$ADMIN" '{}'
+expect_status 201 "Make a supplier account moves it back up"
+expect_jq ".supplier.id == $M28_S and .line.totalCents == 5000 and .line.paid == true and .line.file.id == $M28_F" "to the same supplier, with its details and file"
+req GET "/api/suppliers/months/$M28_NEXT" "$ACCT"
+expect_jq "[.lines[] | select(.supplier.id == $M28_S)] | length == 1" "on the monthly list again: next month lists it"
+req POST /api/payables "$ACCT" "{\"payee\":\"$M28_TAG cleaner\",\"amountCents\":2000,\"dueDate\":\"$M28_TODAY\",\"repeat\":{\"unit\":\"months\",\"every\":1}}"
+expect_status 201 "a monthly repeating invoice"
+M28_PR=$(jqr '.id')
+M28_RR=$(jqr '.recurrence.id')
+req GET "/api/payables/months/$M28_NEXT" "$ACCT"
+expect_jq "[.lines[] | select(.recurrence.id == $M28_RR)] | length == 1" "it repeats next month"
+req POST "/api/payables/$M28_PR/convert" "$ACCT" '{}'
+expect_status 201 "made a supplier account"
+req GET "/api/payables/months/$M28_NEXT" "$ACCT"
+expect_jq "[.lines[] | select(.recurrence.id == $M28_RR)] | length == 0" "its repeat stops: next month's is gone"
+req GET "/api/suppliers/months/$M28_NEXT" "$ACCT"
+expect_jq "[.lines[] | select(.supplier.name == \"$M28_TAG cleaner\")] | length == 1" "next month lists it as a supplier"
+
 req POST /api/payables "$ACCT" "{\"payee\":\"$M28_TAG electrician\",\"amountCents\":100}"
 M28_P2=$(jqr '.id')
 req DELETE "/api/payables/$M28_P2" "$ACCT"

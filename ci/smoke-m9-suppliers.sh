@@ -425,10 +425,11 @@ expect_jq "[.rows[] | select(.action == \"payable.convert\")] | length == 1 and 
 req POST /api/payables "$ACCT" "$(jq -nc --arg n "$M9S_NAME_D" '{payee:$n,period:"2024-07"}')"
 M9S_P2=$(jqr '.id')
 req POST "/api/payables/$M9S_P2/convert" "$ACCT" '{}'
-expect_status 409 "a payee already a supplier: 409, nothing moved"
+# Todd 2026-12-22 (moving between the sections): a payee already a supplier goes to that supplier.
+expect_status 201 "a payee already a supplier moves into that supplier's line"
+expect_jq ".supplier.id == $M9S_D and .supplier.created == false and .line.period == \"2024-07\" and .line.oneOff == true" "the same supplier, a one-off in its earlier month"
 req GET "/api/payables/$M9S_P2" "$ACCT"
-expect_status 200 "the invoice stays"
-req DELETE "/api/payables/$M9S_P2" "$ACCT"
+expect_status 404 "the invoice has moved"
 req PATCH "/api/suppliers/$M9S_D" "$ACCT" '{"archived":true}'
 expect_status 200 "archive supplier D"
 
