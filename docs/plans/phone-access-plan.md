@@ -4,8 +4,24 @@ Status: direction approved by Todd 2026-12-23. Nothing built yet. Questions in s
 
 ## 1. What Todd decided
 
-- The office admin staff (1 iPhone, 3 Android) use **Crosscuts in the phone's browser**, not a new phone app. It is added to the home screen so it opens like an app.
+- Staff (office admin first: 1 iPhone, 3 Android) use **Crosscuts in the phone's browser**, not a new phone app. It is added to the home screen so it opens like an app.
 - Phones reach it **without Tailscale**, through a **Cloudflare Tunnel with Cloudflare Access in front**. The brief's "nothing on the Umbrel is exposed to the internet" changes for this one web address only. The LAN and Tailscale keep working as now.
+
+## 1a. What goes online, by role (Todd, 2026-12-23)
+
+Remote access now covers laptops as well as phones: anyone off the workshop network comes in through the tunnel, never Tailscale.
+
+| Role | Device | Pages through the tunnel |
+|---|---|---|
+| Accounts | Laptop | Everything the role allows |
+| Design / PM | Phone | Planner (the main use), a short job view (quotes, location and map, notes), board, photos |
+| Scheduling | Phone | Board, Planner, photos, end of shift (sign in and out) |
+| Workshop manager | Phone | Board, Planner, photos, end of shift (sign in and out) |
+| Workshop | Phone | Board, end of shift (sign in and out) |
+
+Not named, so no tunnel access unless Todd adds them: Admin (other than Todd), Ordering, Showroom, Clock. A person with two roles gets both lists. Crosscuts enforces the list; Cloudflare only decides who may reach the login page at all.
+
+New page needed: the **short job view** for Design / PM on a phone (mockup first).
 
 ## 2. How a phone gets in
 
@@ -46,7 +62,8 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 
 ## 6. Questions for Todd (one at a time)
 
-1. Which pages go online: only the Accounts pages, or everything each person's role already allows?
+1. ~~Which pages go online~~: answered in section 1a.
+2a. "End of shift (sign in and out)": the End of shift page, or clocking on and off from the phone?
 2. The web address: which domain, and is its DNS on Cloudflare already?
 3. Who is on the allow list (which email addresses)?
 4. How long a Cloudflare sign-in lasts before the emailed code is asked for again (e.g. 24 hours, 1 week, 1 month)?
