@@ -1,6 +1,6 @@
 # Phone access for the office: plan
 
-Status: direction approved by Todd 2026-12-23. Nothing built yet. Questions in section 6 go to Todd one at a time.
+Status: direction and section 6 answered by Todd 2026-12-23. Nothing built yet. Next: phone mockups (section 5, step 2). Phone clock on and off gets its own plan.
 
 ## 1. What Todd decided
 
@@ -66,4 +66,4 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 2a. ~~"End of shift (sign in and out)"~~: **both** (Todd): the End of shift page and clocking on and off from the phone. Clocking from a phone is new (the clock runs only on the tablets today) and needs its own plan: own PIN or login, and whether to check the phone is at the workshop.
 2. ~~The web address~~: **thcabinets.com.au** (Todd), e.g. `crosscuts.thcabinets.com.au`. Its DNS is already on Cloudflare (name servers cruz and karl.ns.cloudflare.com, checked 2026-12-23).
 3. ~~Allow list~~: **any @thcabinets.com.au address, plus named personal emails** for staff without a company address (Todd). Leaving staff: remove their named extra (a company address goes when the mailbox does) and disable their Crosscuts login.
-4. How long a Cloudflare sign-in lasts before the emailed code is asked for again (e.g. 24 hours, 1 week, 1 month)?
+4. ~~Cloudflare sign-in length~~: **4 months** (Todd). Check Cloudflare's longest allowed session at set-up; if it is shorter, use its longest and tell Todd.
