@@ -4,8 +4,8 @@ Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) a
 
 ## Start here (2026-12-22)
 
-- **Released: 0.2.67** (2026-12-22): supplier lines and individual invoices move both ways. Todd: Update.
-- **Built, not pushed: 0.2.68**: pay run boxes move with the arrow keys.
+- **Released: 0.2.67**: supplier lines and individual invoices move both ways. Todd: Update.
+- **Built, not pushed: 0.2.68** (pay run arrows). Held: push with the next features as one release.
 
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **093**.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
