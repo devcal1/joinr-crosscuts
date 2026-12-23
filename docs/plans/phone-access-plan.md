@@ -46,6 +46,18 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 
 **Not in this release:** clocking on and off from a phone (its own plan first; Todd answered "both" to 2a).
 
+**Build notes (2026-12-23, from reading `lib/auth.js`, `lib/routes.js` and `server.js`; not built).**
+- **Fail closed.** "Valid Access token = remote" is not enough: a tunnel request with a missing or bad token would look like the LAN and get everything. Any request for the public host name, or carrying any `Cf-` header, must be refused unless its token checks out (signature, issuer, audience, expiry). With no Cloudflare settings saved, all such requests are refused.
+- The remote check belongs in `requirePerm` and `pageGate` (both in `lib/auth.js`), before `login` access is allowed: `login` pages and routes (the dashboard, for one) are otherwise open to every role. `public` routes also need the token when they come through the tunnel. Files served outside those two gates (static assets, uploads) need checking too.
+- `clientIp()` and the direct `req.ip` reads in `lib/audit.js` and `lib/alarms.js` must all use the same real-address helper.
+- Cookies need `Secure` through the tunnel (https) but not on the LAN (http).
+- Remote lists follow roles, but permissions can also be granted one by one. Rule to build: a page needs both its normal permission and a place on one of the person's role lists.
+- Home (`/`) through the tunnel goes to the person's first tab: Planner for Design / PM, Board for Scheduling, Workshop manager and Workshop. Accounts and the owner keep the dashboard.
+- The bell, Tasks and Messages are on nobody's phone list, so the phone bar leaves them out.
+- New role permissions: `shift.report` for Scheduling, `photos.search` for Workshop manager. These also apply on the LAN.
+- The board's phone layout replaces the grid only under the phone width, never in TV mode or print.
+- Demo to build against: `.dev/phone-demo/run.js` (port 3333, made-up fortnight from 21 Dec 2026).
+
 **D. Docs.** The brief's network lines, `docs/` how-to for the Cloudflare set-up, and the decision in `decisions.md`.
 
 ## 4. What Todd should know
