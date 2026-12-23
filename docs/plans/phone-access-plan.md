@@ -64,6 +64,6 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 
 1. ~~Which pages go online~~: answered in section 1a.
 2a. ~~"End of shift (sign in and out)"~~: **both** (Todd): the End of shift page and clocking on and off from the phone. Clocking from a phone is new (the clock runs only on the tablets today) and needs its own plan: own PIN or login, and whether to check the phone is at the workshop.
-2. The web address: which domain, and is its DNS on Cloudflare already?
+2. ~~The web address~~: **thcabinets.com.au** (Todd), e.g. `crosscuts.thcabinets.com.au`. Its DNS is already on Cloudflare (name servers cruz and karl.ns.cloudflare.com, checked 2026-12-23).
 3. Who is on the allow list (which email addresses)?
 4. How long a Cloudflare sign-in lasts before the emailed code is asked for again (e.g. 24 hours, 1 week, 1 month)?
