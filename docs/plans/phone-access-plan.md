@@ -39,10 +39,12 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 
 **C. Crosscuts changes (one release, after mockups).**
 - **Real phone IP behind the tunnel.** Today `trust proxy 1` takes the address the Umbrel gateway sees. Behind the tunnel that is the connector's address, so every remote phone would look like one device. A failed login on one phone could then lock out the others, and the audit log would lose each phone's own address. Fix: for requests that carry a valid Cloudflare Access token (`Cf-Access-Jwt-Assertion`, checked against the team's signing keys), use `Cf-Connecting-IP`. A header alone is never trusted.
-- **Only the allowed pages online** (depends on question 1): Crosscuts itself refuses the pages that stay on the workshop network when a request comes through the tunnel, as well as Cloudflare's path rules. Two locks, not one.
+- **Only each role's remote pages** (section 1a): a request through the tunnel (valid Access token) gets only the pages and `/api` routes on the person's role lists; others get a plain "Not available away from the workshop" page or 403. Likely a remote list beside each role preset in `lib/permissions.js`, checked where `defineRoutes` and `lib/pages.js` check access. Accounts keeps everything; the owner keeps everything.
 - **Installable:** a web app manifest, home-screen icon and name, opening without browser bars (iPhone and Android).
 - **Phone layouts** for the pages staff use on the phone. Mockups for Todd first, as usual.
 - Audit: sign-ins through the tunnel are marked as remote.
+
+**Not in this release:** clocking on and off from a phone (its own plan first; Todd answered "both" to 2a).
 
 **D. Docs.** The brief's network lines, `docs/` how-to for the Cloudflare set-up, and the decision in `decisions.md`.
 
@@ -50,12 +52,12 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 
 - Cloudflare decrypts the traffic at its edge before passing it down the tunnel, so accounts pages pass through Cloudflare's servers. That is normal for Cloudflare and covered by its terms, but it is the trade for not using Tailscale.
 - If the workshop internet is down, phones can't reach Crosscuts. The LAN is unaffected.
-- Leaving staff: take them off the Cloudflare allow list as well as disabling their Crosscuts login.
+- Leaving staff: remove a named extra email in Cloudflare as well as disabling their Crosscuts login.
 
 ## 5. Order of work
 
-1. Todd answers section 6.
-2. Phone mockups of the chosen pages (`review/phone-access/`).
+1. ~~Todd answers section 6~~ (done 2026-12-23).
+2. **Next:** phone mockups (`review/phone-access/`, 390 px wide, house style, opened in Chrome for Todd): Planner, the new short job view (quotes, location and map, notes), board, photos, End of shift, and the "not available away from the workshop" page. Read `board-exceptions.md` before any board mockup; a phone board view may need a new board exception from Todd.
 3. Crosscuts release (section 3C), smoke-tested in CI.
 4. Cloudflare and Umbrel set-up with Todd (3A, 3B), then a test from one phone on mobile data.
 5. The other three phones.
