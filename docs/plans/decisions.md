@@ -2,6 +2,7 @@
 
 Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
 
+- 2026-12-23 (Todd): **office phones use Crosscuts in the browser, reached through a Cloudflare Tunnel with Cloudflare Access** (`phone-access-plan.md`): no new phone app; no Tailscale on the phones; home-screen install; the one tunnel hostname is the only thing exposed (LAN and Tailscale unchanged).
 - 2026-12-22 (Todd): **supplier lines and individual invoices move both ways** (0.2.67): Move to individual invoices takes the supplier off Monthly suppliers from then on (no repeat made); Make a supplier account on a payee that is already a supplier goes back to that supplier, and a repeating invoice stops repeating.
 - 2026-12-21 (Todd): **MYOB catch-up removed**: page, button, routes; recorded MYOB invoices stay (Take back stays for them).
 - 2026-12-21 (Todd): **after un-issue and re-issue, overdue reminders start again from the first.**

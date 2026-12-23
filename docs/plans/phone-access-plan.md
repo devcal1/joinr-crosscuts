@@ -1,0 +1,52 @@
+# Phone access for the office: plan
+
+Status: direction approved by Todd 2026-12-23. Nothing built yet. Questions in section 6 go to Todd one at a time.
+
+## 1. What Todd decided
+
+- The office admin staff (1 iPhone, 3 Android) use **Crosscuts in the phone's browser**, not a new phone app. It is added to the home screen so it opens like an app.
+- Phones reach it **without Tailscale**, through a **Cloudflare Tunnel with Cloudflare Access in front**. The brief's "nothing on the Umbrel is exposed to the internet" changes for this one web address only. The LAN and Tailscale keep working as now.
+
+## 2. How a phone gets in
+
+1. Staff open an ordinary web address (to be chosen, e.g. `crosscuts.<domain>`).
+2. Cloudflare Access asks for their email and sends a one-time code. Only listed addresses get one. Anyone else never reaches Crosscuts.
+3. Crosscuts' own login follows, with the same accounts, roles and lockouts as today.
+
+No router ports are opened. The connector on the Umbrel makes an outgoing link to Cloudflare, so the home IP stays hidden.
+
+## 3. The parts
+
+**A. Cloudflare (Todd's account, Claude guides step by step).** The domain's DNS is on Cloudflare. Zero Trust is on the free plan (up to 50 users). One Access application covers the hostname, with an allow list of emails, one-time PIN sign-in, and a session length.
+
+**B. The connector on the Umbrel.** Recommended: the Cloudflare Tunnel app from the Umbrel app store, pointed at Crosscuts. That needs no change to the Crosscuts image or the tenon-umbrel-store compose, and the tunnel token stays out of both repos. The alternative is a `cloudflared` service in the Crosscuts compose, which would mean a store release and a secret to handle.
+
+**C. Crosscuts changes (one release, after mockups).**
+- **Real phone IP behind the tunnel.** Today `trust proxy 1` takes the address the Umbrel gateway sees. Behind the tunnel that is the connector's address, so every remote phone would look like one device. A failed login on one phone could then lock out the others, and the audit log would lose each phone's own address. Fix: for requests that carry a valid Cloudflare Access token (`Cf-Access-Jwt-Assertion`, checked against the team's signing keys), use `Cf-Connecting-IP`. A header alone is never trusted.
+- **Only the allowed pages online** (depends on question 1): Crosscuts itself refuses the pages that stay on the workshop network when a request comes through the tunnel, as well as Cloudflare's path rules. Two locks, not one.
+- **Installable:** a web app manifest, home-screen icon and name, opening without browser bars (iPhone and Android).
+- **Phone layouts** for the pages staff use on the phone. Mockups for Todd first, as usual.
+- Audit: sign-ins through the tunnel are marked as remote.
+
+**D. Docs.** The brief's network lines, `docs/` how-to for the Cloudflare set-up, and the decision in `decisions.md`.
+
+## 4. What Todd should know
+
+- Cloudflare decrypts the traffic at its edge before passing it down the tunnel, so accounts pages pass through Cloudflare's servers. That is normal for Cloudflare and covered by its terms, but it is the trade for not using Tailscale.
+- If the workshop internet is down, phones can't reach Crosscuts. The LAN is unaffected.
+- Leaving staff: take them off the Cloudflare allow list as well as disabling their Crosscuts login.
+
+## 5. Order of work
+
+1. Todd answers section 6.
+2. Phone mockups of the chosen pages (`review/phone-access/`).
+3. Crosscuts release (section 3C), smoke-tested in CI.
+4. Cloudflare and Umbrel set-up with Todd (3A, 3B), then a test from one phone on mobile data.
+5. The other three phones.
+
+## 6. Questions for Todd (one at a time)
+
+1. Which pages go online: only the Accounts pages, or everything each person's role already allows?
+2. The web address: which domain, and is its DNS on Cloudflare already?
+3. Who is on the allow list (which email addresses)?
+4. How long a Cloudflare sign-in lasts before the emailed code is asked for again (e.g. 24 hours, 1 week, 1 month)?

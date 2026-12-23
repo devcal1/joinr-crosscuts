@@ -1,16 +1,16 @@
 # Crosscuts status
 
-Read this right after `CLAUDE.md`. The stages, numbered steps (e.g. M2 · 3.1) and clear points are defined in `docs/plans/roadmap.md`. This file is the current state only: rewrite it in place, keep it under 4 KB, and put what happened (releases, checks, approvals) in `docs/plans/history/YYYY-MM.md`.
+Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.md`. Current state only: rewrite in place, under 4 KB; what happened goes in `docs/plans/history/YYYY-MM.md`.
 
 ## Start here (2026-12-22)
 
 - **Released: 0.2.67**: supplier lines and individual invoices move both ways. Todd: Update.
 - **Built, not pushed: 0.2.68** (pay run arrows). Held: push with the next features as one release.
+- **Phone access, planned:** office phones in the browser via Cloudflare Tunnel + Access (`phone-access-plan.md`). Next: Todd answers its section 6, then mockups.
 
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **093**.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
 - **Released: 0.2.62, the workshop clock** (migrations 091, 092). Todd: Update, clock login, PINs, one tablet, paper alongside.
-- **Released: 0.2.63 to 0.2.66** (2026-12-21): job delete, Changed in Joinr, un-issue an invoice, MYOB catch-up removed. No migrations.
 - **Automated sends:** all off until Todd turns them on himself.
 - **Discord photos:** done (2,774 as WIP). Todd can remove its bot. Check the next NAS copy (+1.6 GB).
 - **One source of truth for invoices** is done (`invoice-one-source-plan.md`).

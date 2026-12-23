@@ -66,7 +66,9 @@ invoiced and paid at a glance; design/PM runs the pipeline and orders
 materials; scheduling keeps running the board it already runs, with better
 information layered on. Each person logs in as themselves and sees only what
 their role allows. It stays on the LAN, works without the internet, and is
-reachable from home over Tailscale.
+reachable from home over Tailscale. Office phones reach it through a
+Cloudflare Tunnel with Cloudflare Access in front (Todd, 2026-12-23,
+`docs/plans/phone-access-plan.md`).
 
 ## 2. Decisions already made (do not re-open without a strong argument)
 
