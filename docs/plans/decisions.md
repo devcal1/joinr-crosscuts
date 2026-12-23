@@ -178,3 +178,10 @@ Todd answered each of these one at a time:
 
 - Approved: the phone board (whole weeks, view only, future weeks below; board exception 12), short job view, photos, End of shift and the not available page. Planner: option E, diary tiles, opening on the week, with 2 weeks and Month.
 - Map: a Maps button only (the recommended option, taken as part of "all approved").
+
+## Access away from the workshop (Todd, 2026-12-23; `phone-access-plan.md`)
+
+- Through a Cloudflare Tunnel with Cloudflare Access (emailed code), then the Crosscuts login. Never Tailscale for staff. Address on thcabinets.com.au; allowed: any @thcabinets.com.au address plus named extras.
+- What each role gets is section 1a of the plan. Admin (other than Todd), Ordering, Showroom and Clock get nothing.
+- Sign-in length: 4 months wanted; Cloudflare's longest is one month, so one month.
+- Clocking on and off from a phone: wanted, in its own plan first.

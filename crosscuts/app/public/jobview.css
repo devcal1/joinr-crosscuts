@@ -1,0 +1,39 @@
+/* Jobs on a phone (jobview.html): job cards, and the short view of one job. Classes are jv-. */
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--ink); color: var(--body); font: 15px/1.45 var(--font); }
+.jv { max-width: 640px; margin: 0 auto; padding: 16px 16px 40px; }
+.jv h1, .jv h2, .jv h3, .jv p { margin: 0; }
+.jv h1 { color: var(--white); font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
+.jv .hs-input { box-sizing: border-box; width: 100%; min-height: 48px; font-size: 16px; }
+.jv > .hs-input { margin-top: 12px; }
+.jv-msg { padding: 14px 0; color: var(--label); }
+
+.jv-seg { display: grid; grid-template-columns: 1fr 1fr; margin: 12px 0; padding: 3px; border: 1px solid var(--na); border-radius: 999px; }
+.jv-seg button { min-height: 40px; color: var(--label); background: none; border: 1px solid transparent; border-radius: 999px; font: 700 11px var(--font); letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+.jv-seg button[aria-pressed="true"] { color: var(--white); background: var(--teal-16); border-color: var(--teal); }
+.jv a:focus-visible, .jv button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+
+.jv-card { display: block; margin-top: 10px; padding: 12px; color: var(--body); background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); text-decoration: none; overflow-wrap: anywhere; }
+.jv-card h2, .jv-card h3 { color: var(--white); font-size: 16px; line-height: 1.35; }
+.jv-card.jv-sum { border-left: 3px solid var(--teal); }
+.jv-row { display: flex; align-items: center; gap: 8px; }
+.jv-row.jv-ends { justify-content: space-between; }
+.jv-row b { color: var(--white); }
+.jv .jv-sub { color: var(--label); font-size: 13px; }
+.jv-text { white-space: pre-wrap; }
+.jv-lab { color: var(--label); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.jv .jv-sec { margin: 22px 0 -2px; color: var(--label); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.jv-back { display: inline-flex; align-items: center; min-height: 44px; margin-top: -10px; color: var(--teal-tint); font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-decoration: none; text-transform: uppercase; }
+
+.jv .hs-btn, .jv-dlg .hs-btn { min-height: 52px; font-size: 13px; }
+.jv-wide { display: flex; box-sizing: border-box; width: 100%; margin-top: 12px; align-items: center; justify-content: center; }
+.jv-two { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin-top: 12px; }
+.jv-two:empty { display: none; }
+.jv-rooms { margin-top: 8px; padding: 0; list-style: none; }
+.jv-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.jv-thumbs img { display: block; width: 76px; height: 76px; object-fit: cover; border-radius: var(--r-badge); }
+.jv-files a { display: block; padding: 8px 0; color: var(--teal-tint); }
+.jv-err { color: var(--orange-tint); font-size: 14px; }
+
+.jv-dlg label { display: grid; gap: 6px; }
+.jv-dlg .hs-input { box-sizing: border-box; width: 100%; font: 16px/1.4 var(--font); }

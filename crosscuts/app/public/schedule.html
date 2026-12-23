@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="shell/shell.css">
 <link rel="stylesheet" href="schedule.css">
 <link rel="stylesheet" href="jobpicker.css">
+<link rel="stylesheet" href="phoneboard.css">
 <link rel="stylesheet" href="vendor/phosphor/style.css">
   <script src="/shell/busy.js"></script>
 </head>
@@ -46,6 +47,9 @@
     </div>
   </main>
 
+  <!-- Phones only (board exception 12): whole weeks, view only. phoneboard.js. -->
+  <section id="phoneBoard" class="pb" aria-label="Board"></section>
+
   <!-- TV mode only: hidden until TV mode is on, shown on mouse move. -->
   <button id="tvExitBtn" class="btn btn-secondary" type="button" hidden>Exit TV mode</button>
 
@@ -56,5 +60,6 @@
   <script src="shared.js"></script>
   <script src="jobpicker.js"></script>
   <script src="schedule.js"></script>
+  <script src="phoneboard.js"></script>
 </body>
 </html>

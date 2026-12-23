@@ -13,6 +13,8 @@ const PAGE_ACCESS = {
   "/admin.html": "photos.admin",
   "/photoapprove.html": "photos.admin",
   "/jobs.html": "jobs.view",
+  // The short job view for a phone (docs/plans/phone-access-plan.md); away it takes the place of the two job pages.
+  "/jobview.html": "jobs.view",
   "/job.html": "jobs.view",
   "/pipeline.html": "jobs.view",
   "/orders.html": "orders.view",

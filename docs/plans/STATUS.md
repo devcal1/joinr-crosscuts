@@ -5,8 +5,8 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 ## Start here (2026-12-23)
 
 - **Released: 0.2.67**: supplier lines and individual invoices move both ways. Todd: Update.
-- **Built, not pushed: 0.2.68** (pay run arrows). Held: push with the next features as one release.
-- **Next action: build the phone access release** (`phone-access-plan.md` section 3C). All mockups approved 2026-12-23 (`review/phone-access/`); Planner is option E.
+- **Built, not pushed: 0.2.68** (pay run arrows) **and 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7). No migration.
+- **Next action:** Todd says push. Then the Cloudflare set-up with him (`docs/cloudflare-access-setup.md`), one phone first. Then the plan for clocking on from a phone.
 
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **093**.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
@@ -28,7 +28,6 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 - Type pay surnames.
 - Alarm codes and times; add vehicles.
 - Monthly stock: Send to monthly order for any fortnight counted but not ordered (0.2.27).
-- Deferred by Todd: the phone End of shift test and other phone features.
 
 ## Open items
 

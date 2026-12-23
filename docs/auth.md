@@ -4,7 +4,7 @@ The reference for Crosscuts' logins, sessions, roles and enforcement. `docs/plan
 
 ## Sessions
 
-- Cookie `crosscuts_sid`: HttpOnly, SameSite=Lax, no Secure flag (the LAN and Tailscale addresses are plain http).
+- Cookie `crosscuts_sid`: HttpOnly, SameSite=Lax, no Secure flag on the LAN and Tailscale (plain http). Set through the Cloudflare Tunnel, it is Secure.
 - **Default:** 12 hours from login.
 - **"Remember this device":** 30 days, sliding. Each use extends it (refreshed at most every 5 minutes).
 - Logout, disabling a user, a password reset, or "sign out everywhere" ends sessions.
@@ -208,6 +208,17 @@ Enforcement is on the server. Screens only hide things for convenience.
   - No permission: a `403` page.
 - **Photo images:** any login, otherwise `401`.
 - **Always open:** `/healthz`, the login and setup pages and their assets, and the auth calls for login, setup, unlock and logout.
+
+## Away from the workshop (0.2.69)
+
+Requests through the Cloudflare Tunnel. Code: `lib/remote.js`. Set-up: `docs/cloudflare-access-setup.md`.
+
+- **The gate runs first.** A request for the public host name, or with any `Cf-` header, is refused (403) unless it carries a good Cloudflare Access token: RS256, a key from the team's own list, the right issuer and audience, in date, with an email. This covers public routes, assets and `/healthz` too. With no settings saved, all of them are refused.
+- **The address** for lockouts, sessions and the audit log is then `Cf-Connecting-IP`. Without a good token that header is never read. `auth.*` audit rows carry `remote: true`.
+- **What opens:** a page or route needs its normal permission **and** a place on one of the person's role lists. Permissions granted one by one add nothing here. The owner and Accounts are not narrowed.
+- `/api/auth/me` returns `remote` (tabs, home, full) for the menu bar; it is null on the LAN.
+- A new page or route is closed away from the workshop until it is added to a list. The server won't start if a list names a route that doesn't exist.
+- Settings: `GET`/`PUT /api/remote/settings` (`users.admin`; only the owner can save).
 
 ## CSRF
 

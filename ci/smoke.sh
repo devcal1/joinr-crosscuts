@@ -119,6 +119,7 @@ SUITES=(
   invoice-unissue # 0.2.66: un-issue an invoice (back to a draft, keeping its number)
   backup
   statics
+  phone-access # 0.2.69: through the Cloudflare Tunnel; leaves it switched off
   clock # 0.2.62: the workshop clock; last, as it makes the current fortnight's pay run if there is none
 )
 
@@ -410,7 +411,8 @@ start_container() { # name image host-dir mount-root
   # (ci/smoke-invoice-reminders.sh): the suite triggers each reminder run itself (POST /api/invoice-reminders/run).
   # AGENT_DIGEST_DISABLED=1 likewise (ci/smoke-agents-digest.sh, 0.2.41): the suite moves the Monday
   # marker and runs the digest timer's own function itself, so the real timer mustn't race it.
-  docker run -d --name "$name" -p "$PORT:3000" -e BACKUP_SCHEDULE_DISABLED=1 -e JOINR_OPEN_QUOTES_TIMER_DISABLED=1 -e INVOICE_EMAIL_SWEEP_DISABLED=1 \
+  # CF_ACCESS_CERTS_URL is the stand-in Cloudflare Access's keys (ci/smoke-phone-access.sh).
+  docker run -d --name "$name" -p "$PORT:3000" -e BACKUP_SCHEDULE_DISABLED=1 -e CF_ACCESS_CERTS_URL=http://127.0.0.1:4983/certs -e JOINR_OPEN_QUOTES_TIMER_DISABLED=1 -e INVOICE_EMAIL_SWEEP_DISABLED=1 \
     -e INVOICE_REMINDERS_SWEEP_DISABLED=1 -e AGENT_DIGEST_DISABLED=1 \
     -v "$dir/db:$root/db" -v "$dir/uploads:$root/uploads" -v "$dir/config:$root/config" \
     "$image" >/dev/null
@@ -1279,7 +1281,7 @@ expect_jq '.roles | index("ordering") != null and index("workshop_manager") != n
 expect_jq '.presets.ordering == ["board.view","jobs.view","design.view","photos.search","orders.view","orders.edit","orders.mark_ordered","orders.receive","tasks.use","messages.use","planner.view","planner.edit","stock.count","stock.order","notes.ordering","agent.ordering"]' "the ordering preset is as M10 section 3 plus M11's stock keys, notes.ordering and the Ordering helper (0.2.38)"
 # 0.2.62 (docs/plans/clock-plan.md): the workshop tablets' role.
 expect_jq '(.roles | index("clock") != null) and .presets.clock == ["clock.use"]' "the clock role holds only clock.use"
-expect_jq '.presets.workshop_manager == ["board.view","orders.view","orders.receive","tasks.use","messages.use","planner.view","planner.edit","stock.count","notes.ordering","notes.workshop","maintenance.manage","shift.report","agent.ordering"]' "the workshop_manager preset is as M10 section 3 plus stock.count (M11), notes.ordering and notes.workshop (M23), maintenance.manage and shift.report (M27), and the Ordering helper (0.2.38)"
+expect_jq '.presets.workshop_manager == ["board.view","orders.view","orders.receive","tasks.use","messages.use","planner.view","planner.edit","stock.count","notes.ordering","notes.workshop","maintenance.manage","shift.report","agent.ordering","photos.search"]' "the workshop_manager preset is as M10 section 3 plus photos.search (0.2.69), stock.count (M11), notes.ordering and notes.workshop (M23), maintenance.manage and shift.report (M27), and the Ordering helper (0.2.38)"
 
 echo "per-user override (revoke board.edit from sched)..."
 req PUT "/api/users/$SCHED_ID/overrides/board.edit" "$ADMIN" '{"effect":"revoke"}'

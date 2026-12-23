@@ -1,0 +1,22 @@
+/* Photo search through the tunnel (lib/remote.js withShell): the menu bar and a plain heading in place of the
+   showroom lockup, and Add photos for those who can. The grid, tags and phone layout are search.css. */
+.hero > .hero-top, .hero > .hero-lockup, body > .hs-rule:not(.cc-foot-rule) { display: none; }
+.hero { padding-top: 16px; }
+.pq-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 12px; }
+.pq-head h1 { margin: 0; color: var(--white); font-size: 22px; line-height: 1.25; }
+.pq-head .hs-btn, .pq-add .hs-btn { min-height: 44px; }
+.pq-add label { display: grid; gap: 6px; margin-bottom: 12px; }
+.pq-add .hs-input { box-sizing: border-box; width: 100%; min-height: 48px; font-size: 16px; }
+.pq-add .pq-check { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.pq-add .pq-check input { width: 24px; height: 24px; margin: 0; accent-color: var(--teal); }
+/* The full-screen photo sits over the menu bar. */
+.dialog-backdrop { z-index: 300; }
+/* The job filter leads the line of tags; the whole line swipes. */
+.pq-line { display: flex; align-items: center; gap: 6px; }
+.pq-line .tg-chips { justify-content: flex-start; margin-left: 0; margin-right: 0; }
+.pq-job { flex: none; max-width: 150px; min-height: 38px; margin-bottom: var(--space-4); padding: 0 10px; color: var(--white); background: var(--ink); border: 1px solid var(--na); border-radius: 999px; font: 16px var(--font); }
+@media (max-width: 480px) {
+  .pq-line { margin: 0 -16px 8px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  .pq-line .tg-chips { flex: none; margin: 0; padding: 0; overflow: visible; }
+  .pq-job { max-width: 130px; margin: 0; }
+}

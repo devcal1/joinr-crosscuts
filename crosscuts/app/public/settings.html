@@ -401,6 +401,33 @@
             <p class="joinr-result" id="tagResult" role="status" hidden></p>
           </div>
         </details>
+
+        <!-- Phone access (docs/plans/phone-access-plan.md): /api/remote/settings, the owner only. -->
+        <details class="hs-card se-conn" id="awayCard">
+          <summary><h2 class="se-fold-t" id="awayTitle">Away from the workshop</h2><span class="se-fact" id="awayCardFact">Loading</span></summary>
+          <div class="se-conn-in">
+            <p class="text-muted small">Phones and laptops reach Crosscuts through Cloudflare, which checks who they are first. Copy these three from Cloudflare (docs/cloudflare-access-setup.md). Until all three are filled in, nothing gets in from outside. Only the owner can change them.</p>
+            <div class="form-grid">
+              <div class="field">
+                <label for="awayHost">Web address</label>
+                <input class="hs-input" id="awayHost" type="text" maxlength="253" autocomplete="off" spellcheck="false" placeholder="crosscuts.example.com.au">
+              </div>
+              <div class="field">
+                <label for="awayTeam">Team domain</label>
+                <input class="hs-input" id="awayTeam" type="text" maxlength="120" autocomplete="off" spellcheck="false" placeholder="example.cloudflareaccess.com">
+              </div>
+              <div class="field">
+                <label for="awayAud">Audience tag</label>
+                <input class="hs-input" id="awayAud" type="text" maxlength="64" autocomplete="off" spellcheck="false">
+              </div>
+            </div>
+            <p class="form-error" id="awayError" role="alert" hidden></p>
+            <div class="actions">
+              <button class="hs-btn hs-btn-primary" type="button" id="awaySave" disabled>Save</button>
+            </div>
+            <p class="joinr-result" id="awayResult" role="status" hidden></p>
+          </div>
+        </details>
       </div>
 
       <!-- 0.2.61 (Todd 2026-12-20; lib/automessages.js): every message Crosscuts sends by itself, and its switch. -->

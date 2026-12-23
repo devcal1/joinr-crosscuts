@@ -2,7 +2,8 @@ const express = require("express");
 const compression = require("compression");
 const { UPLOADS_DIR } = require("./lib/config");
 const auth = require("./lib/auth");
-const { assertAllRoutesGuarded } = require("./lib/routes");
+const remote = require("./lib/remote");
+const { assertAllRoutesGuarded, listRoutes } = require("./lib/routes");
 
 // Opening ./db also runs the migrations (and the first-run worker seed), so a
 // bad migration stops the process here, before it listens.
@@ -18,6 +19,8 @@ app.set("trust proxy", 1);
 app.set("env", "production");
 
 // Middleware order is part of the contract (docs/plans/m1-contracts.md).
+// First of all: a request through the Cloudflare Tunnel is refused unless its Access token checks out.
+app.use(remote.gate);
 // 0.2.55: text answers go out compressed. The filter runs as the headers are sent, so it sees what the
 // route set: nothing marked no-store (alarms, loans, bonuses, private files) or partial (a byte range)
 // is touched, and compression itself skips no-transform (the helper's event stream), images and PDFs.
@@ -52,6 +55,7 @@ app.use(
   auth.requireLogin,
   // 0.2.62: the workshop tablets' login sees no photos.
   (req, res, next) => (auth.clockOnly(req.user) ? res.status(403).type("text/plain").send("Forbidden") : next()),
+  (req, res, next) => (remote.photosAllowed(req) ? next() : res.status(403).type("text/plain").send("Forbidden")),
   (req, res, next) => (PHOTO_PATH.test(req.path) ? next() : res.status(404).type("text/plain").send("Not found")),
   express.static(UPLOADS_DIR, {
     cacheControl: false,
@@ -89,9 +93,10 @@ app.use((req, res, next) => {
   return to ? res.redirect(302, to) : next();
 });
 // 0.2.61: /search.html is photo search, which customers see in the showroom. Photo admin holders get the Photos page
-// (public/admin.html) at the same address, so nobody else is ever sent any part of it.
+// (public/admin.html) at the same address, so nobody else is ever sent any part of it. Away on a phone they get
+// photo search with Add photos (lib/remote.js dressPage).
 app.use((req, res, next) => {
-  if (req.path === "/search.html" && req.user && req.user.perms.has("photos.admin")) req.url = "/admin.html";
+  if (req.path === "/search.html" && req.user && req.user.perms.has("photos.admin") && !(req.ccRemote && !remote.isFull(req.user))) req.url = "/admin.html";
   next();
 });
 app.use(require("./lib/statics"));
@@ -190,12 +195,15 @@ const routers = [
   require("./routes/documents"),
   // 0.2.62 (docs/plans/clock-plan.md): the workshop clock.
   require("./routes/clock"),
+  // Away from the workshop (docs/plans/phone-access-plan.md).
+  require("./routes/remote"),
 ];
 for (const router of routers) app.use(router.ccPrefix, router);
 
 // Refuse to start if any /api route was registered without an access rule.
 try {
   assertAllRoutesGuarded(app);
+  remote.assertRoutes(listRoutes());
 } catch (e) {
   console.error(e.message);
   process.exit(1);

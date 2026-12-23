@@ -101,6 +101,8 @@ const PRESETS = {
     "board.view", "board.edit", "workers.edit", "jobs.view", "photos.search",
     "scheduling.view", "leave.edit", "tasks.use", "messages.use",
     "planner.view", "planner.edit", "orders.view", "notes.scheduling",
+    // Phone access (Todd 2026-12-23): the End of shift page.
+    "shift.report",
   ],
   // 0.2.27 (Todd 2026-11-25): every role opens Orders, so anyone can add a stock item. Ordering stays
   // orders.mark_ordered (Ordering and admin).
@@ -125,6 +127,8 @@ const PRESETS = {
     "maintenance.manage", "shift.report",
     // 0.2.38 (Todd 2026-12-07): the Ordering helper.
     "agent.ordering",
+    // Phone access (Todd 2026-12-23): photo search.
+    "photos.search",
   ],
   // 0.2.62 (docs/plans/clock-plan.md): the workshop tablets' login, which opens only the clock page.
   clock: ["clock.use"],

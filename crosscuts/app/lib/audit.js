@@ -51,6 +51,8 @@ function log(req, entry) {
       return;
     }
     const user = req && req.user ? req.user : null;
+    // Signing in, out and unlocking through the tunnel is marked as away (docs/plans/phone-access-plan.md).
+    const after = req && req.ccRemote && e.action.startsWith("auth.") ? { ...(e.after || {}), remote: true } : e.after;
     let actorId = e.actorId !== undefined ? e.actorId : user ? user.id : null;
     if (actorId === undefined) actorId = null;
     const actorLabel =
@@ -74,7 +76,7 @@ function log(req, entry) {
       e.entityType === undefined || e.entityType === null ? null : String(e.entityType),
       e.entityId === undefined || e.entityId === null ? null : String(e.entityId),
       toJson(e.before),
-      toJson(e.after),
+      toJson(after),
       req && req.ip ? String(req.ip) : null,
     ];
     try {

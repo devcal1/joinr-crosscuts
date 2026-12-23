@@ -196,7 +196,7 @@ r.post("/logout", "public", (req, res) => {
 });
 
 r.get("/me", "login", (req, res) => {
-  res.json({ user: auth.publicUser(req.user), session: { remember: req.session.remember } });
+  res.json({ user: auth.publicUser(req.user), session: { remember: req.session.remember }, remote: require("../lib/remote").forClient(req) });
 });
 
 // Light / dark mode (0.2.30, docs/plans/theme-plan.md): changes only the signed-in user. A display

@@ -152,7 +152,7 @@ body {
   margin-bottom: var(--space-3);
   font-size: 13px;
 }
-/* search.js fills 4, 3, 2 or 1 columns, adding photos as you scroll without moving the ones shown. */
+/* search.js fills 4, 3 or 2 columns, adding photos as you scroll without moving the ones shown. */
 .grid { display: flex; align-items: flex-start; gap: var(--space-6); }
 .grid-col { flex: 1 1 0; min-width: 0; }
 
@@ -239,6 +239,20 @@ body {
   top: 12px;
   right: 12px;
   background: var(--ink);
+}
+
+/* A phone (docs/plans/phone-access-plan.md): two columns, and the tags in one line to swipe. */
+@media (max-width: 480px) {
+  .hero, .results { padding-left: 16px; padding-right: 16px; }
+  .hero, .results { box-sizing: border-box; }
+  .search-wrap input { font-size: 16px; }
+  .pw-slider button { min-height: 40px; }
+  .pw-slider { width: 100%; margin-bottom: 12px; }
+  .tg-chips { flex-wrap: nowrap; justify-content: flex-start; margin: 0 -16px 8px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  .tg-chips > * { flex: none; }
+  .tg-chips .tg-chip { min-height: 38px; padding: 0 13px; font-size: 13px; }
+  .grid { gap: 8px; }
+  .tile { margin-bottom: 8px; border-radius: var(--r-control); }
 }
 
 /* Light mode (0.2.30): the caption sits on the photo, not the page, so its text stays white. Screen only. */

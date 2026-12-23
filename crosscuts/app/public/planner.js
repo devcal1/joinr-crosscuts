@@ -1,6 +1,6 @@
 // Planner page (docs/plans/m7-contracts.md section 12; look and phone: docs/plans/planner-look-plan.md):
-// on a PC a Fortnight | Month switch (bars across multi-day items, one-line chips); on a phone an
-// agenda from today with a date strip, a fold-out month picker and a bottom sheet; dialogs and print.
+// on a PC a Fortnight | Month switch (bars across multi-day items, one-line chips); on a phone a Week |
+// 2 weeks | Month switch over day tiles, with bottom sheets (phone-access-plan.md); dialogs and print.
 // Talks to /api/planner (section 9) and /api/job-records (the job picker, as taskui.js does).
 // Every date and time is Sydney calendar text from the server ("YYYY-MM-DD", "HH:MM"); the page
 // never reads the browser's clock or zone, and "today" is always the server's.
@@ -237,12 +237,9 @@
     view: "fort", // the PC view: "fort" (two weeks of bars and chips) or "month"
     fortFrom: null, // the Monday the fortnight view starts on
     fortData: null,
-    agendaFrom: null, // the first day of the phone agenda (today unless a date was picked)
-    agendaData: null,
     monthSeq: 0,
     weekSeq: 0,
     fortSeq: 0,
-    agendaSeq: 0,
   };
 
   function storeKey(name) {
@@ -336,12 +333,11 @@
     var data = state.monthData;
     if (inFortnight(d) && state.weekData) data = state.weekData;
     else if (state.fortData && state.fortFrom && d >= state.fortFrom && d <= addDays(state.fortFrom, 13)) data = state.fortData;
-    else if (state.agendaData && state.agendaFrom && d >= state.agendaFrom && d <= addDays(state.agendaFrom, 13)) data = state.agendaData;
     else if (!(state.gridFrom && d >= state.gridFrom && d <= addDays(state.gridFrom, 41))) data = null;
     return data ? shown(data.events) : [];
   }
   function findItem(id) {
-    var lists = [state.monthData, state.weekData, state.fortData, state.agendaData];
+    var lists = [state.monthData, state.weekData, state.fortData, phone.data];
     for (var i = 0; i < lists.length; i++) {
       var d = lists[i];
       if (!d) continue;
@@ -376,8 +372,6 @@
     b.append(el("span", { class: "pl-pre", text: "[" + layerLabel(item.layer) + "] " }));
     if (!item.allDay && item.startTime) {
       b.append(el("span", { class: "pl-time", text: o.compact ? fmtTime(item.startTime) : timeText(item) }), " ");
-    } else if (o.agenda && multi) {
-      b.append(el("span", { class: "pl-time", text: fmtRange(item.start, endOf(item)) }), " ");
     }
     b.append(el("span", { class: "pl-title", text: item.title }));
     if (item.overdue) b.append(" ", el("span", { class: "pl-flag", text: "overdue" }));
@@ -605,110 +599,187 @@
     box.replaceChildren(grid);
   }
 
-  // ---------- the compact month: the phone's date picker ----------
+  // ---------- the phone (below 720 px, screen only; docs/plans/phone-access-plan.md) ----------
 
-  function renderCompact() {
-    var box = $("plCompact");
-    var head = el("div", { class: "pl-dow", "aria-hidden": "true" });
-    DAY_NAMES.forEach(function (n) { head.append(el("span", { text: n.slice(0, 1) })); });
-    var days = el("div", { class: "pl-cdays" });
-    var items = state.monthData ? shown(state.monthData.events) : [];
-    for (var i = 0; i < 42; i++) {
-      (function (d) {
-        var list = onDay(items, d);
-        var out = d.slice(0, 7) !== state.month.slice(0, 7);
-        var b = el("button", {
-          type: "button",
-          class: "pl-cday" + (out ? " pl-out" : "") + (d === state.today ? " pl-today" : ""),
-          "aria-pressed": String(d === state.agendaFrom),
-          "aria-label": fmtDay(d) + (list.length ? ", " + list.length + (list.length === 1 ? " item" : " items") : ", nothing on"),
-        });
-        b.append(el("span", { class: "pl-cnum", text: dayNum(d) }));
-        var dots = el("span", { class: "pl-dots", "aria-hidden": "true" });
-        list.slice(0, 3).forEach(function (it) { dots.append(el("span", { class: "pl-dot pl-l-" + it.layer })); });
-        b.append(dots);
-        b.addEventListener("click", function () {
-          togglePicker(false);
-          moveAgenda(d, true);
-        });
-        days.append(b);
-      })(addDays(state.gridFrom, i));
-    }
-    box.replaceChildren(head, days);
-    $("plPickTitle").textContent = fmtMonth(state.month);
+  var narrow = window.matchMedia("(max-width: 719.98px)");
+  var phone = { view: "week", day: null, from: null, days: 0, data: null, seq: 0 };
+
+  // The days a view covers: a week, two weeks, or the month's whole weeks.
+  function phoneSpan() {
+    if (phone.view !== "month") return { from: mondayOf(phone.day), days: phone.view === "two" ? 14 : 7 };
+    var first = firstOfMonth(phone.day);
+    var from = mondayOf(first);
+    return { from: from, days: Math.ceil(daysBetween(from, addMonths(first, 1)) / 7) * 7 };
   }
 
-  function togglePicker(open) {
-    var pick = $("plPick");
-    var want = open === undefined ? pick.getAttribute("aria-expanded") !== "true" : open;
-    pick.setAttribute("aria-expanded", String(want));
-    $("plPicker").hidden = !want;
-    if (want && state.agendaFrom && firstOfMonth(state.agendaFrom) !== state.month) moveMonth(firstOfMonth(state.agendaFrom));
+  // Everything on a day, as the tiles and the day's sheet list it: timed, then all day, then the board's
+  // installs, then company-wide (leave and the shutdown), each {item} or {job}.
+  function phoneDay(d) {
+    var list = dayOrder(onDay(shown(phone.data.events), d));
+    var timed = list.filter(function (it) { return !it.allDay && it.startTime; });
+    var rest = list.filter(function (it) { return it.allDay || !it.startTime; });
+    var wrap = function (it) { return { item: it, layer: it.layer, when: fmtTime(it.startTime), title: it.title }; };
+    var band = bandFor(phone.data, mondayOf(d));
+    var installs = ((band && band.installing) || []).filter(function (j) { return (j.days || []).includes(d); });
+    return timed.map(wrap).concat(
+      rest.filter(function (it) { return it.layer !== "company"; }).map(wrap),
+      installs.map(function (j) { return { job: j, layer: "install", when: "Install", title: j.name }; }),
+      rest.filter(function (it) { return it.layer === "company"; }).map(wrap)
+    );
+  }
+  // "Check measure · Station Rd vanities", unless the title already names the job.
+  function phoneTitle(x) {
+    var job = x.item && x.item.job && x.item.job.name;
+    if (!job || x.title.toLowerCase().includes(job.toLowerCase().split(" ")[0])) return x.title;
+    return x.title + " \u00b7 " + job;
   }
 
-  // ---------- the agenda (phone, screen only) ----------
-
-  // A day of the agenda: its events, then "Installing: job" on the job's board days.
-  function agendaDay(d, items) {
+  function phoneTile(d, cap, small) {
+    var list = phoneDay(d);
+    var month = phone.view === "month";
     var today = d === state.today;
-    var sec = el("section", { class: "pl-aday" + (today ? " pl-today" : ""), id: "plA-" + d, tabindex: "-1", "aria-label": fmtDay(d) + (today ? ", today" : "") });
-    var h = el("h3", { class: "pl-aday-h" }, el("span", { class: "pl-tile-dow", text: DAY_NAMES[dayIndex(d)] }), el("span", { class: "pl-tile-date", text: fmtShort(d) }));
-    if (today) h.append(el("span", { class: "pl-tag", text: "Today" }));
-    sec.append(h);
-    var list = el("div", { class: "pl-list" });
-    dayOrder(onDay(items, d)).forEach(function (it) { list.append(chip(it, { agenda: true })); });
-    var band = bandFor(state.agendaData, mondayOf(d));
-    if (band) {
-      (band.installing || []).forEach(function (j) {
-        if (!(j.days || []).includes(d)) return;
-        list.append(el(j.link ? "a" : "span", { class: "pl-chip pl-chip-static pl-l-install", href: j.link || null, title: "Board Â· " + layerLabel("install"), text: "Installing: " + j.name }));
-      });
-    }
-    if (!list.children.length) list.append(el("p", { class: "pl-none", text: "Nothing on." }));
-    sec.append(list);
-    return sec;
+    var out = month && d.slice(0, 7) !== phone.day.slice(0, 7);
+    var b = el("button", {
+      type: "button",
+      class: (month ? "pl-ph-cell" : "pl-ph-tile") + (small ? " pl-ph-small" : "") + (today ? " pl-ph-now" : "") + (out ? " pl-ph-out" : ""),
+      "data-date": d,
+      "aria-label": fmtDay(d) + (today ? ", today" : "") + (list.length ? ", " + list.length + (list.length === 1 ? " item" : " items") : ", nothing on"),
+    });
+    b.append(el("span", { class: "pl-ph-d" }, month ? null : el("small", { text: DAY_NAMES[dayIndex(d)] }), dayNum(d)));
+    list.slice(0, cap).forEach(function (x) {
+      b.append(el("span", { class: "pl-ph-item pl-l-" + x.layer + (x.item && x.item.overdue ? " pl-overdue" : "") },
+        !month && x.when ? el("time", { text: x.when }) : null, month ? x.title : phoneTitle(x)));
+    });
+    if (list.length > cap) b.append(el("em", { text: "+" + (list.length - cap) + (month ? "" : " more") }));
+    b.addEventListener("click", function () { openPhoneDay(d); });
+    return b;
   }
 
-  function renderAgenda() {
-    if (!state.agendaData) return;
-    var items = shown(state.agendaData.events);
-    var strip = $("plStrip");
-    var list = $("plAList");
-    var days = [];
-    var sdays = [];
-    for (var i = 0; i < 14; i++) {
-      (function (d) {
-        var n = onDay(items, d).length;
-        var b = el("button", {
-          type: "button",
-          class: "pl-sday" + (d === state.today ? " pl-today" : ""),
-          "aria-label": fmtDay(d) + (d === state.today ? ", today" : "") + (n ? ", " + n + (n === 1 ? " item" : " items") : ", nothing on"),
-        });
-        b.append(
-          el("span", { class: "pl-sday-dow", text: DAY_NAMES[dayIndex(d)] }),
-          el("span", { class: "pl-sday-num", text: dayNum(d) }),
-          el("span", { class: "pl-sday-dot" + (n ? " pl-has" : ""), "aria-hidden": "true" })
-        );
-        b.addEventListener("click", function () { scrollToDay(d, b); });
-        sdays.push(b);
-        days.push(agendaDay(d, items));
-      })(addDays(state.agendaFrom, i));
-    }
-    var shell = document.getElementById("cc-shell");
-    if (shell) document.documentElement.style.setProperty("--pl-top", Math.round(shell.getBoundingClientRect().height) + "px");
-    strip.replaceChildren.apply(strip, sdays);
-    list.replaceChildren.apply(list, days);
-    $("plPick").textContent = fmtMonth(firstOfMonth(state.agendaFrom));
-    $("plPick").setAttribute("aria-label", "Pick a date (the list starts " + fmtDay(state.agendaFrom) + ")");
+  // "21 to 27 Dec", "28 Dec to 3 Jan", "December"; with the year when it isn't this year.
+  function phoneTitleText(a, b) {
+    var part = function (s) { return dayNum(s) + " " + MONTHS[Number(s.slice(5, 7)) - 1]; };
+    return (a.slice(0, 7) === b.slice(0, 7) ? dayNum(a) : part(a)) + " to " + part(b) + (withYear(a) ? " " + a.slice(0, 4) : "");
   }
 
-  function scrollToDay(d, btn) {
-    var target = $("plA-" + d);
-    if (!target) return;
-    $("plStrip").querySelectorAll(".pl-sday").forEach(function (b) { b.removeAttribute("aria-current"); });
-    if (btn) btn.setAttribute("aria-current", "date");
-    target.scrollIntoView({ block: "start", behavior: "smooth" });
-    target.focus({ preventScroll: true });
+  function renderPhone() {
+    if (!phone.data) return;
+    var last = addDays(phone.from, phone.days - 1);
+    var month = phone.view === "month";
+    var word = { week: "week", two: "two weeks", month: "month" }[phone.view];
+    $("phTitle").textContent = month ? (withYear(phone.day) ? fmtMonth(phone.day) : MONTHS_LONG[Number(phone.day.slice(5, 7)) - 1]) : phoneTitleText(phone.from, last);
+    $("plPhone").setAttribute("data-view", phone.view);
+    $("phPrev").setAttribute("aria-label", "Previous " + word);
+    $("phNext").setAttribute("aria-label", "Next " + word);
+    document.querySelectorAll("[data-ph]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-ph") === phone.view)); });
+    var kids = [];
+    if (month) {
+      var grid = el("div", { class: "pl-ph-month" });
+      DAY_NAMES.forEach(function (n) { grid.append(el("span", { class: "pl-ph-dow", "aria-hidden": "true", text: n })); });
+      for (var i = 0; i < phone.days; i++) grid.append(phoneTile(addDays(phone.from, i), 3));
+      kids.push(grid);
+    } else {
+      var cap = phone.view === "week" ? 5 : 3;
+      for (var w = 0; w < phone.days; w += 7) {
+        var mon = addDays(phone.from, w);
+        if (phone.view === "two") kids.push(el("h2", { class: "pl-ph-wk", text: DAY_NAMES[0] + " " + phoneTitleText(mon, addDays(mon, 6)).replace(" to ", " to " + DAY_NAMES[6] + " ") }));
+        var tiles = el("div", { class: "pl-ph-tiles" });
+        for (var c = 0; c < 5; c++) tiles.append(phoneTile(addDays(mon, c), cap));
+        tiles.append(el("div", { class: "pl-ph-wkend" }, phoneTile(addDays(mon, 5), 2, true), phoneTile(addDays(mon, 6), 2, true)));
+        kids.push(tiles);
+      }
+    }
+    $("phBody").replaceChildren.apply($("phBody"), kids);
+  }
+
+  async function loadPhone() {
+    if (!narrow.matches || !phone.day) return;
+    var seq = ++phone.seq;
+    var span = phoneSpan();
+    var data = await call("GET", eventsUrl(span.from, addDays(span.from, span.days - 1)));
+    if (seq !== phone.seq) return; // a later move won
+    phone.from = span.from;
+    phone.days = span.days;
+    phone.data = data;
+    renderPhone();
+  }
+  function movePhone(day, view) {
+    phone.day = day;
+    if (view) phone.view = view;
+    loadPhone().catch(function (e) { say(e.message, "err"); });
+  }
+  function stepPhone(n) {
+    if (phone.view === "month") movePhone(addMonths(firstOfMonth(phone.day), n));
+    else movePhone(addDays(phone.day, n * (phone.view === "two" ? 14 : 7)));
+  }
+
+  // The bottom sheets: a day's events, then one event with where it is and what to do about it.
+  function openPhoneSheet(label) {
+    var dlg = openDialogEl(label, "pl-sheet");
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
+    return dlg;
+  }
+  function sheetButton(text, cls, fn) {
+    var b = el("button", { type: "button", class: "hs-btn pl-ph-big" + (cls ? " " + cls : ""), text: text });
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function openPhoneDay(d) {
+    var dlg = openPhoneSheet(fmtDay(d));
+    var box = el("div", { class: "cc-dialog-form pl-ph-sheet" }, el("h2", { text: fmtDay(d) }));
+    var list = phoneDay(d);
+    list.forEach(function (x) {
+      var go = x.item || x.job.link;
+      var row = el(x.item ? "button" : go ? "a" : "div", { type: x.item ? "button" : null, href: x.item ? null : x.job.link, class: "pl-ph-row pl-l-" + x.layer });
+      var job = x.item && x.item.job && phoneTitle(x) !== x.title ? x.item.job.name : null;
+      row.append(el("time", { text: x.when || "All day" }), el("span", null, x.title, job ? el("small", { text: job }) : null,
+        x.item && x.item.overdue ? el("small", { class: "pl-flag", text: "Overdue" }) : null));
+      if (x.item) row.addEventListener("click", function () { openDetail(x.item); });
+      box.append(row);
+    });
+    if (!list.length) box.append(el("p", { class: "pl-none", text: "Nothing on." }));
+    if (canCreate()) box.append(sheetButton("New event", "", function () { openForm({ date: d }); }));
+    box.append(sheetButton("Close", "hs-btn-quiet", function () { dlg.close(); }));
+    dlg.append(box);
+    dlg.showModal();
+  }
+
+  function openPhoneItem(item) {
+    var dlg = openPhoneSheet(item.title);
+    var own = !item.readOnly && item.source === "event";
+    var box = el("div", { class: "cc-dialog-form pl-ph-sheet" });
+    box.append(
+      el("p", { class: "hs-label", text: layerLabel(item.layer) + " \u00b7 " + whenText(item).replace("\u2013", " to ").replace(/ {2,}/g, " ") }),
+      el("h2", { text: item.title })
+    );
+    if (item.overdue) box.append(el("p", { class: "pl-flag", text: "Overdue" }));
+    var where = el("small");
+    if (item.job) box.append(el("p", { class: "pl-ph-job" }, item.job.name, where));
+    if (item.notes) box.append(el("p", { class: "pl-notes", text: item.notes }));
+    var facts = [];
+    if (own && item.repeat && item.repeat !== "none") facts.push(repeatText(item.repeat, item.repeatUntil, item.repeatEvery, item.repeatUnit));
+    if (own && item.reminder) facts.push("Reminder " + (REMINDER_LABELS[item.reminder] || item.reminder).toLowerCase());
+    if (own && item.createdBy) facts.push("Added by " + item.createdBy.name);
+    if (!own && item.sourceLabel) facts.push("From " + item.sourceLabel);
+    if (facts.length) box.append(el("p", { class: "pl-ph-facts", text: facts.join(" \u00b7 ") }));
+    if (item.link) box.append(el("a", { class: "hs-btn hs-btn-primary pl-ph-big", href: item.link, text: /^\/job\.html/.test(item.link) ? "Open job" : "Open" }));
+    var pair = el("div", { class: "pl-ph-pair" });
+    if (own && item.canEdit) pair.append(sheetButton("Edit event", "", function () { startEdit(item); }));
+    box.append(pair);
+    var foot = el("div", { class: "pl-ph-pair" }, sheetButton("Close", "hs-btn-quiet", function () { dlg.close(); }));
+    if (own && item.canEdit) foot.append(sheetButton("Delete", "hs-btn-quiet", function () { startDelete(item); }));
+    box.append(foot);
+    dlg.append(box);
+    dlg.showModal();
+    // The address is on the job, for people who can see jobs.
+    if (item.job && state.canJobs) {
+      call("GET", "/api/job-records/" + item.job.id).then(function (j) {
+        if (!j || !j.siteAddress) return;
+        where.textContent = j.siteAddress;
+        pair.prepend(el("a", { class: "hs-btn pl-ph-big", target: "_blank", rel: "noopener", text: "Directions",
+          href: "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(j.siteAddress) }));
+      }).catch(function () { /* the event still shows */ });
+    }
   }
 
   // ---------- this week and next ----------
@@ -877,13 +948,10 @@
   function renderAll() {
     if (!state.month) return;
     $("plMonthTitle").textContent = fmtMonth(state.month);
-    if (state.monthData) {
-      renderGrid();
-      renderCompact();
-    }
+    if (state.monthData) renderGrid();
     renderWeeks();
     renderFort();
-    renderAgenda();
+    renderPhone();
     renderView();
     renderFoot();
   }
@@ -933,17 +1001,9 @@
     return true;
   }
 
-  async function loadAgenda() {
-    var seq = ++state.agendaSeq;
-    var data = await call("GET", eventsUrl(state.agendaFrom, addDays(state.agendaFrom, 13)));
-    if (seq !== state.agendaSeq) return false;
-    state.agendaData = data;
-    return true;
-  }
-
   async function reload() {
     try {
-      await Promise.all([loadMonth(), loadWeeks(), loadAgenda()]);
+      await Promise.all([loadMonth(), loadWeeks(), loadPhone()]);
       await loadFort();
       renderAll();
       return true;
@@ -969,25 +1029,6 @@
     renderView();
     try {
       if (await loadFort()) renderAll();
-    } catch (e) {
-      say(e.message, "err");
-    }
-  }
-
-  // The phone agenda from a day; with jump, the page scrolls to the top of the list.
-  async function moveAgenda(d, jump) {
-    state.agendaFrom = d;
-    try {
-      if (await loadAgenda()) {
-        renderAll();
-        if (jump) {
-          var first = $("plA-" + d);
-          if (first) {
-            $("plAgenda").scrollIntoView({ block: "start" });
-            first.focus({ preventScroll: true });
-          }
-        }
-      }
     } catch (e) {
       say(e.message, "err");
     }
@@ -1080,6 +1121,7 @@
   }
 
   function openDetail(item) {
+    if (narrow.matches) return openPhoneItem(item);
     var dlg = openDialogEl(item.title, "pl-detail");
     var box = el("div", { class: "cc-dialog-form" });
     var head = el("div", { class: "pl-detail-head" });
@@ -1655,19 +1697,28 @@
     $("plViewMonth").addEventListener("click", function () { setView("month"); });
     $("plPrint").addEventListener("click", startPrint);
     $("plNew").addEventListener("click", function () { openForm({ date: state.today }); });
-    // Phone: the month picker under the heading, and the bottom sheet (layers and New event).
-    $("plPick").addEventListener("click", function () { togglePicker(); });
-    $("plPickPrev").addEventListener("click", function () { moveMonth(addMonths(state.month, -1)); });
-    $("plPickNext").addEventListener("click", function () { moveMonth(addMonths(state.month, 1)); });
-    $("plLayersToggle").addEventListener("click", function () { $("plSheet").showModal(); });
+    // Phone: the week, two weeks or month, and the layers sheet.
+    $("phPrev").addEventListener("click", function () { stepPhone(-1); });
+    $("phNext").addEventListener("click", function () { stepPhone(1); });
+    $("phToday").addEventListener("click", function () { movePhone(state.today); });
+    document.querySelectorAll("[data-ph]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        // Back from the month to the week holding today, when the month shown is this one.
+        var inMonth = phone.view === "month" && phone.day.slice(0, 7) === state.today.slice(0, 7);
+        movePhone(inMonth ? state.today : phone.day, b.getAttribute("data-ph"));
+      });
+    });
+    $("phNew").addEventListener("click", function () {
+      var here = phone.from && (state.today < phone.from || state.today > addDays(phone.from, phone.days - 1));
+      openForm({ date: here ? phone.from : state.today });
+    });
+    $("phLayers").addEventListener("click", function () { $("plSheet").showModal(); });
     $("plSheetClose").addEventListener("click", function () { $("plSheet").close(); });
     $("plSheet").addEventListener("click", function (e) {
       if (e.target === this) this.close(); // a tap on the backdrop
     });
-    $("plSheetNew").addEventListener("click", function () {
-      $("plSheet").close();
-      openForm({ date: state.agendaFrom || state.today });
-    });
+    // Turned from a wide window to a narrow one: the phone view hasn't loaded yet.
+    narrow.addEventListener("change", function () { if (state.month) loadPhone().catch(function (e) { say(e.message, "err"); }); });
 
     var meta;
     try {
@@ -1687,7 +1738,7 @@
     state.canEdit = !!meta.canEdit;
     state.off = readOff();
     $("plNew").hidden = !canCreate();
-    $("plSheetNew").hidden = !canCreate();
+    $("phNew").hidden = !canCreate();
     state.view = readView();
 
     var params = new URLSearchParams(location.search);
@@ -1695,7 +1746,7 @@
     var wanted = params.get("event");
     state.month = firstOfMonth(isDate(date) ? date : state.today);
     state.fortFrom = mondayOf(isDate(date) ? date : state.today);
-    state.agendaFrom = isDate(date) ? date : state.today;
+    phone.day = isDate(date) ? date : state.today;
     $("plMonthTitle").textContent = fmtMonth(state.month);
     renderView();
     renderLayers();

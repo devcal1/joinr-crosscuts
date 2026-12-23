@@ -15,7 +15,7 @@
   const TOP_TAGS = 20;
 
   // The Photos page (admin.html) uses this grid too, and sets window.photoAdmin (admin.js) to add to it.
-  // On photo search, the page everyone else gets, it is never set.
+  // On photo search, the page everyone else gets, it is never set; away on a phone photosaway.js sets the job filter.
   const admin = window.photoAdmin || null;
 
   const input = document.getElementById("search-input");
@@ -168,7 +168,7 @@
     tile.className = "tile";
     const marked = show === "all" && photo.wip;
     tile.setAttribute("aria-label", (marked ? "WIP: " : "") + (photo.tags || "Job photo"));
-    tile.addEventListener("click", () => (admin ? admin.open(photo, tile) : openLightbox(photo, tile)));
+    tile.addEventListener("click", () => (admin && admin.open ? admin.open(photo, tile) : openLightbox(photo, tile)));
 
     const img = document.createElement("img");
     img.loading = "lazy";
@@ -200,7 +200,7 @@
   let shown = []; // the photos that match
   let placed = 0; // how many of them are on the page
   let cols = []; // [{el, height}]
-  const columnCount = () => (innerWidth <= 480 ? 1 : innerWidth <= 760 ? 2 : innerWidth <= 1100 ? 3 : 4);
+  const columnCount = () => (innerWidth <= 760 ? 2 : innerWidth <= 1100 ? 3 : 4);
 
   function addBatch(n) {
     for (const photo of shown.slice(placed, placed + n)) {

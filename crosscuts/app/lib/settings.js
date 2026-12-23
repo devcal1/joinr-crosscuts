@@ -28,6 +28,10 @@ const DEFAULTS = {
   "invoice.pad": "4",
   "invoice.default_days": "10",
   "roundup.last_run": null,
+  // Away from the workshop (lib/remote.js): changed by the owner through PUT /api/remote/settings only.
+  "remote.hostname": null,
+  "remote.team_domain": null,
+  "remote.aud": null,
   "tasks.reminder_last_run": null,
   // Backups (docs/plans/backup-contracts.md section 2): written with {audit: false}, never
   // exposed by /api/settings.

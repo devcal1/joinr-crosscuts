@@ -33,7 +33,7 @@ m25_upload() {
 
 echo "--- the key and the page ---"
 req GET /api/users/meta "$ADMIN"
-expect_jq '(.keys | index("shift.report")) != null and (.presets.admin | index("shift.report")) != null and (.presets.workshop | index("shift.report")) != null and (.presets.scheduling | index("shift.report")) == null' "shift.report: workshop and admin"
+expect_jq '(.keys | index("shift.report")) != null and (.presets.admin | index("shift.report")) != null and (.presets.workshop | index("shift.report")) != null and (.presets.scheduling | index("shift.report")) != null' "shift.report: workshop, admin and (0.2.69) scheduling"
 req GET /api/shift/today ""
 expect_status 401 "logged out"
 req GET /api/shift/today "$ORDR"
@@ -102,8 +102,8 @@ req GET "/api/shift/today?add=$M25_ADD" "$WSHOP"
 expect_jq "([.jobs[] | select(.id == $M25_J)][0].photosToday | length) == 2" "today's photos on the card"
 
 echo "--- raise an issue ---"
-req POST "/api/job-records/$M25_J/issues" "$SCHED" '{"body":"x"}'
-expect_status 403 "scheduling doesn't raise issues"
+req POST "/api/job-records/$M25_J/issues" "$ORDR" '{"body":"x"}'
+expect_status 403 "ordering doesn't raise issues"
 req POST "/api/job-records/$M25_J/issues" "$WSHOP" '{"body":"   "}'
 expect_status 400 "say what it is"
 req POST "/api/job-records/$M25_J/issues" "$WSHOP" '{"body":"x","photoIds":[999999]}'

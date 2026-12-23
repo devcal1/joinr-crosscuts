@@ -1,6 +1,6 @@
 # Phone access for the office: plan
 
-Status: direction and section 6 answered by Todd 2026-12-23. Nothing built yet. Mockups approved the same day. Next: the build (section 5, step 3). Phone clock on and off gets its own plan.
+Status: section 3C built 2026-12-23 as 0.2.69 (not pushed); as built, section 7. Next: push, then the Cloudflare set-up (`docs/cloudflare-access-setup.md`). Phone clock on and off gets its own plan.
 
 ## 1. What Todd decided
 
@@ -70,7 +70,7 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 
 1. ~~Todd answers section 6~~ (done 2026-12-23).
 2. **Done:** all approved by Todd 2026-12-23. Approved: Planner option E, diary tiles (`review/phone-access/planner-opt.html#e-week`: opens on the week, 2 weeks scrolls, Month is the calendar grid), board as whole weeks (board exception 12), Jobs tab and short job view with a Maps button and no map picture, photos, End of shift, not available page, and one line of tabs per role. The build also gives `shift.report` to Scheduling and `photos.search` to Workshop manager. Was: phone mockups (`review/phone-access/`, 390 px wide, house style, opened in Chrome for Todd): Planner, the new short job view (quotes, location and map, notes), board, photos, End of shift, and the "not available away from the workshop" page. Read `board-exceptions.md` before any board mockup; a phone board view may need a new board exception from Todd.
-3. **Next:** Crosscuts release (section 3C), smoke-tested in CI.
+3. Crosscuts release (section 3C): **built as 0.2.69**, waiting for Todd to say push.
 4. Cloudflare and Umbrel set-up with Todd (3A, 3B), then a test from one phone on mobile data.
 5. The other three phones.
 
@@ -80,4 +80,16 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 2a. ~~"End of shift (sign in and out)"~~: **both** (Todd): the End of shift page and clocking on and off from the phone. Clocking from a phone is new (the clock runs only on the tablets today) and needs its own plan: own PIN or login, and whether to check the phone is at the workshop.
 2. ~~The web address~~: **thcabinets.com.au** (Todd), e.g. `crosscuts.thcabinets.com.au`. Its DNS is already on Cloudflare (name servers cruz and karl.ns.cloudflare.com, checked 2026-12-23).
 3. ~~Allow list~~: **any @thcabinets.com.au address, plus named personal emails** for staff without a company address (Todd). Leaving staff: remove their named extra (a company address goes when the mailbox does) and disable their Crosscuts login.
-4. ~~Cloudflare sign-in length~~: **4 months** (Todd). Check Cloudflare's longest allowed session at set-up; if it is shorter, use its longest and tell Todd.
+4. ~~Cloudflare sign-in length~~: **4 months** (Todd). Check Cloudflare's longest allowed session at set-up; if it is shorter, use its longest and tell Todd. **Checked 2026-12-23: the longest is one month.**
+
+## 7. As built (0.2.69, 2026-12-23)
+
+- `lib/remote.js` holds the gate, the token check, the role lists and the settings; `docs/auth.md` has the rules.
+- **Bar:** one line of tabs per role, in the order of section 1a. The name button gives the theme, password and sign out.
+- **Planner** (phone width, everywhere, LAN included): option E replaces the old phone agenda and month picker. The event sheet also has a quiet **Delete** for people who can edit, which the mockup didn't show, because the old sheet had it.
+- **Board:** `phoneboard.js/css`, at 720 px and under. A phone turned sideways that is wider than that gets the full board. `schedule.js` and `schedule.css` are unchanged.
+- **Jobs and short job view:** `jobview.html`. Away, `/job.html?id=` opens it for people without the full app.
+- **Photos away:** photo search with the menu bar, a job filter, and Add photos for `photos.admin`.
+- **On the LAN too:** Scheduling gets `shift.report` (End of shift appears in its menu, and it can raise shift issues); Workshop manager gets `photos.search`.
+- The board is view only away, for every role but Accounts and the owner.
+- Not tested here: real phones, real Cloudflare, the published image, and opening the quote PDF from an iPhone's home-screen app.

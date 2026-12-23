@@ -188,6 +188,8 @@
 
   var perms = new Set();
   var devMode = false;
+  // Away from the workshop, for the roles with a short list of pages (lib/remote.js): their tabs, else null.
+  var awayTabs = null;
   var resolveReady;
   var cc = (window.cc = {
     __shell: true,
@@ -1230,6 +1232,7 @@
     root.textContent = "";
     badges.menu = [];
     badges.deptDiscs = {};
+    if (awayTabs) return renderAway(root, user);
     drawTabs(root);
     // The spectrum rule sits above the bar, so it sticks with it.
     root.appendChild(h("div", { class: "hs-rule", "aria-hidden": "true" }));
@@ -1332,6 +1335,20 @@
     root.appendChild(bar);
   }
 
+  // Away from the workshop: the lockup, the person's name, then one line of tabs in place of the Menu.
+  function renderAway(root, user) {
+    var um = buildUserMenu(user.displayName || user.username);
+    root.appendChild(h("div", { class: "hs-rule", "aria-hidden": "true" }));
+    root.appendChild(h("header", { class: "cc-bar cc-bar-away" }, [
+      h("a", { class: "cc-brand", href: "/", "aria-label": "Crosscuts home" }, [h("span", { class: "hs-lockup" }, ["TH ", h("b", { text: "CABINETS" })])]),
+      h("div", { class: "cc-right" }, [um.btn, um.menu]),
+    ]));
+    if (!awayTabs.length) return;
+    root.appendChild(h("nav", { class: "cc-away-tabs", "aria-label": "Main" }, awayTabs.map(function (t) {
+      return h("a", { href: t.href, "aria-current": path === t.href ? "page" : false, text: t.label });
+    })));
+  }
+
   // Global dismissal for popups.
   document.addEventListener("click", function (e) {
     if (!e.target.closest || !e.target.closest("#cc-shell")) closeAllPopups(null);
@@ -1391,7 +1408,8 @@
     }
     render(root, null); // brand only, so the bar doesn't jump while /me loads
 
-    var finish = function (user, session) {
+    var finish = function (user, session, remote) {
+      awayTabs = user && remote && !remote.full ? remote.tabs : null;
       cc.me = user;
       cc.session = session || null;
       // The login's saved choice wins over this browser's last one (a new device).
@@ -1400,11 +1418,11 @@
       cc.dev = devMode;
       cc.loaded = true;
       if (!onAuthPage || user) render(root, user);
-      if (user) startAlerts();
+      if (user && !awayTabs) startAlerts();
       resolveReady(cc);
       document.dispatchEvent(new Event("cc:ready"));
-      if (user && !devMode) loadAgentPanel();
-      if (user && !devMode) photoCount();
+      if (user && !devMode && !awayTabs) loadAgentPanel();
+      if (user && !devMode && !awayTabs) photoCount();
       if (user && user.mustChangePassword && !devMode) {
         openPasswordDialog(
           user.passwordReason === "expired"
@@ -1433,7 +1451,7 @@
         if (!res.ok) return fallback(); // 404 (auth not merged yet), ...
         return res.json().then(function (data) {
           if (!data || !data.user) return fallback();
-          finish(data.user, data.session);
+          finish(data.user, data.session, data.remote);
         });
       }, function () { setTimeout(askMe, 3000); })
       .catch(fallback);

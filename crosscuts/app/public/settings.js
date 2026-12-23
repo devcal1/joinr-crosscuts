@@ -602,6 +602,47 @@
     $("tagSave").disabled = false;
   }, showTagError, "tagCard");
 
+  // --- Away from the workshop (lib/remote.js): GET and PUT /api/remote/settings {hostname, teamDomain, aud} ---
+  function showAwayError(msg) {
+    $("awayError").textContent = msg || "";
+    $("awayError").hidden = !msg;
+  }
+  function awayResult(msg, ok) {
+    $("awayResult").textContent = msg || "";
+    $("awayResult").className = "joinr-result" + (msg ? (ok ? " ok" : " bad") : "");
+    $("awayResult").hidden = !msg;
+  }
+  function fillAway(s) {
+    $("awayHost").value = s.hostname || "";
+    $("awayTeam").value = s.teamDomain || "";
+    $("awayAud").value = s.aud || "";
+    setFact("awayCard", !s.on ? "Off" : s.keysOk ? `On, ${s.hostname}` : "On, but Cloudflare isn't answering");
+  }
+  $("awaySave").addEventListener("click", async () => {
+    showAwayError("");
+    awayResult("");
+    $("awaySave").disabled = true;
+    try {
+      const s = await api("/api/remote/settings", {
+        method: "PUT",
+        body: JSON.stringify({ hostname: $("awayHost").value, teamDomain: $("awayTeam").value, aud: $("awayAud").value }),
+      });
+      fillAway(s);
+      if (!s.on) awayResult("Saved. Nothing gets in from outside.", true);
+      else if (s.keysOk) awayResult("Saved. Cloudflare answered.", true);
+      else awayResult("Saved, but Cloudflare did not answer. Check the team domain.", false);
+    } catch (err) {
+      showAwayError(err.message);
+    } finally {
+      $("awaySave").disabled = false;
+    }
+  });
+  firstLoad(async () => {
+    fillAway(await api("/api/remote/settings"));
+    const owner = !!(await window.cc.ready).me.isOwner;
+    for (const id of ["awayHost", "awayTeam", "awayAud", "awaySave"]) $(id).disabled = !owner;
+  }, showAwayError, "awayCard");
+
   // --- Automatic messages (0.2.61, lib/automessages.js): GET /api/settings/messages, PUT .../messages/:id {on} ---
   const REMINDER_MODE = { off: "Off", approval: "Ready for approval", auto: "Automatic" };
   let msgCanSwitch = false;

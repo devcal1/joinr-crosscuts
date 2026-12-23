@@ -53,7 +53,7 @@ function pages(req, res, next) {
     return next();
   }
   // No Last-Modified: the links can change when the page file has not. res.send adds the ETag.
-  res.set("Cache-Control", "no-cache").type("html").send(versionLinks(html));
+  res.set("Cache-Control", "no-cache").type("html").send(versionLinks(require("./remote").dressPage(req, html)));
 }
 
 const files = express.static(PUBLIC_DIR, {

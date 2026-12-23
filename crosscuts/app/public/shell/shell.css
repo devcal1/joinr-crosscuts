@@ -558,6 +558,36 @@
   .cc-user-name { max-width: 8ch; }
 }
 
+/* Away from the workshop (shell.js renderAway): one line of tabs in place of the Menu. */
+.cc-bar-away .cc-user-name { max-width: 20ch; }
+.cc-away-tabs {
+  display: flex;
+  padding: 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--ink);
+  border-bottom: 1px solid var(--hairline);
+  font-family: var(--font);
+}
+.cc-away-tabs a {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 6px;
+  color: var(--label);
+  border-bottom: 2px solid transparent;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.cc-away-tabs a[aria-current="page"] { color: var(--white); border-bottom-color: var(--teal); }
+.cc-away-tabs a:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+
 /* Dialogs (change password, set PIN) */
 .cc-dialog {
   width: min(92vw, 400px);
@@ -625,6 +655,6 @@ html.cc-busy.cc-f4 *::after { cursor: url(cursor-dot-4.svg) 16 16, progress !imp
 /* Every print leaves out the menu bar, the foot rule and any dialog (M12 contracts section 12.22).
    The board, Planner, BAS and the print pages already did this in their own print rules. */
 @media print {
-  #cc-shell, .cc-tabs, .cc-foot-rule, .cc-dialog { display: none !important; }
+  #cc-shell, .cc-tabs, .cc-away-tabs, .cc-foot-rule, .cc-dialog { display: none !important; }
   body:has(> .cc-foot-rule) { padding-bottom: 0; }
 }

@@ -15,8 +15,9 @@ const METHODS = ["get", "post", "patch", "put", "delete"];
 // requirePerm is resolved from lib/auth.js on every request (not captured at
 // require time), so the auth implementation can be swapped without touching
 // any route file.
-function lazyGuard(access) {
+function lazyGuard(access, route) {
   const guard = function ccGuard(req, res, next) {
+    req.ccRoute = route; // {method, path} as registered: lib/remote.js checks it for requests from away
     return require("./auth").requirePerm(access)(req, res, next);
   };
   guard.__ccGuarded = true;
@@ -40,7 +41,7 @@ function defineRoutes(prefix) {
         throw new Error(`${method.toUpperCase()} ${prefix}${path}: no handler given`);
       }
       registry.push({ method: method.toUpperCase(), fullPath: prefix + path, access });
-      router[method](path, lazyGuard(access), ...handlers);
+      router[method](path, lazyGuard(access, { method: method.toUpperCase(), path: prefix + path }), ...handlers);
       return api;
     };
   }

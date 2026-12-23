@@ -18,11 +18,9 @@
   <main class="dash pl-page">
     <header class="pl-head">
       <h1>Planner</h1>
-      <button type="button" id="plPick" class="pl-pick pl-screenonly" aria-expanded="false" aria-controls="plPicker">Pick a date</button>
       <div class="pl-tools" role="group" aria-label="Planner actions">
         <button type="button" id="plNew" class="hs-btn hs-btn-primary" hidden>New event</button>
         <button type="button" id="plPrint" class="hs-btn">Print</button>
-        <button type="button" id="plLayersToggle" class="hs-btn pl-layers-toggle" aria-haspopup="dialog">Layers</button>
       </div>
     </header>
 
@@ -43,18 +41,26 @@
 
     <p id="plStatus" class="pl-status" role="status" aria-live="polite"></p>
 
-    <div id="plPicker" class="pl-picker pl-screenonly" hidden>
-      <div class="pl-picker-bar">
-        <button type="button" id="plPickPrev" class="hs-btn" aria-label="Previous month">Prev</button>
-        <span class="pl-picker-title" id="plPickTitle"></span>
-        <button type="button" id="plPickNext" class="hs-btn" aria-label="Next month">Next</button>
+    <!-- Phones (docs/plans/phone-access-plan.md): the week as a diary, two weeks, or the month. -->
+    <section class="pl-ph pl-screenonly" id="plPhone" aria-label="Planner">
+      <div class="pl-ph-head">
+        <h1 id="phTitle" aria-live="polite">Planner</h1>
+        <div class="pl-ph-nav" role="group" aria-label="Move the view">
+          <button type="button" id="phPrev" class="hs-btn">Prev</button>
+          <button type="button" id="phToday" class="hs-btn">Today</button>
+          <button type="button" id="phNext" class="hs-btn">Next</button>
+        </div>
       </div>
-      <div class="pl-compact" id="plCompact"></div>
-    </div>
-
-    <section class="pl-agenda pl-screenonly" id="plAgenda" aria-label="Agenda">
-      <div class="pl-strip" id="plStrip" role="group" aria-label="Jump to a day"></div>
-      <div class="pl-alist" id="plAList"></div>
+      <div class="pl-ph-views" role="group" aria-label="View">
+        <button type="button" data-ph="week" aria-pressed="true">Week</button>
+        <button type="button" data-ph="two" aria-pressed="false">2 weeks</button>
+        <button type="button" data-ph="month" aria-pressed="false">Month</button>
+      </div>
+      <div id="phBody"></div>
+      <div class="pl-ph-foot">
+        <button type="button" id="phNew" class="hs-btn hs-btn-primary" hidden>New event</button>
+        <button type="button" id="phLayers" class="hs-btn" aria-haspopup="dialog">Layers</button>
+      </div>
     </section>
 
     <section class="pl-fort pl-screenonly" id="plFort" aria-label="Fortnight"></section>
@@ -75,13 +81,12 @@
     <p class="pl-print-foot" id="plPrintFoot"></p>
   </main>
 
-  <dialog id="plSheet" class="cc-dialog pl-sheet" aria-label="Layers and new event">
+  <dialog id="plSheet" class="cc-dialog pl-sheet" aria-label="Layers">
     <div class="cc-dialog-form">
       <h2 class="cc-dialog-title">Layers</h2>
       <div id="plSheetLayers" class="pl-layers pl-sheet-layers" role="group" aria-label="Layers to show"></div>
       <div class="cc-dialog-actions">
         <button type="button" id="plSheetClose" class="hs-btn hs-btn-quiet">Close</button>
-        <button type="button" id="plSheetNew" class="hs-btn hs-btn-primary" hidden>New event</button>
       </div>
     </div>
   </dialog>

@@ -11,6 +11,7 @@ const path = require("path");
 const { computeEffective } = require("./permissions");
 const { pageAccess, isPagePath } = require("./pages");
 const { nowIso } = require("./time");
+const remote = require("./remote");
 
 const SID_COOKIE = "crosscuts_sid";
 const DEV_COOKIE = "crosscuts_dev";
@@ -64,8 +65,11 @@ function parseCookies(req) {
   return out;
 }
 
-function cookieString(name, value, maxAgeSec) {
-  let c = `${name}=${value}; Path=/; HttpOnly; SameSite=Lax`;
+// Secure through the tunnel, which is https; never on the workshop network, which is http.
+const secure = (res) => (res.req && res.req.ccRemote ? "; Secure" : "");
+
+function cookieString(res, name, value, maxAgeSec) {
+  let c = `${name}=${value}; Path=/; HttpOnly; SameSite=Lax${secure(res)}`;
   if (maxAgeSec != null) c += `; Max-Age=${maxAgeSec}`;
   return c;
 }
@@ -73,18 +77,19 @@ function cookieString(name, value, maxAgeSec) {
 function setSessionCookie(res, token, remember) {
   res.append(
     "Set-Cookie",
-    cookieString(SID_COOKIE, token, remember ? Math.floor(REMEMBER_SESSION_MS / 1000) : null)
+    cookieString(res, SID_COOKIE, token, remember ? Math.floor(REMEMBER_SESSION_MS / 1000) : null)
   );
 }
 
 function clearSessionCookie(res) {
-  res.append("Set-Cookie", `${SID_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`);
+  res.append("Set-Cookie", `${SID_COOKIE}=; Path=/; HttpOnly; SameSite=Lax${secure(res)}; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`);
 }
 
 function setDeviceCookie(res, token) {
-  res.append("Set-Cookie", cookieString(DEV_COOKIE, token, DEVICE_COOKIE_MAX_AGE_SEC));
+  res.append("Set-Cookie", cookieString(res, DEV_COOKIE, token, DEVICE_COOKIE_MAX_AGE_SEC));
 }
 
+// Through the tunnel req.ip is the phone's own address (lib/remote.js gate).
 function clientIp(req) {
   return req.ip || (req.socket && req.socket.remoteAddress) || null;
 }
@@ -217,7 +222,7 @@ function authenticate(req, res, next) {
             if (s.device_id) db().prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(iso, s.device_id);
             setSessionCookie(res, token, true);
           }
-          req.user = user;
+          req.user = req.ccRemote ? remote.narrow(user) : user;
           req.session = { id, remember: !!s.remember, locked: !!s.locked, deviceId: s.device_id == null ? null : s.device_id };
         }
       }
@@ -286,6 +291,12 @@ function hasAnyPerm(user, access) {
 // access: 'public' | 'login' | a feature key | an array of keys (any one).
 function requirePerm(access) {
   return function permGuard(req, res, next) {
+    // Away from the workshop, only the routes on the person's role lists, "public" and "login" ones included.
+    if (!remote.routeAllowed(req, req.ccRoute)) {
+      if (!req.user) return res.status(401).json({ error: "Not logged in" });
+      if (req.session && req.session.locked) return res.status(401).json({ error: "Locked", locked: true });
+      return res.status(403).json({ error: remote.NOT_AWAY });
+    }
     if (access === "public") return next();
     requireLogin(req, res, (err) => {
       if (err) return next(err);
@@ -333,6 +344,9 @@ function pageGate(req, res, next) {
   const p = canonicalPagePath(req.path);
   if (!isPagePath(p)) return next();
   const access = pageAccess(p);
+  const away = () => res.status(403).set("Cache-Control", "no-store").type("html").send(remote.awayPage(req.user));
+  const page = p.toLowerCase();
+  if (req.ccRemote && page === "/setup.html") return away();
   if (access === null || access === "public") return next();
 
   const locked = !!(req.user && req.session && req.session.locked);
@@ -340,6 +354,8 @@ function pageGate(req, res, next) {
     const nextUrl = encodeURIComponent(req.originalUrl || req.url || "/").replace(/%2F/gi, "/");
     return res.redirect(302, `/login.html?${locked ? "locked=1&" : ""}next=${nextUrl}`);
   }
+  const rule = remote.pageRule(req, page);
+  if (rule) return rule.to ? res.redirect(302, rule.to) : away();
   if (clockOnly(req.user) && access === "login") {
     if (p === "/" || p.toLowerCase() === "/index.html") return res.redirect(302, "/clock.html");
   } else if (access === "login" || hasAnyPerm(req.user, access)) return next();
