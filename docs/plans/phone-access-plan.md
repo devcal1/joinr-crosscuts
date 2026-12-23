@@ -1,6 +1,6 @@
 # Phone access for the office: plan
 
-Status: direction and section 6 answered by Todd 2026-12-23. Nothing built yet. Next: phone mockups (section 5, step 2). Phone clock on and off gets its own plan.
+Status: direction and section 6 answered by Todd 2026-12-23. Nothing built yet. Mockups approved the same day. Next: the build (section 5, step 3). Phone clock on and off gets its own plan.
 
 ## 1. What Todd decided
 
@@ -57,8 +57,8 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 ## 5. Order of work
 
 1. ~~Todd answers section 6~~ (done 2026-12-23).
-2. **In progress:** all approved by Todd 2026-12-23 except the Planner (options in `review/phone-access/planner-options.html`). Approved: board as whole weeks (board exception 12), Jobs tab and short job view with a Maps button and no map picture, photos, End of shift, not available page, and one line of tabs per role. The build also gives `shift.report` to Scheduling and `photos.search` to Workshop manager. Was: phone mockups (`review/phone-access/`, 390 px wide, house style, opened in Chrome for Todd): Planner, the new short job view (quotes, location and map, notes), board, photos, End of shift, and the "not available away from the workshop" page. Read `board-exceptions.md` before any board mockup; a phone board view may need a new board exception from Todd.
-3. Crosscuts release (section 3C), smoke-tested in CI.
+2. **Done:** all approved by Todd 2026-12-23. Approved: Planner option E, diary tiles (`review/phone-access/planner-opt.html#e-week`: opens on the week, 2 weeks scrolls, Month is the calendar grid), board as whole weeks (board exception 12), Jobs tab and short job view with a Maps button and no map picture, photos, End of shift, not available page, and one line of tabs per role. The build also gives `shift.report` to Scheduling and `photos.search` to Workshop manager. Was: phone mockups (`review/phone-access/`, 390 px wide, house style, opened in Chrome for Todd): Planner, the new short job view (quotes, location and map, notes), board, photos, End of shift, and the "not available away from the workshop" page. Read `board-exceptions.md` before any board mockup; a phone board view may need a new board exception from Todd.
+3. **Next:** Crosscuts release (section 3C), smoke-tested in CI.
 4. Cloudflare and Umbrel set-up with Todd (3A, 3B), then a test from one phone on mobile data.
 5. The other three phones.
 
