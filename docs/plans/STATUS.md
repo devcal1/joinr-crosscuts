@@ -31,6 +31,7 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 
 ## Open items
 
+- **Small things to build:** end of `roadmap.md`.
 - **Not tested:** printing on paper (0.2.26 to 0.2.29); the phone order list scrolls sideways (0.2.26).
 - **Joinr:** quote PDF is live (2026-11-23). Any Joinr change needs "THIS WILL TOUCH JOINR" and two new yeses. Still open, each needing his yes: stale Joinr docs; Joinr's weekly Dependency audit fails; dev's stored Crosscuts secret hash mismatch; worktree `tenon-quotr-j5` and branch `j5-quote-pdf` remain.
 - **Defaults left as built:** print pages use a Print button; the order print letterhead is the banner only; New job card needs jobs.view.
