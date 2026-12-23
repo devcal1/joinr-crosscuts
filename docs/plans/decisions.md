@@ -173,3 +173,8 @@ Todd answered each of these one at a time:
 ## Un-issue an invoice (Todd, 2026-12-21; `invoice-unissue-plan.md`)
 
 - An issued invoice, sent or not, with nothing paid, can be put back to draft and corrected. It keeps its number; the job's stage is left alone; a MYOB tick is cleared with a reminder to fix MYOB.
+
+## Phone access mockups (Todd, 2026-12-23; `phone-access-plan.md`, `review/phone-access/`)
+
+- Approved: the phone board (whole weeks, view only, future weeks below; board exception 12), short job view, photos, End of shift and the not available page. The Planner is still open: it must show a week at a time, with 2 weeks and month.
+- Map: a Maps button only (the recommended option, taken as part of "all approved").
