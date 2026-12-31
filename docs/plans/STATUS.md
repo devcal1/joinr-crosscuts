@@ -4,8 +4,8 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 
 ## Start here (2026-12-31)
 
-- **Built, not pushed: 0.2.72** (Todd's five rules of 2026-12-31, `decisions.md`). Migration 093, additive.
-- **Released: 0.2.71** (faster pages, bug fixes, quicker tests; history 2026-12-31) with 0.2.70. No migration. After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank. Todd: Update.
+- **Published: 0.2.72**; store push needs Todd's yes (Todd's five rules of 2026-12-31, `decisions.md`). Migration 093, additive.
+- **Released: 0.2.71** (faster pages, bug fixes, quicker tests; history 2026-12-31) with 0.2.70. No migration. After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank.
 - **Also released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68 (pay run arrows). No migration.
 - **Next action:** Todd: Update. Then the Cloudflare set-up with him (`docs/cloudflare-access-setup.md`), one phone first. Then the plan for clocking on from a phone.
 
