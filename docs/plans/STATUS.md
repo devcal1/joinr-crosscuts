@@ -4,7 +4,7 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 
 ## Start here (2026-12-31)
 
-- **Built, not pushed: 0.2.70** (Supplier accounts: months stay in view). No migration.
+- **Built, not pushed: 0.2.70** (Supplier accounts: months stay in view). No migration. Held (Todd): push with the next release.
 - **Released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68 (pay run arrows). No migration.
 - **Next action:** Todd: Update. Then the Cloudflare set-up with him (`docs/cloudflare-access-setup.md`), one phone first. Then the plan for clocking on from a phone.
 
