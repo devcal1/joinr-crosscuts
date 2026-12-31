@@ -122,7 +122,7 @@
     const out = [];
     for (const o of open) {
       if (!o.overdue || o.status !== "to_order") continue;
-      let note = o.reservedQty > 0 ? qty(o.reservedQty) + " reserved from stock, the rest not ordered yet" : "Not ordered yet";
+      let note = o.reservedQty > 0 ? qty(o.reservedQty) + " reserved from stock (the quantity is still the full amount), not ordered yet" : "Not ordered yet";
       let act = { text: "Order", run: () => openSupplier(keyOf(o.supplier), { orderIds: [o.id] }) };
       if (o.reservedFromStock) [note, act] = ["Reserved from stock, not used yet", card(o)];
       else if (o.kind === "paint") act = card(o);
@@ -229,7 +229,7 @@
     if (!noSupplier.length) return [];
     const one = noSupplier.length === 1;
     const nodes = noSupplier.map((o) => {
-      const part = (o.reservedQty > 0 ? qty(o.reservedQty) + " reserved from stock, the rest still to order. " : "") + (one ? "It can't be ordered until it has a supplier." : "");
+      const part = (o.reservedQty > 0 ? qty(o.reservedQty) + " reserved from stock; the quantity is still the full amount. " : "") + (one ? "It can't be ordered until it has a supplier." : "");
       return row(
         el("span", { class: "or-n", text: one ? "1" : "" }),
         el("span", { class: "or-name", text: one ? "No supplier yet" : "" }),
@@ -304,7 +304,7 @@
     const label = name + (l.quantity != null ? ", " + qty(l.quantity) : "");
     const notes = el("div");
     if (l.expectedDate) notes.append(el("div", { class: l.overdue ? "or-over" : "", text: "Expected " + shortDate(l.expectedDate) }));
-    if (l.reservedQty > 0) notes.append(el("div", { text: qty(l.reservedQty) + " reserved from stock, rest to order" }));
+    if (l.reservedQty > 0) notes.append(el("div", { text: qty(l.reservedQty) + " reserved from stock. Qty is still the full amount." }));
     if (l.notes) notes.append(el("div", { class: "so-note", text: l.notes }));
     return el(
       "tr",

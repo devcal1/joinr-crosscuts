@@ -142,7 +142,7 @@
       let [label, badge] = ORDER_STATUS[o.status] || [o.status, "hs-badge-na"];
       // 0.2.6 (Todd 2026-10-27): a line wholly reserved from stock isn't to order; a part-reserved one says how much.
       if (o.status === "to_order" && o.reservedFromStock) [label, badge] = ["Reserved from stock", "hs-badge-teal"];
-      else if (o.status === "to_order" && o.reservedQty > 0) label = `${o.reservedQty} reserved from stock, rest to order`;
+      else if (o.status === "to_order" && o.reservedQty > 0) label = `To order, ${o.reservedQty} reserved from stock`;
       let statusCell = el("td", {}, el("span", { class: "hs-badge " + badge, text: label }));
       if (deletedView) {
         const when = fmtStamp(o.deletedAt);
@@ -160,6 +160,8 @@
       if (kind) desc.append(kind);
       const note = window.OrderUI.noteBlock(o);
       if (note) desc.append(note);
+      const change = window.OrderUI.changeBlock(o);
+      if (change) desc.append(change);
       const tr = el(
         "tr",
         { class: o.status === "cancelled" ? "or-cancelled" : "", "data-id": String(o.id), tabindex: "-1" },

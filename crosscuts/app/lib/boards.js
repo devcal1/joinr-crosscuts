@@ -366,14 +366,16 @@ function saveLines(db, req, period, lines, today = sydneyToday()) {
         if (!b.active) throw bad(`${b.name} is no longer on the board list`);
         if (qty === null) continue;
         db.prepare(
-          `INSERT INTO board_count_lines (board_count_id, board_id, supplier, thickness, name, finish, qty)
-           VALUES (?, ?, ?, ?, ?, ?, ?)`
-        ).run(row.id, boardId, b.supplier, b.thickness, b.name, b.finish, qty);
+          `INSERT INTO board_count_lines (board_count_id, board_id, supplier, thickness, name, finish, qty, qty_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(row.id, boardId, b.supplier, b.thickness, b.name, b.finish, qty, nowIso());
       } else if (qty === null) {
         db.prepare("DELETE FROM board_count_lines WHERE board_count_id = ? AND board_id = ?").run(row.id, boardId);
       } else if (line.qty !== qty) {
-        db.prepare("UPDATE board_count_lines SET qty = ? WHERE board_count_id = ? AND board_id = ?").run(qty, row.id, boardId);
+        db.prepare("UPDATE board_count_lines SET qty = ?, qty_at = ? WHERE board_count_id = ? AND board_id = ?").run(qty, nowIso(), row.id, boardId);
       } else {
+        // Counted again and still the same: anything cut before now is already in it.
+        db.prepare("UPDATE board_count_lines SET qty_at = ? WHERE board_count_id = ? AND board_id = ?").run(nowIso(), row.id, boardId);
         continue;
       }
       before[boardId] = line ? line.qty : null;
@@ -388,6 +390,7 @@ function saveLines(db, req, period, lines, today = sydneyToday()) {
 
 function counted(db, req, period, today = sydneyToday()) {
   periodOk(period, today);
+  let cutSince = 0; // boards some of which were cut after they were counted
   const onHandSkipped = db.transaction(() => {
     const row = ensureCount(db, period);
     if (statusOf(row) !== "open") throw conflict("The count is already finished");
@@ -401,22 +404,27 @@ function counted(db, req, period, today = sydneyToday()) {
     audit.log(req, { action: "board_count.counted", entityType: "board_count", entityId: period, after: { status: "counted" } });
     if (laterCounted(db, period)) return true;
     // 0.2.6: the count resets on hand to what was counted (m27-contracts.md section 5).
-    const lines = db.prepare("SELECT board_id, qty FROM board_count_lines WHERE board_count_id = ?").all(row.id);
+    // What was cut after a board was counted comes off its number (Todd 2026-12-31).
+    const lines = db.prepare("SELECT board_id, qty, qty_at FROM board_count_lines WHERE board_count_id = ?").all(row.id);
+    const cutAfter = db.prepare("SELECT COALESCE(SUM(qty), 0) AS n FROM stock_reservations WHERE board_id = ? AND status = 'cut' AND cut_at > ?");
     const before = {};
     const after = {};
     for (const l of lines) {
       const b = boardRow(db, l.board_id);
-      if (!b || b.on_hand === l.qty) continue;
-      db.prepare("UPDATE boards SET on_hand = ?, on_hand_at = ? WHERE id = ?").run(l.qty, now, l.board_id);
+      const gone = l.qty_at ? Number(cutAfter.get(l.board_id, l.qty_at).n) : 0;
+      if (gone) cutSince += 1;
+      const left = Math.max(l.qty - gone, 0);
+      if (!b || b.on_hand === left) continue;
+      db.prepare("UPDATE boards SET on_hand = ?, on_hand_at = ? WHERE id = ?").run(left, now, l.board_id);
       before[l.board_id] = b.on_hand;
-      after[l.board_id] = l.qty;
+      after[l.board_id] = left;
     }
     if (Object.keys(after).length) {
       audit.log(req, { action: "board.on_hand", entityType: "board_count", entityId: period, before, after: { ...after, via: "count" } });
     }
     return false;
   })();
-  return { ...count(db, period, today), onHandSkipped };
+  return { ...count(db, period, today), onHandSkipped, cutSince };
 }
 
 // A later month already counted: its on hand is the newer one, so an older count finished now must not replace it.

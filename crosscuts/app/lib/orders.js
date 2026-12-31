@@ -11,6 +11,7 @@ const notify = require("./notify");
 const links = require("./orderlinks");
 const purchaseorders = require("./purchaseorders");
 const joinrguard = require("./joinrguard");
+const materials = require("./materials");
 const { bad, notFound, conflict, forbidden, can } = require("./httperror");
 const { sydneyToday, addDays, nowIso } = require("./time");
 
@@ -60,7 +61,8 @@ const LINE_COLUMNS = `o.*, u.display_name AS created_by_name,
   ${links.COLUMNS_SQL},
   ${purchaseorders.currentPoSql()},
   (SELECT COALESCE(SUM(sr.qty), 0) FROM stock_reservations sr WHERE sr.order_id = o.id AND sr.status IN ('reserved', 'confirmed', 'cut')) AS reserved_qty,
-  (SELECT COALESCE(MAX(sr.covers), 0) FROM stock_reservations sr WHERE sr.order_id = o.id AND sr.status IN ('reserved', 'confirmed', 'cut')) AS reserved_covers`;
+  (SELECT COALESCE(MAX(sr.covers), 0) FROM stock_reservations sr WHERE sr.order_id = o.id AND sr.status IN ('reserved', 'confirmed', 'cut')) AS reserved_covers,
+  ${materials.CHANGE_SQL}`;
 const LINE_USERS = `LEFT JOIN users u ON u.id = o.created_by
   LEFT JOIN users ur ON ur.id = o.received_by
   LEFT JOIN users uu ON uu.id = o.updated_by
@@ -118,6 +120,8 @@ function present(row, today = sydneyToday()) {
     // wholly covered, so not to order; else reservedQty is reserved and the rest is still to order.
     reservedQty: Number(row.reserved_qty) || 0,
     reservedFromStock: Number(row.reserved_covers) === 1,
+    // {ordered, now}: its line on the job was changed after it was ordered (Todd 2026-12-31), else null.
+    jobChange: materials.changeForOrder(row),
     // 0.2.23: the saved supplier order the line is on now (the latest, while ordered or received), else null.
     poId: row.po_id == null ? null : row.po_id,
     poNumber: row.po_seq == null ? null : purchaseorders.poNumberOf(row.po_seq),

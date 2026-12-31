@@ -472,19 +472,27 @@ function writeColumn(db, row, list, col, guard) {
   const before = {};
   const after = {};
   const ins = db.prepare(
-    `INSERT INTO stock_order_lines (stock_order_id, stock_item_id, supplier, code, item, have, order_qty)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO stock_order_lines (stock_order_id, stock_item_id, supplier, code, item, have, order_qty, have_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   );
+  const at = nowIso();
+  const stamp = (itemId, value) => {
+    if (col !== "have") return;
+    db.prepare("UPDATE stock_order_lines SET have_at = ? WHERE stock_order_id = ? AND stock_item_id = ?").run(value === null ? null : at, row.id, itemId);
+  };
   for (const { itemId, value } of list) {
     const t = lineTarget(db, row, itemId);
     const old = t.line ? t.line[col] : null;
-    if (old === value) continue;
+    if (old === value) {
+      if (t.line) stamp(itemId, value); // counted again and still the same
+      continue;
+    }
     if (guard) guard(t.supplier);
     before[itemId] = old;
     after[itemId] = value;
     if (!t.line) {
       const i = t.item;
-      ins.run(row.id, itemId, i.supplier, i.code, i.item, col === "have" ? value : null, col === "order_qty" ? value : null);
+      ins.run(row.id, itemId, i.supplier, i.code, i.item, col === "have" ? value : null, col === "order_qty" ? value : null, col === "have" ? at : null);
       continue;
     }
     const other = col === "have" ? t.line.order_qty : t.line.have;
@@ -492,6 +500,7 @@ function writeColumn(db, row, list, col, guard) {
       db.prepare("DELETE FROM stock_order_lines WHERE stock_order_id = ? AND stock_item_id = ?").run(row.id, itemId);
     } else {
       db.prepare(`UPDATE stock_order_lines SET ${col} = ? WHERE stock_order_id = ? AND stock_item_id = ?`).run(value, row.id, itemId);
+      stamp(itemId, value);
     }
   }
   return { before, after };
@@ -549,10 +558,37 @@ function fillOrders(db, req, row, haveBefore) {
   }
 }
 
+// A delivery received after an item's Have was typed is added to it (Todd 2026-12-31): it isn't on order
+// any more, so without it the same stock would be ordered twice. Returns how many items.
+function addDeliveries(db, req, row) {
+  const lines = db
+    .prepare(
+      `SELECT l.stock_item_id AS item_id, l.have, SUM(s.quantity) AS arrived
+         FROM stock_order_lines l JOIN stock_lines s ON s.stock_item_id = l.stock_item_id
+        WHERE l.stock_order_id = ? AND l.have IS NOT NULL AND s.status = 'received' AND s.deleted_at IS NULL AND s.received_at > l.have_at
+        GROUP BY l.stock_item_id, l.have`
+    )
+    .all(row.id);
+  if (!lines.length) return 0;
+  const before = {};
+  const after = {};
+  const now = nowIso();
+  for (const l of lines) {
+    const have = Math.min(l.have + Math.round(Number(l.arrived)), QTY_MAX);
+    db.prepare("UPDATE stock_order_lines SET have = ?, have_at = ? WHERE stock_order_id = ? AND stock_item_id = ?").run(have, now, row.id, l.item_id);
+    before[l.item_id] = l.have;
+    after[l.item_id] = have;
+  }
+  audit.log(req, { action: "stock_order.have", entityType: "stock_order", entityId: row.period, before, after: { ...after, via: "delivery" } });
+  fillOrders(db, req, row, before);
+  return lines.length;
+}
+
 // 0.2.27: finishing the count applies rule A (lib/stocklines.js) and marks the count sent. The month view
 // carries sentResult {month, added, updated, removed}.
 function counted(db, req, period, today = sydneyToday()) {
   periodOk(period, today);
+  let deliveriesAdded = 0;
   const sentResult = db.transaction(() => {
     const row = ensureOrder(db, period);
     if (row.counted_at) throw conflict("The count is already finished");
@@ -577,6 +613,7 @@ function counted(db, req, period, today = sydneyToday()) {
       row.id
     );
     audit.log(req, { action: "stock_order.counted", entityType: "stock_order", entityId: period, after: { counted_at: now } });
+    deliveriesAdded = addDeliveries(db, req, row);
     fillOrders(db, req, row, null);
     // A count finished late, after a newer one was sent, must not replace the newer quantities: it is kept
     // but not sent.
@@ -608,7 +645,7 @@ function counted(db, req, period, today = sydneyToday()) {
     );
     return result;
   })();
-  return { ...month(db, period, today), sentResult };
+  return { ...month(db, period, today), sentResult, deliveriesAdded };
 }
 
 function laterSent(db, period) {

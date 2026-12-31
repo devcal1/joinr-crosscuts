@@ -390,7 +390,9 @@
         if (o.notes) notes.append(el("span", { text: o.notes }));
         const dn = window.OrderUI.noteBlock(o);
         if (dn) notes.append(dn);
-        if (!o.notes && !dn) notes.classList.add("jc-blank");
+        const chg = window.OrderUI.changeBlock(o);
+        if (chg) notes.append(chg);
+        if (!o.notes && !dn && !chg) notes.classList.add("jc-blank");
         const may = window.OrderUI.actions(o);
         const act = cell("", "jc-acts");
         if (may.edit) act.append(el("button", { type: "button", class: "hs-btn hs-btn-quiet", "data-act": "edit", "data-id": String(o.id), "aria-label": "Edit: " + lineName(o), text: "Edit" }));

@@ -270,6 +270,7 @@ function update(db, req, id, patch, today = sydneyToday()) {
     if (key === "ordered>received") {
       changes.received_date = receivedIn || today;
       changes.received_by = userId(req);
+      changes.received_at = nowIso();
     } else if (key === "ordered>to_order") {
       // Back to To order: the dates, any delivery note and the PO link go.
       changes.ordered_date = null;
@@ -279,6 +280,7 @@ function update(db, req, id, patch, today = sydneyToday()) {
     } else {
       changes.received_date = null;
       changes.received_by = null;
+      changes.received_at = null;
     }
   } else if (receivedIn !== undefined) {
     if (receivedIn === null) throw bad("receivedDate must be a valid YYYY-MM-DD date");
@@ -320,7 +322,7 @@ function update(db, req, id, patch, today = sydneyToday()) {
       userId(req),
       id
     );
-    const statusCols = new Set(["status", "ordered_date", "received_date", "received_by", "supplier_order_id"]);
+    const statusCols = new Set(["status", "ordered_date", "received_date", "received_by", "received_at", "supplier_order_id"]);
     const plain = cols.filter((c) => !(transition && statusCols.has(c)) && !(transition === "ordered>to_order" && (c === "expected_date" || c === "delivery_note")));
     if (plain.length) {
       const before = {};

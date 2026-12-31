@@ -295,9 +295,31 @@ function update(db, req, id, body, opts) {
     ).run(c.title, c.notes, c.assigneeId, c.dept, c.repeat, c.repeatEvery, c.repeatUnit, c.startDate, c.endDate,
       c.leadDays, createdFrom, req.user.id, nextStamp(row.updated_at), id);
     audit.log(req, { action: "recurring_task.update", entityType: "recurring_task", entityId: id, before, after: auditShape(c) });
+    if (c.startDate !== row.start_date) dropMoved(db, req, db.prepare("SELECT * FROM recurring_tasks WHERE id = ?").get(id));
   })();
   run(db, { ruleId: id });
   return get(db, id, opts);
+}
+
+// The start date changed (Todd 2026-12-31): an open task for a date the rule no longer falls on is cancelled,
+// unless someone has changed it or commented on it. Its occurrence row goes too, so the date can be made
+// again if the rule comes back to it.
+function dropMoved(db, req, r) {
+  for (const table of ["tasks", "dept_tasks"]) {
+    const open = db
+      .prepare(
+        `SELECT o.id AS occ, o.due_date AS due, t.id, t.updated_at FROM recurring_occurrences o JOIN ${table} t ON t.id = o.task_id
+          WHERE o.recurring_id = ? AND t.status = 'open' AND t.updated_at = t.created_at
+            AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.entity_type = 'task' AND c.entity_id = t.id)`
+      )
+      .all(r.id);
+    for (const t of open) {
+      if (t.due >= r.start_date && (!r.end_date || t.due <= r.end_date) && events.occurrenceDates(seriesOf(r), t.due, t.due).length) continue;
+      db.prepare(`UPDATE ${table} SET status = 'cancelled', updated_at = ? WHERE id = ?`).run(nextStamp(t.updated_at), t.id);
+      db.prepare("DELETE FROM recurring_occurrences WHERE id = ?").run(t.occ);
+      audit.log(req, { action: "task.cancel", entityType: "task", entityId: t.id, before: { status: "open" }, after: { status: "cancelled", recurringId: r.id, via: "start date changed" } });
+    }
+  }
 }
 
 // Pause or resume. Resuming starts again from today: nothing is made for the paused days.

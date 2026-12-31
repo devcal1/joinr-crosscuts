@@ -254,12 +254,15 @@
         const monthTag = it.stock && it.month && window.Periods && window.Periods.validPeriod(it.month)
           ? el("span", { class: "so-month", text: " " + window.Periods.longLabel(it.month) })
           : null;
+        const state = stateCell(it);
+        const change = window.OrderUI.changeBlock(it.current);
+        if (change) state.append(change);
         tb.append(el(
           "tr",
           { class: "po-line" },
           cell("Hardware", "jc-sup", hardware, monthTag),
           cell("Qty", "jc-num" + (it.quantity == null ? " jc-blank" : ""), document.createTextNode(window.OrderUI.fmtQty(it.quantity))),
-          stateCell(it)
+          state
         ));
       }
       body = el(

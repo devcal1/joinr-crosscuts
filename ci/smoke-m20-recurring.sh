@@ -217,6 +217,28 @@ expect_jq "[.rows[] | select(.title == \"$M20_TAG person\")] | length == 3" "no 
 req DELETE "/api/recurring/$M20_DR" "$ADMIN"; expect_status 204 "tidy: delete the Projects rule"
 req DELETE "/api/recurring/$M20_LR" "$ADMIN"; expect_status 204 "tidy: delete the 4-day rule"
 
+echo "--- a new start date takes the untouched open task with it (Todd 2026-12-31) ---"
+req POST /api/recurring "$ADMIN" "{\"title\":\"$M20_TAG moved\",\"assigneeId\":$M20_ACCT_ID,\"repeat\":\"weekly\",\"startDate\":\"$M20_TODAY\"}"
+expect_status 201 "a weekly rule from today"; M20_MV=$(jqr '.id')
+m20_moved() { req GET "/api/tasks?view=mine" "$ACCT"; jqr "[.rows[] | select(.title == \"$M20_TAG moved\") | .dueDate] | join(\",\")"; }
+expect_eq "$(m20_moved)" "$M20_TODAY" "today's task"
+req PATCH "/api/recurring/$M20_MV" "$ADMIN" '{"title":"'"$M20_TAG"' moved","notes":"Only a note."}'
+expect_status 200 "changing only the note"
+expect_eq "$(m20_moved)" "$M20_TODAY" "keeps the task"
+req PATCH "/api/recurring/$M20_MV" "$ADMIN" "{\"startDate\":\"$M20_D1\",\"leadDays\":1}"
+expect_status 200 "start tomorrow instead"
+expect_eq "$(m20_moved)" "$M20_D1" "only tomorrow's task is left"
+req PATCH "/api/recurring/$M20_MV" "$ADMIN" "{\"startDate\":\"$M20_TODAY\",\"leadDays\":0}"
+expect_status 200 "back to today"
+expect_eq "$(m20_moved)" "$M20_TODAY" "today's is made again"
+req GET "/api/tasks?view=mine" "$ACCT"
+req POST /api/comments "$ACCT" "{\"entityType\":\"task\",\"entityId\":$(jqr "[.rows[] | select(.title == \"$M20_TAG moved\")][0].id"),\"body\":\"Started this.\"}"
+expect_status 201 "someone comments on it"
+req PATCH "/api/recurring/$M20_MV" "$ADMIN" "{\"startDate\":\"$M20_D4\"}"
+expect_status 200 "start in 4 days"
+expect_eq "$(m20_moved)" "$M20_TODAY" "a task someone commented on stays"
+req DELETE "/api/recurring/$M20_MV" "$ADMIN"; expect_status 204 "tidy: delete it"
+
 echo "--- every write is audited ---"
 req GET "/api/audit?entityType=recurring_task&limit=200" "$ADMIN"
 expect_status 200 "admin reads the audit"

@@ -577,6 +577,7 @@
       { class: "jm-more" },
       el("p", { class: "jm-facts" }, origin + (l.goneFromJoinr ? " · no longer in Joinr" : "")),
       orderFacts(o),
+      l.changedSinceOrdered ? el("p", { class: "jm-facts jm-chg", text: "The order still says: " + l.changedSinceOrdered.ordered + ". Tell Ordering, who can ring the supplier and correct the order line." }) : null,
       grid,
       acts.childElementCount ? acts : null
     );
@@ -616,10 +617,10 @@
         el("span", { class: lane === "ordered" && over ? "jm-overt" : rightCls, text: right })
       )
     );
-    if (l.origin === "typed" || l.goneFromJoinr) {
+    if (l.origin === "typed" || l.goneFromJoinr || l.changedSinceOrdered) {
       // On a line that needs a person they share the line under the name; else they have their own.
       const row = node.classList.contains("jm-card-row");
-      (row ? node.querySelector(".jm-cd") : node).append(el("span", { class: "jm-marks" + (row ? " jm-marks-in" : "") }, l.origin === "typed" ? el("span", { class: "jm-mark", text: "Typed" }) : null, l.goneFromJoinr ? el("span", { class: "jm-mark jm-mark-o", text: "No longer in Joinr" }) : null));
+      (row ? node.querySelector(".jm-cd") : node).append(el("span", { class: "jm-marks" + (row ? " jm-marks-in" : "") }, l.origin === "typed" ? el("span", { class: "jm-mark", text: "Typed" }) : null, l.goneFromJoinr ? el("span", { class: "jm-mark jm-mark-o", text: "No longer in Joinr" }) : null, l.changedSinceOrdered ? el("span", { class: "jm-mark jm-mark-o", text: "Changed since ordered" }) : null));
     }
     if (lane === "needs" && !isOpen && can("jobs.edit")) {
       const miss = missingOf(l);

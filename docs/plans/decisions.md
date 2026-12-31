@@ -2,6 +2,7 @@
 
 Moved word for word from `docs/plans/STATUS.md` on 2026-12-02. Standing decisions by Todd; add new ones here, dated.
 
+- 2026-12-31 (Todd): **five rules after the 0.2.71 review** (0.2.72). (1) Boards cut after they were counted come off the count at Finish. (2) A stock delivery received after Have was typed is added to Have at Finish. (3) A part-reserved line still orders the full quantity, with a note. (4) A material line may be changed after it is ordered; the job and the order show in orange that they differ. (5) A new start date on a recurring task cancels its open task for the old date, unless someone has changed it or commented on it.
 - 2026-12-23 (Todd): **office phones use Crosscuts in the browser, reached through a Cloudflare Tunnel with Cloudflare Access** (`phone-access-plan.md`): no new phone app; no Tailscale on the phones; home-screen install; the one tunnel hostname is the only thing exposed (LAN and Tailscale unchanged).
 - 2026-12-22 (Todd): **supplier lines and individual invoices move both ways** (0.2.67): Move to individual invoices takes the supplier off Monthly suppliers from then on (no repeat made); Make a supplier account on a payee that is already a supplier goes back to that supplier, and a repeating invoice stops repeating.
 - 2026-12-21 (Todd): **MYOB catch-up removed**: page, button, routes; recorded MYOB invoices stay (Take back stays for them).

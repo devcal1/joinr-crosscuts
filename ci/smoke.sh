@@ -124,8 +124,8 @@ SUITES=(
 )
 
 # What a suite needs from earlier ones, for SMOKE_ONLY (found by running each suite alone after the
-# set-up, 2026-12-18). A suite that isn't here passed on its own; backup needs the image, so it was
-# only read for what it uses (nothing of another suite's).
+# set-up, 2026-12-18). A suite that isn't here passed on its own; backup needs the image, so it is
+# left out of the local runner; it was run apart from the others on the real image on 2026-12-31.
 declare -A SUITE_NEEDS=(
   [m2-invoicesplit]="m2-invoices"          # the business details, without which nothing is issued
   [m23-project-steps]="m22-project-jobs"   # board lead 0
@@ -139,6 +139,7 @@ declare -A SUITE_NEEDS=(
   [joinr-guard]="m2-invoices"              # the business details
   [joinr-choose]="m2-invoices"             # the business details (the issued deposit)
   [invoice-lanes]="m2-invoices"            # the business details
+  [backup]="m13-alarms"                    # the alarm codes' key, which the archive must hold
 )
 SUITE_DIR=$(dirname "$0")
 

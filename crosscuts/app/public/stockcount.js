@@ -522,6 +522,14 @@
       page.moved(list);
     }
 
+    // What Finish allowed for: cut or delivered after it was counted.
+    function since(answer) {
+      const items = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+      if (answer && answer.cutSince) return ` ${items(answer.cutSince, "item was", "items were")} cut after being counted, so that came off on hand.`;
+      if (answer && answer.deliveriesAdded) return ` ${items(answer.deliveriesAdded, "item", "items")} had a delivery after being counted, so it was added to Have.`;
+      return "";
+    }
+
     async function finishCount() {
       if (!(await settled())) return;
       const missing = allLines(view).filter((l) => !isDone(l)).length;
@@ -537,7 +545,7 @@
       if (!ok) return;
       list.result = cfg.finished ? cfg.finished(answer) : null;
       items = null; // on hand follows the count
-      setStatus(`The ${cfg.countName} for ${cfg.label(p)} is finished.${answer && answer.onHandSkipped ? " On hand wasn't changed: a newer count has already been finished." : ""}`, "ok");
+      setStatus(`The ${cfg.countName} for ${cfg.label(p)} is finished.${answer && answer.onHandSkipped ? " On hand wasn't changed: a newer count has already been finished." : ""}${since(answer)}`, "ok");
       await reload();
       $("stTitle").focus({ preventScroll: true });
     }

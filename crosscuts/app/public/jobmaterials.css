@@ -75,6 +75,7 @@
 .jm-more { padding: 4px 8px 8px; border-top: 1px solid var(--hairline); }
 .jm-facts { margin: 4px 0; font-size: 11px; color: var(--label); }
 .jm-facts.jm-over { color: var(--stop-tint); }
+.jm-facts.jm-chg { color: var(--orange-tint); }
 .jm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; margin-top: 4px; }
 .jm-f { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .jm-f.jm-wide { grid-column: 1 / -1; }

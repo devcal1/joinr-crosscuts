@@ -84,7 +84,8 @@ const SELECT = `SELECT m.*, CASE WHEN o.deleted_at IS NOT NULL THEN 'cancelled' 
                             WHEN EXISTS (SELECT 1 FROM stock_reservations sr WHERE sr.order_id = o.id
                                           AND (sr.status IN ('reserved', 'confirmed') OR (sr.status = 'cut' AND sr.covers = 1))) THEN 'stock'
                             WHEN EXISTS (SELECT 1 FROM paint_order_jobs pj WHERE pj.order_id = o.id) THEN 'paint'
-                       END AS order_lock
+                       END AS order_lock,
+                       o.description AS order_description, o.quantity AS order_quantity, o.supplier AS order_supplier, o.notes AS order_notes
                   FROM job_materials m LEFT JOIN orders o ON o.id = m.order_id`;
 
 function parseSuggested(v) {
@@ -95,6 +96,42 @@ function parseSuggested(v) {
     return [];
   }
 }
+
+// ---- changed after ordering (Todd 2026-12-31) ----------------------------------------------------
+// An edit to a line that has an order line never reaches an order already placed, so it is remembered:
+// ordered_as holds what the line said when it was first changed. It counts as changed while a changed field
+// still differs from the order line, so putting either one right clears it.
+
+const words = (l) => ({ description: orderDescription(l), quantity: orderQuantity(l), supplier: l.supplier || "", notes: l.notes || "" });
+
+// line: a job_materials row; order: {description, quantity, supplier, notes}. {ordered, now} as text, or null.
+function changeOf(line, order) {
+  if (!line.ordered_as) return null;
+  const was = JSON.parse(line.ordered_as);
+  if (was.orderId !== line.order_id) return null; // an earlier order line's
+  const now = words(line);
+  const diff = Object.keys(now).filter((k) => was[k] !== now[k] && (order[k] == null ? (k === "quantity" ? null : "") : order[k]) !== now[k]);
+  if (!diff.length) return null;
+  const say = (o) => diff.map((k) => (k === "description" ? o[k] : k === "quantity" ? (o[k] == null ? "no quantity" : `quantity ${o[k]}`) : `${k}: ${o[k] || "none"}`)).join(" · ");
+  return { ordered: say(order), now: say(now) };
+}
+const orderOfRow = (r) => ({ description: r.order_description, quantity: r.order_quantity, supplier: r.order_supplier, notes: r.order_notes });
+
+// After an edit; was: the row before it, read with SELECT.
+function noteChange(db, was) {
+  const row = db.prepare(`${SELECT} WHERE m.id = ?`).get(was.id);
+  if (row.order_id == null || !row.order_status || row.order_status === "cancelled") return;
+  const from = changeOf(was, orderOfRow(was)) ? JSON.parse(was.ordered_as) : { orderId: was.order_id, ...words(was) };
+  const now = words(row);
+  const changed = Object.keys(now).some((k) => from[k] !== now[k]);
+  db.prepare("UPDATE job_materials SET ordered_as = ? WHERE id = ?").run(changed ? JSON.stringify(from) : null, row.id);
+}
+
+// For an order line (alias o): its material line, when that was changed after it. changeForOrder reads it.
+const CHANGE_SQL = `(SELECT json_object('order_id', m.order_id, 'name', m.name, 'code', m.code, 'colour', m.colour, 'finish', m.finish,
+    'qty', m.qty, 'supplier', m.supplier, 'notes', m.notes, 'ordered_as', m.ordered_as)
+    FROM job_materials m WHERE m.order_id = o.id AND m.removed_at IS NULL AND m.ordered_as IS NOT NULL LIMIT 1) AS job_change`;
+const changeForOrder = (o) => (o.job_change && !o.deleted_at && (o.status === "ordered" || o.status === "received") ? changeOf(JSON.parse(o.job_change), o) : null);
 
 // The line as the API shows it. `ordered` is true while its order line is not cancelled.
 function present(r) {
@@ -133,6 +170,8 @@ function present(r) {
     ordered,
     // 0.2.44: ordered, received, stock or paint once its order line can't be changed from the job, else null.
     orderLock: r.order_lock || null,
+    // {ordered, now}: changed on the job after it was ordered or received, and the order doesn't say so.
+    changedSinceOrdered: r.order_lock === "ordered" || r.order_lock === "received" ? changeOf(r, orderOfRow(r)) : null,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
   };
@@ -311,6 +350,7 @@ function update(db, req, jobId, id, patch) {
       }
     }
     db.prepare(`UPDATE job_materials SET ${cols.join(", ")} WHERE id = ?`).run(...args, line.id);
+    noteChange(db, line);
     const before = {};
     const after = {};
     for (const c of sets) {
@@ -469,7 +509,7 @@ function fillFromJoinr(db, jobId, payload, req, opts = {}) {
   const action = opts.action || "material.fill";
   return db.transaction(() => {
     requireJob(db, jobId);
-    const existing = db.prepare("SELECT * FROM job_materials WHERE job_id = ? AND source = 'joinr'").all(jobId);
+    const existing = db.prepare(`${SELECT} WHERE m.job_id = ? AND m.source = 'joinr'`).all(jobId);
     const byKey = new Map(existing.map((r) => [r.joinr_key, r]));
     const seen = new Set();
     const stat = { added: 0, updated: 0, gone: 0, kept: 0, removedKept: 0 };
@@ -512,6 +552,7 @@ function fillFromJoinr(db, jobId, payload, req, opts = {}) {
         db.prepare(
           `UPDATE job_materials SET section = ?, name = ?, qty = ?, unit = ?, notes = ?, gone_from_joinr = 0, updated_at = ?, updated_by = ? WHERE id = ?`
         ).run(d.section, d.name, d.qty, d.unit, d.notes, now, uid, ex.id);
+        noteChange(db, ex);
         stat.updated += 1;
         ids.updated.push(ex.id);
       }
@@ -842,6 +883,8 @@ module.exports = {
   listSectionSuppliers,
   setSectionSuppliers,
   linesFromPayload,
+  CHANGE_SQL,
+  changeForOrder,
   orderDescription,
   orderQuantity,
   oldOrderDescription,

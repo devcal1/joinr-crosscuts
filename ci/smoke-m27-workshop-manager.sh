@@ -235,7 +235,7 @@ req GET "/api/orders?jobId=$M27_J" "$ORDR"
 expect_status 200 "Ordering's order lines"
 expect_jq "([.[] | select(.id == $M27_OE)][0] | .reservedFromStock == true and .reservedQty == 4) and ([.[] | select(.id == $M27_OB)][0] | .reservedFromStock == false and .reservedQty == 8)" "marked: tape wholly reserved from stock, board 8 reserved and the rest to order"
 req GET /orders.js "$ORDR"
-case $BODY in *"Reserved from stock"*"reserved from stock, rest to order"*) ok ;; *) fail "orders.js doesn't mark reserved lines" ;; esac
+case $BODY in *"Reserved from stock"*"To order, "*"reserved from stock"*) ok ;; *) fail "orders.js doesn't mark reserved lines" ;; esac
 req GET /api/my-work "$WSMGR"
 expect_jq '[.items[] | select(.key == "toLabel")][0].count == 2' "Waiting on you: two to label"
 req PATCH "/api/orders/$M27_OH" "$ORDR" '{"status":"ordered"}'
@@ -337,8 +337,28 @@ req PUT "/api/boards/counts/$M27_BP/lines" "$WSMGR" "{\"lines\":[{\"boardId\":$M
 expect_status 400 "edge tape counts whole rolls"
 req PUT "/api/boards/counts/$M27_BP/lines" "$WSMGR" "{\"lines\":[{\"boardId\":$M27_B,\"qty\":15},{\"boardId\":$M27_E,\"qty\":7}]}"
 expect_status 200 "counted"
+# 0.2.72 (Todd 2026-12-31): what is cut after a board is counted comes off its number at Finish.
+req POST /api/job-records "$DPM" "{\"name\":\"$M27_TAG laundry\",\"stage\":\"won\"}"
+expect_status 201 "a second job"; M27_J2=$(jqr '.id')
+req POST "/api/job-records/$M27_J2/materials" "$DPM" "{\"section\":\"boards\",\"name\":\"$M27_TAG white melamine\",\"qty\":4,\"colour\":\"White\"}"
+expect_status 201 "its boards line"
+req POST "/api/job-records/$M27_J2/materials/to-orders" "$DPM" "{\"ids\":[$(jqr '.id')],\"supplier\":\"$M27_TAG Boards Co\"}"
+expect_status 200 "goes to Ordering"
+req POST "/api/job-records/$M27_J2/reservations" "$ORDR" "{\"orderId\":$(jqr '.created[0].orderId'),\"boardId\":$M27_B,\"qty\":3}"
+expect_status 201 "3 sheets reserved"
+req POST /api/workshop/cut "$WSMGR" "{\"jobIds\":[$M27_J2]}"
+expect_status 200 "and cut while the count is open"
 req POST "/api/boards/counts/$M27_BP/counted" "$WSMGR"
 expect_status 200 "the count is finished"
+expect_jq '.cutSince == 1' "one board was cut since it was counted"
 req GET /api/boards "$WSMGR"
-expect_jq "[.boards[] | select(.id == $M27_B or .id == $M27_E) | .onHand] == [15, 7]" "on hand is what was counted"
+expect_jq "[.boards[] | select(.id == $M27_B or .id == $M27_E) | .onHand] == [12, 7]" "on hand is what was counted, less the 3 cut since"
+req POST "/api/boards/counts/$M27_BP/reopen-count" "$ORDR"
+expect_status 200 "reopened"
+req PUT "/api/boards/counts/$M27_BP/lines" "$WSMGR" "{\"lines\":[{\"boardId\":$M27_B,\"qty\":15}]}"
+expect_status 200 "counted again, still 15"
+req POST "/api/boards/counts/$M27_BP/counted" "$WSMGR"
+expect_jq '.cutSince == 0' "nothing cut since this time"
+req GET /api/boards "$WSMGR"
+expect_jq "[.boards[] | select(.id == $M27_B) | .onHand] == [15]" "so all 15 are on hand"
 for b in $M27_B $M27_E; do req PATCH "/api/boards/$b" "$WSMGR" '{"active":false}'; done

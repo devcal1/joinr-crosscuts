@@ -442,6 +442,22 @@ expect_status 200 "with a supplier chosen in the same edit it can be ordered"
 req GET "/api/job-records/$M18_JC/materials" "$DPM"
 expect_jq '(.lines[] | select(.id == '"$M18_C_SHEETS"') | .ordered == true and .orderStatus == "ordered")' "the materials line follows: ORDERED"
 
+echo "--- a line changed after it was ordered says so, on the job and on the order (Todd 2026-12-31) ---"
+req GET "/api/job-records/$M18_JC/orders" "$DPM"
+expect_jq '.[] | select(.id == '"$M18_ORDER_BLANK"') | .jobChange == null' "nothing to say yet"
+req PATCH "/api/job-records/$M18_JC/materials/$M18_C_SHEETS" "$DPM" '{"colour":"Oak"}'
+expect_status 200 "the colour is changed on the job"
+expect_jq '.changedSinceOrdered.ordered == "Board sheets, White" and .changedSinceOrdered.now == "Board sheets, Oak"' "the line says what the order still says"
+req GET "/api/job-records/$M18_JC/orders" "$DPM"
+expect_jq '.[] | select(.id == '"$M18_ORDER_BLANK"') | .description == "Board sheets, White" and .jobChange.now == "Board sheets, Oak"' "the order line is unchanged and says the job differs"
+req PATCH "/api/orders/$M18_ORDER_BLANK" "$ADMIN" '{"description":"Board sheets, Oak"}'
+expect_status 200 "Ordering corrects the order line"
+expect_jq '.order.jobChange == null' "and it is settled"
+req PATCH "/api/job-records/$M18_JC/materials/$M18_C_SHEETS" "$DPM" '{"qty":15}'
+expect_jq '.changedSinceOrdered == {ordered: "quantity 12", now: "quantity 15"}' "a later change names only itself"
+req PATCH "/api/job-records/$M18_JC/materials/$M18_C_SHEETS" "$DPM" '{"qty":12}'
+expect_jq '.changedSinceOrdered == null' "put back: nothing differs"
+
 echo "--- a new to_order line does not disturb a job whose materials were already marked ordered ---"
 req POST /api/job-records "$DPM" '{"name":"M18 ordered job"}'
 expect_status 201 "create a job"

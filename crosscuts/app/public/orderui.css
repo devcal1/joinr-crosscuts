@@ -42,6 +42,8 @@
   line-height: 1.3;
   color: var(--label);
 }
+.ou-change { border-left-color: var(--orange); }
+.ou-change .ou-note-label { color: var(--orange-tint); }
 .ou-note-text { color: var(--body); font-size: 13px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 .ou-note-meta { color: var(--muted); font-size: 11px; line-height: 1.3; }
 /* still ordered: the note is something to attend to */

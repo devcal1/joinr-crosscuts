@@ -121,7 +121,7 @@ const d = new D("/data/db/photos.db");
 process.stdout.write(d.prepare("PRAGMA table_info(stock_lines)").all().map((c) => c.name).join(","));
 process.stdout.write("|" + d.prepare("PRAGMA table_info(stock_orders)").all().map((c) => c.name).filter((n) => n.startsWith("sent")).join(","));
 d.close();' | tr -d '\r')
-expect_eq "$SKO_COLS" "id,month,supplier,item,code,quantity,status,ordered_date,expected_date,received_date,received_by,notes,delivery_note,source,stock_item_id,supplier_order_id,deleted_at,deleted_by,created_at,created_by,updated_at,updated_by|sent_at,sent_period" "stock_lines has the documented columns and stock_orders gains sent_at and sent_period"
+expect_eq "$SKO_COLS" "id,month,supplier,item,code,quantity,status,ordered_date,expected_date,received_date,received_by,notes,delivery_note,source,stock_item_id,supplier_order_id,deleted_at,deleted_by,created_at,created_by,updated_at,updated_by,received_at|sent_at,sent_period" "stock_lines has the documented columns and stock_orders gains sent_at and sent_period"
 expect_eq "$(sko_sql "INSERT INTO stock_lines (month, supplier, item, quantity, source, created_at, updated_at) VALUES ('2001-01', 'x', 'y', 0, 'hand', 'a', 'a')" | grep -ci 'check')" "1" "quantity must be above 0"
 expect_eq "$(sko_sql "INSERT INTO stock_lines (month, supplier, item, quantity, source, created_at, updated_at) VALUES ('2001-01', ' ', 'y', 1, 'hand', 'a', 'a')" | grep -ci 'check')" "1" "the supplier can't be blank"
 expect_eq "$(sko_sql "INSERT INTO stock_lines (month, supplier, item, quantity, source, created_at, updated_at) VALUES ('2001-01', 'x', 'y', 1, 'other', 'a', 'a')" | grep -ci 'check')" "1" "source is count or hand"
@@ -508,6 +508,22 @@ expect_status 409 "a count can't be reopened once its stock has arrived"
 expect_jq '.error | test("received since the count")' "and says why"
 sko_sql "DELETE FROM stock_lines WHERE created_at = '2999-01-01'" >/dev/null
 
+echo "--- a delivery received after Have is typed is added to it (Todd 2026-12-31) ---"
+sko_item "Bracket" "$SKO_SB" 10
+SKO_IG=$SKO_ITEM_ID
+sko_sql "INSERT INTO stock_lines (month, supplier, item, code, quantity, status, ordered_date, source, stock_item_id, created_at, updated_at) VALUES ('$SKO_THIS', '$SKO_SB', 'Bracket', '', 6, 'ordered', '$SKO_TODAY', 'count', $SKO_IG, '2998-01-01', '2998-01-01')" >/dev/null
+SKO_LG=$(sko_q "SELECT id FROM stock_lines WHERE created_at = '2998-01-01'")
+sko_free
+SKO_P9=$SKO_FREE
+req PUT "/api/stock/orders/$SKO_P9/have" "$WSMGR" "{\"lines\":[{\"itemId\":$SKO_IG,\"have\":1}]}"
+expect_status 200 "wsmgr types Have 1"
+req PATCH "/api/stock-lines/$SKO_LG" "$ORDR" '{"status":"received"}'
+expect_status 200 "then 6 arrive"
+req POST "/api/stock/orders/$SKO_P9/counted" "$WSMGR"
+expect_status 200 "and the count is finished"
+expect_jq ".deliveriesAdded == 1 and ([.groups[].lines[] | select(.itemId == $SKO_IG)][0] | .have == 7 and .order == 3)" "Have reads 7, so 3 to order, not 9"
+expect_eq "$(sko_q "SELECT quantity FROM stock_lines WHERE stock_item_id = $SKO_IG AND status = 'to_order' AND deleted_at IS NULL")" "3" "the monthly order asks for 3"
+
 echo "--- a group already ordered in the period is left alone ---"
 sko_free
 SKO_P9=$SKO_FREE
@@ -607,7 +623,7 @@ req GET "/api/stock/orders/$SKO_PN" "$ORDR"
 expect_jq '.sent == null' "and null when not sent"
 
 echo "--- the run's items leave the list ---"
-for it in "$SKO_IA" "$SKO_IB" "$SKO_IC" "$SKO_ID" "$SKO_IE" "$SKO_IF"; do
+for it in "$SKO_IA" "$SKO_IB" "$SKO_IC" "$SKO_ID" "$SKO_IE" "$SKO_IF" "$SKO_IG"; do
   req PATCH "/api/stock/items/$it" "$ORDR" '{"active":false}'
   expect_status 200 "ordr deactivates item $it"
 done

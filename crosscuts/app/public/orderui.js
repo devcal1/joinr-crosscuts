@@ -12,6 +12,7 @@
 //   OrderUI.edit(line)         -> Promise<{order, job} | {refused: true} | null>
 //   OrderUI.fmtQty(q)          -> "24", "2.4", "2.45", or "" when there is no quantity
 //   OrderUI.noteBlock(line)    -> HTMLElement | null
+//   OrderUI.changeBlock(line)  -> HTMLElement | null: the job was changed after this line was ordered
 //   OrderUI.actions(line)      -> {receive, note, undoReceived, edit, markOrdered, undoOrdered, cancel, link}
 //   OrderUI.itemText(line)     -> "Board 16mm, White, 22" (the description, then the quantity when there is one)
 //   OrderUI.kindLabel(line)    -> HTMLElement | null  ("PAINT ORDER <id>" or "DRAWERS", for under the description)
@@ -391,6 +392,13 @@
     return box;
   }
 
+  function changeBlock(line) {
+    if (!line || !line.jobChange) return null;
+    return el("div", { class: "ou-note ou-change" },
+      el("span", { class: "ou-note-label", text: "Changed on the job since ordered" }),
+      el("span", { class: "ou-note-text", text: "Job: " + line.jobChange.now + "\nOrdered: " + line.jobChange.ordered }));
+  }
+
   // ---------------------------------------------------------------- dialogs ---
 
   function receive(line) {
@@ -651,7 +659,7 @@
   }
 
   window.OrderUI = {
-    fmtQty, itemText, receive, note, undoReceived, edit, noteBlock, actions, kindLabel, paintLink, receiveItem, undoReceivedItem, stockName, sendReceived,
+    fmtQty, itemText, receive, note, undoReceived, edit, noteBlock, changeBlock, actions, kindLabel, paintLink, receiveItem, undoReceivedItem, stockName, sendReceived,
     // The frame the dialogs above are built on, for the M11 pages: dialog(spec) as described at
     // dialog(); field(label, input, {wide, hint}); the inputs; and the date helpers. fail(message,
     // field, refused) is the M13 pages' sentence that names its input.

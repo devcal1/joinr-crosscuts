@@ -38,6 +38,7 @@
 // named by multer's random hex, so a PO-NNNN.pdf name cannot collide. pdf_path holds the bare name.
 
 const crypto = require("crypto");
+const materials = require("./materials");
 const fs = require("fs");
 const path = require("path");
 const audit = require("./audit");
@@ -305,6 +306,7 @@ function singles(db, today = sydneyToday()) {
  *     receivedDate: YYYY-MM-DD or null (state received),
  *     undoneAt: the line's updated_at (ISO) when it is back to to_order/cancelled, else null,
  *     undoneBy: that update's display name, else null,
+ *     jobChange: {ordered, now} when the job was changed after the line was ordered here, else null,
  *     laterPo: {id, poNumber} when the line is now ordered/received on a later saved order, else null
  *   }}
  */
@@ -313,7 +315,8 @@ function detail(db, id) {
   if (!row) throw notFound();
   const { snap, item } = listItem(row);
   const getLine = db.prepare(
-    `SELECT o.status, o.received_date, o.updated_at, o.supplier_order_id, o.deleted_at, u.display_name AS updated_by_name
+    `SELECT o.status, o.received_date, o.updated_at, o.supplier_order_id, o.deleted_at, u.display_name AS updated_by_name,
+            o.description, o.quantity, o.supplier, o.notes, ${materials.CHANGE_SQL}
      FROM orders o LEFT JOIN users u ON u.id = o.updated_by WHERE o.id = ?`
   );
   const getStockLine = db.prepare(
@@ -341,6 +344,7 @@ function detail(db, id) {
         undoneAt: back && l ? l.updated_at || null : null,
         undoneBy: back && l ? l.updated_by_name || null : null,
         laterPo: later,
+        jobChange: here && !it.stock ? materials.changeForOrder(l) : null,
       },
     };
   });
