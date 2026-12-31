@@ -277,11 +277,24 @@ expect_jq "[.[] | select(.id == $PO_A1)][0].poNumber == \"$PO1\"" "the job's own
 req GET "/api/orders?status=open" "$ORDR"
 expect_jq "all(.[]; has(\"poId\") and has(\"poNumber\"))" "every line in the open list has the two fields"
 # A line ordered singly (not through a supplier order) has no PO.
+req GET /api/supplier-orders "$ORDR"
+PO_SINGLES=$(jqr '.singles.count')
+PO_SLATE=$(jqr '.singles.late')
 req PATCH "/api/orders/$PO_C3" "$ORDR" '{"status":"ordered"}'
 expect_status 200 "ordr orders one line singly"
 expect_jq '.order | .status == "ordered" and .poNumber == null and .poId == null' "no PO for a line ordered one at a time"
 req GET "/api/orders?status=all&jobId=$PO_JC" "$ORDR"
 expect_jq "[.[] | select(.id == $PO_C3)][0] | .status == \"ordered\" and .poNumber == null and .poId == null" "and the list agrees"
+req GET "/api/supplier-orders?q=$(po_enc "no such thing $PO_TAG")" "$ORDR"
+expect_jq ".orders == [] and .singles == {count: $((PO_SINGLES + 1)), late: $PO_SLATE}" "the list counts it as on no supplier order, whatever the filter"
+req PATCH "/api/orders/$PO_C3" "$ORDR" "{\"expectedDate\":\"$PO_YESTERDAY\"}"
+expect_status 200 "it was expected yesterday"
+req GET /api/supplier-orders "$ORDR"
+expect_jq ".singles == {count: $((PO_SINGLES + 1)), late: $((PO_SLATE + 1))}" "so it counts as late"
+req GET "/api/orders?status=ordered" "$ORDR"
+expect_jq "([.[] | select(.poId == null)] | length) == $((PO_SINGLES + 1)) and ([.[] | select(.poId == null and .overdue)] | length) == $((PO_SLATE + 1))" "the same as the ordered list's own"
+req PATCH "/api/orders/$PO_C3" "$ORDR" '{"expectedDate":null}'
+expect_status 200 "put the date back"
 
 echo "--- a line on two orders over time ---"
 req GET "/api/supplier-orders/$PO1_ID" "$ORDR"
@@ -324,6 +337,12 @@ expect_jq "[.[] | select(.id == $PO_C2)][0] | .poNumber == null and .poId == nul
 req GET "/api/supplier-orders/$PO4_ID" "$ORDR"
 expect_jq '.items[0].current | .status == "ordered" and .state == "undone" and .laterPo == null' "the saved order shows the line as undone"
 expect_jq ".snapshot.items | length == 1 and .[0].orderId == $PO_C2" "and its snapshot is untouched"
+req PATCH "/api/orders/$PO_C2" "$ORDR" '{"status":"to_order"}'
+expect_status 200 "ordr undoes it again"
+req POST "/api/orders/$PO_C2/delete" "$ORDR" '{}'
+expect_status 200 "and deletes the line"
+req GET "/api/supplier-orders/$PO4_ID" "$ORDR"
+expect_jq '.items[0].current | .status == "cancelled" and .state == "undone"' "a deleted line is not shown as To order"
 req PATCH "/api/orders/$PO_A2" "$ADMIN" '{"status":"ordered"}'
 expect_status 200 "undo a receipt (received back to ordered)"
 expect_jq ".order.poNumber == \"$PO1\"" "a line keeps its link through received and back"

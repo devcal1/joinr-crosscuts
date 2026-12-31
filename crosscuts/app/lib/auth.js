@@ -344,7 +344,7 @@ function pageGate(req, res, next) {
   const p = canonicalPagePath(req.path);
   if (!isPagePath(p)) return next();
   const access = pageAccess(p);
-  const away = () => res.status(403).set("Cache-Control", "no-store").type("html").send(remote.awayPage(req.user));
+  const away = () => res.status(403).set("Cache-Control", "no-store").type("html").send(remote.awayPage(req));
   const page = p.toLowerCase();
   if (req.ccRemote && page === "/setup.html") return away();
   if (access === null || access === "public") return next();

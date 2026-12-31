@@ -131,7 +131,10 @@
   let lastJobs = [];
   let elsewhere = []; // jobs the words match that the filters leave out
   const MORE_MAX = 10;
+  let openedMine = null; // the My jobs answer start() already has, for the first load only
   async function load() {
+    const had = openedMine;
+    openedMine = null;
     const mine = ++seq;
     const p = new URLSearchParams();
     const q = qEl.value.trim();
@@ -146,7 +149,8 @@
     let all = [];
     try {
       // Typed words also look outside the filters above, as Jump to job did, so any job can be found here.
-      [jobs, all] = await Promise.all([api("/api/job-records?" + p), q ? api("/api/job-records?q=" + encodeURIComponent(q)) : []]);
+      const same = had && filter === "mine" && !q && !stageEl.value;
+      [jobs, all] = await Promise.all([same ? had : api("/api/job-records?" + p), q ? api("/api/job-records?q=" + encodeURIComponent(q)) : []]);
     } catch (e) {
       if (mine !== seq) return;
       rowsEl.replaceChildren(el("li", { class: "jd-empty-row", text: "Could not load jobs: " + e.message }));
@@ -302,6 +306,7 @@
       try {
         const mineJobs = await api("/api/job-records?mine=1&archived=0");
         if (mineJobs.some((j) => !["complete", "invoiced", "lost", "archived"].includes(j.stage))) f = "mine";
+        openedMine = mineJobs;
       } catch (e) { /* All */ }
       setFilter(f);
     }

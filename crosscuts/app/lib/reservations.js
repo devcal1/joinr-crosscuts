@@ -154,6 +154,8 @@ function reserve(db, req, jobId, body) {
   const covers = b.covers === true;
   const job = requireJob(db, jobId);
   const id = db.transaction(() => {
+    // Cut 100% is recorded once per job, so stock reserved after it would never come off on hand.
+    if (cutOf(db, jobId)) throw conflict("This job is already recorded as cut 100%");
     const line = db
       .prepare(
         `SELECT o.*, m.id AS material_id, m.section FROM orders o LEFT JOIN job_materials m ON m.order_id = o.id AND m.removed_at IS NULL

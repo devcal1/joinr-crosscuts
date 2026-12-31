@@ -340,6 +340,8 @@ function undo(db, req, id, closeoutId) {
       for (const a of e.assigns) {
         const w = db.prepare("SELECT archived FROM workers WHERE id = ?").get(a.worker_id);
         if (!w) throw changed("A worker on those days is no longer on the board.");
+        // Someone may have put them back on that day already.
+        if (db.prepare("SELECT 1 FROM assignments WHERE week_row_id = ? AND day = ? AND worker_id = ?").get(e.row.id, a.day, a.worker_id)) continue;
         db.prepare("INSERT INTO assignments (week_row_id, day, worker_id, created_at) VALUES (?, ?, ?, ?)").run(e.row.id, a.day, a.worker_id, a.created_at);
       }
       for (const f of e.flags) {

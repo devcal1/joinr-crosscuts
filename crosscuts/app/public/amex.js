@@ -306,7 +306,9 @@
       const t = byId.get(id);
       if (t) list.append(el("li", null, el("span", { text: fmtDayMon(t.date) + "  " + t.supplier }), el("span", { text: money(t.amountCents) })));
     }
-    if (!list.children.length && r.coversCount) list.append(el("li", null, el("span", { text: r.coversCount + " earlier transactions, not in this list" }), el("span", { text: money(r.coveredCents) })));
+    const inList = r.transactionIds.map((id) => byId.get(id)).filter(Boolean);
+    const others = r.coversCount - inList.length;
+    if (others > 0) list.append(el("li", null, el("span", { text: others + (others === 1 ? " earlier transaction" : " earlier transactions") + ", not in this list" }), el("span", { text: money(r.coveredCents - inList.reduce((s, t) => s + t.amountCents, 0)) })));
     return U.dialog({
       title: "Repayment of " + money(r.amountCents),
       note: `Paid ${fmtDate(r.date)}.${r.note ? " " + r.note : ""} ${coversText(r).replace(/\. .*$/, "")}. Deleting it puts those transactions back to owing.`,
@@ -329,13 +331,15 @@
   function recordRepaymentDialog() {
     const U = ui();
     const unpaid = data.unpaid || [];
-    if (!unpaid.length) {
+    if (!unpaid.length && data.owingCents <= 0) {
       setStatus("Nothing is owing, so there is nothing to repay.", null);
       return Promise.resolve();
     }
     const today = todayISO();
     const date = U.dateInput(today);
-    const amt = moneyInput(null);
+    // Every transaction is crossed off but some is still owing (an earlier repayment was short of its ticks).
+    const rest = !unpaid.length;
+    const amt = moneyInput(rest ? data.owingCents : null);
     const note = U.textInput("", 200);
     const total = el("p", { class: "ax-picktotal ou-wide", "aria-live": "polite" });
     const boxes = [];
@@ -383,26 +387,25 @@
 
     return U.dialog({
       title: "Record a repayment",
-      note: "Tick the transactions this payment covers. They are crossed off the statement.",
+      note: rest ? "Every transaction is already crossed off. This pays what is still owing, " + money(data.owingCents) + "." : "Tick the transactions this payment covers. They are crossed off the statement.",
       wide: true,
       fields: [
         U.field("Date paid", date),
-        U.field("Amount paid", amt, { hint: "Fills in from the ticked total; type it to change." }),
+        U.field("Amount paid", amt, { hint: rest ? "Fills in from what is owing; type it to change." : "Fills in from the ticked total; type it to change." }),
         U.field("Note", note, { wide: true }),
-        pick,
-        total,
+        ...(rest ? [] : [pick, total]),
       ],
       submit: "Record repayment",
       focus: date,
       run: async () => {
         if (!date.value) throw U.fail("Choose the date it was paid", date);
         const ids = boxes.filter((b) => b.checked).map((b) => Number(b.value));
-        if (!ids.length) throw U.fail("Tick at least one transaction this repayment covers", pick);
+        if (!ids.length && !rest) throw U.fail("Tick at least one transaction this repayment covers", pick);
         const a = parseMoney(amt.value);
         if (a === null || Number.isNaN(a) || a <= 0) throw U.fail("Type the amount paid in dollars, like 5,994.53", amt);
         const tk = ticked();
         const key = tk + "|" + a;
-        if (a !== tk && confirmed !== key) {
+        if (!rest && a !== tk && confirmed !== key) {
           confirmed = key;
           throw U.fail(`The ticked transactions add up to ${money(tk)} but the amount is ${money(a)}. Press Record repayment again to record it anyway.`, amt);
         }

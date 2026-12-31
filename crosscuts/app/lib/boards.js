@@ -388,7 +388,7 @@ function saveLines(db, req, period, lines, today = sydneyToday()) {
 
 function counted(db, req, period, today = sydneyToday()) {
   periodOk(period, today);
-  db.transaction(() => {
+  const onHandSkipped = db.transaction(() => {
     const row = ensureCount(db, period);
     if (statusOf(row) !== "open") throw conflict("The count is already finished");
     const now = nowIso();
@@ -399,6 +399,7 @@ function counted(db, req, period, today = sydneyToday()) {
       row.id
     );
     audit.log(req, { action: "board_count.counted", entityType: "board_count", entityId: period, after: { status: "counted" } });
+    if (laterCounted(db, period)) return true;
     // 0.2.6: the count resets on hand to what was counted (m27-contracts.md section 5).
     const lines = db.prepare("SELECT board_id, qty FROM board_count_lines WHERE board_count_id = ?").all(row.id);
     const before = {};
@@ -413,8 +414,14 @@ function counted(db, req, period, today = sydneyToday()) {
     if (Object.keys(after).length) {
       audit.log(req, { action: "board.on_hand", entityType: "board_count", entityId: period, before, after: { ...after, via: "count" } });
     }
+    return false;
   })();
-  return count(db, period, today);
+  return { ...count(db, period, today), onHandSkipped };
+}
+
+// A later month already counted: its on hand is the newer one, so an older count finished now must not replace it.
+function laterCounted(db, period) {
+  return !!db.prepare("SELECT 1 AS x FROM board_counts WHERE period > ? AND status <> 'open' LIMIT 1").get(period);
 }
 
 // counted -> open (Ordering). A month an older version marked 'valued' reopens the same way; its

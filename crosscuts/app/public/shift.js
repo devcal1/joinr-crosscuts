@@ -246,15 +246,25 @@
   (view || window).addEventListener("resize", keyboard);
 
   async function load() {
-    const first = !data;
-    const q = added.length ? "?add=" + added.join(",") : "";
-    data = await api("/api/shift/today" + q);
-    if (first) {
-      added = loadAdded(data.date);
-      if (added.length) data = await api("/api/shift/today?add=" + added.join(","));
+    const get = () => api("/api/shift/today" + (added.length ? "?add=" + added.join(",") : ""));
+    const had = added.length;
+    let next = await get();
+    // The first load, or the first of a new day: the jobs added by search are that day's.
+    if (!data || next.date !== data.date) {
+      added = loadAdded(next.date);
+      if (had || added.length) next = await get();
     }
+    data = next;
     render();
   }
+
+  // Left open overnight: show today's jobs when the page is next looked at. Typing is kept.
+  const sydneyToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Sydney", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || !data || sending || sydneyToday() === data.date) return;
+    for (const k of kept.values()) Object.assign(k, { msg: "", good: false });
+    load().catch(() => {}); // no connection yet: sending from the old day is refused
+  });
 
   let searchTimer = null;
   $("shSearch").addEventListener("input", () => {
@@ -305,7 +315,7 @@
     $("shSendMsg").textContent = "";
     try {
       const note = $("shNote").value;
-      await api("/api/shift/report", { method: "POST", body: JSON.stringify({ note, jobIds: data.jobs.map((j) => j.id) }) });
+      await api("/api/shift/report", { method: "POST", body: JSON.stringify({ date: data.date, note, jobIds: data.jobs.map((j) => j.id) }) });
       if ($("shNote").value === note) {
         noteTouched = false; // nothing typed while it was going
         $("shNoteSec").hidden = true;
@@ -314,6 +324,7 @@
       await load();
     } catch (e) {
       // fetch() itself fails with a TypeError when there is no connection.
+      if (e.status === 409) await load().catch(() => {}); // the page was from an earlier day
       $("shSendMsg").textContent = e instanceof TypeError ? "Not sent. Check your connection and try again." : e.message;
     } finally {
       sending = false;

@@ -36,15 +36,46 @@ expect_eq "$(hdr Content-Encoding)" "" "a no-store answer is not compressed"
 
 req GET /schedule.html "$ADMIN"
 expect_status 200
-expect_eq "$(hdr Cache-Control)" "no-cache" "a page is always revalidated"
+expect_eq "$(hdr Cache-Control)" "private, no-cache" "a page is always revalidated"
 ST_V=$(sed -nE 's/.*src="shared\.js\?v=([0-9a-f]{12})".*/\1/p' "$BODY_FILE")
 [ -n "$ST_V" ] || fail "schedule.html has no versioned shared.js link"
 ok
-# shell.js, busy.js and the page scripts find these by the end of the address: a version would load them twice.
 for ST_CSS in tokens.css shell/shell.css; do
-  grep -q "href=\"$ST_CSS\"" "$BODY_FILE" || fail "schedule.html: $ST_CSS must keep its plain address"
+  grep -qE "href=\"$ST_CSS\\?v=[0-9a-f]{12}\"" "$BODY_FILE" || fail "schedule.html: $ST_CSS has no version"
   ok
 done
+
+# 0.2.71: the page carries what its menu bar asks for first, the same as the API answers.
+st_page() { sed -n 's#.*<script type="application/json" id="cc-page">\([^<]*\)</script>.*#\1#p' "$BODY_FILE"; }
+ST_SENT=$(st_page)
+ST_KEYS=$(jq -r '.answers | keys | join(" ")' <<<"$ST_SENT")
+for ST_URL in /api/auth/me /api/notifications/unread-count /api/notifications/unread-places /api/photo-approval/count /api/agents/status; do
+  case " $ST_KEYS " in *" $ST_URL "*) ok ;; *) fail "schedule.html for an admin carries no $ST_URL ($ST_KEYS)" ;; esac
+  req GET "$ST_URL" "$ADMIN"
+  expect_status 200
+  expect_eq "$(jq -Sc --arg u "$ST_URL" '.answers[$u]' <<<"$ST_SENT")" "$(jq -Sc . <<<"$BODY")" "the page's $ST_URL is the API's answer"
+done
+# Nobody's answers on a page anyone can open, signed in or not.
+for ST_JAR in "" "$ADMIN"; do
+  req GET /login.html ${ST_JAR:+"$ST_JAR"}
+  expect_status 200
+  expect_eq "$(st_page | jq -c .answers)" "{}" "login.html carries nobody's answers"
+done
+# A name can't end the script element it is sent in.
+grep -q 'replace(/</g' <<<"$(docker exec "$CONTAINER" cat /app/lib/statics.js)" || fail "the page's data is not escaped"
+ok
+
+# A stylesheet's own links are versioned too, so no import is asked about again.
+req GET /index.css
+expect_status 200
+ST_CV=$(sed -nE "s/.*@import url\('tokens\.css\?v=([0-9a-f]{12})'\).*/\1/p" "$BODY_FILE")
+[ -n "$ST_CV" ] || fail "index.css imports tokens.css without a version"
+ok
+req GET "/tokens.css?v=$ST_CV"
+expect_status 200
+expect_eq "$(hdr Cache-Control)" "public, max-age=31536000, immutable" "the imported version is kept for a year"
+grep -qE "@import url\('components\.css\?v=[0-9a-f]{12}'\)" "$BODY_FILE" || fail "tokens.css imports components.css without a version"
+ok
 
 req GET "/shared.js?v=$ST_V"
 expect_status 200

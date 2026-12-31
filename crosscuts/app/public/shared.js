@@ -33,6 +33,8 @@ async function api(path, options) {
   if (options) {
     res = await send();
   } else {
+    const sent = window.ccPage && window.ccPage.answer(path); // it came with the page (shell/page.js)
+    if (sent) return sent;
     let get = apiGets.get(path);
     if (!get || Date.now() - get.at > 10000) {
       get = { at: Date.now(), answer: send() };

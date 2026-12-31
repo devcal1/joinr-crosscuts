@@ -187,11 +187,18 @@ CK_TS=$(jqr ".timesheets[] | select(.person.id == $CK_B) | .id")
 [ -n "$CK_TS" ] || fail "the pay-only person has no sheet in the new run"
 expect_jq ".timesheets[] | select(.id == $CK_TS) | .clockCheckCount == 1 and .totals.workedMin == 480" "their sheet: one Check day, 8 hours from the clock"
 expect_jq "[.clockChecks[] | select(.timesheetId == $CK_TS)] | length == 1" "the run lists the Check day"
+ck_sql "INSERT INTO clock_punches (person_id, date, in_at, in_min, out_at, out_min, lunch_min, in_by, out_by) VALUES (?, date(?, '+5 days'), '2026-01-01T00:00:00.000Z', 420, '2026-01-01T08:30:00.000Z', 720, 0, ?, ?)" "$CK_B" "$CK_RUN_START" "$CK_UID" "$CK_UID" >/dev/null
+req GET "/api/payruns/$CK_RUN" "$ACCT"
+expect_jq "[.waitingPunches[] | select(.person.id == $CK_B)] | length == 1 and .[0].hasSheet == true and (.[0].dates | length) == 1" "a Saturday on the clock is listed as not on their sheet"
 req GET "/api/payruns/$CK_RUN/timesheets/$CK_TS" "$ACCT"
 expect_status 200 "the sheet"
 expect_jq ".clock[\"$CK_TUE\"].source == \"clock\" and ([.days[] | select(.date == \"$CK_TUE\")][0] | .startMin == 420 and .finishMin == 930 and .lunchMin == 30)" "Tuesday fills 7:00 to 15:30 from the clock"
 expect_jq ".clock[\"$CK_RUN_START\"].source == \"check\" and .clock[\"$CK_RUN_START\"].punch.problem == \"open\" and ([.days[] | select(.date == \"$CK_RUN_START\")][0].startMin == null)" "Monday (not clocked out) says Check and stays blank"
 CK_MON_PUNCH=$(jqr ".clock[\"$CK_RUN_START\"].punch.id")
+# A page opened before Tuesday's clock-out sends that day blank with clockSeen false: the clock's hours stay.
+req PUT "/api/payruns/$CK_RUN/timesheets/$CK_TS" "$ACCT" "{\"updatedAt\":$(jqr '.updatedAt | @json'),\"notes\":\"CI clock\",\"days\":[{\"date\":\"$CK_TUE\",\"job\":\"\",\"clockSeen\":false}]}"
+expect_status 200 "save the sheet as a page opened earlier would"
+expect_jq ".notes == \"CI clock\" and .clock[\"$CK_TUE\"].source == \"clock\" and .totals.workedMin == 480" "Tuesday keeps the clock's hours"
 req POST "/api/payruns/$CK_RUN/finalise" "$ACCT" '{}'
 expect_status 409 "finalise is refused while a day says Check"
 expect_jq '(.error | test("Check")) and (.clockChecks | length) >= 1' "with a clear message"

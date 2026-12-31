@@ -2,6 +2,16 @@
 <html lang="en">
 <head>
   <script src="/shell/theme.js"></script>
+  <!-- On a wide screen Jobs opens the job looked at last (jobs.js, start): go there before loading this page too. -->
+  <script>
+    try {
+      var last = localStorage.getItem("cc.jobs.last");
+      if (/^[1-9]\d*$/.test(last || "") && !location.search && !matchMedia("(max-width: 719px)").matches) {
+        sessionStorage.setItem("cc.jobs.opened", last); // if that job is gone, job.js comes back to the list
+        location.replace("/job.html?id=" + last);
+      }
+    } catch (e) { /* storage blocked: jobs.js decides */ }
+  </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Jobs - Crosscuts</title>

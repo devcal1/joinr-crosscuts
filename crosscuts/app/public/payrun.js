@@ -101,6 +101,7 @@
   let tab = "sheets";
 
   let sheet = null; // the timesheet as last loaded or saved (section 6.2)
+  let clockSeen = new Set(); // the open sheet's dates that had the clock's times when it was shown
   let rows = []; // per day: {date, key, cells: {field: {text, sug, input}}, tr, hint, problem}
   let baseline = ""; // snapshot() at load, for the unsaved-changes guard
   let savePromise = null; // the save in flight, if any
@@ -241,11 +242,15 @@
     const box = $("waiting");
     box.replaceChildren();
     const list = run.waitingDayNotes || [];
-    box.hidden = !list.length;
-    if (!list.length) return;
-    box.append(el("b", { text: "Day notes without a sheet" }));
+    const clocked = run.waitingPunches || [];
+    box.hidden = !list.length && !clocked.length;
+    if (list.length) box.append(el("b", { text: "Day notes without a sheet" }));
     for (const w of list) {
       box.append(el("div", { text: `${w.person.name}: ${w.count} note${w.count === 1 ? "" : "s"}. Add their sheet to see it.` }));
+    }
+    if (clocked.length) box.append(el("b", { text: "Clocked, not on a sheet" }));
+    for (const w of clocked) {
+      box.append(el("div", { text: `${w.person.name}: ${w.dates.map(dayDate).join(", ")}. ` + (w.hasSheet ? "Write weekend work in their Notes." : "Add their sheet.") }));
     }
   }
 
@@ -323,6 +328,8 @@
 
   function showSheet(ts) {
     sheet = ts;
+    // The days showing the clock's times, so a save can tell hours cleared here from a clock-out made since.
+    clockSeen = new Set((ts.days || []).filter((d) => fillOf((clockOf(d.date) || {}).punch)).map((d) => d.date));
     lastDirty = false;
     // An open note editor survives a reload of the same sheet (a save, a stale reload); anything else drops it.
     if (noteEdit && (noteEdit.sheetId !== ts.id || !noteWritable())) noteEdit = null;
@@ -1109,6 +1116,7 @@
         const d = { date: row.date };
         for (const f of HOUR_FIELDS) d[MIN_KEY[f]] = st.day[MIN_KEY[f]];
         d.job = st.day.job;
+        d.clockSeen = clockSeen.has(row.date);
         return d;
       }),
       notes: $("notes").value,
@@ -1353,6 +1361,10 @@
     const waiting = (run.waitingDayNotes || []).map((w) => w.person.name);
     if (waiting.length) {
       q += `\n\nThese people have day notes but no sheet:\n${waiting.join("\n")}\n\nFinalise anyway?`;
+    }
+    const clocked = (run.waitingPunches || []).map((w) => `${w.person.name}: ${w.dates.map(dayDate).join(", ")}`);
+    if (clocked.length) {
+      q += `\n\nThese workshop clock days aren't on a sheet:\n${clocked.join("\n")}\n\nFinalise anyway?`;
     }
     if (!confirm(q)) return;
     run = await api(`/api/payruns/${runId}/finalise`, { method: "POST", body: "{}" });

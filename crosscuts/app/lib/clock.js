@@ -424,6 +424,18 @@ function forgot(db, req, body, now = new Date()) {
       before: punchAudit(f),
       after: { person: p.name, personId: p.id, date: f.date, outMin: finish, lunchMin: lunch, filledNextDay: true, givenAt: m.iso },
     });
+    // Only the latest day is asked about. Any older open day is left for the office (Check on the pay run),
+    // or it would stop this clock-in and every one after it.
+    for (let o = pendingForgot(db, p.id, m.date); o; o = pendingForgot(db, p.id, m.date)) {
+      db.prepare("UPDATE clock_punches SET filled_next_day = 1, updated_at = ? WHERE id = ?").run(m.iso, o.id);
+      audit.log(req, {
+        action: "clock.forgot_skip",
+        entityType: "clock_punch",
+        entityId: o.id,
+        before: punchAudit(o),
+        after: { person: p.name, personId: p.id, date: o.date, outMin: null, lunchMin: null, filledNextDay: true, givenAt: m.iso },
+      });
+    }
     return insertIn(db, req, p, now);
   })();
   return clockedIn(db, p, punch);
@@ -626,7 +638,8 @@ function markChecked(db, req, rawId) {
     const p = payroll.personById(db, r.person_id);
     if (r.checked_at) return punchOut(db, r, p && shortName(p));
     const at = nowIso();
-    db.prepare("UPDATE clock_punches SET checked_by = ?, checked_at = ?, updated_at = ? WHERE id = ?").run(userId(req), at, at, id);
+    // updated_at stays: it says when the times last changed, which the pay run compares with a sheet's save.
+    db.prepare("UPDATE clock_punches SET checked_by = ?, checked_at = ? WHERE id = ?").run(userId(req), at, id);
     audit.log(req, {
       action: "clock.check",
       entityType: "clock_punch",

@@ -3,11 +3,7 @@
 const db = require("../db");
 const { defineRoutes } = require("../lib/routes");
 const roundup = require("../lib/roundup");
-const tasks = require("../lib/tasks");
-const teamTasks = require("../lib/team-tasks");
-const messages = require("../lib/messages");
-const { can } = require("../lib/httperror");
-const { sydneyToday } = require("../lib/time");
+const { unreadCount, menuCounts, unreadPlaces } = require("../lib/shellstate");
 
 const r = defineRoutes("/api/notifications");
 
@@ -24,12 +20,6 @@ function shape(row) {
     createdAt: row.created_at,
     readAt: row.read_at,
   };
-}
-
-function unreadCount(userId) {
-  return db
-    .prepare("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL")
-    .get(userId).n;
 }
 
 // ?before=<id> (M4): the page of rows older than that id. `more` says whether
@@ -65,13 +55,7 @@ r.get("/", "login", (req, res) => {
 // The menu bar counts (one poll for all three buttons). M4 adds tasks, tasksOverdue
 // and messages; unread is unchanged.
 r.get("/unread-count", "login", (req, res) => {
-  const t = can(req, "tasks.use") ? tasks.countsFor(db, req.user.id, sydneyToday(), { teams: teamTasks.teamsOf(req.user) }) : { open: 0, overdue: 0 };
-  res.json({
-    unread: unreadCount(req.user.id),
-    tasks: t.open,
-    tasksOverdue: t.overdue,
-    messages: messages.unreadTotal(db, req.user),
-  });
+  res.json(menuCounts(req));
 });
 
 r.post("/read-all", "login", (req, res) => {
@@ -83,14 +67,7 @@ r.post("/read-all", "login", (req, res) => {
 
 // Badges (0.2.24, docs/plans/badges-plan.md section 2): where the caller's unread alerts point.
 r.get("/unread-places", "login", (req, res) => {
-  const rows = db
-    .prepare(
-      `SELECT id, kind, link FROM notifications
-        WHERE user_id = ? AND read_at IS NULL AND link IS NOT NULL
-        ORDER BY id DESC LIMIT 500`
-    )
-    .all(req.user.id);
-  res.json({ rows });
+  res.json(unreadPlaces(req));
 });
 
 // Opening a page marks the caller's unread alerts that point at it read. The link is compared

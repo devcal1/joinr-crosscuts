@@ -444,12 +444,15 @@
     const nameInput = document.createElement("input");
     nameInput.className = "job-name";
     nameInput.value = row.jobName;
+    nameInput.dataset.rowId = row.rowId;
+    nameInput.dataset.loaded = row.jobName; // what it held before any typing (see renderWeeks)
     nameInput.spellcheck = false;
     nameInput.readOnly = !canEditJob(); // exception 11
     nameInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") nameInput.blur();
     });
     nameInput.addEventListener("blur", guarded(async () => {
+      if (rebuilding) return; // the redraw took the box away; nobody has finished typing
       const value = nameInput.value.trim();
       if (!value || value === row.jobName) {
         nameInput.value = row.jobName;
@@ -908,6 +911,8 @@
     return panel;
   }
 
+  // True while renderWeeks clears the board: removing a focused job name makes the browser blur it.
+  let rebuilding = false;
   function renderWeeks() {
     // The rebuild below wipes every notes panel — snapshot the open ones (and
     // any unsaved draft text) so a chip/flag edit elsewhere can't destroy them.
@@ -921,8 +926,15 @@
     // M5 review: the panels' "Add job…" boxes are rebuilt too; keep their text
     // (same order: one week, manufacturing then installing).
     const addDrafts = [...weeksContainer.querySelectorAll(".add-row .input")].map((i) => i.value);
+    // A job name being edited keeps its typing (as notes do), its focus and its cursor.
+    const el = document.activeElement;
+    const naming = el && el.matches(".job-name") && weeksContainer.contains(el)
+      ? { rowId: el.dataset.rowId, draft: el.value === el.dataset.loaded ? null : el.value, sel: [el.selectionStart, el.selectionEnd, el.selectionDirection] }
+      : null;
 
+    rebuilding = true;
     weeksContainer.innerHTML = "";
+    rebuilding = false;
 
     if (!state.weeks.length) {
       weeksContainer.innerHTML = '<div class="empty-schedule">No schedule data.</div>';
@@ -970,6 +982,12 @@
     const addInputs = weeksContainer.querySelectorAll(".add-row .input");
     if (addInputs.length === addDrafts.length) {
       addInputs.forEach((input, i) => { if (addDrafts[i]) input.value = addDrafts[i]; });
+    }
+    const nameInput = naming && weeksContainer.querySelector(`.job-name[data-row-id="${naming.rowId}"]`);
+    if (nameInput) {
+      if (naming.draft !== null) nameInput.value = naming.draft;
+      nameInput.focus({ preventScroll: true });
+      nameInput.setSelectionRange(...naming.sel);
     }
 
     syncRowHeights();
@@ -1139,14 +1157,17 @@
     if (finishBusy) e.preventDefault();
   });
 
-  // One group per job name (alignKey), so a job sitting in both panels is one
-  // line. Manufacturing is walked first, so the order is manufacturing rows,
-  // then installing-only jobs.
+  // One group per job, so a job sitting in both panels is one line. Two job
+  // records sharing a name (alignKey) are one line only when they are a pair, one
+  // in each panel; otherwise each has its own, so none is left out. Manufacturing
+  // is walked first, so the order is manufacturing rows, then installing-only jobs.
   function finishGroups(week) {
+    const isPair = (key) => [week.manufacturing, week.installing]
+      .every((rows) => new Set(rows.filter((r) => alignKey(r) === key).map((r) => r.jobId)).size === 1);
     const groups = new Map();
     for (const [panelKey, rows] of [["manufacturing", week.manufacturing], ["installing", week.installing]]) {
       for (const row of rows) {
-        const key = alignKey(row);
+        const key = isPair(alignKey(row)) ? alignKey(row) : row.jobId;
         if (!groups.has(key)) {
           // The stage select defaults to the first row's current stage (manufacturing
           // first), and offers the stages that row's job allows.
@@ -1190,12 +1211,14 @@
   function finishSummary(res) {
     const carried = res.created.filter((c) => c.outcome !== "not_started").length;
     const toStart = res.created.length - carried;
-    const already = res.skipped.length;
+    const onNext = res.skipped.filter((s) => s.outcome === "not_started" && /next week/.test(s.reason)).length;
+    const already = res.skipped.length - onNext;
     const finished = (res.installed || res.completed).length;
     const parts = [];
     if (carried) parts.push(`${carried} carried over`);
     if (toStart) parts.push(`${toStart} to To start`);
     if (already) parts.push(`${already} already there`);
+    if (onNext) parts.push(`${onNext} left on the board (already on next week or later)`);
     if (finished) parts.push(`${finished} installed (PM to confirm)`);
     return parts.length ? `Next week set up: ${parts.join(", ")}` : "Next week set up: nothing to carry over";
   }
@@ -1893,7 +1916,7 @@
     if (document.querySelector('[aria-expanded="true"]')) return false;
     if (uncommittedField && uncommittedField.isConnected && uncommittedField.value) return false;
     if ([...document.querySelectorAll(".add-row .input")].some((i) => i.value.trim())) return false;
-    return ![...weeksContainer.querySelectorAll(".job-notes textarea")].some((t) => t.value !== t.dataset.loaded);
+    return ![...weeksContainer.querySelectorAll(".job-notes textarea, .job-name")].some((t) => t.value !== t.dataset.loaded);
   }
   function reloadPage() {
     try {

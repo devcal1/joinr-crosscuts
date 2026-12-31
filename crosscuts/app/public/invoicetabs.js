@@ -1,5 +1,5 @@
 // The counts on the Payments and overdue tab (0.2.61), on both pages that carry the row of views: invoices.html and
-// accounts.html. "3 overdue" is the report's own list; "2 to match" shows only to people who can match payments.
+// accounts.html. "3 overdue" is as many as the report lists; "2 to match" shows only to people who can match payments.
 //   ccInvoiceTabs.refresh(canMatch)          fetch both (the Invoices page)
 //   ccInvoiceTabs.set({ overdue, toMatch })  from a page that already has them; leave one out to keep what shows
 (function () {
@@ -21,7 +21,7 @@
     if (counts.toMatch) box.append(part(counts.toMatch, "to match", "iv-tab-match"));
   }
   function refresh(canMatch) {
-    api("/api/invoices/overdue").then((list) => set({ overdue: list.length })).catch(() => {});
+    api("/api/invoices/summary").then((d) => set({ overdue: d.overdueCount })).catch(() => {});
     if (canMatch) api("/api/bank-payments?state=open").then((d) => set({ toMatch: d.counts.open })).catch(() => {});
   }
   window.ccInvoiceTabs = { set, refresh };

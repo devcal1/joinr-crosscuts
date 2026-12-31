@@ -486,7 +486,9 @@
             box.disabled = true;
             try {
               await send("/api/loans/" + l.id + "/checked/" + m.period, "PUT", { checked: box.checked });
-              await loadLoan(l.id, { keepStatus: true });
+              // Nothing else on the page shows the tick, so no redraw: it would drop details being typed.
+              m.checked = box.checked;
+              box.disabled = false;
             } catch (e) {
               box.checked = !box.checked;
               box.disabled = false;

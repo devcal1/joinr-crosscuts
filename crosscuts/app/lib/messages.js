@@ -41,6 +41,7 @@ function unreadTotal(db, user) {
 const BODY_MAX = 4000;
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 200;
+const REMOVED_LIMIT = 200;
 
 const isAdmin = (user) => !!user && Array.isArray(user.roles) && user.roles.includes("admin");
 
@@ -112,6 +113,8 @@ function cursor(v, name, min = 1) {
 // {rows, lastReadId, more}. No cursor: the newest `limit`. after: id > after, oldest first
 // (the poll; `more` says newer ones remain beyond the limit). before: the `limit` before it
 // (`more` says older ones exist). Rows are oldest first; removed messages are included.
+// With after, also removedIds: the channel's most recently removed messages, so a page already
+// showing one can take its text away.
 function listMessages(db, user, channelId, opts = {}) {
   const ch = visibleChannel(db, user, channelId);
   const after = cursor(opts.after, "after", 0);
@@ -145,7 +148,14 @@ function listMessages(db, user, channelId, opts = {}) {
     }
     rows.reverse();
   }
-  return { rows: rows.map((r) => present(r, user)), lastReadId: lastReadOf(db, user.id, ch.id), more };
+  const out = { rows: rows.map((r) => present(r, user)), lastReadId: lastReadOf(db, user.id, ch.id), more };
+  if (after !== null) {
+    out.removedIds = db
+      .prepare("SELECT id FROM messages WHERE channel_id = ? AND removed_at IS NOT NULL ORDER BY removed_at DESC, id DESC LIMIT ?")
+      .all(ch.id, REMOVED_LIMIT)
+      .map((r) => r.id);
+  }
+  return out;
 }
 
 // Posts a message and moves the author's read marker to it. Returns the message object.

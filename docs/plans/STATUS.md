@@ -4,7 +4,7 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 
 ## Start here (2026-12-31)
 
-- **Built, not pushed: 0.2.70** (Supplier accounts: months stay in view). No migration. Held (Todd): push with the next release.
+- **Built, not pushed: 0.2.71** (faster pages, bug fixes, quicker tests; history 2026-12-31) with 0.2.70. No migration. After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank. Five questions for Todd: end of that history entry.
 - **Released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68 (pay run arrows). No migration.
 - **Next action:** Todd: Update. Then the Cloudflare set-up with him (`docs/cloudflare-access-setup.md`), one phone first. Then the plan for clocking on from a phone.
 
@@ -12,10 +12,9 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 - **Released: 0.2.61** (with 0.2.60; no migration). Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
 - **Released: 0.2.62, the workshop clock** (migrations 091, 092). Todd: Update, clock login, PINs, one tablet, paper alongside.
 - **Automated sends:** all off until Todd turns them on himself.
-- **Discord photos:** done (2,774 as WIP). Todd can remove its bot. Check the next NAS copy (+1.6 GB).
-- **One source of truth for invoices** is done (`invoice-one-source-plan.md`).
+- **Discord photos:** done. Todd can remove its bot.
 - **Resend works.** Next for Todd: the checks in `invoice-lanes-plan.md` section 3, a manual test reminder, then reminders when he's ready. Leftovers: `review-2026-12-18.md`.
-- **Check:** the NAS copy of 2026-12-19 and backups since umbrelOS 2.1.1.
+- **Check:** the NAS copy (+1.6 GB of photos) and backups since umbrelOS 2.1.1.
 - **Known:** the shared menu bar at 1366 px wide slightly overlaps the Admin badge and Planner button. % complete's Ordering share can drop when order lines are added. Supplier POs show no units since 0.2.44 (Todd's choice; check the first with edging or boards). The project page has no colour box for handles, so fill those in from Orders & materials.
 - **Todd to know:** no screen creates paint orders since 0.2.32; Edge stocktake starts empty; the workshop role has no tasks or messages.
 - **Open, Todd to say:** Bring back paint ordering? Dashboard open defaults: `dashboard-plan.md`. Stage history only for audit.view?

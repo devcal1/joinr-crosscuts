@@ -8,13 +8,11 @@ const tagger = require("../lib/phototagger");
 const { defineRoutes } = require("../lib/routes");
 const { can, bad, handler, sendError, notFound } = require("../lib/httperror");
 const { nowIso } = require("../lib/time");
+const { photoCounts: counts } = require("../lib/shellstate");
 
 const r = defineRoutes("/api");
 const handle = handler("[photo-approval]");
 const REVIEWS = ["pending", "approved", "off_search"];
-// For the tabs and the menu: {pending, offSearch}.
-const counts = () =>
-  db.prepare("SELECT COUNT(CASE review WHEN 'pending' THEN 1 END) AS pending, COUNT(CASE review WHEN 'off_search' THEN 1 END) AS offSearch FROM photos").get();
 const background = () => tagger.run(db, { force: true }).catch((e) => console.error("[photo-tags] failed:", e && e.message ? e.message : e));
 
 r.get("/photo-approval", "photos.admin", handle((req, res) => {

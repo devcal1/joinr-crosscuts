@@ -398,11 +398,16 @@ function storedDays(db, sheetIds) {
 }
 
 // 0.2.62 (docs/plans/clock-plan.md): the workshop clock fills Start, Finish and Lunch on a day Accounts
-// hasn't typed (no pay_days row). An open run reads the punches live; finalise copies the clock days into
+// hasn't typed: no pay_days row, or a row with only a job (a board suggestion saved with the sheet) and a
+// clock-out made since that save. A job left on a day whose clock hours were cleared stays clear: the save
+// that cleared it is later than the clock-out. An open run reads the punches live; finalise copies the clock days into
 // pay_days, so a finalised run reads only what it froze. Returns {merged: {timesheetId: {date: day}},
 // punches: Map(person_id -> Map(date -> punch row))}; `stored` is storedDays() for the same sheets.
 function clockLib() {
   return require("./clock");
+}
+function jobOnly(d) {
+  return d.job !== "" && HOUR_FIELDS.every((f) => d[f] == null);
 }
 function mergedDays(db, run, sheets, stored) {
   const merged = {};
@@ -412,9 +417,10 @@ function mergedDays(db, run, sheets, stored) {
     const mine = punches.get(t.person_id);
     if (mine) {
       for (const [date, r] of mine) {
-        if (days[date]) continue;
+        const d = days[date];
+        if (d && !(jobOnly(d) && r.updated_at >= t.updated_at)) continue;
         const fill = clockLib().fillOf(r);
-        if (fill) days[date] = { ...blankDay(), ...fill };
+        if (fill) days[date] = { ...(d || blankDay()), ...fill };
       }
     }
     merged[t.id] = days;
@@ -700,6 +706,28 @@ function dayNotesForRun(db, run) {
   return map;
 }
 
+// Workshop clock days in the fortnight (weekends too) that no sheet of the run shows: every day of someone
+// with no sheet, and the weekend days of someone with one, as a sheet has only the ten weekdays. A notice
+// only, it never blocks finalise. [{person: {id, workerId, name}, hasSheet, dates}].
+function waitingPunches(db, run, sheets) {
+  const have = new Set(sheets.map((t) => t.person_id));
+  const weekdays = new Set(PayMaths.fortnightDates(run.start_date));
+  const byPerson = new Map();
+  for (const r of db
+    .prepare("SELECT person_id, date FROM clock_punches WHERE date BETWEEN ? AND ? ORDER BY date")
+    .all(run.start_date, addDays(run.start_date, 13))) {
+    if (have.has(r.person_id) && weekdays.has(r.date)) continue;
+    if (!byPerson.has(r.person_id)) byPerson.set(r.person_id, []);
+    byPerson.get(r.person_id).push(r.date);
+  }
+  const out = [];
+  for (const [pid, dates] of byPerson) {
+    const p = personById(db, pid);
+    if (p) out.push({ person: { id: p.id, workerId: p.workerId, name: p.name }, hasSheet: have.has(pid), dates });
+  }
+  return out.sort((a, b) => byName(a.person, b.person));
+}
+
 // People with notes in the run but no sheet in it: [{person: {id, workerId, name}, count}].
 function waitingDayNotes(db, notes, sheets) {
   const have = new Set(sheets.map((t) => t.person_id));
@@ -749,6 +777,7 @@ function getRun(db, id) {
       clockDayCount: punches.has(t.person_id) ? punches.get(t.person_id).size : 0,
     })),
     waitingDayNotes: waitingDayNotes(db, notes, sheets),
+    waitingPunches: waitingPunches(db, run, sheets),
     // 0.2.62: the clock days that need a look before the run can be finalised.
     clockChecks: checks.map((c) => ({ timesheetId: c.timesheetId, name: c.name, date: c.date })),
   };
@@ -834,12 +863,14 @@ function finalise(db, req, id) {
     // The clock days become pay_days rows, so the finalised run never changes with a punch.
     const insDay = db.prepare(
       `INSERT INTO pay_days (timesheet_id, date, start_min, finish_min, lunch_min, phol_min, sick_min, arl_min, onsite_min, job)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (timesheet_id, date) DO UPDATE SET
+         start_min = excluded.start_min, finish_min = excluded.finish_min, lunch_min = excluded.lunch_min`
     );
     let clockDays = 0;
     for (const t of sheets0) {
       for (const [date, d] of Object.entries(merged[t.id] || {})) {
-        if ((stored0[t.id] || {})[date]) continue;
+        if (d === (stored0[t.id] || {})[date]) continue; // as stored; anything else has the clock's times
         insDay.run(t.id, date, ...HOUR_FIELDS.map((f) => d[f]), d.job);
         clockDays++;
       }
@@ -948,7 +979,7 @@ function getTimesheet(db, runId, tsId) {
   const clock = {};
   for (const d of days) {
     const r = mine.get(d.date) || null;
-    const src = clockLib().sourceFor(r, (stored[t.id] || {})[d.date] || null);
+    const src = clockLib().sourceFor(r, (stored[t.id] || {})[d.date] ? merged[t.id][d.date] : null);
     if (src || r) clock[d.date] = { source: src, punch: r ? clockLib().punchOut(db, r, clockLib().shortName(person)) : null };
   }
   const dayNotes = {};
@@ -1072,6 +1103,7 @@ function saveTimesheet(db, req, runId, tsId, body) {
     if (!Array.isArray(b.days)) throw bad("days must be a list");
     const dates = new Set(PayMaths.fortnightDates(run.start_date));
     const sent = {};
+    const clockSeen = {}; // date -> false when the page hadn't been given the clock's times
     for (const raw of b.days) {
       const date = raw && typeof raw === "object" ? raw.date : undefined;
       if (typeof date !== "string" || !DATE_RE.test(date)) throw bad("Each day needs a date");
@@ -1079,6 +1111,7 @@ function saveTimesheet(db, req, runId, tsId, body) {
       const label = dayLabel(date);
       if (sent[date]) throw bad(`${label}: this day is in the sheet twice`);
       sent[date] = parseDay(raw, label);
+      clockSeen[date] = raw.clockSeen;
     }
     let notes = t.notes || "";
     if (b.notes !== undefined) {
@@ -1097,13 +1130,18 @@ function saveTimesheet(db, req, runId, tsId, body) {
     const old = mergedOld[tsId] || {};
     const clockFill = {};
     for (const [date, r] of punches.get(t.person_id) || new Map()) clockFill[date] = clockLib().fillOf(r);
+    // Clocked out after the page loaded this sheet: the blank hours it sent were never cleared, so the
+    // clock's times stay.
+    for (const [date, d] of Object.entries(sent)) {
+      if (clockSeen[date] === false && clockFill[date] && HOUR_FIELDS.every((f) => d[f] == null)) Object.assign(d, clockFill[date]);
+    }
     const before = { days: {} };
     const after = { days: {} };
     for (const date of PayMaths.fortnightDates(run.start_date)) {
       const was = old[date] || blankDay();
       const now = sent[date] && !isEmptyDay(sent[date]) ? sent[date] : blankDay();
       if (!sameDay(was, now)) {
-        const fromClock = !(storedOld[tsId] || {})[date] && clockFill[date];
+        const fromClock = (storedOld[tsId] || {})[date] !== old[date] && clockFill[date];
         before.days[date] = isEmptyDay(was) ? null : fromClock ? { ...was, clock: true } : was;
         after.days[date] = isEmptyDay(now) ? null : now;
       }

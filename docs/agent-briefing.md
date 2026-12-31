@@ -176,7 +176,9 @@ a Windows box without Docker. Never push without being told to.
   them.
 - **The smoke suites, before a push:** `node tools/smoke-local/run.js` from the
   repo root. It runs `ci/smoke.sh` without Docker on a copy of the working tree,
-  and exits non-zero if anything fails or the script stops early. `--only "amex
+  and exits non-zero if anything fails or the script stops early. It takes about
+  2.5 minutes, in up to 4 groups side by side (`--jobs 1` for one plain run).
+  `--changed` runs only the suites the changed files matter to. `--only "amex
   theme"` runs the set-up, those suites and the ones they need; `--slow` uses the
   real `curl` and one process per `jq`. One run at a time. The log and data are in
   `.dev/smoke-local/run`.

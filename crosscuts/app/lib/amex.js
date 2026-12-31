@@ -254,13 +254,18 @@ function addRepayment(db, req, body) {
   const amountCents = amount(body.amountCents, "The amount must be more than $0.00 and a whole number of cents");
   const note = text(body.note, "Note", 200, false);
   const ids = body.transactionIds;
-  if (!Array.isArray(ids) || !ids.length) throw bad("Tick at least one transaction this repayment covers");
+  if (!Array.isArray(ids)) throw bad("Tick at least one transaction this repayment covers");
   if (ids.length > 1000) throw bad("That is too many transactions for one repayment");
   for (const i of ids) if (!Number.isSafeInteger(i) || i < 1) throw bad("transactionIds must be a list of transaction ids");
   if (new Set(ids).size !== ids.length) throw bad("A transaction is ticked twice");
 
   let id;
   db.transaction(() => {
+    // Nothing left to tick but still owing: the rest of a charge an earlier, smaller repayment covered.
+    if (!ids.length) {
+      const l = list(db, { range: "all" });
+      if (l.unpaid.length || l.owingCents <= 0) throw bad("Tick at least one transaction this repayment covers");
+    }
     const rows = ids.map((i) => db.prepare("SELECT * FROM amex_transactions WHERE id = ? AND removed_at IS NULL").get(i));
     if (rows.some((r) => !r)) throw bad("One of the ticked transactions no longer exists. Reload and try again.");
     if (rows.some((r) => r.repayment_id != null)) throw bad("One of the ticked transactions has already been paid back. Reload and try again.");

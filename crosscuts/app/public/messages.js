@@ -220,6 +220,18 @@
     return added;
   }
 
+  // Shows these messages as Removed. Returns how many of them were still showing their text.
+  function markRemoved(ids) {
+    var gone = new Set(ids);
+    var changed = 0;
+    msgs = msgs.map(function (m) {
+      if (m.removed || !gone.has(m.id)) return m;
+      changed++;
+      return Object.assign({}, m, { removed: true, body: null, canRemove: false });
+    });
+    return changed;
+  }
+
   async function markRead() {
     if (!current || !msgs.length || !visible()) return;
     var ch = current;
@@ -302,8 +314,13 @@
         var data = await api("/api/messages/channels/" + ch.id + "?after=" + newestId() + "&limit=200");
         if (seq !== openSeq) return;
         var rows = data.rows || [];
+        var stick = atBottom();
+        // A message someone removed since it was loaded here.
+        if (markRemoved(data.removedIds || [])) {
+          renderList();
+          if (stick) toBottom();
+        }
         if (rows.length) {
-          var stick = atBottom();
           var mineLast = rows.some(function (m) {
             return m.author && m.author.id === myId;
           });
@@ -371,10 +388,7 @@
       yes.disabled = true;
       try {
         await api("/api/messages/" + m.id, { method: "DELETE" });
-        var i = msgs.findIndex(function (x) {
-          return x.id === m.id;
-        });
-        if (i >= 0) msgs[i] = Object.assign({}, msgs[i], { removed: true, body: null, canRemove: false });
+        markRemoved([m.id]);
         renderList();
         dlg.close();
       } catch (e) {

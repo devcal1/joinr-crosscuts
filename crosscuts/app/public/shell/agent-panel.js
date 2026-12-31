@@ -63,6 +63,8 @@
   }
 
   async function api(method, url, body) {
+    var sent = method === "GET" && window.ccPage.answer(url); // it came with the page
+    if (sent) return sent;
     var opts = { method: method, credentials: "same-origin", headers: { Accept: "application/json" } };
     if (body !== undefined) {
       opts.headers["Content-Type"] = "application/json";
@@ -328,19 +330,18 @@
       }
       if (!answerText && answer.parentNode && !cardsBox.childNodes.length) answer.remove();
     } catch (err) {
-      if (unloading) return; // leaving the page: the next page picks the answer up
       if (!answerText) answer.remove();
+      if (unloading && !settled) return; // leaving the page: the next page picks the answer up
       addMessage("error", err.message);
       if (/full/i.test(err.message)) setConversation(null);
     } finally {
-      if (!unloading) {
-        if (settled) saveStore({ pending: null });
-        state.asking = false;
-        sendBtn.disabled = !state.available;
-        if (state.open) input.focus();
-        // The stream dropped without an answer or an error: the server may still store it.
-        if (!settled) resumePending(true);
-      }
+      // Also after beforeunload: the person may have chosen Stay, or the link was a download.
+      if (settled) saveStore({ pending: null });
+      state.asking = false;
+      sendBtn.disabled = !state.available;
+      if (state.open) input.focus();
+      // The stream dropped without an answer or an error: the server may still store it.
+      if (!settled) resumePending(true);
     }
   }
 

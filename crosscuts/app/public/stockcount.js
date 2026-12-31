@@ -537,7 +537,7 @@
       if (!ok) return;
       list.result = cfg.finished ? cfg.finished(answer) : null;
       items = null; // on hand follows the count
-      setStatus(`The ${cfg.countName} for ${cfg.label(p)} is finished.`, "ok");
+      setStatus(`The ${cfg.countName} for ${cfg.label(p)} is finished.${answer && answer.onHandSkipped ? " On hand wasn't changed: a newer count has already been finished." : ""}`, "ok");
       await reload();
       $("stTitle").focus({ preventScroll: true });
     }

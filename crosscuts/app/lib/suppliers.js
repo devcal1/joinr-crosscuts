@@ -314,8 +314,9 @@ function fillWaiting(db, req, supplierId, from, to) {
 // old from_period to the month before the old archived_from (and before the current month) that
 // has no line gets a 'waiting' line, so the months before the archive keep listing it; then
 // from_period becomes the current month and archived_from is cleared, so the months it was
-// archived gain nothing. A save that changes nothing writes nothing.
-function update(db, req, id, body) {
+// archived gain nothing. A save that changes nothing writes nothing. `listFrom` (takeIn) restores it from
+// a later month instead, unless it is still listed now (archived from a month to come).
+function update(db, req, id, body, listFrom) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
   const next = {};
   if (b.name !== undefined) next.name = supplierName(b.name);
@@ -344,7 +345,7 @@ function update(db, req, id, body) {
           const prev = Periods.addMonths(current, -1);
           fillWaiting(db, req, id, row.from_period, lastKept < prev ? lastKept : prev);
           before.fromPeriod = row.from_period;
-          fromPeriod = current;
+          fromPeriod = listFrom && listFrom > current && row.archived_from <= current ? listFrom : current;
           after.fromPeriod = fromPeriod;
           archivedFrom = null;
         }
@@ -625,7 +626,7 @@ function takeIn(db, req, period, name) {
       // A line taken off this month with Remove from <month> still holds its details: put it back first.
       if (!blank) throw conflict(`${match.name} was removed from ${Periods.longLabel(period)} with details in it. Put it back with Add to ${Periods.longLabel(period)} first.`);
     }
-    if (match.archived_from != null) update(db, req, match.id, { archived: false });
+    if (match.archived_from != null) update(db, req, match.id, { archived: false }, from);
     if (hidden) db.prepare("DELETE FROM supplier_month_removed WHERE supplier_id = ? AND period = ?").run(match.id, period);
     return { ...toSupplier(supplierRow(db, match.id)), created: false };
   })();

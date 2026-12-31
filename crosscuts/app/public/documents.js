@@ -241,7 +241,7 @@
       busy(root, err, async () => {
         if (!name.value.trim()) throw new Error("Folder name is required");
         await submit(name.value.trim());
-        dlg.close();
+        if (root.isConnected) dlg.close(); // another form may be open by now
         await load();
       });
     });
@@ -275,7 +275,7 @@
     yes.addEventListener("click", () => {
       busy(root, err, async () => {
         await call("/api/documents/folders/" + f.id, { method: "DELETE" });
-        dlg.close();
+        if (root.isConnected) dlg.close(); // another form may be open by now
         await load();
         setMessage("Folder removed", "ok");
       });
@@ -326,7 +326,7 @@
         form.append("expiry", expiry.value);
         form.append("file", f, f.name);
         await postForm("/api/documents", form);
-        dlg.close();
+        if (root.isConnected) dlg.close(); // another form may be open by now
         await load();
         setMessage("Document uploaded", "ok");
       });
@@ -373,7 +373,7 @@
           return;
         }
         await call("/api/documents/" + d.id, { method: "PATCH", body: JSON.stringify(patch) });
-        dlg.close();
+        if (root.isConnected) dlg.close(); // another form may be open by now
         await load();
         setMessage("Document saved", "ok");
       });
@@ -404,7 +404,7 @@
         const form = new FormData();
         form.append("file", f, f.name);
         await postForm("/api/documents/" + d.id + "/file", form);
-        dlg.close();
+        if (root.isConnected) dlg.close(); // another form may be open by now
         await load();
         setMessage("File replaced", "ok");
       });
@@ -427,7 +427,7 @@
     yes.addEventListener("click", () => {
       busy(root, err, async () => {
         await call("/api/documents/" + d.id, { method: "DELETE" });
-        dlg.close();
+        if (root.isConnected) dlg.close(); // another form may be open by now
         await load();
         setMessage("Document removed", "ok");
       });

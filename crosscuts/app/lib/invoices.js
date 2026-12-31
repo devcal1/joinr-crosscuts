@@ -762,6 +762,8 @@ function unwaive(db, id, req) {
     if (inv.status !== "waived") throw conflict(`Only a waived invoice can be un-waived (this one is ${inv.status})`);
     const job = getJob(db, inv.job_id);
     if (job && job.no_invoice_at) throw conflict("This job is marked No invoice needed. Undo that first");
+    // Past the end of a shortened split it would take the last part's amount and bill it twice.
+    if (inv.kind !== "extra" && split.isRemoved(inv, split.forJob(job).length)) throw conflict("This part is no longer in the job's split. Change the split to bring it back");
     const to = inv.kind !== "extra" && (!job || job.value_cents == null) ? "pending" : "due";
     db.prepare("UPDATE invoices SET status = ?, waive_reason = NULL, updated_at = ? WHERE id = ?").run(to, nowIso(), id);
     audit.log(req, {

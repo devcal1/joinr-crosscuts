@@ -18,7 +18,7 @@ const { sydneyToday, parseDateUTC } = require("./time");
 const conflict = (msg) => Object.assign(new Error(msg), { status: 409 });
 const notFound = () => Object.assign(new Error("Not found"), { status: 404 });
 
-const PART_REMOVED = "Split changed: this part was removed";
+const { PART_REMOVED } = split;
 
 function daysBetween(a, b) {
   if (!a || !b) return null;
@@ -202,7 +202,7 @@ function jobSplit(db, jobId) {
     o.locked = inv.status === "issued" || inv.status === "paid" || !!inv.sent_date || !!inv.number; // 0.2.66: an un-issued draft keeps its number
   }
   const extras = db
-    .prepare("SELECT COUNT(DISTINCT i.id) AS n, COALESCE(SUM(l.amount_cents), 0) AS cents FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.job_id = ? AND i.kind = 'extra' AND i.status <> 'void'")
+    .prepare("SELECT COUNT(DISTINCT i.id) AS n, COALESCE(SUM(l.amount_cents), 0) AS cents FROM invoices i LEFT JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.job_id = ? AND i.kind = 'extra' AND i.status NOT IN ('void','waived')")
     .get(jobId);
   return {
     jobId: job.id,
@@ -255,6 +255,8 @@ function saveJobSplit(db, jobId, input, req) {
         continue;
       }
       if (no > n) {
+        // A row from before 0.2.37 has no part number: without one it would stand in for the new last part.
+        if (inv.part_no == null) db.prepare("UPDATE invoices SET part_no = ? WHERE id = ?").run(no, inv.id);
         if (inv.status === "pending" || inv.status === "due") {
           db.prepare("UPDATE invoices SET status = 'waived', waive_reason = ?, updated_at = ? WHERE id = ?").run(
             PART_REMOVED,

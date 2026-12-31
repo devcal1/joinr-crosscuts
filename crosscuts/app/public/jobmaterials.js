@@ -428,7 +428,19 @@
 
     const date = el("input", { class: "hs-input", id: "jmInstall", type: "date", value: (prev && prev.requestedInstallDate) || "", "aria-label": "Requested install date" });
     date.disabled = !canEdit || !prev;
-    date.addEventListener("change", () => saveInstall(date));
+    date.dataset.saved = date.value;
+    // The browser fires change at every key that makes a real date (1 on the way to 12), so a typed date is
+    // saved on leaving the box or Enter; one picked from the calendar at once.
+    let typing = false;
+    date.addEventListener("keydown", (ev) => {
+      typing = true;
+      if (ev.key === "Enter") saveInstall(date);
+    });
+    date.addEventListener("change", () => { if (!typing) saveInstall(date); });
+    date.addEventListener("blur", () => {
+      typing = false;
+      saveInstall(date);
+    });
 
     const latest = prev && prev.latest;
     const facts = [
@@ -445,7 +457,16 @@
       });
       facts.push(el("div", { class: "jo-sumitem" }, upd));
     }
-    box.replaceChildren(...facts);
+    // A date being typed, or not saved yet, stays as it is: only what is around it is redrawn.
+    const old = $("jmInstall");
+    const typed = old && (old.value !== old.dataset.saved || old.validity.badInput);
+    if (old && (typed || old === document.activeElement)) {
+      if (!typed && old.value !== date.value) old.value = old.dataset.saved = date.value;
+      const keep = old.closest(".jo-sumitem");
+      for (const n of [...box.children]) if (n !== keep) n.remove();
+      keep.before(facts[0]);
+      keep.after(...facts.slice(2));
+    } else box.replaceChildren(...facts);
     renderCardButton(canEdit);
     attend(m, over);
   }
@@ -888,20 +909,33 @@
 
   // ---- actions --------------------------------------------------------------------------------------
 
-  async function saveInstall(inp) {
-    inp.disabled = true;
+  let installSave = null; // the save on its way: the Send to order card popup reads the date after it
+
+  function saveInstall(inp) {
+    if (redrawing || !inp.isConnected) return;
+    if (inp.validity.badInput) { // half typed: it reads as "", which would clear the saved one
+      setLine("The requested install date is not finished: complete it or clear it.", "err");
+      return;
+    }
+    if (inp.value !== inp.dataset.saved) installSave = sendInstall(inp, inp.value, inp.dataset.saved);
+  }
+
+  async function sendInstall(inp, value, was) {
+    inp.dataset.saved = value; // each date is sent once
     setLine("Saving...", "muted");
     try {
-      await api("/api/job-records/" + jobId, { method: "PATCH", body: JSON.stringify({ requestedInstallDate: inp.value || null }) });
-      setLine("Requested install date saved.", "ok");
-      document.dispatchEvent(new CustomEvent("cc:job-changed", { detail: { requestedInstallDate: inp.value || null } }));
+      // keepalive: leaving the box may be leaving the page.
+      await api("/api/job-records/" + jobId, { method: "PATCH", keepalive: true, body: JSON.stringify({ requestedInstallDate: value || null }) });
     } catch (e) {
+      if (inp.dataset.saved === value) inp.dataset.saved = was;
       setLine(errText(e), "err");
+      return;
     }
-    await loadPreview();
-    render();
-    const d = $("jmInstall");
-    if (d) d.focus();
+    if (prev) prev.requestedInstallDate = value || null;
+    const now = $("jmInstall");
+    if (now && now !== inp && now !== document.activeElement) now.value = now.dataset.saved = value; // redrawn meanwhile
+    setLine("Requested install date saved.", "ok");
+    document.dispatchEvent(new CustomEvent("cc:job-changed", { detail: { requestedInstallDate: value || null } }));
   }
 
   async function removeLine(l, opener) {
@@ -1032,6 +1066,7 @@
   async function openCard() {
     setLine("", "muted");
     try {
+      await installSave;
       await window.OrderCard.open({ jobId, opener: $("jmCard"), onSaved });
     } catch (e) {
       setLine(errText(e), "err");

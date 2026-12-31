@@ -170,6 +170,30 @@ expect_jq '.amountCents == 30000 and .coveredCents == 32055' "the amount and the
 req GET "/api/amex?range=all" "$ADMIN"
 expect_eq "$(jqr '.owingCents')" "$((AX_OWING0 + 10000 + 32055 - 30000))" "owing follows the repayment's amount"
 
+# --- what is left owing can be paid once nothing is left to tick (only checked when nothing else is unpaid) ---
+req POST /api/amex/repayments "$ADMIN" "{\"paidDate\":\"$AX_D2\",\"amountCents\":2055,\"transactionIds\":[]}"
+expect_status 400 "no transactions ticked while A is still unpaid"
+req GET "/api/amex?range=all" "$ADMIN"
+if [ "$(jqr '.unpaid | length')" = 1 ] && [ "$AX_OWING0" -ge 0 ]; then
+  req POST /api/amex/repayments "$ADMIN" "{\"paidDate\":\"$AX_D2\",\"amountCents\":10000,\"transactionIds\":[$AX_A]}"
+  expect_status 201 "A is paid back"
+  AX_R3=$(jqr '.id')
+  req POST /api/amex/repayments "$ADMIN" "{\"paidDate\":\"$AX_D2\",\"amountCents\":2055,\"transactionIds\":[]}"
+  expect_status 201 "the rest of B and C is paid with nothing left to tick"
+  AX_R4=$(jqr '.id')
+  expect_jq '.coversCount == 0 and .amountCents == 2055' "it covers no transactions"
+  req GET "/api/amex?range=all" "$ADMIN"
+  expect_eq "$(jqr '.owingCents')" "$AX_OWING0" "owing is back to the baseline"
+  if [ "$AX_OWING0" = 0 ]; then
+    req POST /api/amex/repayments "$ADMIN" "{\"paidDate\":\"$AX_D2\",\"amountCents\":1,\"transactionIds\":[]}"
+    expect_status 400 "nothing owing, nothing to repay"
+  fi
+  for AX_X in "$AX_R3" "$AX_R4"; do
+    req DELETE "/api/amex/repayments/$AX_X" "$ADMIN"
+    expect_status 200 "delete repayment $AX_X"
+  done
+fi
+
 # --- delete: an unpaid charge goes; a repayment's delete frees its charges ---
 req DELETE "/api/amex/repayments/$AX_R2" "$ADMIN"
 expect_status 200 "delete the second repayment"

@@ -59,15 +59,19 @@
     add(acts, "button", { type: "button", className: "hs-btn hs-btn-quiet", textContent: "Cancel", onclick: () => dlg.close() });
     const save = add(acts, "button", { type: "submit", className: "hs-btn hs-btn-primary", textContent: "Add photos" });
 
+    // What already went up, so pressing Add photos again after a lost signal carries on instead of starting over.
+    let done = 0;
+    let failed = 0;
+    files.addEventListener("change", () => { done = failed = 0; });
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       err.textContent = "";
       save.disabled = true;
       const all = [...files.files];
-      let failed = 0;
       try {
         // A few at a time, so a weak signal loses little.
-        for (let i = 0; i < all.length; i += 3) {
+        for (let i = done; i < all.length; i += 3) {
           save.textContent = `Adding ${Math.min(i + 3, all.length)} of ${all.length}`;
           const body = new FormData();
           for (const f of all.slice(i, i + 3)) body.append("photos", f);
@@ -77,11 +81,17 @@
           const data = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(data.error || (i ? `The first ${i} went up, then it stopped.` : "The photos did not go up."));
           failed += (data.failed || []).length;
+          done = Math.min(i + 3, all.length);
         }
-        if (failed) throw new Error(`${failed} of ${all.length} could not be read. The rest are in.`);
+        if (failed) {
+          const message = `${failed} of ${all.length} could not be read. The rest are in.`;
+          files.value = ""; // the rest are in: sending the same choice again would double them
+          done = failed = 0;
+          throw new Error(message);
+        }
         location.reload();
       } catch (ex) {
-        err.textContent = ex instanceof TypeError ? "No signal. Try again." : ex.message;
+        err.textContent = ex instanceof TypeError ? (done ? `No signal. The first ${done} went up. Try again for the rest.` : "No signal. Try again.") : ex.message;
         save.disabled = false;
         save.textContent = "Add photos";
       }

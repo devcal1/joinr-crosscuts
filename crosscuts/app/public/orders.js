@@ -360,7 +360,7 @@
   const VIEWS = { order: $("viewOrder"), asked: $("viewAsked"), pos: $("viewPos"), cards: $("viewCards"), lines: $("viewLines") };
   const TABS = { order: $("tabOrder"), asked: $("tabAsked"), pos: $("tabPos"), cards: $("tabCards"), lines: $("tabLines") };
   const NAMES = Object.fromEntries(Object.entries(TABS).map(([k, t]) => [k, t.textContent]));
-  const hooks = { order: [], asked: [], pos: [], cards: [], lines: [load] }; // each tab's loaders
+  const hooks = { order: [], asked: [], pos: [], cards: [], lines: [load, loadSuppliers] }; // each tab's loaders
   let view = "";
   let home = "asked";
 
@@ -410,9 +410,10 @@
     for (const fn of hooks[name]) fn();
   }
 
-  // Every tab but `except`, so the lists and the counts agree after a change made on one of them.
+  // Every tab but `except`, so the lists and the counts agree after a change made on one of them. All lines
+  // has no count and loads each time it is opened, so it is left out unless it is the one on show.
   function reloadOthers(except) {
-    return Promise.all(allowed().filter((k) => k !== except).flatMap((k) => hooks[k].map((fn) => fn())));
+    return Promise.all(allowed().filter((k) => k !== except && (k !== "lines" || view === "lines")).flatMap((k) => hooks[k].map((fn) => fn())));
   }
 
   for (const [name, tab] of Object.entries(TABS)) {
@@ -456,7 +457,6 @@
   // Tabs, job links and buttons depend on the user's keys, so everything waits for the shell.
   (async () => {
     await (window.cc && window.cc.ready ? window.cc.ready : Promise.resolve());
-    loadSuppliers();
     if (can("users.admin")) {
       const d = $("statusDeleted");
       d.hidden = false;

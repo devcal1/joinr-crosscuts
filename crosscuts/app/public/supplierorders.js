@@ -156,22 +156,16 @@
     fillSuppliers(r && r.suppliers);
     renderList();
     if (!filtered()) P.setTab("pos", orders.filter((o) => now(o).waiting > 0).length, orders.filter((o) => now(o).late > 0).length);
-    loadSingles();
+    renderSingles(r && r.singles);
     return true;
   }
 
   // Items marked ordered one at a time are on no supplier order: how many there are, and where to see them.
-  async function loadSingles() {
-    let list;
-    try {
-      list = (await api("/api/orders?status=ordered")).filter((o) => !o.poId);
-    } catch (e) {
-      return; // the orders above are what the tab is for
-    }
-    singlesEl.hidden = !list.length;
-    if (!list.length) return;
-    const n = list.length;
-    const lateCount = list.filter((o) => o.overdue).length;
+  function renderSingles(s) {
+    const n = (s && s.count) || 0;
+    const lateCount = (s && s.late) || 0;
+    singlesEl.hidden = !n;
+    if (!n) return;
     const lines = !$("tabLines").hidden;
     const go = el("button", { type: "button", class: "hs-btn hs-btn-sm hs-btn-quiet", text: lines ? "See them in All lines" : "See them in By job" });
     go.addEventListener("click", () => {

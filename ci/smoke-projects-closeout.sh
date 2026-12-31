@@ -123,6 +123,22 @@ if [ "$PCO_DOW" -le 5 ]; then
   expect_jq ".weeks[0].installing[] | select(.rowId == $PCO_R1) | (.cells.$PCO_TDAY | map(.workerId)) == [$PCO_SAM]" "today's crew is back"
 fi
 
+# A past day keeps the row on the board, so its crew can be put back by hand before Undo (from Tuesday on).
+if [ "$PCO_DOW" -ge 2 ]; then
+  pco_job "$PCO_TAG twice" won; PCO_G=$PCO_J
+  req POST /api/rows "$SCHED" "{\"weekStart\":\"$PCO_MON\",\"panel\":\"installing\",\"jobId\":$PCO_G}"
+  expect_status 201 "a row with a past day"; PCO_R3=$(jqr '.rowId')
+  req POST "/api/rows/$PCO_R3/assignments" "$SCHED" "{\"day\":\"mon\",\"workerId\":$PCO_LEE}"; expect_status 201 "Monday's crew"
+  req POST "/api/rows/$PCO_R3/assignments" "$SCHED" "{\"day\":\"wknd\",\"workerId\":$PCO_LEE}"; expect_status 201 "the weekend's crew"
+  req POST "/api/job-records/$PCO_G/close" "$ADMIN" '{"action":"cancel"}'
+  expect_status 200 "cancel"; PCO_C8=$(jqr '.closeoutId')
+  req POST "/api/rows/$PCO_R3/assignments" "$SCHED" "{\"day\":\"wknd\",\"workerId\":$PCO_LEE}"; expect_status 201 "put back by hand"
+  req POST "/api/job-records/$PCO_G/close/$PCO_C8/undo" "$ADMIN" '{}'
+  expect_status 200 "undo"
+  req GET "/api/schedule?week=$PCO_MON" "$SCHED"
+  expect_jq ".weeks[0].installing[] | select(.rowId == $PCO_R3) | (.cells.wknd | map(.workerId)) == [$PCO_LEE]" "Undo doesn't put the same person on a day twice"
+fi
+
 echo "--- archive takes the job off To start, and Undo puts it back ---"
 pco_job "$PCO_TAG tostart" ready_to_cut; PCO_D=$PCO_J
 req GET "/api/job-records/$PCO_D" "$DPM"

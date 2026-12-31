@@ -162,10 +162,24 @@
     }
   }
 
+  // The notes typed in the open dialog but not saved yet: another button's redraw puts them back.
+  function typedNotes(inv) {
+    const saved = { "inv-notes": inv.notes, "inv-follow": inv.followUpNotes, "inv-contacted": inv.lastContactedDate, "inv-contact-note": "" };
+    return Object.entries(saved)
+      .map(([id, was]) => [id, dlg.querySelector("#" + id), was || ""])
+      .filter(([, n, was]) => n && n.value.trim() !== was)
+      .map(([id, n]) => [id, n.value]);
+  }
+
   // Re-read the invoice and redraw the dialog and the lists.
   async function refreshOpen(id) {
     const d = await api("/api/invoices/" + id);
+    const typed = cur && cur.d.invoice.id === id ? typedNotes(cur.d.invoice) : [];
     showDetail(d);
+    for (const [fieldId, v] of typed) {
+      const n = dlg.querySelector("#" + fieldId);
+      if (n) n.value = v;
+    }
     refreshLists();
     return d;
   }
@@ -606,6 +620,8 @@
           await api("/api/invoices/" + inv.id, { method: "PATCH", body: JSON.stringify({ notes: notes.value, followUpNotes: follow.value }) });
           await api("/api/invoices/" + inv.id + "/contacts", { method: "POST", body: JSON.stringify({ date: todayISO(), note: contactNote.value }) });
           toast("Marked contacted today");
+          contactNote.value = ""; // saved with the contact, as the date is
+          contacted.value = inv.lastContactedDate || "";
           await refreshOpen(inv.id);
         })
       );
@@ -832,8 +848,10 @@
       let first = null;
       for (const opt of kindSel.options) {
         const taken = r && r[opt.value];
-        opt.disabled = !!taken;
-        opt.textContent = KIND[opt.value] + (taken ? " (already raised)" : "");
+        // A split can have several progress parts: the server says so when every one is raised.
+        const several = opt.value === "progress";
+        opt.disabled = !!taken && !several;
+        opt.textContent = KIND[opt.value] + (taken ? (several ? " (one already raised)" : " (already raised)") : "");
         if (!taken && !first) first = opt.value;
       }
       if (kindSel.selectedOptions[0] && kindSel.selectedOptions[0].disabled && first) kindSel.value = first;

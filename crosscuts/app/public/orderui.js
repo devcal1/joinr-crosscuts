@@ -50,11 +50,7 @@
   // The page should link /orderui.css in its head; this is a fallback so the dialogs never show
   // unstyled.
   function ensureStyles() {
-    if (document.querySelector('link[rel="stylesheet"][href$="orderui.css"]')) return;
-    const link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "/orderui.css";
-    document.head.appendChild(link);
+    window.ccPage.style("/orderui.css");
   }
 
   function el(tag, props, ...kids) {

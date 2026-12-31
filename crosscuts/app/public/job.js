@@ -1943,6 +1943,16 @@
       try {
         job = await api("/api/job-records/" + jobId);
       } catch (e) {
+        // jobs.html sent us to the job looked at last, and it has gone: back to the list instead.
+        if (e.status === 404) {
+          let sentHere = false;
+          try {
+            sentHere = sessionStorage.getItem("cc.jobs.opened") === String(jobId);
+            localStorage.removeItem("cc.jobs.last");
+            sessionStorage.removeItem("cc.jobs.opened");
+          } catch (err) { /* storage blocked */ }
+          if (sentHere) { location.replace("/jobs.html"); return; }
+        }
         titleEl.textContent = "Job not found";
         formEl.replaceChildren(el("p", { class: "muted", text: e.message }));
         return;
@@ -1952,16 +1962,12 @@
       buildForm();
       fill();
       renderMeta();
-      loadInvoices();
       startSections();
     }
     formEl.addEventListener("submit", onSubmit);
     // The shell may finish loading permissions after first paint.
     window.addEventListener("load", applyAccess);
-    document.addEventListener("cc:ready", () => {
-      applyAccess();
-      loadInvoices();
-    });
+    document.addEventListener("cc:ready", applyAccess);
   }
 
   init();

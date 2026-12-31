@@ -188,6 +188,27 @@ const qualType = one("SELECT id FROM employee_qual_types ORDER BY id LIMIT 1").i
   ok(one("SELECT archived FROM workers WHERE id = ?", keep.workerId).archived === 0, "the kept worker is back on the board");
 }
 
+// ---- 2b3. a finish date is logged, never filled in; the clock PIN moves only when the kept file has none ----
+{
+  const go = (n, dupPin, keepPin, keepDetails) => {
+    const dup = add("Rae", "Checkrehire" + n, false);
+    const keep = add("Rachel", "Checkrehire" + n, false);
+    db.prepare("INSERT INTO employee_details (person_id, role, finished) VALUES (?, 'Fitter', '2024-06-30')").run(dup.id);
+    if (keepDetails) db.prepare("INSERT INTO employee_details (person_id, mobile) VALUES (?, '0400 000 333')").run(keep.id);
+    db.prepare("UPDATE pay_people SET clock_pin_hash = ?, clock_pin_set_at = 'x' WHERE id = ?").run(dupPin, dup.id);
+    db.prepare("UPDATE pay_people SET clock_pin_hash = ? WHERE id = ?").run(keepPin, keep.id);
+    em.merge(db, REQ, String(dup.id), String(keep.id), "2040-06-01");
+    const d = one("SELECT * FROM employee_details WHERE person_id = ?", keep.id);
+    ok(d.finished === null && d.role === "Fitter", `rehire ${n}: the finish date is not filled in, the role is`);
+    ok(employees.list(db, {}).some((r) => r.id === keep.id), `rehire ${n}: still on the Current list`);
+    const log = one("SELECT body FROM employee_log WHERE person_id = ? ORDER BY id DESC LIMIT 1", keep.id).body;
+    ok(log.includes("finish date (not moved) 2024-06-30"), `rehire ${n}: the log entry has it: ${log}`);
+    return one("SELECT clock_pin_hash AS h FROM pay_people WHERE id = ?", keep.id).h;
+  };
+  ok(go("one", "dup-pin", null, true) === "dup-pin", "the duplicate's clock PIN moves");
+  ok(go("two", "dup-pin", "own-pin", false) === "own-pin", "the kept file's own clock PIN stays");
+}
+
 // ---- 2c. the refusals ----
 {
   const dup = add("Ann", "Checkclash", false);

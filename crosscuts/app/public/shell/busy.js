@@ -253,17 +253,7 @@
 
   // The cursor rules live in shell.css. Pages load it from shell.js, late, and the three without
   // the menu bar never did, so make sure it is requested now, from the head.
-  try {
-    var hasCss = Array.prototype.some.call(document.querySelectorAll("link[rel=stylesheet]"), function (l) {
-      return /(^|\/)shell\/shell\.css$/.test(l.getAttribute("href") || "");
-    });
-    if (!hasCss) {
-      var link = document.createElement("link");
-      link.rel = "stylesheet";
-      link.href = "/shell/shell.css";
-      (document.head || root).appendChild(link);
-    }
-  } catch (err) { /* the pointer falls back to the browser default */ }
+  window.ccPage.style("/shell/shell.css");
 
   // Busy from the first line of the page: the pointer is already the dot while it is parsed.
   reasons.load = true;

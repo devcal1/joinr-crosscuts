@@ -33,11 +33,40 @@ const REPLACED = [
 }
 `];
 
+// The ports the suites and their stand-in servers use, fixed in ci/ (not the Backup suite's: it doesn't run here).
+const PORT_USE = /((?:127\.0\.0\.1|localhost):|\b\w*PORT=)(\d{4,5})\b/g;
+const portFiles = (ciDir) => fs.readdirSync(ciDir).filter((f) => /\.(sh|js)$/.test(f) && f !== "smoke-backup.sh");
+function standInPorts(ciDir) {
+  const ports = new Set();
+  for (const f of portFiles(ciDir)) for (const m of fs.readFileSync(path.join(ciDir, f), "utf8").matchAll(PORT_USE)) if (!(f === "smoke.sh" && m[1] === "PORT=")) ports.add(Number(m[2]));
+  return [...ports].sort();
+}
+
+// Moves every stand-in port down by `by` in the copied ci folder, so groups can run side by side. A
+// port written in a way this doesn't know stops the run, rather than reach another group's server.
+function movePorts(ciDir, by) {
+  const ports = standInPorts(ciDir);
+  if (!by || !ports.length) return;
+  const any = ports.join("|");
+  const known = new RegExp(`(:|PORT=|fake-\\w+\\.js |\\|\\| )(${any})\\b`, "g");
+  for (const f of portFiles(ciDir)) {
+    const p = path.join(ciDir, f);
+    const s = fs.readFileSync(p, "utf8").split("\n").map((l) => {
+      if (/^\s*(#|\/\/)/.test(l)) return l;
+      const left = new RegExp(`\\b(${any})\\b`).exec(l.replace(known, "").replace(/\s(#|\/\/) .*/, ""));
+      if (left) throw new Error(`tools/smoke-local/adapt.js: ci/${f} uses port ${left[1]} in a way movePorts doesn't know (add it there, or use --jobs 1): ${l.trim().slice(0, 160)}`);
+      return l.replace(known, (_, a, b) => a + (Number(b) - by));
+    }).join("\n");
+    fs.writeFileSync(p, s);
+  }
+}
+
 const STEP_0 = 'step "0. runtime versions';
 const BAR = "# ============================================================================\n";
 
 // ciDir: the copied ci folder, changed in place. funsub: bash is 5.3 or later.
-module.exports = function adapt(ciDir, { fast, funsub }) {
+function adapt(ciDir, { fast, funsub, movePortsBy = 0 }) {
+  movePorts(ciDir, movePortsBy);
   const file = path.join(ciDir, "smoke.sh");
   let s = fs.readFileSync(file, "utf8");
   const rep = (a, b) => {
@@ -51,6 +80,14 @@ module.exports = function adapt(ciDir, { fast, funsub }) {
   if (a < 0 || b < a) throw new Error("tools/smoke-local/adapt.js: step 0 of ci/smoke.sh not found");
   s = s.slice(0, a) + 'echo "(step 0 not run: it checks the image)"\n\n' + s.slice(b);
   rep(BAR + 'step "k. cutover rehearsal', 'echo\necho "LOCAL smoke test passed ($PASS helper assertions; step k not run: it needs the images)."\nexit 0\n\n' + BAR + 'step "k. cutover rehearsal');
+  // Each suite's assertions and milliseconds go to suites.tsv, which run.js reads at the end; the first
+  // line, @setup, is steps a to j.
+  const LOOP = 'for SUITE in "${SUITES[@]}"; do\n  case $SUITE in\n';
+  rep(LOOP, `printf '@setup\\t%s\\t%s\\n' "$PASS" "$((SECONDS * 1000))" >>"$SMOKE_LOCAL_RUN/suites.tsv"\n` + LOOP);
+  rep("  SUITE_START=$SECONDS\n", "  SUITE_START=$SECONDS\n  SMOKE_LOCAL_T=${EPOCHREALTIME/[.,]/}\n");
+  const note = (name, from) => `  printf '%s\\t%s\\t%s\\n' "${name}" "$((PASS - ${from}))" "$(((\${EPOCHREALTIME/[.,]/} - SMOKE_LOCAL_T) / 1000))" >>"$SMOKE_LOCAL_RUN/suites.tsv"\n`;
+  rep('$((SECONDS - SUITE_START)) s ---"\n', '$((SECONDS - SUITE_START)) s ---"\n' + note("$SUITE", "SUITE_PASS"));
+  rep("  jobpage_intake_late\n", "  SMOKE_LOCAL_P=$PASS SMOKE_LOCAL_T=${EPOCHREALTIME/[.,]/}\n  jobpage_intake_late\n" + note("jobpage-intake", "SMOKE_LOCAL_P"));
   if (fast) {
     for (const t of REPLACED) {
       if (!s.includes("\n" + t)) throw new Error("ci/smoke.sh: " + t.split("(")[0] + "() has changed. Make the same change in tools/smoke-local/fast.sh and adapt.js, or run with --slow.");
@@ -65,4 +102,6 @@ module.exports = function adapt(ciDir, { fast, funsub }) {
     const t = fs.readFileSync(p, "utf8");
     fs.writeFileSync(p, t.replace(/\$\(((?:jqr (?:'[^']*'|"(?:[^"\\`$]|\\.|\$[A-Za-z_{])*"))|hdr [A-Za-z-]+)\)/g, "${ $1; }"));
   }
-};
+}
+
+module.exports = { adapt, standInPorts };

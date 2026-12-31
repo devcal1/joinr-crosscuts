@@ -334,8 +334,14 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
     const dd = one(db, "SELECT * FROM employee_details WHERE person_id = ?", D);
     const kd = one(db, "SELECT * FROM employee_details WHERE person_id = ?", K);
     const filled = [];
+    // A finish date is never filled in: the kept file may be the person's file since they came back, and
+    // it would make them Past. It goes in the log entry.
+    if (dd && !blank(dd.finished) && blank(kd && kd.finished)) {
+      lines.push(`${LABELS.finished} (not moved) ${shown("finished", dd.finished)}`);
+      dropped.push("finished");
+    }
     if (dd && !kd) {
-      db.prepare("UPDATE employee_details SET person_id = ?, updated_by = ?, updated_at = ? WHERE person_id = ?").run(K, userId(req), now, D);
+      db.prepare("UPDATE employee_details SET person_id = ?, finished = NULL, updated_by = ?, updated_at = ? WHERE person_id = ?").run(K, userId(req), now, D);
       filled.push("all");
     } else if (dd && kd) {
       const sets = [];
@@ -344,6 +350,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
         const kv = kd[f.col];
         if (blank(dv) || dv === employees.blankFor(f)) continue;
         if (blank(kv)) {
+          if (f.col === "finished") continue;
           sets.push([f.col, dv]);
           filled.push(f.col);
         } else if (String(dv).trim() !== String(kv).trim()) {
@@ -401,6 +408,12 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
     db.prepare("UPDATE employee_documents SET person_id = ? WHERE person_id = ?").run(K, D);
     db.prepare("UPDATE pay_timesheets SET person_id = ? WHERE person_id = ?").run(K, D);
     db.prepare("UPDATE clock_punches SET person_id = ? WHERE person_id = ?").run(K, D); // a clash was refused
+    // The clock PIN moves when the kept file has none, or they couldn't clock in.
+    if (blank(keep.row.clock_pin_hash) && !blank(dup.row.clock_pin_hash)) {
+      db.prepare("UPDATE pay_people SET clock_pin_hash = ?, clock_pin_set_at = ? WHERE id = ?").run(dup.row.clock_pin_hash, dup.row.clock_pin_set_at, K);
+      db.prepare("UPDATE pay_people SET clock_pin_hash = NULL, clock_pin_set_at = NULL WHERE id = ?").run(D);
+      filled.push("clock_pin");
+    }
     for (const r of db.prepare("SELECT date, note FROM pay_day_notes WHERE person_id = ? AND date IN (SELECT date FROM pay_day_notes WHERE person_id = ?)").all(D, K)) {
       lines.push(`pay run note for ${r.date} (not moved) ${shown("note", r.note)}`);
       dropped.push("day_note");

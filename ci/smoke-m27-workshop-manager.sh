@@ -277,6 +277,9 @@ expect_jq "[.boards[] | select(.id == $M27_B)][0] | .onHand == 12 and .reserved 
 expect_jq "[.boards[] | select(.id == $M27_E)][0].onHand == 6" "the tape's by 4"
 req POST /api/workshop/cut "$WSMGR" "{\"jobIds\":[$M27_J]}"
 expect_jq "[.skipped[] | select(.jobId == $M27_J)] | length == 1" "a second time is skipped"
+req POST "/api/job-records/$M27_J/reservations" "$ORDR" "{\"orderId\":$M27_OE,\"boardId\":$M27_E,\"qty\":1}"
+expect_status 409 "nothing more is reserved for a job already cut"
+expect_jq '.error == "This job is already recorded as cut 100%"' "with that sentence"
 req POST "/api/reservations/$M27_RB/release" "$WSMGR" '{}'
 expect_status 409 "a cut reservation can't be released"
 req GET "/api/audit?action=job.cut_complete&entityId=$M27_J&limit=5" "$ADMIN"

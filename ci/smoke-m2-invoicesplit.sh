@@ -165,3 +165,43 @@ req POST "/api/invoices/$IVS_GF/issue" "$ACCT" '{"expectedTotalCents":1800000}'
 expect_status 200 "issue the final: \$44,000 billed in all"
 req GET "/api/invoices/$IVS_GF" "$ACCT"
 expect_jq '([.schedule[].cents] | add) == 4400000 and .schedule[1].pct == 50 and .schedule[2].pct == null' "the printed schedule adds up to the job"
+
+echo "--- a part taken off the split is never billed again, and waived extras don't count ---"
+IVS_TWO='{"parts":[{"label":"Deposit","pct":10,"ready":"won","next":"projects"},{"label":"Balance","pct":90,"ready":"complete","next":"invoiced"}]}'
+req POST /api/job-records "$ADMIN" '{"name":"IVS Shorter","stage":"won","clientName":"IVS Client","valueCents":1000000}'
+expect_status 201 "a \$10,000 job"
+IVS_S=$(jqr '.id')
+req POST /api/invoices "$ACCT" "{\"jobId\":$IVS_S,\"kind\":\"progress\"}"
+expect_status 201 "draft its progress"
+req POST /api/invoices "$ACCT" "{\"jobId\":$IVS_S,\"kind\":\"final\"}"
+expect_status 201 "draft its final"
+IVS_SF=$(jqr '.id')
+req PUT "/api/invoices/split/$IVS_S" "$ACCT" "$IVS_TWO"
+expect_status 200 "the split goes from three parts to two"
+req POST "/api/invoices/$IVS_SF/unwaive" "$ACCT" '{}'
+expect_status 409 "the removed part can't be un-waived"
+req GET "/api/invoices/job/$IVS_S" "$ACCT"
+expect_jq '[.[] | select(.status == "due") | .totalCents] | sort == [100000, 900000]' "what is due adds up to the job"
+req PUT "/api/invoices/split/$IVS_S" "$ACCT" "{\"parts\":$IVS_BUILTIN}"
+expect_status 200 "back to three parts"
+req GET "/api/invoices/job/$IVS_S" "$ACCT"
+expect_jq '[.[] | select(.status == "due") | .totalCents] | sort == [100000, 400000, 500000]' "the longer split brings the part back"
+req POST "/api/invoices/job/$IVS_S/no-invoice" "$ACCT" '{}'
+expect_status 200 "mark it No invoice needed"
+req PUT "/api/invoices/split/$IVS_S" "$ACCT" "$IVS_TWO"
+expect_status 200 "shorten the split meanwhile"
+req POST "/api/invoices/job/$IVS_S/no-invoice/undo" "$ACCT" '{}'
+expect_status 200 "undo No invoice needed"
+req GET "/api/invoices/job/$IVS_S" "$ACCT"
+expect_jq '[.[] | select(.status == "due") | .totalCents] | sort == [100000, 900000]' "only the two parts of the split are due again"
+req POST /api/invoices "$ACCT" "{\"jobId\":$IVS_S,\"kind\":\"extra\",\"description\":\"IVS extra\",\"amountCents\":55000}"
+expect_status 201 "an extra"
+IVS_SX=$(jqr '.id')
+req GET "/api/invoices/split/$IVS_S" "$ACCT"
+expect_jq '.extras == {"count":1,"cents":55000}' "the split bar counts it"
+req POST "/api/invoices/$IVS_SX/waive" "$ACCT" '{"reason":"Not needed"}'
+expect_status 200 "waive the extra"
+req GET "/api/invoices/split/$IVS_S" "$ACCT"
+expect_jq '.extras == {"count":0,"cents":0}' "a waived extra is not counted"
+req GET /api/invoices/lanes "$ACCT"
+expect_jq '(.stages | length) == 8 and (.stages[0] | has("value") and has("label")) and (.readyStages | length) > 0 and (.nextStages | length) > 0' "the lanes carry the stage lists"

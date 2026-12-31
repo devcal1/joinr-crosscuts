@@ -212,6 +212,8 @@
     const mine = ++loadSeq;
     statusEl.textContent = "Loading...";
     let list;
+    // The Joinr lines are extra: if they fail to load the jobs still show. Asked for at the same time.
+    const joinrAsked = api("/api/pipeline/joinr-quotes").catch(() => null);
     try {
       list = await api("/api/job-records?archived=0");
     } catch (e) {
@@ -219,11 +221,7 @@
       statusEl.textContent = "Could not load jobs: " + e.message;
       return;
     }
-    // The Joinr lines are extra: if they fail to load the jobs still show.
-    let joinr = null;
-    try {
-      joinr = await api("/api/pipeline/joinr-quotes");
-    } catch (e) { /* none */ }
+    const joinr = await joinrAsked;
     if (mine !== loadSeq) return; // loaded again meanwhile: the newer answer wins
     takeJoinr(joinr);
     jobs.clear();

@@ -835,6 +835,16 @@ for action in bank.payment_create bank.payment_update bank.payment_remove bank.p
   expect_jq '.total >= 1' "the audit log has $action rows"
 done
 
+echo "--- a final from before part numbers (0.2.37), taken off a shorter split, doesn't stand in for the new last part ---"
+ivl_job "Lanes Oldfinal" 1000000 won
+IVL_JOF=$IVL_J
+IVL_OF=$(ivl_x "INSERT INTO invoices (job_id, kind, status) VALUES (?, 'final', 'due')" "$IVL_JOF")
+req PUT "/api/invoices/split/$IVL_JOF" "$ACCT" '{"parts":[{"label":"Deposit","pct":10,"ready":"won","next":"projects"},{"label":"Balance","pct":90,"ready":"complete","next":"invoiced"}]}'
+expect_status 200 "its split goes from three parts to two"
+expect_eq "$(ivl_v "SELECT part_no AS v FROM invoices WHERE id = ?" "$IVL_OF")" "3" "the removed row keeps its old place"
+ivl_entry "$IVL_JOF"
+ivl_ok '.parts[1].state == "later" and .parts[1].invoiceId == null and .parts[1].cents == 900000' "the balance is still to come, not waived"
+
 echo "--- migration 086 and the Joinr link fix (throwaway databases) ---"
 docker cp "$(dirname "$0")/invoice-lanes-check.js" "$CONTAINER":/tmp/invoice-lanes-check.js
 IVL_CHECK=$(docker exec "$CONTAINER" node /tmp/invoice-lanes-check.js 2>&1 | tr -d '\r') || fail "invoice-lanes-check.js failed: ${IVL_CHECK: -600}"

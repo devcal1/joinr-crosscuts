@@ -46,7 +46,7 @@ for jar in "$SHOW" "$SCHED" "$ACCT"; do
   req GET /admin.html "$jar"; expect_status 403 "no photos.admin: GET /admin.html"
   req GET /photoapprove.html "$jar"; expect_status 403 "no photos.admin: GET /photoapprove.html"
   req GET /search.html "$jar"; expect_status 200 "no photos.admin: GET /search.html"
-  expect_eq "$(sed 's/?v=[0-9a-f]*//g' "$BODY_FILE" | tr -d '\r')" "$(docker exec "$CONTAINER" cat /app/public/search.html | tr -d '\r')" "it is search.html and nothing else"
+  expect_eq "$(sed -e 's/?v=[0-9a-f]*//g' -e 's#<head><script type="application/json" id="cc-page">{"v":{[^}]*},"answers":{}}</script><script src="/shell/page.js"></script><script type="speculationrules">[^<]*</script>\(<link rel="icon" href="/logo.png">\)\{0,1\}#<head>#' "$BODY_FILE" | tr -d '\r')" "$(docker exec "$CONTAINER" cat /app/public/search.html | tr -d '\r')" "it is search.html and nothing else"
   for pa_text in 'hero-lockup' 'id="pw-slider" role="group" aria-label="Which photos to show" data-show="finished"' 'data-show="finished" aria-pressed="true"' 'id="lightbox"' 'href="/">Dashboard'; do pa_has "$pa_text"; done
   for pa_text in cc-shell shell.js shared.js admin.js admin.css photoapprove data-tab sel-bar 'To approve' 'Kept off' 'Add photos'; do pa_hasnt "$pa_text"; done
 done

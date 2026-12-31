@@ -80,7 +80,11 @@ Local runs use the real `better-sqlite3`, or `node:sqlite` through a shim where 
 cd crosscuts/app && DB_DIR=../../.dev/db UPLOADS_DIR=../../.dev/uploads CONFIG_DIR=../../.dev/config node -r ../../tools/dev-env.js server.js
 ```
 
-Smoke suites: `node tools/smoke-local/run.js` (about 6 minutes; `--only "amex theme"` for some; one run at a time). A new suite file needs a line in the `SUITES` array of `ci/smoke.sh`. `.dev/` is git-ignored. **CI smoke tests are the real verification**: a local pass does not prove the image works.
+Smoke suites: `node tools/smoke-local/run.js` (about 2.5 minutes, in up to 4 groups side by side; one run at a time). While working, use `--changed` (only the suites the changed files matter to) or `--only "amex theme"`; run everything before a release. A new suite file needs a line in the `SUITES` array of `ci/smoke.sh`, and one in `SUITE_NEEDS` if it uses another suite's data. `.dev/` is git-ignored. **CI smoke tests are the real verification**: a local pass does not prove the image works.
+
+Page check: `node tools/pagecheck/run.js` (about 30 seconds) opens every page in headless Edge and reports script errors and load times; `--only "jobs job"` for some, `--compare FILE` against earlier figures. `node ci/undeclared-check.js` (1 second, also in CI) finds names used but never declared.
+
+**Fast pages:** `lib/statics.js` versions every link in a page and sends the shell's first answers with it (`lib/shellstate.js`, read through `window.ccPage` in `public/shell/page.js`). A script that adds a stylesheet or script later uses `ccPage.style()` or `ccPage.asset()`, never a bare path. Start a page's requests together, not one after another.
 
 ## Release flow
 

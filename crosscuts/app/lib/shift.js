@@ -13,7 +13,7 @@ const automessages = require("./automessages");
 const settings = require("./settings");
 const issues = require("./issues");
 const jobstage = require("./jobstage");
-const { bad, notFound } = require("./httperror");
+const { bad, notFound, conflict } = require("./httperror");
 const { sydneyMonday, sydneyParts, sydneyInstant, boardDayKey } = require("./time");
 
 const NOTE_MAX = 2000;
@@ -130,7 +130,9 @@ function liveJob(db, jobId) {
   return job;
 }
 
-// body: {note?, jobIds?}. Sending again the same day replaces the earlier report.
+// body: {note?, jobIds?, date?}. Sending again the same day replaces the earlier report. date is the
+// day the page was showing: a page left open since an earlier day is refused, so its jobs and note
+// are never filed as today's (a page that sends none counts as today).
 function send(db, req, body, now = new Date()) {
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : null;
   if (!b) throw bad("JSON body required");
@@ -146,6 +148,9 @@ function send(db, req, body, now = new Date()) {
     jobIds = [...new Set(b.jobIds)];
   }
   const { date } = dayOf(now);
+  if (b.date !== undefined && b.date !== null && b.date !== date) {
+    throw conflict("This page was from an earlier day, so nothing was sent. Check today's jobs and your note, then send.");
+  }
   const uid = userId(req);
   return db.transaction(() => {
     for (const id of jobIds) if (!db.prepare("SELECT 1 FROM jobs WHERE id = ?").get(id)) throw bad(`No such job: ${id}`);

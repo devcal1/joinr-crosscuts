@@ -2,16 +2,24 @@
 "use strict";
 // Runs ci/smoke.sh on this Windows PC, without docker. From the repo root:
 //
-//   node tools/smoke-local/run.js                      every suite but backup, fast mode
+//   node tools/smoke-local/run.js                      every suite but backup, in groups side by side
 //   node tools/smoke-local/run.js --only "amex theme"  set-up, these suites and the ones they need
+//   node tools/smoke-local/run.js --changed            only the suites the changed files matter to:
+//                      uncommitted changes and commits not on origin/main, or "--changed REF" for
+//                      changes since REF; it says which and why (changed.js)
 //
+//   --jobs N       at most N groups (default: a quarter of the CPUs, 1 to 4); 1 is one run on its own.
+//                  Each group has its own server, data and ports (plan.js, parallel.js)
+//   --plan         only show what would run
+//   --save-timings after a full pass, store the suites' times in timings.json, which balances the groups
 //   --slow         the real curl and one process per jq (as CI does it), to check the fast mode
 //   --skip "name"  everything but these suites
 //   --app DIR, --ci DIR   test these folders instead of crosscuts/app and ci
 //   --verbose      print the whole output, not only the steps
 //
 // It copies the app and the suites first, so edits during a run don't matter. Everything it writes is
-// in .dev/smoke-local/run (smoke.log, server.log, data/); the next run replaces it. The exit status is
+// in .dev/smoke-local/run (smoke.log, server.log, data/, or the same in g1, g2... there); the next run
+// replaces it. The exit status is
 // 0 only when the script ran to its last line and every check passed.
 //
 // This process is the "container" too: it starts the app and the stand-in servers as its own
@@ -19,33 +27,44 @@
 // verification: the Backup suite, step 0 and step k need the image and don't run here.
 const fs = require("fs");
 const net = require("net");
+const os = require("os");
 const path = require("path");
 const http = require("http");
 const crypto = require("crypto");
 const { spawn, spawnSync, execFileSync } = require("child_process");
 const jq = require("./jq.js");
 const { curl } = require("./http.js");
-const adapt = require("./adapt.js");
+const { adapt, standInPorts } = require("./adapt.js");
+const planner = require("./plan.js");
 
 const REPO = path.resolve(__dirname, "../..");
-const RUN = path.join(REPO, ".dev/smoke-local/run");
-const HELPER_PORT = 4970; // also the lock: only one run can listen here
-const PORT = Number(process.env.SMOKE_LOCAL_PORT) || 3190;
+const ROOT = path.join(REPO, ".dev/smoke-local/run");
+// Set by parallel.js for a group's own run.js: { n, port, helper, movePortsBy, tools }.
+const GROUP = process.env.SMOKE_LOCAL_GROUP ? JSON.parse(process.env.SMOKE_LOCAL_GROUP) : null;
+const RUN = GROUP ? path.join(ROOT, "g" + GROUP.n) : ROOT;
+const LOCK_PORT = 4970; // only one run can listen here
+const HELPER_PORT = GROUP ? GROUP.helper : LOCK_PORT;
+const PORT = GROUP ? GROUP.port : Number(process.env.SMOKE_LOCAL_PORT) || 3190;
+const TIMINGS = path.join(__dirname, "timings.json");
 const NEEDS_IMAGE = ["backup"];
 const slash = (p) => p.replace(/\\/g, "/");
 const die = (msg) => { console.error("smoke-local: " + msg); process.exit(2); };
 
 // ------------------------------------------------------------- options ---
 
-const opt = { only: "", skip: "", app: path.join(REPO, "crosscuts/app"), ci: path.join(REPO, "ci"), slow: false, verbose: false };
+const opt = { only: "", skip: "", app: path.join(REPO, "crosscuts/app"), ci: path.join(REPO, "ci"), slow: false, verbose: false, jobs: "", changed: null, plan: false, "save-timings": false };
 for (let i = 2; i < process.argv.length; i++) {
   const a = process.argv[i], k = a.replace(/^--/, "");
-  if (a === "--slow" || a === "--verbose") opt[k] = true;
-  else if (["--only", "--skip", "--app", "--ci"].includes(a) && process.argv[i + 1]) opt[k] = process.argv[++i];
+  if (["--slow", "--verbose", "--plan", "--save-timings"].includes(a)) opt[k] = true;
+  else if (a === "--changed") opt.changed = process.argv[i + 1] && process.argv[i + 1][0] !== "-" ? process.argv[++i] : "";
+  else if (["--only", "--skip", "--app", "--ci", "--jobs"].includes(a) && process.argv[i + 1]) opt[k] = process.argv[++i];
   else die(`unknown option ${a}; see the top of tools/smoke-local/run.js`);
 }
 opt.only = opt.only.split(/[\s,]+/).filter(Boolean).join(" ");
 for (const s of opt.only.split(" ")) if (NEEDS_IMAGE.includes(s)) die(`the ${s} suite needs the real image; only CI runs it`);
+if (opt.jobs && !/^[1-8]$/.test(opt.jobs)) die("--jobs takes a number from 1 to 8");
+const JOBS = GROUP ? 1 : Number(opt.jobs) || Math.max(1, Math.min(4, Math.floor(os.cpus().length / 4)));
+if (opt.changed !== null && opt.only) die("--changed and --only don't go together");
 const skip = [...new Set([...NEEDS_IMAGE, ...opt.skip.split(/[\s,]+/).filter(Boolean)])].join(" ");
 
 // Git's own bash: plain "bash" can be WSL's.
@@ -81,7 +100,10 @@ function start(cmd, args, options) {
   return p;
 }
 let shell = null;
+const stops = [];
+const onStop = (f) => stops.push(f);
 function stopAll() {
+  for (const f of stops) f();
   // The shell's own children (a curl, a sleep) go with it: /T follows the tree down from its PID.
   if (shell && shell.exitCode === null && shell.signalCode === null) spawnSync("taskkill", ["/T", "/F", "/PID", String(shell.pid)], { stdio: "ignore" });
   for (const p of children) p.kill("SIGKILL"); // by handle, so never another process that got the same PID
@@ -297,17 +319,40 @@ const portFree = (port) => new Promise((resolve) => {
   s.on("error", () => resolve(true));
 });
 
+// Takes away the last run, whichever way it ran.
+function clearRun() {
+  // node_modules is a junction to the repo's: take the links away first, so nothing can follow them.
+  const dirs = fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((d) => /^g\d+$/.test(d)) : [];
+  for (const d of ["", ...dirs]) {
+    const modules = path.join(ROOT, d, "crosscuts/app/node_modules");
+    if (fs.lstatSync(modules, { throwIfNoEntry: false })) fs.unlinkSync(modules);
+  }
+  fs.rmSync(ROOT, { recursive: true, force: true, maxRetries: 5 });
+}
+
 function snapshot() {
   const modules = path.join(APP, "node_modules");
-  // node_modules is a junction to the repo's: take the link away first, so nothing can follow it.
-  if (fs.lstatSync(modules, { throwIfNoEntry: false })) fs.unlinkSync(modules);
-  fs.rmSync(RUN, { recursive: true, force: true, maxRetries: 5 });
+  if (!GROUP) clearRun();
   for (const d of ["tmp", "r", "work"]) fs.mkdirSync(path.join(RUN, d), { recursive: true });
   const from = path.resolve(opt.app);
   fs.cpSync(from, APP, { recursive: true, filter: (p) => path.relative(from, p) !== "node_modules" });
   fs.symlinkSync(path.join(REPO, "crosscuts/app/node_modules"), modules, "junction");
   fs.cpSync(path.resolve(opt.ci), path.join(RUN, "ci"), { recursive: true });
-  for (const f of ["smoke-local", "dev-env.js", "dev-sqlite-shim.js"]) fs.cpSync(path.join(REPO, "tools", f), path.join(TOOLS, f), { recursive: true });
+  for (const f of ["smoke-local", "dev-env.js", "dev-sqlite-shim.js"]) fs.cpSync(path.join(GROUP ? GROUP.tools : path.join(REPO, "tools"), f), path.join(TOOLS, f), { recursive: true });
+}
+
+// The suites that ran, in order: { name: { assertions, seconds } }, and @setup for steps a to j.
+function suiteResults() {
+  const out = {};
+  let text = "";
+  try { text = fs.readFileSync(path.join(RUN, "suites.tsv"), "utf8"); } catch { /* none finished */ }
+  for (const l of text.split("\n").filter(Boolean)) {
+    const [name, n, ms] = l.split("\t");
+    const s = (out[name] ||= { assertions: 0, seconds: 0 });
+    s.assertions += Number(n);
+    if (!s.seconds) s.seconds = Number(ms) / 1000; // the late check's wait is not the suite's time
+  }
+  return out;
 }
 
 // "AUS-11" today: what TZ must be for `date` to give Sydney time in Git Bash.
@@ -320,20 +365,43 @@ function sydneyOffset() {
 let browser;
 async function main() {
   const t0 = Date.now();
+  if (!GROUP) {
+    const suites = planner.readSuites(path.resolve(opt.ci));
+    for (const s of `${opt.only} ${skip}`.split(" ").filter(Boolean)) if (!suites.order.includes(s)) die("no suite called " + s);
+    if (opt.changed !== null) {
+      let c;
+      try { c = require("./changed.js")({ repo: REPO, app: path.resolve(opt.app), ci: path.resolve(opt.ci), base: opt.changed, suites, without: skip.split(" ") }); } catch (e) { die(e.message); }
+      console.log(c.text);
+      if (!c.all && !c.names.length) return;
+      if (!c.all) opt.only = c.names.join(" ");
+    }
+    const names = planner.withNeeds(opt.only ? opt.only.split(" ") : suites.order, suites, new Set(skip.split(" ")));
+    if (!names.length) die("nothing left to run");
+    const timings = planner.readTimings(TIMINGS);
+    const shared = planner.plan(names, JOBS, suites, new Set(skip.split(" ")), timings);
+    if (opt.plan || shared.groups.length > 1) {
+      console.log(`smoke-local: ${names.length} suites in ${shared.groups.length} group${shared.groups.length > 1 ? "s" : ""}, about ${Math.round(shared.seconds)} s`);
+      for (const [i, g] of shared.groups.entries()) console.log(`  [${i + 1}] about ${Math.round(g.seconds)} s: ${g.run.map((n) => (g.own.includes(n) ? n : `(${n})`)).join(" ")}`);
+      if (shared.groups.some((g) => g.run.length > g.own.length)) console.log("  (in brackets: repeated only because a suite in that group needs it)");
+    }
+    if (opt.plan) return;
+    if (shared.groups.length > 1) {
+      const code = await require("./parallel.js")({ REPO, ROOT, TIMINGS, LOCK_PORT, PORT, opt, skip, names, order: suites.order, groups: shared.groups, clearRun, standInPorts, start, onStop, die, t0 });
+      process.exit(code);
+    }
+  }
   browser = findBrowser();
   await new Promise((resolve) => {
     helper.once("error", () => die(`port ${HELPER_PORT} is in use: another run is active (only one at a time, the stand-in servers use fixed ports)`));
     helper.listen(HELPER_PORT, "127.0.0.1", resolve);
   });
-  const ports = new Set([PORT]);
-  for (const f of fs.readdirSync(opt.ci).filter((x) => /^smoke-.*\.sh$/.test(x))) {
-    for (const m of fs.readFileSync(path.join(opt.ci, f), "utf8").matchAll(/^\s*\w*PORT=(\d{4,5})\b/gm)) ports.add(Number(m[1]));
-  }
+  const movePortsBy = GROUP ? GROUP.movePortsBy : 0;
+  const ports = new Set([PORT, ...standInPorts(opt.ci).map((p) => p - movePortsBy)]);
   for (const p of ports) if (!(await portFree(p))) die(`port ${p} is in use (an older harness, or a leftover stand-in server?); nothing was started`);
 
   snapshot();
   const version = spawnSync(BASH, ["-c", "echo ${BASH_VERSINFO[0]} ${BASH_VERSINFO[1]}"], { encoding: "utf8" }).stdout.trim().split(" ").map(Number);
-  adapt(path.join(RUN, "ci"), { fast: !opt.slow, funsub: version[0] > 5 || (version[0] === 5 && version[1] >= 3) });
+  adapt(path.join(RUN, "ci"), { movePortsBy, fast: !opt.slow, funsub: version[0] > 5 || (version[0] === 5 && version[1] >= 3) });
 
   const log = path.join(RUN, "smoke.log");
   const fd = fs.openSync(log, "w"); // not "a": Git Bash cannot write to a Windows append-only handle
@@ -369,6 +437,7 @@ async function main() {
   const summary = [];
   summary.push("time in the helper: " + Object.entries(spent).sort((a, b) => b[1][1] - a[1][1]).map(([k, [n, ms]]) => `${k} ${n}x ${(ms / 1000).toFixed(1)}s`).join(", "));
   if (fallbacks.size) summary.push("real curl used for: " + [...fallbacks].map(([k, n]) => `${k} (${n}x)`).join(", "));
+  const suites = suiteResults();
   if (!ok) {
     console.log("\n--- the last lines before the end ---\n" + text.split("=== SMOKE TEST FAILED")[0].trimEnd().split("\n").slice(-25).join("\n"));
     if (code === 0) summary.push("the script ended early: its last line was never reached");
@@ -376,6 +445,8 @@ async function main() {
   summary.push(`smoke-local: ${ok ? `PASSED, ${end[1]} helper assertions` : `FAILED (exit ${code})`}, ${Math.floor(secs / 60)} min ${secs % 60} s${opt.only || opt.skip ? ", PARTIAL RUN" : ""}`);
   fs.appendFileSync(log, "\n" + summary.join("\n") + "\n");
   console.log("\n" + summary.join("\n"));
+  if (GROUP) fs.writeFileSync(path.join(RUN, "result.json"), JSON.stringify({ ok: Boolean(ok), code, seconds: secs, assertions: end ? Number(end[1]) : null, suites }));
+  else if (ok && opt["save-timings"]) planner.saveTimings(TIMINGS, suites);
   process.exit(ok ? 0 : 1);
 }
 

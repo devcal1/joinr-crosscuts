@@ -24,6 +24,12 @@ const { version: APP_VERSION } = require("../package.json");
 
 const r = defineRoutes("/api");
 
+// A job waiting in To start leaves it once it is on this week or a later one (0.2.53), however it got
+// there. Call inside the caller's transaction, after the row is in place.
+function leaveToStart(jobId) {
+  if (jobstage.hasCurrentOrFutureRows(db, jobId)) db.prepare("DELETE FROM backlog WHERE job_id = ?").run(jobId);
+}
+
 // --- Workers ---
 
 r.get("/workers", "board.view", (req, res) => {
@@ -144,10 +150,7 @@ r.post("/rows", "board.edit", (req, res) => {
       const picked = boardpick.resolve(db, req, { jobId, quoteId, jobName: typed });
       // M24: the shared add (lib/boardrows.js), also used by the automatic placement.
       const rowId = require("../lib/boardrows").addRow(db, req, picked.jobId, snappedWeekStart, panel);
-      // 0.2.53: a job waiting in To start leaves it once it is on this week or a later one, as dragging does.
-      if (jobstage.hasCurrentOrFutureRows(db, picked.jobId)) {
-        db.prepare("DELETE FROM backlog WHERE job_id = ?").run(picked.jobId);
-      }
+      leaveToStart(picked.jobId);
       return rowId;
     })();
   } catch (e) {
@@ -207,9 +210,12 @@ r.patch("/rows/:id/move", "board.edit", (req, res) => {
       .get(toWeekStart, row.panel).m;
     // assignments and day_flags both key off week_row_id, which doesn't change
     // here — so the assigned workers (and any locked-in flags) travel with the
-    // row. Nothing is deleted or re-created; this is a single column update.
-    db.prepare("UPDATE week_rows SET week_start = ?, sort_order = ? WHERE id = ?")
-      .run(toWeekStart, (maxOrder ?? -1) + 1, id);
+    // row. Nothing on the row is deleted or re-created; this is a single column update.
+    db.transaction(() => {
+      db.prepare("UPDATE week_rows SET week_start = ?, sort_order = ? WHERE id = ?")
+        .run(toWeekStart, (maxOrder ?? -1) + 1, id);
+      leaveToStart(row.job_id);
+    })();
     res.json({ weekStart: toWeekStart });
     return;
   }
@@ -310,6 +316,7 @@ r.post("/rows/:id/duplicate", "board.edit", (req, res) => {
     );
     for (const a of assignments) insertAssignment.run(info.lastInsertRowid, a.day, a.worker_id);
     jobstage.onScheduled(db, row.job_id, req, toWeekStart);
+    leaveToStart(row.job_id);
     return info.lastInsertRowid;
   })();
 
@@ -500,9 +507,9 @@ r.post("/jobs/backlog/:id/place", "board.edit", (req, res) => {
 });
 
 // Finishing a week carries work forward into the next week. This route only
-// ever INSERTs: it never updates or deletes existing rows, and the finished
-// week itself is left untouched as a record. Every input is validated before
-// the transaction opens, so a bad request writes nothing.
+// ever adds board rows: it never updates or deletes existing ones, and the finished
+// week itself is left untouched as a record. A job carried over leaves To start.
+// Every input is validated before the transaction opens, so a bad request writes nothing.
 const FINISH_OUTCOMES = new Set(["not_started", "manufacturing", "install", "complete"]);
 
 r.post("/rows/finish-week", "board.edit", (req, res) => {
@@ -575,6 +582,13 @@ r.post("/rows/finish-week", "board.edit", (req, res) => {
       }
 
       if (outcome === "not_started") {
+        // Already on the board after this week, so it isn't waiting to start (POST /api/jobs/backlog
+        // refuses the same).
+        if (jobstage.hasCurrentOrFutureRows(db, jobId, nextWeek)) {
+          leaveToStart(jobId);
+          skipped.push({ jobId, outcome, reason: "already on next week or later" });
+          continue;
+        }
         if (db.prepare("SELECT id FROM backlog WHERE job_id = ?").get(jobId)) {
           skipped.push({ jobId, outcome, reason: "already in backlog" });
           continue;
@@ -597,6 +611,7 @@ r.post("/rows/finish-week", "board.edit", (req, res) => {
           .prepare("SELECT id FROM week_rows WHERE week_start = ? AND panel = ? AND job_id = ?")
           .get(nextWeek, panel, jobId)
       ) {
+        leaveToStart(jobId);
         skipped.push({ jobId, outcome, reason: "already on next week in this panel" });
         continue;
       }
@@ -625,6 +640,7 @@ r.post("/rows/finish-week", "board.edit", (req, res) => {
         );
         for (const a of assignments) insertAssignment.run(newRowId, a.day, a.worker_id);
       }
+      leaveToStart(jobId);
       created.push({ jobId, outcome, rowId: newRowId });
     }
   })();

@@ -700,6 +700,7 @@
   const suggestBtn = $("suggest-tags-btn");
   const suggestChips = $("suggest-chips");
   const wipSelect = $("wip");
+  const bulkWipSelect = $("bulk-wip");
   const setStatus = (message, kind) => say($("upload-status"), message, kind);
   let uploading = false; // the dialog stays open until it finishes
   let previewUrls = [];

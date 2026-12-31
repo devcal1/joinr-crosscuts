@@ -161,6 +161,12 @@ req GET "/api/shift/today?add=$M25_ADD" "$WSHOP"
 expect_jq ".report.note == \"$M25_TAG updated\" and ([.jobs[].id] | index($M25_J)) != null" "the page knows it was sent"
 req POST /api/shift/report "$WSHOP" '{"jobIds":[999999]}'
 expect_status 400 "unknown job"
+# A page left open since yesterday says which day it was showing (the reports above sent none: today).
+req POST /api/shift/report "$WSHOP" "{\"date\":\"$(date -u -d "$M25_TODAY -1 day" +%F)\",\"note\":\"$M25_TAG stale\",\"jobIds\":[$M25_K]}"
+expect_status 409 "yesterday's page is refused"
+expect_eq "$(m25_q "SELECT note FROM shift_reports WHERE user_id = ? AND date = ?" "$WSHOP_ID" "$M25_TODAY" | jq -r '.[0].note')" "$M25_TAG updated" "today's report is untouched"
+req POST /api/shift/report "$WSHOP" "{\"date\":\"$M25_TODAY\",\"note\":\"$M25_TAG updated\",\"jobIds\":[$M25_J]}"
+expect_status 200 "today's page is accepted"
 
 echo "--- the reminder time ---"
 req GET /api/settings "$ADMIN"

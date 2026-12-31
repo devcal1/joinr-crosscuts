@@ -306,9 +306,10 @@ function forClient(req) {
 }
 
 // "Not available away from the workshop", with the person's own pages. The shell adds the bar.
-function awayPage(user) {
+function awayPage(req) {
+  const user = req.user;
   const tabs = user && !isFull(user) ? tabsOf(user) : [];
-  return dressPage({ ccRemote: true, path: "" }, '<!doctype html><html lang="en"><head><script src="/shell/theme.js"></script><meta charset="utf-8">' +
+  return require("./statics").finish(req, dressPage({ ccRemote: true, path: "" }, '<!doctype html><html lang="en"><head><script src="/shell/theme.js"></script><meta charset="utf-8">' +
     '<meta name="viewport" content="width=device-width, initial-scale=1"><title>Not available - Crosscuts</title>' +
     '<link rel="icon" href="/logo.png"><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/away.css"></head><body>' +
     (user ? '<div id="cc-shell"></div>' : "") +
@@ -316,7 +317,7 @@ function awayPage(user) {
     (tabs.length ? " You can use these from here:" : "") + "</p></div>" +
     tabs.map((t, i) => `<a class="hs-btn${i ? "" : " hs-btn-primary"}" href="${t.href}">${t.label}</a>`).join("") +
     "<p class=\"aw-note\">Need another page while you're out? Ask Todd.</p></main>" +
-    (user ? '<script src="/shell/shell.js"></script>' : "") + "</body></html>");
+    (user ? '<script src="/shell/shell.js"></script>' : "") + "</body></html>"));
 }
 
 // What a phone needs to put Crosscuts on its home screen. use-credentials: Cloudflare Access only lets the

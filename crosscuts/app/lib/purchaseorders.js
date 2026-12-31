@@ -242,7 +242,8 @@ function progress(db, today = sydneyToday()) {
  * @param {{q?: string, supplier?: string}} filters  q: PO number ("PO-0007", "0007" or "7"), supplier ref,
  *        job number or job name (from the snapshot items), case-insensitive substring;
  *        supplier: exact, case-insensitive, trimmed.
- * @returns {{orders: Array<ListItem>, suppliers: string[]}}  suppliers: every saved order's supplier,
+ * @returns {{orders: Array<ListItem>, suppliers: string[], singles: {count, late}}}  singles: see singles(), not
+ *        narrowed by the filters; suppliers: every saved order's supplier,
  *        distinct case-insensitively, A-Z (for the filter; not narrowed by the filters).
  * ListItem: {id, poNumber, poSeq, supplier, orderedDate, expectedDate, supplierRef, orderedBy,
  *            createdAt, itemCount, jobNumbers: string[] (distinct, in item order, nulls left out),
@@ -277,7 +278,19 @@ function list(db, filters) {
     orders.push({ ...item, now: { ...p, undone: Math.max(0, item.itemCount - p.waiting - p.received) } });
   }
   const suppliers = [...byKey.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, n]) => n);
-  return { orders, suppliers };
+  return { orders, suppliers, singles: singles(db) };
+}
+
+// Job items marked ordered one at a time, so on no saved order, and how many of them are late (present()'s overdue).
+function singles(db, today = sydneyToday()) {
+  const r = db
+    .prepare(
+      `SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN o.expected_date < ? THEN 1 ELSE 0 END), 0) AS late
+         FROM orders o JOIN jobs j ON j.id = o.job_id
+        WHERE o.status = 'ordered' AND o.supplier_order_id IS NULL AND o.deleted_at IS NULL AND j.archived = 0`
+    )
+    .get(today);
+  return { count: Number(r.n), late: Number(r.late) };
 }
 
 /**
@@ -285,7 +298,7 @@ function list(db, filters) {
  * @returns ListItem plus {pdfMadeAt, snapshot, items}
  *   snapshot: the parsed snapshot_json, unchanged
  *   items: the snapshot items in order, each plus {current: {
- *     status: the line's status now ("to_order"|"ordered"|"received"|"cancelled"),
+ *     status: the line's status now ("to_order"|"ordered"|"received"|"cancelled"; a deleted line is cancelled),
  *     state: "ordered" | "received" | "undone",
  *       ordered/received: the line is ordered/received now and THIS order is the one it is on (orders.supplier_order_id)
  *       undone: the line is back to to_order or cancelled, or is now on a later saved order
@@ -300,7 +313,7 @@ function detail(db, id) {
   if (!row) throw notFound();
   const { snap, item } = listItem(row);
   const getLine = db.prepare(
-    `SELECT o.status, o.received_date, o.updated_at, o.supplier_order_id, u.display_name AS updated_by_name
+    `SELECT o.status, o.received_date, o.updated_at, o.supplier_order_id, o.deleted_at, u.display_name AS updated_by_name
      FROM orders o LEFT JOIN users u ON u.id = o.updated_by WHERE o.id = ?`
   );
   const getStockLine = db.prepare(
@@ -309,10 +322,9 @@ function detail(db, id) {
   );
   const getPo = db.prepare("SELECT id, po_seq FROM supplier_orders WHERE id = ?");
   const items = (snap.items || []).map((it) => {
-    // 0.2.27: a stock item's state comes from its stock line (a deleted one reads as gone, like a missing line).
-    let l = it.stock ? getStockLine.get(it.stockLineId) : getLine.get(it.orderId);
-    if (l && l.deleted_at) l = null;
-    const status = l ? l.status : "cancelled";
+    // 0.2.27: a stock item's state comes from its stock line. A deleted line reads as cancelled, like a missing one.
+    const l = it.stock ? getStockLine.get(it.stockLineId) : getLine.get(it.orderId);
+    const status = l && !l.deleted_at ? l.status : "cancelled";
     const live = status === "ordered" || status === "received";
     // The line is on THIS order only while its supplier_order_id is this order (set by Mark ordered, cleared
     // by an undo, a cancel or any other way of ordering it).

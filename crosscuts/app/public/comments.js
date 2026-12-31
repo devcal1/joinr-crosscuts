@@ -16,11 +16,7 @@
   if (window.ccComments) return;
 
   function ensureStyles() {
-    if (document.querySelector('link[rel="stylesheet"][href$="tasks.css"]')) return;
-    var link = document.createElement("link");
-    link.rel = "stylesheet";
-    link.href = "/tasks.css";
-    document.head.appendChild(link);
+    window.ccPage.style("/tasks.css");
   }
 
   function el(tag, props) {

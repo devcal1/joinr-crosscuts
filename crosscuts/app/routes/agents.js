@@ -11,6 +11,7 @@ const handbooks = require("../lib/agents/handbooks");
 const actions = require("../lib/agents/actions");
 const loop = require("../lib/agents/loop");
 const digest = require("../lib/agents/digest");
+const { helperStatus } = require("../lib/shellstate");
 
 const r = defineRoutes("/api/agents");
 const DEPTS = ["ordering"];
@@ -69,14 +70,7 @@ function has(req, key) {
 // ---------- status ----------
 
 r.get("/status", "login", handle((req, res) => {
-  const a = loop.availability(db, req, "ordering");
-  res.json({
-    available: a.available,
-    reason: a.reason || null,
-    message: a.available ? null : loop.MESSAGES[a.reason] || null,
-    departments: a.available ? ["ordering"] : [],
-    owner: has(req, "agent.owner"),
-  });
+  res.json(helperStatus(req));
 }));
 
 // ---------- asking (server-sent events) ----------

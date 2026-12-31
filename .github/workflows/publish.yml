@@ -95,6 +95,10 @@ jobs:
       - name: Check the house style
         run: node ci/style-check.js
 
+      # A name used but never declared breaks its button only when someone presses it.
+      - name: Check for undeclared names
+        run: node ci/undeclared-check.js
+
       # Context size (CLAUDE.md "Where facts live"): STATUS.md and CLAUDE.md stay small,
       # since every session reads them. Also runs as the local pre-commit hook.
       - name: Check the docs size

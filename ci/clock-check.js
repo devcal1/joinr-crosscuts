@@ -243,6 +243,35 @@ async function main() {
   sh = payroll.saveTimesheet(db, ACCT, run.id, tsA, { days: back, updatedAt: sh.updatedAt });
   eq([day("2035-01-05").finishMin, src("2035-01-05")], [810, "clock"], "and typed back as the clock had it, it is the clock's again");
 
+  // A clock-out after the page loaded the sheet is not wiped by its save; a job saved early doesn't stop the
+  // clock; hours cleared from a day with a job stay clear. (The clock's 2035 stamps are later than any save.)
+  const bare = (d) => ({ date: d, startMin: null, finishMin: null, lunchMin: null, pholMin: null, sickMin: null, arlMin: null, onsiteMin: null, job: "" });
+  const tue9 = "2035-01-09";
+  const pB9 = ins("clock_punches", { person_id: pB, date: tue9, in_at: "x", in_min: 420, in_by: tablet });
+  db.prepare("UPDATE clock_punches SET out_at = 'y', out_min = 930, lunch_min = 30 WHERE id = ?").run(pB9);
+  const bea = (days) => payroll.saveTimesheet(db, ACCT, run.id, tsB, { days, updatedAt: payroll.getTimesheet(db, run.id, tsB).updatedAt });
+  const hrs = (s, d) => [s.days.find((x) => x.date === d).startMin, s.days.find((x) => x.date === d).job, (s.clock[d] || {}).source || null];
+  const stampB = (iso) => db.prepare("UPDATE clock_punches SET updated_at = ? WHERE id = ?").run(iso, pB9);
+  const beaDays = (o) => typedDays.map((d) => (d.date === tue9 ? { ...bare(tue9), ...o } : d));
+  shB = bea(beaDays({ clockSeen: false, onsiteMin: null }).map((d) => (d.date === "2035-01-10" ? { ...d, job: "J7" } : d)));
+  eq(hrs(shB, tue9), [420, "", "clock"], "clocked out after the sheet was opened: the save keeps the clock's hours");
+  shB = bea(beaDays({ clockSeen: false, job: "J8" }));
+  eq(hrs(shB, tue9), [420, "J8", "clock"], "and with a job on the day");
+  stampB("2020-01-01T00:00:00.000Z");
+  shB = bea(beaDays({ clockSeen: true, job: "J8" }));
+  eq(hrs(shB, tue9), [null, "J8", "typed"], "hours cleared on purpose stay clear with the job left on");
+  stampB("2035-01-09T04:30:00.000Z");
+  shB = payroll.getTimesheet(db, run.id, tsB);
+  eq(hrs(shB, tue9), [420, "J8", "clock"], "a clock-out after a save that left only a job fills the day and keeps the job");
+  const beaMin = shB.totals.workedMin;
+
+  // Clock days on no sheet are listed, and don't block finalise.
+  const pE = ins("pay_people", { name: "Eve" });
+  ins("clock_punches", { person_id: pE, date: tue9, in_at: "x", in_min: 420, out_at: "y", out_min: 930, lunch_min: 30, in_by: tablet });
+  ins("clock_punches", { person_id: pB, date: "2035-01-13", in_at: "x", in_min: 420, out_at: "y", out_min: 720, lunch_min: 0, in_by: tablet });
+  runNow = payroll.getRun(db, run.id);
+  eq(runNow.waitingPunches.map((w) => [w.person.id, w.hasSheet, w.dates]), [[pE, false, [tue9]], [pB, true, ["2035-01-13"]]].sort((a, b) => (runNow.waitingPunches[0].person.id === a[0] ? -1 : 1)), "someone with no sheet, and a Saturday, are listed");
+
   // Check blocks finalise until Looks right.
   r = await status(() => payroll.finalise(db, ACCT, run.id));
   ok(r.status === 409 && r.message.includes("3 clock days say Check") && r.extra.clockChecks.length === 3, `finalise is refused while a day says Check (${r.message})`);
@@ -263,6 +292,8 @@ async function main() {
   payroll.finalise(db, ACCT, run.id);
   const frozen = payroll.summary(db, run.id);
   eq(frozen.totals, before.totals, "the frozen summary is the live one");
+  shB = payroll.getTimesheet(db, run.id, tsB);
+  eq([shB.totals.workedMin, one("SELECT start_min AS s, job FROM pay_days WHERE timesheet_id = ? AND date = ?", tsB, tue9)], [beaMin, { s: 420, job: "J8" }], "finalise writes the clock's hours into the day that had only a job");
   ok(db.prepare("SELECT COUNT(*) AS n FROM pay_days WHERE timesheet_id = ?").get(tsA).n >= 5, "finalise copies the clock days into the sheet");
   db.prepare("UPDATE clock_punches SET out_min = 1200 WHERE person_id = ? AND date = '2035-01-04'").run(pA);
   eq(payroll.getTimesheet(db, run.id, tsA).totals, sh.totals, "a finalised run doesn't move when a punch changes");
@@ -290,6 +321,16 @@ async function main() {
   payroll.finalise(db, ACCT, run2.id);
   const s2 = payroll.summary(db, run2.id);
   eq(["normalMin", "otMin", "dtMin"].map((k) => s2.rows.find((x) => x.timesheetId === tsC)[k]), ["normalMin", "otMin", "dtMin"].map((k) => shD.totals[k]), "and the finalised summary carries them");
+
+  // ---- two older days left open: answering for the latest lets them clock in ----
+  const pF = ins("pay_people", { name: "Flo" });
+  const pinF = (await clock.setPin(db, ACCT, String(pF))).pin;
+  for (const d of ["2035-02-05", "2035-02-06"]) ins("clock_punches", { person_id: pF, date: d, in_at: "x", in_min: 420, in_by: tablet });
+  st = await clock.checkPin(db, TABLET, { personId: String(pF), pin: pinF }, at("2035-02-07", "07:00"));
+  eq([st.mode, st.forgot.date], ["forgot", "2035-02-06"], "the latest open day is asked about");
+  done = clock.forgot(db, TABLET, { token: st.token, finishMin: 930, lunchMin: 30 }, at("2035-02-07", "07:00"));
+  eq(done.mode, "clocked_in", "with two days open, one answer clocks them in");
+  eq(db.prepare("SELECT out_min AS o, filled_next_day AS f FROM clock_punches WHERE person_id = ? ORDER BY date").all(pF), [{ o: null, f: 1 }, { o: 930, f: 1 }, { o: null, f: 0 }], "the older day stays open for the office");
 
   // ---- Not clocked out, 9:00 weekdays, Off unless switched On ----
   eq(settings.get(db, "messages.clock_missed"), "0", "Not clocked out ships Off");

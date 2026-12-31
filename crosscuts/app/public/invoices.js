@@ -4,7 +4,7 @@
 // is accounts.html under the same row of tabs (invoicetabs.js, 0.2.61). The full invoice dialog
 // (invoicedialog.js) opens from either. The address remembers the view: ?view=all, ?filter=due, ?job=ID, ?invoice=ID.
 // One card per job in the lane of its most urgent invoice: Not raised, To send, Sent (waiting), Overdue.
-// Talks to GET /api/invoices/lanes (the cards), GET /api/invoices/queue (stage names only), the split routes,
+// Talks to GET /api/invoices/lanes (the cards and the stage names), the split routes,
 // POST /api/invoices/raise, the No invoice needed routes and the existing invoice routes (issue, sent, paid,
 // email, reminders). Nothing is issued, emailed or marked without a click that says what it does.
 // Everything is text content, never innerHTML.
@@ -44,7 +44,7 @@
   }
 
   let lanes = null; // GET /api/invoices/lanes
-  let meta = null; // GET /api/invoices/queue: only the stage lists are used
+  let loadSeq = 0; // the newest load wins
   let stageLabel = {};
   let stageOrder = [];
   let search = "";
@@ -69,12 +69,19 @@
   // ---- loading -----------------------------------------------------------------------------------
 
   async function load() {
+    const mine = ++loadSeq;
+    let d;
     try {
-      lanes = await api("/api/invoices/lanes");
+      d = await api("/api/invoices/lanes");
     } catch (e) {
+      if (mine !== loadSeq) return;
       $("msg").textContent = "Could not load: " + e.message;
       return;
     }
+    if (mine !== loadSeq) return;
+    lanes = d;
+    stageLabel = Object.fromEntries(d.stages.map((s) => [s.value, s.label]));
+    stageOrder = d.stages.map((s) => s.value);
     $("msg").textContent = "";
     if (view === "all" && ALL()) ALL().load();
     window.ccInvoiceTabs.refresh(can("invoices.edit"));
@@ -422,10 +429,11 @@
     return row;
   }
   function paidRow(j) {
-    const total = j.parts.reduce((a, p) => a + (p.paidCents || 0), 0);
-    const last = j.parts.map((p) => p.paidDate).filter(Boolean).sort().pop();
+    const all = [...j.parts, ...j.extras];
+    const total = all.reduce((a, p) => a + (p.paidCents || 0), 0);
+    const last = all.map((p) => p.paidDate).filter(Boolean).sort().pop();
     // 0.2.64: a one-click Paid from MYOB catch-up has no paid date (not known); it is left out of "last".
-    const unknown = !last && j.parts.some((p) => p.state === "paid" && !p.paidDate);
+    const unknown = !last && all.some((p) => p.state === "paid" && !p.paidDate);
     return el(
       "div",
       { class: "iv-row" },
@@ -604,7 +612,7 @@
         el("div", { class: "cc-dialog-actions" }, close)
       )
     );
-    const shape = (parts) => ({ parts, valueCents: null, stages: meta.stages, readyStages: meta.readyStages, nextStages: meta.nextStages });
+    const shape = (parts) => ({ parts, valueCents: null, stages: lanes.stages, readyStages: lanes.readyStages, nextStages: lanes.nextStages });
     window.ccSplitBar.mount(host, {
       data: shape(def.parts),
       editable: can("invoices.edit"),
@@ -621,7 +629,7 @@
     if (window.cc && window.cc.ready) await window.cc.ready;
     const sb = $("settingsBtn");
     sb.hidden = !can("invoices.edit");
-    sb.addEventListener("click", () => (meta ? openSettings() : toast("Still loading, try again in a moment.")));
+    sb.addEventListener("click", () => (lanes ? openSettings() : toast("Still loading, try again in a moment.")));
     const edit = can("invoices.edit");
     $("newInvoice").hidden = !edit;
     $("addExtra").hidden = !edit;
@@ -655,15 +663,6 @@
         if (view === "all") ALL().load();
       }, 120);
     });
-    // Stage names only come from the queue route; the lanes still show without them.
-    api("/api/invoices/queue")
-      .then((q) => {
-        meta = q;
-        stageLabel = Object.fromEntries(q.stages.map((s) => [s.value, s.label]));
-        stageOrder = q.stages.map((s) => s.value);
-        if (lanes) render();
-      })
-      .catch(() => {});
     // ?view=all, or just ?filter=due (the old Overdue page's links), shows the table.
     if (params.get("view") === "all" || (fp && ALL().FILTERS.includes(fp))) setView("all");
     await load();

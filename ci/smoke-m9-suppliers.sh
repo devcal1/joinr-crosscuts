@@ -567,6 +567,15 @@ expect_jq "[.listed[] | select(.id == $M9S_SE)] | length == 1" "listed under Mon
 m9s_month "$M9S_NEXT"
 m9s_line "$M9S_SE" 'true' "and in next month"
 
+echo "--- Make a supplier account (next month), for a supplier taken off the list: back from next month, not this one ---"
+req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --argjson e "$M9S_SE" '{remove:[$e]}')"
+expect_status 200 "the supplier leaves the monthly list"
+req POST /api/payables "$ACCT" "$(jq -nc --arg n "$M9S_NAME_E" --arg p "$M9S_NEXT" '{payee:$n,amountCents:4600,period:$p}')"
+expect_status 201 "an individual invoice next month"
+req POST "/api/payables/$(jqr '.id')/convert" "$ACCT" '{}'
+expect_status 201 "Make a supplier account"
+expect_jq ".supplier.id == $M9S_SE and .supplier.fromPeriod == \"$M9S_NEXT\" and .supplier.archived == false" "the same supplier, listed from next month"
+
 # Tidy: this suite's suppliers leave the monthly list (their saved lines stay).
 req POST /api/suppliers/monthly "$ACCT" "$(jq -nc --argjson a "$M9S_M" --argjson e "$M9S_SE" '{remove:[$a,$e]}')"
 expect_status 200 "this suite's suppliers leave the monthly list"

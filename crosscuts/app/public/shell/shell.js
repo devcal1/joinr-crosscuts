@@ -15,7 +15,7 @@
   // from its <head>; a page that does not still gets it from here (later, so it misses early requests).
   if (!window.ccBusy) {
     var busyScript = document.createElement("script");
-    busyScript.src = "/shell/busy.js";
+    busyScript.src = window.ccPage.asset("/shell/busy.js");
     document.head.appendChild(busyScript);
   }
 
@@ -234,14 +234,7 @@
   }
 
   function ensureStyles() {
-    var wanted = ["/shell/shell.css", "/tokens.css"];
-    wanted.forEach(function (href) {
-      var present = Array.prototype.some.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) {
-        var a = l.getAttribute("href") || "";
-        return a === href || a === href.slice(1) || a.endsWith(href);
-      });
-      if (!present) document.head.appendChild(h("link", { rel: "stylesheet", href: href }));
-    });
+    ["/shell/shell.css", "/tokens.css"].forEach(window.ccPage.style);
   }
 
   // ---------- auth redirect + requests ----------
@@ -583,6 +576,8 @@
 
   // background = true: a poll the page did not wait for; the loading cursor ignores it (busy.js).
   function getJson(url, background) {
+    var sent = window.ccPage.answer(url); // it came with the page
+    if (sent) return Promise.resolve({ ok: true, status: 200, body: sent });
     return fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" }, ccBackground: !!background }).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
         return { ok: res.ok, status: res.status, body: body || {} };
@@ -662,6 +657,8 @@
     alerts.timer = setInterval(pollAll, ALERT_POLL_MS);
     window.addEventListener("focus", pollAll);
     pollAll();
+    // The page was fetched when the pointer reached its link, maybe minutes ago: look again soon.
+    if (window.ccPage.prefetched) setTimeout(function () { if (!alerts.stopped) pollAll(); }, 10500);
   }
 
   function markRead(id) {
@@ -1387,9 +1384,9 @@
     if (/^\/(schedule|workers)\.html$/.test(path)) return;
     if (document.body.classList.contains("tv-mode")) return;
     if (!cc.can("agent.ordering")) return;
-    document.head.appendChild(h("link", { rel: "stylesheet", href: "/shell/agent-panel.css" }));
+    document.head.appendChild(h("link", { rel: "stylesheet", href: window.ccPage.asset("/shell/agent-panel.css") }));
     var s = document.createElement("script");
-    s.src = "/shell/agent-panel.js";
+    s.src = window.ccPage.asset("/shell/agent-panel.js");
     s.async = true;
     document.body.appendChild(s);
   }
@@ -1406,7 +1403,6 @@
     if (!document.getElementById("cc-foot-rule")) {
       document.body.appendChild(h("div", { class: "hs-rule cc-foot-rule", id: "cc-foot-rule", "aria-hidden": "true" }));
     }
-    render(root, null); // brand only, so the bar doesn't jump while /me loads
 
     var finish = function (user, session, remote) {
       awayTabs = user && remote && !remote.full ? remote.tabs : null;
@@ -1456,8 +1452,32 @@
       }, function () { setTimeout(askMe, 3000); })
       .catch(fallback);
     };
+    // The answer to /me came with the page: the whole bar is there at once. The rest waits until every script
+    // has had its own DOMContentLoaded, as it always could while /me was being asked for.
+    var sent = window.ccPage.answer("/api/auth/me");
+    if (sent && sent.user) {
+      awayTabs = sent.remote && !sent.remote.full ? sent.remote.tabs : null;
+      perms = new Set(sent.user.perms || []);
+      render(root, sent.user);
+      setTimeout(function () { finish(sent.user, sent.session, sent.remote); }, 0);
+      return;
+    }
+    render(root, null); // brand only, so the bar doesn't jump while /me loads
     askMe();
   }
+
+  // Back can bring this page back as it was left, still running. Someone may have signed out since: check, and
+  // bring the counts up to date.
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted || onAuthPage || devMode || !cc.me) return;
+    fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" }, ccBackground: true }).then(function (res) {
+      return res.json().then(function (body) {
+        if (res.status === 401) goLogin(!!body.locked);
+        else if (res.ok && body.user && body.user.id !== cc.me.id) location.reload();
+        else if (!awayTabs) pollAll();
+      });
+    }).catch(function () { /* offline: the next request will tell */ });
+  });
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

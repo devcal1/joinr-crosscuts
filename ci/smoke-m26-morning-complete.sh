@@ -54,6 +54,37 @@ expect_jq '(.rows | length) == 1' "audited once"
 req GET /schedule.js "$SCHED"
 case $BODY in *'{ value: "complete", label: "Installed" }'*) ok ;; *) fail "the Finish week choice isn't labelled Installed" ;; esac
 
+echo "--- on the board or in To start, never both ---"
+M26_NEXT=$(date -u -d "$M26_MON +7 days" +%F)
+M26_LAST=$(date -u -d "$M26_MON -7 days" +%F)
+# m26_in JOB: is the job in To start, and which weeks is it on.
+m26_in() { m26_q "SELECT (SELECT COUNT(*) FROM backlog WHERE job_id = j.id) AS w, (SELECT group_concat(week_start) FROM (SELECT week_start FROM week_rows WHERE job_id = j.id ORDER BY week_start)) AS weeks FROM jobs j WHERE j.id = ?" "$1" | jq -r '.[0] | "\(.w) \(.weeks)"'; }
+# m26_waiting NAME WEEK: a job on WEEK, then Finish week "Not started" for it. Sets M26_W and M26_WR.
+m26_waiting() {
+  req POST /api/job-records "$DPM" "{\"name\":\"$M26_TAG $1\",\"stage\":\"won\"}"; expect_status 201 "job $1"; M26_W=$(jqr '.id')
+  req POST /api/rows "$SCHED" "{\"weekStart\":\"$2\",\"panel\":\"manufacturing\",\"jobId\":$M26_W}"; expect_status 201 "its row"; M26_WR=$(jqr '.rowId')
+  req POST /api/rows/finish-week "$SCHED" "{\"weekStart\":\"$2\",\"results\":[{\"jobId\":$M26_W,\"outcome\":\"not_started\"}]}"
+  expect_jq '.created[0].outcome == "not_started"' "sent to To start"
+  expect_eq "$(m26_in "$M26_W")" "1 $2" "waiting, its finished week kept"
+}
+m26_waiting corrected "$M26_MON"
+req POST /api/rows/finish-week "$SCHED" "{\"weekStart\":\"$M26_MON\",\"results\":[{\"jobId\":$M26_W,\"outcome\":\"manufacturing\"}]}"
+expect_jq '(.created | length) == 1' "answered again: carried over"
+expect_eq "$(m26_in "$M26_W")" "0 $M26_MON,$M26_NEXT" "carried over, so out of To start"
+req POST /api/rows/finish-week "$SCHED" "{\"weekStart\":\"$M26_MON\",\"results\":[{\"jobId\":$M26_W,\"outcome\":\"not_started\"}]}"
+expect_jq '.created == [] and .skipped[0].reason == "already on next week or later"' "Not started, but it is on next week: skipped"
+expect_eq "$(m26_in "$M26_W")" "0 $M26_MON,$M26_NEXT" "still only on the board"
+m26_waiting moved "$M26_LAST"
+req PATCH "/api/rows/$M26_WR/move" "$SCHED" '{"week":"next"}'
+expect_status 200 "last week's row moved to this week"
+expect_eq "$(m26_in "$M26_W")" "0 $M26_MON" "moved, so out of To start"
+m26_waiting copied "$M26_LAST"
+req POST "/api/rows/$M26_WR/duplicate" "$SCHED" "{\"toWeekStart\":\"$(date -u -d "$M26_LAST -7 days" +%F)\"}"
+expect_eq "$(m26_in "$M26_W" | cut -d" " -f1)" "1" "copied to a past week: still waiting"
+req POST "/api/rows/$M26_WR/duplicate" "$SCHED" '{}'
+expect_status 201 "copied to this week"
+expect_eq "$(m26_in "$M26_W" | cut -d" " -f1)" "0" "copied, so out of To start"
+
 echo "--- the completion line and Confirm complete ---"
 req GET "/api/job-records/$M26_J/completion" "$DPM"
 expect_jq ".awaitingConfirm == true and .canConfirm == true and .installedDate == \"$M26_TODAY\" and .openIssues == 0" "the owner may confirm"

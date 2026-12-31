@@ -145,7 +145,16 @@ function lanes(db, { remind = false } = {}) {
   const rank = (e) => URGENCY.indexOf(e.lane);
   const firstDue = (e) => [...e.parts, ...e.extras].filter((x) => x.state === "overdue").map((x) => x.dueDate).sort()[0] || "";
   out.sort((a, b) => rank(a) - rank(b) || firstDue(a).localeCompare(firstDue(b)) || a.job.name.localeCompare(b.job.name, undefined, { sensitivity: "base" }) || a.job.id - b.job.id);
-  return { today, lanes: LANES, totals, jobs: out };
+  return {
+    today,
+    lanes: LANES,
+    totals,
+    jobs: out,
+    // The stage lists for the page's split bars.
+    stages: split.ORDER.map((s) => ({ value: s, label: split.STAGE_LABEL[s] })),
+    readyStages: split.READY_STAGES,
+    nextStages: split.NEXT_STAGES,
+  };
 }
 
 // --- raise a never-raised part ---------------------------------------------------------------------------
@@ -217,10 +226,16 @@ function undoNoInvoice(db, req, jobId) {
   return db.transaction(() => {
     const job = loadJob(db, jobId);
     if (!job.no_invoice_at) return job;
+    const n = split.forJob(job).length;
     const restored = [];
     for (const r of db.prepare("SELECT * FROM invoices WHERE job_id = ? AND status = 'waived' ORDER BY id").all(job.id)) {
       const m = WAS_RE.exec(r.waive_reason || "");
       if (!m) continue;
+      if (r.kind !== "extra" && split.isRemoved(r, n)) {
+        // The split got shorter meanwhile: it stays waived as a removed part, and a longer split brings it back.
+        db.prepare("UPDATE invoices SET waive_reason = ?, updated_at = ? WHERE id = ?").run(split.PART_REMOVED, nowIso(), r.id);
+        continue;
+      }
       db.prepare("UPDATE invoices SET status = ?, waive_reason = NULL, updated_at = ? WHERE id = ?").run(m[1], nowIso(), r.id);
       audit.log(req, { action: "invoice.waive", entityType: "invoice", entityId: r.id, before: { status: "waived" }, after: { status: m[1] } });
       restored.push(r.id);

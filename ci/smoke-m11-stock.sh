@@ -372,6 +372,37 @@ expect_jq "[.lines[] | select(.boardId == $M11_ST_B3) | .qty] == [null]" "board 
 req GET "/api/boards/counts/$M11_ST_NEXT" "$WSMGR"
 expect_status 400 "a future board month"
 
+echo "--- an older count finished late leaves on hand alone (boards and edge tape) ---"
+req POST /api/edges "$ORDR" "{\"supplier\":\"$M11_ST_SUPA\",\"name\":\"M11 late tape\",\"thickness\":1,\"width\":22}"
+expect_status 201 "ordr adds an edge tape"
+M11_ST_E1=$(jqr '.id')
+for m11_kind in "boards boardId $M11_ST_B1" "edges edgeId $M11_ST_E1"; do
+  read -r m11_list m11_key m11_id <<<"$m11_kind"
+  m11_old=$M11_ST_BP # still open, reopened above
+  if [ "$m11_list" = edges ]; then m11_st_free /api/edges/counts; m11_old=$M11_ST_FREE; fi
+  req PUT "/api/$m11_list/counts/$m11_old/lines" "$WSMGR" "{\"lines\":[{\"$m11_key\":$m11_id,\"qty\":3}]}"
+  expect_status 200 "$m11_list: 3 in the older month"
+  req POST "/api/$m11_list/counts/$m11_old/counted" "$WSMGR"
+  expect_status 200 "$m11_list: finish the older month"
+  expect_jq '.onHandSkipped == false' "$m11_list: nothing newer is counted, so on hand is set"
+  m11_st_free "/api/$m11_list/counts"
+  m11_new=$M11_ST_FREE
+  req PUT "/api/$m11_list/counts/$m11_new/lines" "$WSMGR" "{\"lines\":[{\"$m11_key\":$m11_id,\"qty\":20}]}"
+  expect_status 200 "$m11_list: 20 in the newer month"
+  req POST "/api/$m11_list/counts/$m11_new/counted" "$WSMGR"
+  expect_status 200 "$m11_list: finish the newer month"
+  expect_jq '.onHandSkipped == false' "$m11_list: the newest count sets on hand"
+  req POST "/api/$m11_list/counts/$m11_old/reopen-count" "$ORDR"
+  expect_status 200 "$m11_list: reopen the older month"
+  req POST "/api/$m11_list/counts/$m11_old/counted" "$WSMGR"
+  expect_status 200 "$m11_list: and finish it again"
+  expect_jq '.status == "counted" and .onHandSkipped == true' "$m11_list: counted, and the answer says on hand was left"
+  req GET "/api/$m11_list" "$WSMGR"
+  expect_jq "[.$m11_list[] | select(.id == $m11_id) | .onHand] == [20]" "$m11_list: on hand is still the newer count's 20"
+done
+req PATCH "/api/edges/$M11_ST_E1" "$ORDR" '{"active":false}'
+expect_status 200 "ordr deactivates the edge tape"
+
 for b in "$M11_ST_B1" "$M11_ST_B2" "$M11_ST_B3"; do
   req PATCH "/api/boards/$b" "$ORDR" '{"active":false}'
   expect_status 200 "ordr deactivates board $b"

@@ -332,12 +332,17 @@
       empty.hidden = !!lines.length;
     }
 
+    let loadSeq = 0; // the newest load wins
     b.load = async () => {
+      const mine = ++loadSeq;
       try {
-        b.data = await call("GET", `/api/payables/months/${period}`);
+        const d = await call("GET", `/api/payables/months/${period}`);
+        if (mine !== loadSeq) return;
+        b.data = d;
         b.failed = false;
         status.textContent = "";
       } catch (e) {
+        if (mine !== loadSeq) return;
         b.data = null;
         b.failed = true;
         status.textContent = `Couldn't load the individual invoices: ${e.message}`;

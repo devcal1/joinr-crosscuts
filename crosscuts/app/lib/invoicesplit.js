@@ -176,6 +176,9 @@ function partNoOf(inv, n) {
   return Math.min(2, n);
 }
 
+// The reason on a row waived because the split got shorter; a longer split brings such a row back.
+const PART_REMOVED = "Split changed: this part was removed";
+
 // A row waived because the split got shorter (saveJobSplit): it keeps its old part number, past the new
 // end, and stands for no part of the split now.
 function isRemoved(inv, n) {
@@ -210,6 +213,7 @@ module.exports = {
   MAX_PARTS,
   BUILT_IN,
   STAGE_LABEL,
+  PART_REMOVED,
   SplitError,
   idx,
   validate,
