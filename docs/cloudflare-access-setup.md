@@ -2,6 +2,8 @@
 
 For Todd, once. Crosscuts 0.2.69 or later must be on the Umbrel first. Why it works this way: `docs/plans/phone-access-plan.md`. Cloudflare's menu names were checked against its documentation on 2026-12-23 and may move.
 
+**Done on 2027-01-01** for `crosscuts.thcabinets.com.au`; only step 5 (the phones) is left. As set up: team `thcabinets`, sign-in by One-time PIN only, policy "TH Cabinets staff" (emails ending `@thcabinets.com.au`; no personal emails yet), one month. It uses the tunnel `umbrel` that was already there for other apps, so step 2 needed no new tunnel or token, only the route.
+
 **How it fits together.** Staff open one web address. Cloudflare emails them a code, and only addresses on the list get in. Then comes the usual Crosscuts login. Until step 4 is done Crosscuts refuses everything that comes through Cloudflare, so the order below is safe.
 
 ## 1. The sign-in (do this before the tunnel)
@@ -20,7 +22,7 @@ In the Cloudflare dashboard, Zero Trust:
 
 1. **Networking > Tunnels > Create a tunnel.** Name it `umbrel`. Copy the token from the install command it shows. **The token is a secret:** paste it only into the Umbrel app, never into a file, a chat or either repo.
 2. On the Umbrel, install the **Cloudflare Tunnel** app from its app store, paste the token and start it.
-3. Back in Cloudflare, open the tunnel, **Routes > Add route > Published application**: `crosscuts` on `thcabinets.com.au`, service `http://<the Umbrel's address on the workshop network>:4933`.
+3. Back in Cloudflare, open the tunnel, **Routes > Add route > Published application**: `crosscuts` on `thcabinets.com.au`, service `http://host.docker.internal:4933` (the Cloudflare Tunnel app's name for the Umbrel itself).
 
 ## 3. Check it is shut
 
