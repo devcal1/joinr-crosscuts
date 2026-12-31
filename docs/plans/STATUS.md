@@ -7,7 +7,7 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 - **Released: 0.2.72** (Todd's five rules of 2026-12-31, `decisions.md`). Migration 093, additive.
 - **Released: 0.2.71** (faster pages, bug fixes, quicker tests; history 2026-12-31) with 0.2.70. No migration. After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank.
 - **Also released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68 (pay run arrows). No migration.
-- **Next action:** Cloudflare is on since 2027-01-01 (`docs/cloudflare-access-setup.md`): test one phone (step 5), then the others. Then the plan for clocking on from a phone.
+- **Next action:** Cloudflare is on since 2027-01-01 (`docs/cloudflare-access-setup.md`): works on Todd's phone; the other phones next (step 5). Then the plan for clocking on from a phone.
 
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **094**.
 - **Released: 0.2.61**. Todd to check the new pages. Todd to say: CLAUDE.md rule 7 to name board exception 11; the permission names; Maintenance coming due On or Off; TV mode's row icons.
