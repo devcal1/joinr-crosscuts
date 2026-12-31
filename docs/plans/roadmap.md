@@ -127,6 +127,6 @@ Each milestone gets its own `mN-plan.md` at stage 1. Nothing above is approved u
 
 ## Small things for a future release
 
-Asked for by Todd, not started. Take them into the next release that touches the page, and remove each once released.
+Asked for by Todd. Take them into the next release that touches the page, and remove each once released.
 
-- **Accounts > Supplier accounts: keep the months in view** (Todd, 2026-12-24). As the user scrolls down the page, the months stay fixed at the top of the screen, so it is always clear which month they are looking at. Page: `suppliers.html/css/js`. Mind the menu bar, which also stays at the top.
+- **Accounts > Supplier accounts: keep the months in view** (Todd, 2026-12-24). **Built in 0.2.70 (2026-12-31), not pushed.**

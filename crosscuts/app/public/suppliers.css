@@ -664,7 +664,22 @@ a.hs-btn:hover { text-decoration: none; }
 .su-cols { display: flex; }
 .su-col { flex: 1 1 0; }
 .su-col.su-col-min { flex: 0 0 210px; }
-.su-col-head { align-items: center; }
+/* The heading stays under the menu bar while its month scrolls past, so it is always clear which month
+   this is (Todd 2026-12-24). --shell-h is the bar's height, from suppliers.js. It covers the column's
+   padding, so lines pass behind it. */
+.su-col-head {
+  position: sticky;
+  top: var(--shell-h, 54px);
+  z-index: 3;
+  align-items: center;
+  margin: -10px -10px 0;
+  padding: 10px 10px 8px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--hairline);
+  border-radius: var(--r-card) var(--r-card) 0 0;
+}
+/* Tabbing back up the list never leaves a box hidden behind the heading. */
+html { scroll-padding-top: calc(var(--shell-h, 54px) + 48px); }
 .su-col-tag { margin-left: auto; }
 .su-min-btn {
   margin-left: auto;

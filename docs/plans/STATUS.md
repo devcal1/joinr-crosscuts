@@ -2,9 +2,9 @@
 
 Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.md`. Current state only: rewrite in place, under 4 KB; what happened goes in `docs/plans/history/YYYY-MM.md`.
 
-## Start here (2026-12-23)
+## Start here (2026-12-31)
 
-- **Released: 0.2.67**: supplier lines and individual invoices move both ways. Todd: Update.
+- **Built, not pushed: 0.2.70** (Supplier accounts: months stay in view). No migration.
 - **Released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68 (pay run arrows). No migration.
 - **Next action:** Todd: Update. Then the Cloudflare set-up with him (`docs/cloudflare-access-setup.md`), one phone first. Then the plan for clocking on from a phone.
 

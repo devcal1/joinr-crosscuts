@@ -2017,6 +2017,15 @@
     });
   }
 
+  // The month headings stay just under the menu bar (suppliers.css .su-col-head), whatever its height.
+  function shellHeight() {
+    const sh = $("cc-shell");
+    const set = () => document.documentElement.style.setProperty("--shell-h", `${sh ? Math.round(sh.getBoundingClientRect().height) : 0}px`);
+    set();
+    window.addEventListener("resize", set);
+    if (sh && window.ResizeObserver) new ResizeObserver(set).observe(sh);
+  }
+
   async function boot() {
     if (window.cc && window.cc.ready) await window.cc.ready;
     today = todayISO();
@@ -2028,6 +2037,7 @@
     canEdit = can("invoices.edit");
     document.body.classList.toggle("su-ro", !canEdit);
     wire();
+    shellHeight();
     $("suMonthView").hidden = false;
     $("suMonthly").hidden = !canEdit;
     if (isAdmin()) {
