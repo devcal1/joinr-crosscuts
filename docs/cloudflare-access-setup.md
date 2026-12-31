@@ -28,7 +28,7 @@ Open `https://crosscuts.thcabinets.com.au` on a phone with wifi off. Cloudflare 
 
 ## 4. Switch it on in Crosscuts
 
-At the workshop, signed in as the owner: **Settings > Connections > Away from the workshop**. Type the web address (no `https://`), the team domain and the audience tag, and Save. It says so if Crosscuts can't fetch Cloudflare's keys; the Umbrel needs the internet for that.
+On the workshop network or over Tailscale, signed in as the owner: **Settings > Connections > Away from the workshop**. Type the web address (no `https://`), the team domain and the audience tag, and Save. It says so if Crosscuts can't fetch Cloudflare's keys; the Umbrel needs the internet for that.
 
 To switch it off, empty all three and Save. It stops at once.
 
