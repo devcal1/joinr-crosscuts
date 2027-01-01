@@ -38,7 +38,7 @@ To switch it off, empty all three and Save. It stops at once.
 
 - Sign in. The tabs match the role (the table in the plan, section 1a).
 - Look at Audit: the sign-in shows the phone's own address and is marked remote.
-- Add it to the home screen. iPhone: Safari, Share, Add to Home Screen. Android: Chrome, menu, Add to Home screen. Do this **after** signing in: the icon and name also sit behind Cloudflare's sign-in.
+- Add it to the home screen. iPhone: Safari, Share, Add to Home Screen. Android: Chrome, menu, Install and create shortcut, Install (older Chrome: Add to Home screen). If Chrome offers neither on any site, the phone's home screen app doesn't accept shortcuts (Joinr Launcher before 0.11.0): update or switch it, then force stop Chrome once. Do this **after** signing in: the icon and name also sit behind Cloudflare's sign-in.
 - An iPhone may ask for the code and the login once more the first time it is opened from the home screen.
 
 Then set up the other phones.
