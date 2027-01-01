@@ -1,6 +1,6 @@
 # Phone access for the office: plan
 
-Status: section 3C built 2026-12-23 as 0.2.69 (not pushed); as built, section 7. Next: push, then the Cloudflare set-up (`docs/cloudflare-access-setup.md`). Phone clock on and off gets its own plan.
+Status: section 3C built 2026-12-23 as 0.2.69 (not pushed); as built, section 7. Next: push, then the Cloudflare set-up (`docs/cloudflare-access-setup.md`). Clocking stays on the tablets only (Todd, 2027-01-01).
 
 ## 1. What Todd decided
 
@@ -44,7 +44,7 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 - **Phone layouts** for the pages staff use on the phone. Mockups for Todd first, as usual.
 - Audit: sign-ins through the tunnel are marked as remote.
 
-**Not in this release:** clocking on and off from a phone (its own plan first; Todd answered "both" to 2a).
+**Not in this release:** clocking on and off from a phone (dropped by Todd, 2027-01-01: tablets only).
 
 **Build notes (2026-12-23, from reading `lib/auth.js`, `lib/routes.js` and `server.js`; not built).**
 - **Fail closed.** "Valid Access token = remote" is not enough: a tunnel request with a missing or bad token would look like the LAN and get everything. Any request for the public host name, or carrying any `Cf-` header, must be refused unless its token checks out (signature, issuer, audience, expiry). With no Cloudflare settings saved, all such requests are refused.
@@ -77,7 +77,7 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 ## 6. Questions for Todd (one at a time)
 
 1. ~~Which pages go online~~: answered in section 1a.
-2a. ~~"End of shift (sign in and out)"~~: **both** (Todd): the End of shift page and clocking on and off from the phone. Clocking from a phone is new (the clock runs only on the tablets today) and needs its own plan: own PIN or login, and whether to check the phone is at the workshop.
+2a. ~~"End of shift (sign in and out)"~~: **both** (Todd): the End of shift page and clocking on and off from the phone. **Dropped 2027-01-01: tablets only.** Clocking from a phone is new (the clock runs only on the tablets today) and needs its own plan: own PIN or login, and whether to check the phone is at the workshop.
 2. ~~The web address~~: **thcabinets.com.au** (Todd), e.g. `crosscuts.thcabinets.com.au`. Its DNS is already on Cloudflare (name servers cruz and karl.ns.cloudflare.com, checked 2026-12-23).
 3. ~~Allow list~~: **any @thcabinets.com.au address, plus named personal emails** for staff without a company address (Todd). Leaving staff: remove their named extra (a company address goes when the mailbox does) and disable their Crosscuts login.
 4. ~~Cloudflare sign-in length~~: **4 months** (Todd). Check Cloudflare's longest allowed session at set-up; if it is shorter, use its longest and tell Todd. **Checked 2026-12-23: the longest is one month.**

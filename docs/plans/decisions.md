@@ -185,4 +185,4 @@ Todd answered each of these one at a time:
 - Through a Cloudflare Tunnel with Cloudflare Access (emailed code), then the Crosscuts login. Never Tailscale for staff. Address on thcabinets.com.au; allowed: any @thcabinets.com.au address plus named extras.
 - What each role gets is section 1a of the plan. Admin (other than Todd), Ordering, Showroom and Clock get nothing.
 - Sign-in length: 4 months wanted; Cloudflare's longest is one month, so one month.
-- Clocking on and off from a phone: wanted, in its own plan first.
+- **Clocking in and out stays on the workshop tablets only** (Todd, 2027-01-01; reverses the 2026-12-23 wish to clock from a phone).
