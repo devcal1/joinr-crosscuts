@@ -6,9 +6,10 @@ For the schedule manager and project managers. From 0.2.5. The details are in `d
 
 1. Open **Scheduling > Morning check**. It sits above the Scheduling notes, with **Needs install date** under it, for whoever can edit the board.
 2. It lists the previous working day's jobs (Monday's check covers Friday), with who was on each one.
-3. For each job, pick the production stage it reached and add a short note if there's something to say. Each change saves itself. The stage you pick shows on the board's stage label, unless a later Finish week stage replaces it.
-4. Underneath, check what needs attention: rows this week with nobody on them, Ready to cut jobs not on the board, installs this week with no promised install date, and open job issues from the workshop.
-5. Press **Done for today**. Until someone does, the dashboard shows "Morning check not done today" to everyone who can edit the board.
+3. **End of shift reports** shows how the workshop left each job, and any notes.
+4. For each job, pick the production stage it reached and add a short note if there's something to say. Each change saves itself. The stage you pick shows on the board's stage label, unless a later Finish week stage replaces it.
+5. Underneath, check what needs attention: rows this week with nobody on them, Ready to cut jobs not on the board, installs this week with no promised install date, and open job issues from the workshop.
+6. Press **Done for today**. Until someone does, the dashboard shows "Morning check not done today" to everyone who can edit the board.
 
 ## Installed, then complete
 

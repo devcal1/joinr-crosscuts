@@ -133,6 +133,7 @@ const routers = [
   require("./routes/messages"),
   require("./routes/reports"),
   require("./routes/availability"),
+  require("./routes/leaverequests"),
   require("./routes/joinr"),
   require("./routes/pipeline"),
   require("./routes/backup"),

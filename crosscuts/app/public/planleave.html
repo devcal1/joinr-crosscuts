@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script src="/shell/theme.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan leave - Crosscuts</title>
+<link rel="icon" href="logo.png">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="planleave.css">
+  <script src="/shell/busy.js"></script>
+</head>
+<body>
+  <div id="cc-shell"></div>
+
+  <!-- A person's own leave (0.2.73, planleave.js), from the menu under their name. Phone first. -->
+  <main class="pv-page">
+    <h1>Plan leave</h1>
+    <p id="pvStatus" class="pv-note" role="status">Loading...</p>
+
+    <form id="pvForm" novalidate hidden>
+      <p class="pv-note">Todd approves leave. It needs at least two weeks' notice.</p>
+      <div class="pv-two">
+        <div><label for="pvFrom" class="hs-label">First day</label><input id="pvFrom" class="hs-input" type="date" required></div>
+        <div><label for="pvTo" class="hs-label">Last day</label><input id="pvTo" class="hs-input" type="date" required></div>
+      </div>
+      <div id="pvSoon" class="hs-callout hs-callout-orange" role="alert" hidden>That is less than two weeks away. Please talk to Todd in person.</div>
+      <label for="pvNote" class="hs-label">Note (optional)</label>
+      <textarea id="pvNote" class="hs-input" rows="3" maxlength="500"></textarea>
+      <p id="pvMsg" class="pv-msg" role="alert"></p>
+      <button id="pvSend" class="hs-btn hs-btn-primary" type="submit">Apply for leave</button>
+    </form>
+
+    <section id="pvMine" aria-labelledby="pvMine-h" hidden>
+      <h2 id="pvMine-h">Your leave</h2>
+      <ul id="pvList"></ul>
+    </section>
+  </main>
+
+  <script src="shared.js"></script>
+  <script src="planleave.js"></script>
+  <script src="/shell/shell.js"></script>
+</body>
+</html>

@@ -86,6 +86,27 @@
     return box;
   }
 
+  // How the workshop left each job (End of shift, 0.2.73): reports since the day checked, and any notes.
+  function shiftReports(d) {
+    var box = document.getElementById("mcShift"), r = d.shiftReports;
+    box.hidden = !r.jobs.length && !r.notes.length;
+    var who = function (x) { return x.by + (x.date === d.date ? "" : ", " + longDay(x.date)); };
+    var ul = el("ul", "mc-list");
+    r.jobs.forEach(function (j) {
+      j.reports.forEach(function (x, i) {
+        var li = el("li");
+        li.append(i ? el("span", "mc-sub", j.name) : link("/job.html?id=" + j.id + "#issues", j.name), " ", el("b", x.tell ? "mc-tell" : "mc-left", x.label), " ", el("span", "mc-sub", who(x)));
+        ul.append(li);
+      });
+    });
+    r.notes.forEach(function (n) {
+      var li = el("li");
+      li.append(el("span", "mc-sub", "Note from " + who(n) + ": "), el("span", "mc-issue", n.note));
+      ul.append(li);
+    });
+    box.replaceChildren(el("h3", "mc-h3", "End of shift reports"), ul);
+  }
+
   function render() {
     var d = data;
     document.getElementById("mcH").textContent = "Morning check: " + longDay(d.date);
@@ -97,6 +118,7 @@
     var rows = document.getElementById("mcRows");
     rows.replaceChildren.apply(rows, d.jobs.map(row));
     document.querySelector(".mc-table").hidden = !d.jobs.length;
+    shiftReports(d);
     var attend = document.getElementById("mcAttend");
     attend.replaceChildren();
     [

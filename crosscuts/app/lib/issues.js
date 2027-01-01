@@ -171,4 +171,4 @@ function resolve(db, req, issueId, body) {
   })();
 }
 
-module.exports = { listFor, openCount, raise, resolve, canResolve };
+module.exports = { recipients, listFor, openCount, raise, resolve, canResolve };

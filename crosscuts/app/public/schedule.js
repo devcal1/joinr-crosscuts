@@ -53,7 +53,7 @@
   // waits for the answer (4 seconds at most), so the controls never flash up or vanish.
   const shell = window.cc && window.cc.ready ? window.cc : null;
   const can = (key) => !!shell && shell.can(key);
-  const canEdit = () => can("board.edit");
+  const canEdit = () => can("board.edit") && !(window.cc && window.cc.away); // away: only the phone board (exception 12)
   const canEditJob = () => canEdit() || can("jobs.edit");
   function applyAccess() {
     document.body.classList.toggle("board-view", !canEdit());

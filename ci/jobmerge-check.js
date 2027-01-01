@@ -153,7 +153,7 @@ db.prepare("INSERT INTO follows (user_id, entity_type, entity_id) VALUES (2, 'jo
 db.prepare("INSERT INTO notifications (user_id, kind, title, link, entity_type, entity_id) VALUES (1, 'k', 't', ?, 'job', ?)").run(`/job.html?id=${DUP}`, String(DUP));
 db.prepare("INSERT INTO notifications (user_id, kind, title, link) VALUES (1, 'k', 't2', ?)").run(`/job.html?id=${DUP}#tab-notes`);
 db.prepare("INSERT INTO notifications (user_id, kind, title, link) VALUES (1, 'k', 'other job', ?)").run(`/job.html?id=${DUP}9`);
-db.prepare("INSERT INTO shift_reports (user_id, date, note, job_ids, sent_at) VALUES (1, '2026-02-02', '', ?, '2026-02-02T00:00:00Z')").run(JSON.stringify([5, DUP, KEEP]));
+db.prepare("INSERT INTO shift_reports (user_id, date, note, job_ids, job_states, sent_at) VALUES (1, '2026-02-02', '', ?, ?, '2026-02-02T00:00:00Z')").run(JSON.stringify([5, DUP, KEEP]), JSON.stringify({ [DUP]: "ready" }));
 db.pragma("foreign_keys = ON");
 // The audit log keeps old entries as they are.
 db.prepare("INSERT INTO audit_log (action, entity_type, entity_id) VALUES ('job.update', 'job', ?)").run(String(DUP));
@@ -225,6 +225,7 @@ ok(one("SELECT link FROM notifications WHERE title = 't'").link === `/job.html?i
 ok(one("SELECT link FROM notifications WHERE title = 't2'").link === `/job.html?id=${KEEP}#tab-notes`, "notification link keeps its tab");
 ok(one("SELECT link FROM notifications WHERE title = 'other job'").link === `/job.html?id=${DUP}9`, "a link to another job (same digits) is untouched");
 ok(one("SELECT job_ids FROM shift_reports").job_ids === JSON.stringify([5, KEEP]), "shift report job list: " + one("SELECT job_ids FROM shift_reports").job_ids);
+ok(one("SELECT job_states FROM shift_reports").job_states === JSON.stringify({ [KEEP]: "ready" }), "how the job was left moves with it");
 ok(count("SELECT COUNT(*) AS n FROM job_not_duplicate") === 0, "dismissals naming the duplicate are gone");
 // Audit: old entries untouched, a merge entry and a delete entry added.
 ok(count("SELECT COUNT(*) AS n FROM audit_log WHERE entity_type = 'job' AND entity_id = ? AND action = 'job.update'", String(DUP)) === 1, "the duplicate's old audit entry stays");

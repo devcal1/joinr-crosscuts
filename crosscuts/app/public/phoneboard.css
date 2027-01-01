@@ -7,7 +7,7 @@
   body:not(.tv-mode) > #main { display: none; }
   body:not(.tv-mode) > .pb { display: block; }
 
-  .pb { padding: 16px; overflow-x: clip; font: 15px/1.45 var(--font); touch-action: pan-y pinch-zoom; } /* sideways strokes: shared.js swipeSteps */
+  .pb { min-height: calc(100vh - 110px); box-sizing: border-box; padding: 16px; overflow-x: clip; font: 15px/1.45 var(--font); touch-action: pan-y pinch-zoom; } /* sideways strokes: shared.js swipeSteps */
   .pb-in-next { animation: pb-next 160ms ease-out; }
   .pb-in-prev { animation: pb-prev 160ms ease-out; }
   .pb h1, .pb h2, .pb h3, .pb p { margin: 0; }
@@ -31,13 +31,18 @@
   .pb-days { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .pb-weekhead .pb-days { margin-top: 6px; border-bottom: 1px solid var(--na); }
   .pb-weekhead .pb-days span { padding: 5px 3px; color: var(--label); font-size: 11px; font-weight: 700; white-space: nowrap; }
-  .pb h3 { margin-top: 12px; color: var(--teal-tint); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .pb-panel { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; margin-top: 12px; }
+  .pb-panel .hs-btn { min-height: 44px; }
+  .pb h3 { color: var(--teal-tint); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
 
   .pb-job { padding-top: 7px; border-bottom: 1px solid var(--hairline); }
   .pb-job h4 { margin: 0; color: var(--white); font-size: 14px; overflow-wrap: anywhere; }
   .pb-job h4 span { margin-left: 6px; color: var(--label); font-size: 12px; font-weight: 400; }
   .pb-job .pb-days { margin-top: 4px; }
   .pb-job .pb-days > div { min-height: 14px; padding: 2px 2px 5px; }
+  .pb-job .pb-days > button { display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; min-width: 0; min-height: 44px; margin: 0; padding: 2px 2px 5px; color: inherit; background: none; border: 0; border-left: 1px solid var(--hairline); font: inherit; text-align: left; cursor: pointer; }
+  .pb-job .pb-days > button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+  .pb-plus { margin: auto 0; color: var(--muted); font-size: 18px; text-align: center; }
   .pb .pb-wknd { background: var(--weekend); }
   .pb .pb-now { background: var(--teal-8); }
   .pb .pb-flag { padding-left: 4px; background: var(--orange-16); border-left: 3px solid var(--orange); }
@@ -45,8 +50,7 @@
   .pb-chip.pb-away { color: var(--muted); background: var(--na); }
   .pb-chip.pb-over { outline: 2px solid var(--orange); outline-offset: -2px; }
 
-  /* Room below, so the last week can still come up to the top, even an empty one. */
-  .pb-start { margin-top: 24px; min-height: calc(100vh - var(--pb-top, 58px)); }
+  .pb-start { margin-top: 24px; }
   .pb-start h2 { color: var(--label); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
   .pb-start li { padding: 9px 0; color: var(--white); border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
   .pb-start ul { margin: 0; padding: 0; list-style: none; }
@@ -55,3 +59,20 @@
 @keyframes pb-next { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
 @keyframes pb-prev { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .pb-in-next, .pb-in-prev { animation: none; } }
+
+/* The phone board's sheets: the staff for a day, and Add job (board.edit). */
+.cc-dialog.pb-sheet { width: 100%; max-width: 100%; max-height: 85dvh; margin: auto 0 0; padding: 16px; box-sizing: border-box; overflow-y: auto; border-radius: var(--r-card) var(--r-card) 0 0; border-bottom: 0; font: 15px/1.45 var(--font); }
+.pb-sheet h2 { margin: 0; color: var(--white); font-size: 18px; overflow-wrap: anywhere; }
+.pb-sheet-sub { margin: 2px 0 10px; color: var(--label); font-size: 13px; }
+.pb-sheet-msg { margin: 8px 0 0; color: var(--orange-tint); }
+.pb-sheet-msg:empty { display: none; }
+.pb-sheet > .hs-btn { width: 100%; min-height: 52px; margin-top: 12px; justify-content: center; }
+.pb-sheet .hs-input { width: 100%; min-height: 48px; margin-bottom: 10px; box-sizing: border-box; font-size: 16px; }
+.pb-staff { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pb-staff.pb-found { grid-template-columns: minmax(0, 1fr); }
+.pb-found .pb-sheet-sub { margin: 0; }
+.pb-staff .hs-btn { display: block; min-height: 48px; padding: 8px 10px; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.pb-staff .hs-btn span { display: block; color: var(--label); font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.pb-staff .hs-btn .pb-warn { color: var(--orange-tint); }
+.pb-staff .hs-btn[aria-pressed="true"] { color: var(--white); background: var(--teal-16); border-color: var(--teal); }
+.pb-sheet .pb-off { width: 100%; min-height: 48px; margin-top: 12px; justify-content: center; }

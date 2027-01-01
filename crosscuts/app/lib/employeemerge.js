@@ -37,6 +37,7 @@ const HANDLED = {
   worker: {
     assignments: ["worker_id"],
     leave: ["worker_id"],
+    leave_requests: ["worker_id"], // 0.2.73: Plan leave
     users: ["worker_id"],
     pay_people: ["worker_id"],
   },
@@ -446,6 +447,7 @@ function merge(db, req, rawDup, rawKeep, today = sydneyToday()) {
       ).run(dup.wid, keep.wid);
       db.prepare("UPDATE assignments SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
       db.prepare("UPDATE leave SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
+      db.prepare("UPDATE leave_requests SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
       db.prepare("UPDATE users SET worker_id = ? WHERE worker_id = ?").run(keep.wid, dup.wid);
       // Merging an active worker into an archived one: the kept worker comes back, or a current
       // employee would leave the board and the pay run (both need an active worker).

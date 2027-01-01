@@ -168,6 +168,32 @@ expect_eq "$(m25_q "SELECT note FROM shift_reports WHERE user_id = ? AND date = 
 req POST /api/shift/report "$WSHOP" "{\"date\":\"$M25_TODAY\",\"note\":\"$M25_TAG updated\",\"jobIds\":[$M25_J]}"
 expect_status 200 "today's page is accepted"
 
+echo "--- how each job was left (0.2.73) ---"
+m25_send() { req POST /api/shift/report "$WSHOP" "{\"note\":\"$M25_TAG updated\",\"jobIds\":[$M25_J],\"jobStates\":$1}"; }
+m25_told() { # the alerts the project manager has about the install job's state
+  req GET "/api/notifications?limit=50" "$DPM"
+  jqr "[.rows[] | select(.kind == \"shift.state\" and .link == \"/job.html?id=$M25_J#issues\")] | length"
+}
+req GET "/api/shift/today?add=$M25_ADD" "$WSHOP"
+expect_jq '([.states[] | select(.panel == "manufacturing")] | length) == 5 and ([.states[] | select(.panel == "installing")] | length) == 4 and ([.states[] | select(.photo)] | map(.key)) == ["finished"]' "five and four answers; only Finished needs photos"
+m25_send "{\"$M25_J\":\"nope\"}"; expect_status 400 "not an answer"
+m25_send "{\"$M25_K\":\"cutting\"}"; expect_status 400 "a job that isn't on the report"
+m25_send "{\"$M25_J\":\"delivered\"}"; expect_status 200 "delivered"
+expect_jq ".jobStates == {\"$M25_J\":\"delivered\"}" "kept"
+expect_eq "$(m25_told)" "0" "delivered tells nobody"
+m25_send "{\"$M25_J\":\"return\"}"; expect_status 200 "need to return"
+m25_send "{\"$M25_J\":\"return\"}"; expect_eq "$(m25_told)" "1" "the project manager is told, once"
+m25_send "{\"$M25_J\":\"finished\"}"; expect_status 200 "finished, with photos today"
+expect_eq "$(m25_told)" "2" "and told again when it changes"
+req POST /api/job-records "$DPM" "{\"name\":\"$M25_TAG bare\",\"stage\":\"won\"}"; M25_B=$(jqr '.id')
+req POST /api/shift/report "$WSHOP" "{\"jobIds\":[$M25_B],\"jobStates\":{\"$M25_B\":\"finished\"}}"
+expect_status 400 "finished without photos is refused"
+expect_jq '.error | contains("Add photos of")' "and says so"
+req GET "/api/job-records/$M25_J/issues" "$DPM"
+expect_jq '.shiftStates[0].label == "Finished" and .shiftStates[0].by != null' "the job page has it"
+req GET /api/morning-check "$SCHED"
+expect_jq "[.shiftReports.jobs[] | select(.id == $M25_J)][0].reports[0].label == \"Finished\"" "and the Morning check"
+
 echo "--- the reminder time ---"
 req GET /api/settings "$ADMIN"
 expect_jq '.shift.reminderTime == "16:00"' "16:00 by default"

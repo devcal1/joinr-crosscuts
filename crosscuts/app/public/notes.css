@@ -202,3 +202,7 @@ body {
 .mc-h3 { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange-tint); }
 .mc-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13px; }
 .mc-issue { color: var(--body); }
+.mc-shift { margin: 0 0 12px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--hairline); border-radius: var(--r-card); }
+.mc-shift .mc-h3 { color: var(--label); }
+.mc-left { color: var(--teal-tint); }
+.mc-tell { color: var(--orange-tint); }

@@ -186,3 +186,12 @@ Todd answered each of these one at a time:
 - What each role gets is section 1a of the plan. Admin (other than Todd), Ordering, Showroom and Clock get nothing.
 - Sign-in length: 4 months wanted; Cloudflare's longest is one month, so one month.
 - **Clocking in and out stays on the workshop tablets only** (Todd, 2027-01-01; reverses the 2026-12-23 wish to clock from a phone).
+
+## Staff views on the phone (Todd, 2027-01-01, going through Sam's, Aaron's and Brady's phones)
+
+- **Phone board:** one week at a time, this week first; swiping shows the weeks either side.
+- **Scheduling (Sam, Aaron) adds jobs and staff on the phone board**, only jobs already in Crosscuts. Everyone else only looks (reverses "view only for everyone").
+- **Workshop (Brady) gets Photos.**
+- **End of shift, per job:** Manufacturing: cutting, assembling, painting, installing hardware, ready to install. Installing: delivered, need to return to install, finished with issues, finished. Finished needs photos.
+- **Where the office sees it:** the job page and the Morning check, plus alerts to the project manager and Scheduling for need to return, finished with issues and finished.
+- **Plan leave** in everyone's own menu, two weeks' notice at least; sooner, talk to Todd in person. **Only Todd approves**; Scheduling sees what is waiting.

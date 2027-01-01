@@ -109,7 +109,8 @@ const PRESETS = {
   showroom: ["photos.search", "orders.view"],
   // M7: the workshop TV and workshop logins (docs/plans/m7-contracts.md section 4).
   // 0.2.2: and the Workshop notes wall. 0.2.4: and the end-of-shift page.
-  workshop: ["board.view", "orders.view", "planner.view", "notes.workshop", "shift.report"],
+  // photos.search: Todd, 2027-01-01.
+  workshop: ["board.view", "orders.view", "planner.view", "notes.workshop", "shift.report", "photos.search"],
   // M10 (docs/plans/m10-contracts.md section 3): Ordering places orders (marking a job's last line
   // ordered makes its progress invoice due); the Workshop Manager receives them, without the job pages.
   ordering: [

@@ -7,7 +7,9 @@
 
   const $ = (id) => document.getElementById(id);
   const PANEL = { installing: "Install", manufacturing: "Manufacturing" };
+  const PANEL_LONG = { installing: "Installing", manufacturing: "Manufacturing" };
   let data = null;
+  let picks = {}; // how a job was left, as picked here and not sent yet: {jobId: key, or null for none}
   let added = [];
   // What each card holds that isn't on the server yet (the issue being typed, the last upload's
   // message), kept while the cards are drawn again after an upload.
@@ -43,6 +45,52 @@
     } catch (e) { /* not kept */ }
   }
 
+  // The picks stay on this phone until they are sent.
+  const picksKey = (date) => "cc.shift.states." + date;
+  function loadPicks(date) {
+    try {
+      return JSON.parse(sessionStorage.getItem(picksKey(date))) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+  function savePicks() {
+    try {
+      sessionStorage.setItem(picksKey(data.date), JSON.stringify(picks));
+    } catch (e) { /* not kept */ }
+  }
+  const sentState = (id) => (data.report && data.report.jobStates[id]) || null;
+  const stateOf = (id) => (id in picks ? picks[id] : sentState(id));
+  const unsent = () => Object.keys(picks).some((id) => picks[id] !== sentState(id));
+  // Finished needs photos: the jobs marked so that have none today.
+  const needPhotos = () => data.jobs.filter((j) => !j.photosToday.length && data.states.some((s) => s.photo && s.key === stateOf(j.id)));
+
+  // "How was it left?": one button per answer, for the panel the job was worked in (both for a job that was
+  // added, or is on both). Pressing the picked one again clears it.
+  function stateButtons(j) {
+    const box = el("div", { class: "sh-states" });
+    const panels = Object.keys(PANEL).filter((p) => !j.panels.length || j.panels.includes(p)).reverse();
+    for (const p of panels) {
+      const set = el("div", { class: "sh-state-set", role: "group", "aria-label": `${PANEL_LONG[p]}: how was ${j.name} left?` });
+      for (const s of data.states.filter((x) => x.panel === p)) {
+        const b = el("button", { class: "hs-btn sh-pick", type: "button", text: s.label, "aria-pressed": String(stateOf(j.id) === s.key), "data-key": j.id + ":" + s.key });
+        b.addEventListener("click", () => {
+          const now = stateOf(j.id) === s.key ? null : s.key;
+          picks[j.id] = now;
+          savePicks();
+          $("shSendMsg").textContent = "";
+          if (now === "finished_issues") kept.get(j.id).open = true; // say what they are
+          render();
+          const again = document.querySelector(`[data-key="${j.id}:${s.key}"]`);
+          if (again) again.focus({ preventScroll: true });
+        });
+        set.append(b);
+      }
+      box.append(el("p", { class: "sh-h2", text: PANEL_LONG[p] }), set);
+    }
+    return box;
+  }
+
   function plural(n, one, many) {
     return `${n} ${n === 1 ? one : many}`;
   }
@@ -63,19 +111,20 @@
   }
 
   function card(j) {
-    const c = el("article", { class: "sh-card" });
+    const c = el("article", { class: "sh-card", "data-job": j.id });
     if (!kept.has(j.id)) kept.set(j.id, { text: "", open: false, attach: false, msg: "", good: false });
     const k = kept.get(j.id);
     const sub = el("p", { class: "sh-sub" });
     for (const p of j.panels) sub.append(el("span", { class: p === "installing" ? "hs-badge hs-badge-teal sh-panel" : "hs-badge sh-panel", text: PANEL[p] || p }));
     if (!j.panels.length) sub.append(el("span", { class: "hs-badge hs-badge-na sh-panel", text: "Added" }));
     sub.append(document.createTextNode([j.clientName, j.siteAddress].filter(Boolean).join(" · ")));
-    c.append(el("h2", { text: j.name }), sub);
+    c.append(el("h2", { text: j.name }), sub, el("p", { class: "sh-ask", text: "How was it left?" }), stateButtons(j));
 
     const photos = el("div", { class: "sh-photos" });
     for (const p of j.photosToday) photos.append(el("a", { href: p.url, target: "_blank", rel: "noopener" }, el("img", { src: p.thumbUrl, alt: "Photo", loading: "lazy" })));
     if (j.photosToday.length) c.append(photos);
-    c.append(el("p", { class: "sh-count", text: j.photosToday.length ? `${plural(j.photosToday.length, "photo", "photos")} today` : "No photos today" }));
+    if (needPhotos().includes(j)) c.append(el("p", { class: "sh-need", text: "Add photos of the finished job. The report can't go without them." }));
+    else c.append(el("p", { class: "sh-count", text: j.photosToday.length ? `${plural(j.photosToday.length, "photo", "photos")} today` : "No photos today" }));
 
     const msg = el("p", { class: k.good ? "sh-msg sh-good" : "sh-msg", role: "status", text: k.msg });
     const file = el("input", { class: "sh-file", type: "file", accept: "image/jpeg,image/png,image/webp,image/*", multiple: true, "aria-label": "Photos for " + j.name });
@@ -170,13 +219,13 @@
     const issues = data.jobs.reduce((n, j) => n + j.issues.length, 0);
     const line = $("shSent");
     line.replaceChildren(
-      el("b", { text: sent ? `Sent ${sent}` : "Not sent yet" }),
+      el("b", { text: sent ? (unsent() ? `Changed since ${sent}, not sent` : `Sent ${sent}`) : "Not sent yet" }),
       " \u00b7 " + (none ? "no jobs yet" : [plural(data.jobs.length, "job", "jobs"), plural(photos, "photo", "photos"), plural(issues, "issue", "issues")].join(" \u00b7 "))
     );
-    line.classList.toggle("is-sent", !!sent);
+    line.classList.toggle("is-sent", !!sent && !unsent());
     line.hidden = false;
-    $("shDone").textContent = sent ? `Report sent at ${sent}. You can send it again to update it.` : "";
-    $("shDone").hidden = !sent;
+    $("shDone").textContent = sent && !unsent() ? `Report sent at ${sent}. You can send it again to update it.` : "";
+    $("shDone").hidden = !sent || unsent();
     if (!noteTouched) $("shNote").value = data.report ? data.report.note : "";
     syncBar();
   }
@@ -187,7 +236,7 @@
   function syncBar() {
     const send = $("shSendBtn");
     send.textContent = data.report ? "Send again" : "Send report";
-    send.classList.toggle("hs-btn-primary", !data.report || noteTouched);
+    send.classList.toggle("hs-btn-primary", !data.report || noteTouched || unsent());
     send.disabled = sending;
     $("shNoteBtn").textContent = $("shNote").value.trim() ? "Edit note" : "Add note";
     $("shNoteBtn").disabled = false;
@@ -251,6 +300,7 @@
     let next = await get();
     // The first load, or the first of a new day: the jobs added by search are that day's.
     if (!data || next.date !== data.date) {
+      picks = loadPicks(next.date);
       added = loadAdded(next.date);
       if (had || added.length) next = await get();
     }
@@ -309,13 +359,24 @@
 
   let sending = false;
   $("shSendBtn").addEventListener("click", async () => {
-    if (sending) return;
+    if (sending || !data) return;
+    const need = needPhotos();
+    if (need.length) {
+      $("shSendMsg").textContent = `Add photos of ${need.map((j) => j.name).join(" and ")} first. A finished job needs them.`;
+      const card = document.querySelector(`[data-job="${need[0].id}"]`);
+      if (card) card.scrollIntoView({ block: "center" });
+      return;
+    }
     sending = true;
     $("shSendBtn").disabled = true;
     $("shSendMsg").textContent = "";
     try {
       const note = $("shNote").value;
-      await api("/api/shift/report", { method: "POST", body: JSON.stringify({ date: data.date, note, jobIds: data.jobs.map((j) => j.id) }) });
+      const jobStates = {};
+      for (const j of data.jobs) if (stateOf(j.id)) jobStates[j.id] = stateOf(j.id);
+      await api("/api/shift/report", { method: "POST", body: JSON.stringify({ date: data.date, note, jobIds: data.jobs.map((j) => j.id), jobStates }) });
+      picks = {};
+      savePicks();
       if ($("shNote").value === note) {
         noteTouched = false; // nothing typed while it was going
         $("shNoteSec").hidden = true;

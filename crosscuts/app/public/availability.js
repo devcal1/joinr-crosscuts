@@ -71,6 +71,8 @@
   // --- state ---------------------------------------------------------------------------------
   let workers = [];
   let leave = [];
+  let requests = [];
+  let canDecide = false;
   let showAll = false; // the full-time workers, below the part-timers
   let loaded = false;
   let seq = 0; // the newest load wins
@@ -98,10 +100,12 @@
     const today = sydneyToday();
     const qs = new URLSearchParams({ from: addDays(today, -30), to: addDays(today, 366) });
     try {
-      const data = await api("/api/availability?" + qs);
+      const [data, asked] = await Promise.all([api("/api/availability?" + qs), api("/api/leave-requests")]);
       if (mine !== seq) return;
       workers = data.workers || [];
       leave = data.leave || [];
+      requests = asked.requests;
+      canDecide = asked.canDecide;
       loaded = true;
       setMessage("");
       render();
@@ -111,7 +115,50 @@
     }
   }
 
+  function renderRequests() {
+    $("requests").hidden = !requests.length;
+    $("requestsCount").textContent = canDecide ? String(requests.length) : "Todd approves these";
+    $("requestList").replaceChildren(...requests.map((r) => {
+      const row = el("div", { class: "av-request" }, el("div", null, el("b", { text: r.worker.name }), " ", fmtAway(r.from, r.to), r.note ? el("p", { text: r.note }) : null));
+      // Anyone already booked off on those days, to see before answering.
+      const also = [...new Set(leave.filter((l) => l.from <= r.to && l.to >= r.from && l.worker.id !== r.worker.id).map((l) => l.worker.name))];
+      if (also.length) row.firstChild.append(el("p", { class: "av-also", text: "Also away then: " + also.join(", ") }));
+      if (canDecide) {
+        const acts = el("div", { class: "av-request-acts" });
+        for (const [approve, label] of [[true, "Approve"], [false, "Decline"]]) {
+          const b = el("button", { type: "button", class: approve ? "hs-btn hs-btn-primary" : "hs-btn", text: label, "aria-label": `${label} leave for ${r.worker.name}` });
+          b.addEventListener("click", () => openDecide(r, approve));
+          acts.append(b);
+        }
+        row.append(acts);
+      }
+      return row;
+    }));
+  }
+
+  function openDecide(r, approve) {
+    const err = errorLine();
+    const reply = el("textarea", { id: "rqReply", class: "hs-input", maxlength: "500", rows: "3" });
+    const yes = el("button", { type: "submit", class: approve ? "hs-btn hs-btn-primary" : "hs-btn hs-btn-stop", text: approve ? "Approve" : "Decline" });
+    const root = el("form", { class: "cc-dialog-form", novalidate: true },
+      el("h2", { class: "cc-dialog-title", id: "dlgTitle", text: approve ? "Approve this leave?" : "Decline this leave?" }),
+      el("p", { class: "cc-dialog-note", text: `${r.worker.name}, ${fmtAway(r.from, r.to)}.${approve ? " The board will show them as away." : ""}` }),
+      field("Reply (optional)", reply, "rqReply"), err, el("div", { class: "cc-dialog-actions" }, closeBtn(), yes));
+    root.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      busy(root, err, async () => {
+        await api(`/api/leave-requests/${r.id}/decide`, { method: "POST", body: JSON.stringify({ approve, reply: reply.value }) });
+        dlg.close();
+        await load();
+        setMessage(approve ? "Leave approved" : "Leave declined", "ok");
+      });
+    });
+    show(root);
+    yes.focus();
+  }
+
   function render() {
+    renderRequests();
     renderWorkers();
     syncFilter();
     renderLeave();

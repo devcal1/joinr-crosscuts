@@ -139,8 +139,8 @@ ph_role() { # who, tabs (labels), home, allowed pages, refused pages
 ph_role pm '["Planner","Jobs","Board","Photos"]' /planner.html "/planner.html /jobview.html /schedule.html /search.html" "/shift.html /orders.html /tasks.html /messages.html /workers.html /settings.html /pipeline.html /setup.html"
 ph_role sched '["Board","Planner","Photos","End of shift"]' /schedule.html "/schedule.html /planner.html /search.html /shift.html" "/jobview.html /jobs.html /orders.html /tasks.html /workers.html"
 ph_role wman '["Board","Planner","Photos","End of shift"]' /schedule.html "/schedule.html /planner.html /search.html /shift.html" "/jobview.html /orders.html /tasks.html"
-ph_role shop '["Board","End of shift"]' /schedule.html "/schedule.html /shift.html" "/planner.html /search.html /jobview.html /orders.html"
-ph_role order '[]' "" "" "/schedule.html /orders.html /planner.html /search.html"
+ph_role shop '["Board","End of shift","Photos"]' /schedule.html "/schedule.html /shift.html /search.html /planleave.html" "/planner.html /jobview.html /orders.html"
+ph_role order '[]' "" "" "/schedule.html /orders.html /planner.html /search.html /planleave.html"
 ph_role admin2 '[]' "" "" "/schedule.html /users.html /settings.html"
 ph_role two '["Planner","Jobs","Board","Photos","End of shift"]' /planner.html "/planner.html /shift.html /jobview.html" "/orders.html"
 
@@ -150,11 +150,28 @@ away GET "/api/schedule?week=$D_WEEK" "$(PHJ shop)"; expect_status 200 "the work
 away GET /api/shift/today "$(PHJ sched)"; expect_status 200 "scheduling's End of shift"
 away GET /api/photos "$(PHJ wman)"; expect_status 200 "the workshop manager's photos"
 for ph_c in "pm /api/notifications" "pm /api/tasks" "pm /api/orders" "pm /api/shift/today" "sched /api/job-records" "shop /api/planner/events" \
-  "shop /api/photos" "sched /api/tasks" "order /api/schedule" "admin2 /api/users" "admin2 /api/audit" "admin2 /api/remote/settings"; do
+  "shop /api/orders" "sched /api/tasks" "order /api/schedule" "admin2 /api/users" "admin2 /api/audit" "admin2 /api/remote/settings"; do
   away GET "${ph_c#* }" "$(PHJ "${ph_c%% *}")"; expect_status 403 "away: $ph_c"
 done
-away POST /api/rows "$(PHJ sched)" "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
-expect_status 403 "the board is view only away"
+# The phone board (Todd, 2027-01-01): Scheduling adds jobs and staff; everyone else only looks.
+for ph_w in pm wman shop; do
+  away POST /api/rows "$(PHJ $ph_w)" "{\"weekStart\":\"$D_WEEK\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
+  expect_status 403 "the board is view only away: $ph_w"
+done
+away GET "/api/job-records/search?q=a&kind=jobs" "$(PHJ sched)"; expect_status 200 "Scheduling finds a job away"
+away POST /api/rows "$(PHJ sched)" '{"weekStart":"2035-06-04","panel":"manufacturing","jobName":"No such job in Crosscuts"}'
+expect_status 400 "the board never makes a job"
+away POST /api/rows "$(PHJ sched)" "{\"weekStart\":\"2035-06-04\",\"panel\":\"manufacturing\",\"jobId\":$D_JOB}"
+expect_status 201 "Scheduling adds a job away"; PH_ROW=$(jqr '.rowId')
+away GET /api/workers "$(PHJ sched)"; PH_WORKER=$(jqr '[.[] | select(.archived | not)][0].id')
+away POST "/api/rows/$PH_ROW/assignments" "$(PHJ sched)" "{\"day\":\"tue\",\"workerId\":$PH_WORKER}"
+expect_status 201 "and staff"; PH_AS=$(jqr '.assignmentId')
+away DELETE "/api/assignments/$PH_AS" "$(PHJ wman)"; expect_status 403 "the workshop manager can't"
+away PATCH "/api/rows/$PH_ROW/move" "$(PHJ sched)" '{"week":"next"}'; expect_status 403 "moving jobs stays at the workshop"
+away DELETE "/api/assignments/$PH_AS" "$(PHJ sched)"; expect_status 204 "staff off again"
+away DELETE "/api/rows/$PH_ROW" "$(PHJ sched)"; expect_status 204 "and the job"
+away GET /api/leave-requests/mine "$(PHJ shop)"; expect_status 200 "the workshop's Plan leave"
+away GET /api/leave-requests "$(PHJ sched)"; expect_status 403 "the waiting list isn't on the phone"
 away POST /api/job-records "$(PHJ pm)" '{"name":"no"}'
 expect_status 403 "no new jobs away"
 away GET /photos/nothing.jpg "$(PHJ order)"; expect_status 403 "no photo files for a login with no pages"

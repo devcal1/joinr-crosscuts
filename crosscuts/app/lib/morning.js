@@ -8,6 +8,7 @@
 const audit = require("./audit");
 const settings = require("./settings");
 const production = require("./production");
+const shift = require("./shift");
 const { bad, notFound } = require("./httperror");
 const { DATE_RE, sydneyToday, sydneyMonday, addDays, parseDateUTC } = require("./time");
 
@@ -137,6 +138,8 @@ function check(db, date) {
     readyNotPlaced,
     installsNoPromised,
     openIssues,
+    // The end of shift reports since that day (0.2.73).
+    shiftReports: shift.reportsSince(db, day),
   };
 }
 

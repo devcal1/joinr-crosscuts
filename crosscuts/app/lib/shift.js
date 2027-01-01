@@ -19,6 +19,21 @@ const { sydneyMonday, sydneyParts, sydneyInstant, boardDayKey } = require("./tim
 const NOTE_MAX = 2000;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CLOSED = ["complete", "invoiced", "lost", "archived"];
+// How a job was left at the end of the shift (Todd, 2027-01-01), by the board panel it was worked in.
+// photo: needs at least one of today's photos before the report can go. tell: the project manager and
+// Scheduling get an alert.
+const STATES = [
+  { key: "cutting", panel: "manufacturing", label: "Cutting" },
+  { key: "assembling", panel: "manufacturing", label: "Assembling" },
+  { key: "painting", panel: "manufacturing", label: "Painting" },
+  { key: "hardware", panel: "manufacturing", label: "Installing hardware" },
+  { key: "ready", panel: "manufacturing", label: "Ready to install" },
+  { key: "delivered", panel: "installing", label: "Delivered" },
+  { key: "return", panel: "installing", label: "Need to return to install", tell: true },
+  { key: "finished_issues", panel: "installing", label: "Finished with issues", tell: true },
+  { key: "finished", panel: "installing", label: "Finished", photo: true, tell: true },
+];
+const STATE = new Map(STATES.map((s) => [s.key, s]));
 const userId = (req) => (req && req.user && req.user.id != null ? req.user.id : null);
 
 // Sydney today's date, its Monday and its board day key ('wknd' on Saturday and Sunday).
@@ -48,10 +63,12 @@ function dayStartUtc(date) {
   return sydneyInstant(date, "00:00").toISOString().replace("T", " ").slice(0, 19);
 }
 
+function photosOn(db, jobId, date) {
+  return db.prepare("SELECT id, filename, thumb_filename, tags FROM photos WHERE job_id = ? AND created_at >= ? ORDER BY id").all(jobId, dayStartUtc(date));
+}
+
 function jobCard(db, req, job, panels, date) {
-  const photos = db
-    .prepare("SELECT id, filename, thumb_filename, tags FROM photos WHERE job_id = ? AND created_at >= ? ORDER BY id")
-    .all(job.id, dayStartUtc(date))
+  const photos = photosOn(db, job.id, date)
     .map((p) => ({ id: p.id, url: `/photos/${p.filename}`, thumbUrl: `/photos/${p.thumb_filename}`, tags: p.tags }));
   return {
     id: job.id,
@@ -68,7 +85,7 @@ function jobCard(db, req, job, panels, date) {
 function reportOf(db, uid, date) {
   const r = db.prepare("SELECT * FROM shift_reports WHERE user_id = ? AND date = ?").get(uid, date);
   if (!r) return null;
-  return { note: r.note, jobIds: JSON.parse(r.job_ids || "[]"), sentAt: r.sent_at };
+  return { note: r.note, jobIds: JSON.parse(r.job_ids || "[]"), jobStates: JSON.parse(r.job_states), sentAt: r.sent_at };
 }
 
 // The shift page's data. extraIds: jobs the person added by search (shown after the board's).
@@ -96,8 +113,52 @@ function today(db, req, extraIds = [], now = new Date()) {
     worker: worker ? { id: worker.id, name: worker.name, hue: worker.hue } : null,
     installDay: rows.some((r) => r.panel === "installing"),
     jobs,
+    states: STATES.map(({ key, panel, label, photo }) => ({ key, panel, label, photo: !!photo })),
     report,
   };
+}
+
+// How one job was last left, newest first: [{state, label, by, date, sentAt}].
+function statesOf(db, jobId, limit = 5) {
+  return db
+    .prepare(
+      `SELECT s.value AS state, u.display_name AS by, r.date, r.sent_at FROM shift_reports r JOIN json_each(r.job_states) s
+         JOIN users u ON u.id = r.user_id WHERE s.key = ? ORDER BY r.date DESC, r.sent_at DESC LIMIT ?`
+    )
+    .all(String(jobId), limit)
+    .map((r) => ({ state: r.state, label: STATE.has(r.state) ? STATE.get(r.state).label : r.state, by: r.by, date: r.date, sentAt: r.sent_at }));
+}
+
+// The reports from `from` on, for the Morning check: {jobs: [{id, name, reports: [{label, tell, by, date}]}], notes: [{by, date, note}]}.
+function reportsSince(db, from) {
+  const jobs = new Map();
+  const notes = [];
+  const rows = db.prepare("SELECT r.*, u.display_name AS by FROM shift_reports r JOIN users u ON u.id = r.user_id WHERE r.date >= ? ORDER BY r.date DESC, r.sent_at DESC").all(from);
+  const nameOf = db.prepare("SELECT name FROM jobs WHERE id = ?");
+  for (const r of rows) {
+    if (r.note) notes.push({ by: r.by, date: r.date, note: r.note });
+    for (const [id, state] of Object.entries(JSON.parse(r.job_states))) {
+      const job = nameOf.get(Number(id));
+      const s = STATE.get(state);
+      if (!job || !s) continue;
+      if (!jobs.has(id)) jobs.set(id, { id: Number(id), name: job.name, reports: [] });
+      jobs.get(id).reports.push({ label: s.label, tell: !!s.tell && !s.photo, by: r.by, date: r.date });
+    }
+  }
+  return { jobs: [...jobs.values()].sort((a, b) => a.name.localeCompare(b.name)), notes };
+}
+
+// Need to return, Finished with issues and Finished: the project manager and Scheduling hear, once per
+// change, and not again when someone else on the job has said the same that day.
+function tell(db, req, jobId, state, date) {
+  const s = STATE.get(state);
+  const others = db.prepare("SELECT job_states FROM shift_reports WHERE date = ? AND user_id <> ?").all(date, userId(req));
+  if (!s.tell || others.some((r) => JSON.parse(r.job_states)[jobId] === state)) return;
+  const job = db.prepare("SELECT id, name, project_owner_id FROM jobs WHERE id = ?").get(jobId);
+  notify.toUsers(db, issues.recipients(db, job), {
+    kind: "shift.state", title: `${job.name}: ${s.label}`, body: req.user && req.user.displayName ? `End of shift report from ${req.user.displayName}` : "",
+    link: `/job.html?id=${jobId}#issues`, entityType: "job", entityId: jobId,
+  }, { exceptUserId: userId(req) });
 }
 
 // Live jobs by name or client, for adding a job not on today's board.
@@ -130,7 +191,7 @@ function liveJob(db, jobId) {
   return job;
 }
 
-// body: {note?, jobIds?, date?}. Sending again the same day replaces the earlier report. date is the
+// body: {note?, jobIds?, jobStates?: {"<job id>": STATES key}, date?}. Sending again the same day replaces the earlier report. date is the
 // day the page was showing: a page left open since an earlier day is refused, so its jobs and note
 // are never filed as today's (a page that sends none counts as today).
 function send(db, req, body, now = new Date()) {
@@ -147,6 +208,15 @@ function send(db, req, body, now = new Date()) {
     if (!Array.isArray(b.jobIds) || !b.jobIds.every((n) => Number.isInteger(n) && n > 0)) throw bad("jobIds must be a list of job ids");
     jobIds = [...new Set(b.jobIds)];
   }
+  const jobStates = {};
+  if (b.jobStates !== undefined && b.jobStates !== null) {
+    if (typeof b.jobStates !== "object" || Array.isArray(b.jobStates)) throw bad("jobStates must be a list of jobs and how they were left");
+    for (const [id, state] of Object.entries(b.jobStates)) {
+      if (!jobIds.includes(Number(id))) throw bad("jobStates may only name jobs on the report");
+      if (!STATE.has(state)) throw bad("How a job was left must be one of " + STATES.map((s) => s.key).join(", "));
+      jobStates[Number(id)] = state;
+    }
+  }
   const { date } = dayOf(now);
   if (b.date !== undefined && b.date !== null && b.date !== date) {
     throw conflict("This page was from an earlier day, so nothing was sent. Check today's jobs and your note, then send.");
@@ -154,14 +224,22 @@ function send(db, req, body, now = new Date()) {
   const uid = userId(req);
   return db.transaction(() => {
     for (const id of jobIds) if (!db.prepare("SELECT 1 FROM jobs WHERE id = ?").get(id)) throw bad(`No such job: ${id}`);
+    for (const [id, state] of Object.entries(jobStates)) {
+      if (STATE.get(state).photo && !photosOn(db, Number(id), date).length) {
+        throw bad(`Add photos of ${db.prepare("SELECT name FROM jobs WHERE id = ?").get(id).name} first. A finished job needs them.`);
+      }
+    }
     const before = reportOf(db, uid, date);
     const at = new Date().toISOString();
     db.prepare(
-      `INSERT INTO shift_reports (user_id, date, note, job_ids, sent_at) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, date) DO UPDATE SET note = excluded.note, job_ids = excluded.job_ids, sent_at = excluded.sent_at`
-    ).run(uid, date, note, JSON.stringify(jobIds), at);
+      `INSERT INTO shift_reports (user_id, date, note, job_ids, job_states, sent_at) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, date) DO UPDATE SET note = excluded.note, job_ids = excluded.job_ids, job_states = excluded.job_states, sent_at = excluded.sent_at`
+    ).run(uid, date, note, JSON.stringify(jobIds), JSON.stringify(jobStates), at);
     const id = db.prepare("SELECT id FROM shift_reports WHERE user_id = ? AND date = ?").get(uid, date).id;
-    audit.log(req, { action: "shift.report", entityType: "shift_report", entityId: id, before, after: { date, note, jobIds } });
+    audit.log(req, { action: "shift.report", entityType: "shift_report", entityId: id, before, after: { date, note, jobIds, jobStates } });
+    for (const [id, state] of Object.entries(jobStates)) {
+      if (!before || before.jobStates[id] !== state) tell(db, req, Number(id), state, date);
+    }
     return { date, ...reportOf(db, uid, date) };
   })();
 }
@@ -233,4 +311,4 @@ function start(db) {
   timer.unref();
 }
 
-module.exports = { today, search, photoTag, liveJob, send, runReminder, dueToRemind, dayOf, start, TIME_RE };
+module.exports = { STATES, statesOf, reportsSince, today, search, photoTag, liveJob, send, runReminder, dueToRemind, dayOf, start, TIME_RE };

@@ -65,7 +65,7 @@ r.post("/shift/jobs/:id/photos", "shift.report", (req, res) => {
 
 r.get("/job-records/:id/issues", ["jobs.view", "design.view", "shift.report"], handle((req, res) => {
   const id = idParam(req.params.id);
-  res.json({ issues: issues.listFor(db, req, id), canResolve: issues.canResolve(db, req, id) });
+  res.json({ issues: issues.listFor(db, req, id), canResolve: issues.canResolve(db, req, id), shiftStates: shift.statesOf(db, id) });
 }));
 
 r.post("/job-records/:id/issues", "shift.report", handle((req, res) => {

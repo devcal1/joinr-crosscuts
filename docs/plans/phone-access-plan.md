@@ -15,11 +15,13 @@ Remote access now covers laptops as well as phones: anyone off the workshop netw
 |---|---|---|
 | Accounts | Laptop | Everything the role allows |
 | Design / PM | Phone | Planner (the main use), a short job view (quotes, location and map, notes), board, photos |
-| Scheduling | Phone | Board, Planner, photos, end of shift (sign in and out) |
+| Scheduling | Phone | Board (adds jobs and staff, 2027-01-01), Planner, photos, end of shift |
 | Workshop manager | Phone | Board, Planner, photos, end of shift (sign in and out) |
-| Workshop | Phone | Board, end of shift (sign in and out) |
+| Workshop | Phone | Board, end of shift, photos (2027-01-01) |
 
 Not named, so no tunnel access unless Todd adds them: Admin (other than Todd), Ordering, Showroom, Clock. A person with two roles gets both lists. Crosscuts enforces the list; Cloudflare only decides who may reach the login page at all.
+
+Everyone in the table but Accounts also has **Plan leave**, in the menu under their name (2027-01-01).
 
 New page needed: the **short job view** for Design / PM on a phone (mockup first).
 
@@ -91,5 +93,5 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 - **Jobs and short job view:** `jobview.html`. Away, `/job.html?id=` opens it for people without the full app.
 - **Photos away:** photo search with the menu bar, a job filter, and Add photos for `photos.admin`.
 - **On the LAN too:** Scheduling gets `shift.report` (End of shift appears in its menu, and it can raise shift issues); Workshop manager gets `photos.search`.
-- The board is view only away, for every role but Accounts and the owner.
+- The full board is view only away, for every role but Accounts and the owner. On the phone board Scheduling adds jobs and staff (0.2.73).
 - Not tested here: real phones, real Cloudflare, the published image, and opening the quote PDF from an iPhone's home-screen app.

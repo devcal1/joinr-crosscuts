@@ -47,6 +47,12 @@ a.hs-btn:hover { text-decoration: none; }
   padding: 7px 12px; background: var(--raised); color: var(--label); text-align: left;
   font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
 }
+.av-request { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px; border-bottom: 1px solid var(--hairline); }
+.av-request:last-child { border-bottom: 0; }
+.av-request b { margin-right: 8px; color: var(--white); }
+.av-request p { margin: 4px 0 0; color: var(--label); overflow-wrap: anywhere; }
+.av-request .av-also { color: var(--orange-tint); }
+.av-request-acts { display: flex; gap: 8px; }
 .av-archived td.av-name { color: var(--label); }
 .av-tag { margin-left: 8px; }
 .av-pattern-none { color: var(--muted); }

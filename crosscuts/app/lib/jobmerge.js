@@ -252,7 +252,7 @@ function rewriteLink(db, from, to) {
 
 function rewriteShiftReports(db, dupId, keepId) {
   let changed = 0;
-  for (const r of db.prepare("SELECT id, job_ids FROM shift_reports WHERE job_ids <> '[]'").all()) {
+  for (const r of db.prepare("SELECT id, job_ids, job_states FROM shift_reports WHERE job_ids <> '[]'").all()) {
     let ids;
     try {
       ids = JSON.parse(r.job_ids);
@@ -265,7 +265,13 @@ function rewriteShiftReports(db, dupId, keepId) {
       const v = id === dupId ? keepId : id;
       if (!next.includes(v)) next.push(v);
     }
-    db.prepare("UPDATE shift_reports SET job_ids = ? WHERE id = ?").run(JSON.stringify(next), r.id);
+    // How each job was left: the kept job's own answer wins.
+    const states = JSON.parse(r.job_states);
+    if (states[dupId]) {
+      if (!states[keepId]) states[keepId] = states[dupId];
+      delete states[dupId];
+    }
+    db.prepare("UPDATE shift_reports SET job_ids = ?, job_states = ? WHERE id = ?").run(JSON.stringify(next), JSON.stringify(states), r.id);
     changed++;
   }
   return changed;

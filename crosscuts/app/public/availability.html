@@ -21,6 +21,15 @@
 
     <p id="message" class="av-message" role="status"></p>
 
+    <!-- 0.2.73: leave people applied for (Plan leave). Only the owner gets the buttons. -->
+    <section id="requests" class="av-section" aria-labelledby="requests-h" hidden>
+      <div class="hs-sectionbar hs-sectionbar-orange">
+        <h2 id="requests-h">Waiting for approval</h2>
+        <span id="requestsCount" class="av-n"></span>
+      </div>
+      <div id="requestList" class="av-wrap"></div>
+    </section>
+
     <section class="av-section" aria-labelledby="leave-h">
       <div class="hs-sectionbar">
         <h2 id="leave-h">Booked leave</h2>

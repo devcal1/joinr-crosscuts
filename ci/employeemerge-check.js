@@ -81,6 +81,7 @@ const qualType = one("SELECT id FROM employee_qual_types ORDER BY id LIMIT 1").i
   const r2 = row("2040-03-12");
   db.prepare("INSERT INTO assignments (week_row_id, day, worker_id) VALUES (?, 'mon', ?), (?, 'tue', ?), (?, 'mon', ?)").run(r1, dup.workerId, r2, dup.workerId, r1, keep.workerId);
   db.prepare("INSERT INTO leave (worker_id, date_from, date_to, kind) VALUES (?, '2040-04-01', '2040-04-02', 'leave')").run(dup.workerId);
+  db.prepare("INSERT INTO leave_requests (worker_id, user_id, date_from, date_to, created_at) VALUES (?, ?, '2040-04-01', '2040-04-02', '2040-01-01')").run(dup.workerId, REQ.user.id);
   db.prepare("UPDATE users SET worker_id = ? WHERE id = ?").run(dup.workerId, REQ.user.id);
   const run = payRun();
   sheet(run, dup.id);
@@ -102,6 +103,7 @@ const qualType = one("SELECT id FROM employee_qual_types ORDER BY id LIMIT 1").i
   ok(count("SELECT COUNT(*) AS n FROM assignments WHERE worker_id = ?", keep.workerId) === 2, "the board days moved, the same day combined");
   ok(count("SELECT COUNT(*) AS n FROM assignments WHERE worker_id = ?", dup.workerId) === 0, "no board days left on the duplicate");
   ok(count("SELECT COUNT(*) AS n FROM leave WHERE worker_id = ?", keep.workerId) === 1, "the leave moved");
+  ok(count("SELECT COUNT(*) AS n FROM leave_requests WHERE worker_id = ?", keep.workerId) === 1, "the leave request moved");
   ok(one("SELECT worker_id FROM users WHERE id = ?", REQ.user.id).worker_id === keep.workerId, "the login moved to the kept worker");
   ok(one("SELECT archived FROM workers WHERE id = ?", dup.workerId).archived === 1, "the duplicate worker is archived");
   const p = one("SELECT * FROM pay_people WHERE id = ?", dup.id);

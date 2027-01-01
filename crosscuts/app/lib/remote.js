@@ -213,7 +213,9 @@ const TABS = {
   board: {
     label: "Board",
     page: "/schedule.html",
-    api: ["GET /api/schedule", "GET /api/workers", "GET /api/jobs"],
+    api: ["GET /api/schedule", "GET /api/workers", "GET /api/jobs",
+      // Adding jobs and staff on the phone board (Todd, 2027-01-01): board.edit, which only Scheduling keeps away.
+      "GET /api/job-records/search", "POST /api/rows", "DELETE /api/rows/:id", "POST /api/rows/:id/assignments", "DELETE /api/assignments/:id"],
   },
   photos: {
     label: "Photos",
@@ -229,14 +231,17 @@ const TABS = {
   },
 };
 
-// Tabs in the order they show; the first is the person's home. Planner stays editable. The board is view only
-// away, for everyone (board exception 12). stock.count is for the workshop manager's Jobs cut 100% list.
+// Tabs in the order they show; the first is the person's home. Planner stays editable. On the board,
+// Scheduling adds jobs and staff away and everyone else only looks (board exception 12). stock.count is for the workshop manager's Jobs cut 100% list.
 const ROLE_LISTS = {
   design_pm: { tabs: ["planner", "jobs", "board", "photos"], perms: ["planner.view", "planner.edit", "jobs.view", "jobs.value", "board.view", "photos.search", "photos.admin"] },
-  scheduling: { tabs: ["board", "planner", "photos", "shift"], perms: ["board.view", "planner.view", "planner.edit", "photos.search", "shift.report"] },
+  scheduling: { tabs: ["board", "planner", "photos", "shift"], perms: ["board.view", "board.edit", "planner.view", "planner.edit", "photos.search", "shift.report"] },
   workshop_manager: { tabs: ["board", "planner", "photos", "shift"], perms: ["board.view", "planner.view", "planner.edit", "photos.search", "shift.report", "stock.count"] },
-  workshop: { tabs: ["board", "shift"], perms: ["board.view", "shift.report"] },
+  workshop: { tabs: ["board", "shift", "photos"], perms: ["board.view", "shift.report", "photos.search"] },
 };
+
+// Plan leave, in the menu under a person's name: for everyone with at least one tab.
+const OWN = { page: "/planleave.html", api: ["GET /api/leave-requests/mine", "POST /api/leave-requests/", "DELETE /api/leave-requests/:id"] };
 
 // Any signed-in person, and (the first four) anyone at the login page.
 const AUTH_PUBLIC = ["GET /api/auth/status", "POST /api/auth/login", "POST /api/auth/logout", "POST /api/auth/unlock"];
@@ -274,7 +279,8 @@ function routeAllowed(req, route) {
   if (AUTH_SET.has(name)) return true;
   if (!req.user) return false;
   if (isFull(req.user)) return true;
-  return tabIds(req.user).some((id) => TABS[id].api.includes(name));
+  const ids = tabIds(req.user);
+  return ids.some((id) => TABS[id].api.includes(name)) || (ids.length > 0 && OWN.api.includes(name));
 }
 
 // The app being opened on a phone, rather than Dashboard being tapped in the menu: the browser says the home
@@ -299,7 +305,7 @@ function pageRule(req, page) {
   }
   const tabs = tabsOf(req.user);
   if (home) return tabs.length ? { to: tabs[0].href } : { away: true };
-  if (tabs.some((t) => t.href === page)) return null;
+  if (tabs.some((t) => t.href === page) || (page === OWN.page && tabs.length)) return null;
   // Links to the full job pages open the short job view.
   if ((page === "/job.html" || page === "/jobs.html") && tabs.some((t) => t.href === TABS.jobs.page)) {
     const id = page === "/job.html" && /^[1-9]\d{0,8}$/.test(String(req.query.id || "")) ? "?id=" + req.query.id : "";
@@ -359,7 +365,7 @@ function dressPage(req, html) {
 // Boot check: every route named above exists, so a renamed route can't quietly break a phone page.
 function assertRoutes(routes) {
   const have = new Set(routes.map((r) => `${r.method} ${r.fullPath}`));
-  const missing = [...AUTH_API, ...Object.values(TABS).flatMap((t) => t.api)].filter((n) => !have.has(n));
+  const missing = [...AUTH_API, ...OWN.api, ...Object.values(TABS).flatMap((t) => t.api)].filter((n) => !have.has(n));
   if (missing.length) throw new Error("lib/remote.js names routes that don't exist: " + missing.join("; "));
 }
 

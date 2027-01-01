@@ -71,6 +71,13 @@
     const h = document.getElementById("issues-h");
     if (h) h.textContent = open ? `Issues (${open} open)` : "Issues";
     if (window.cc && window.cc.refreshBadges) window.cc.refreshBadges(); // the heading text was replaced
+    // How the workshop last left the job, from the end of shift reports (0.2.73).
+    const box = document.getElementById("shiftStates");
+    if (box) {
+      box.hidden = !d.shiftStates.length;
+      box.replaceChildren(el("h3", { text: "End of shift reports" }), el("ul", {}, ...d.shiftStates.map((s) =>
+        el("li", {}, el("b", { text: s.label }), el("span", { class: "muted", text: `${s.by}, ${when(s.sentAt)}` })))));
+    }
     list.replaceChildren(...d.issues.map(item));
     document.getElementById("issuesNote").textContent = d.issues.length ? "" : "None raised";
     const waiting = d.issues.filter((i) => i.status === "open");

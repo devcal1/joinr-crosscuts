@@ -87,6 +87,7 @@ SUITES=(
   m24-board-money
   m25-shift
   photo-approval # after m25-shift, whose photos it finds waiting
+  leave-requests # 0.2.73: Plan leave
   m26-morning-complete
   m27-workshop-manager
   m28-accounts-vehicles
@@ -1276,7 +1277,7 @@ expect_status 200 "admin GET /api/users/meta"
 expect_jq '.roles | index("workshop") != null' "the roles include workshop"
 expect_jq '.keys | length == 44' "44 feature keys (M10 adds orders.view and orders.receive; M11 stock.count and stock.order; M13 bonuses.manage, alarms.manage and loans.manage; department notes add the five notes.* keys; M23 notes.workshop; M25 shift.report; M27 maintenance.manage; M28 loans.maintain; 0.2.38 agent.ordering, agent.manage and agent.owner; 0.2.43 catalogue.admin; 0.2.62 clock.use)"
 expect_jq '.presets.admin | length == 38 and (index("notes.scheduling") != null) and (index("notes.design") != null) and (index("notes.ordering") != null) and (index("notes.accounts") != null) and (index("notes.admin") != null) and (index("notes.workshop") != null) and (index("bonuses.manage") == null) and (index("alarms.manage") == null) and (index("loans.manage") == null) and (index("loans.maintain") == null) and (index("agent.owner") == null) and (index("catalogue.admin") == null) and (index("agent.manage") != null) and (index("clock.use") != null)' "the admin preset is the 38 keys (all six notes.* keys) without the five owner-only keys (M13's three, 0.2.38's agent.owner and 0.2.43's catalogue.admin) or loans.maintain (M28: accounts preset, left out of admin's)"
-expect_jq '.presets.workshop == ["board.view","orders.view","planner.view","notes.workshop","shift.report"]' "the workshop preset is board.view, planner.view and orders.view (0.2.27) (and M23's notes.workshop, M25's shift.report)"
+expect_jq '.presets.workshop == ["board.view","orders.view","planner.view","notes.workshop","shift.report","photos.search"]' "the workshop preset is board.view, planner.view, photos.search (0.2.73) and orders.view (0.2.27) (and M23's notes.workshop, M25's shift.report)"
 # M10 (docs/plans/m10-contracts.md section 10.1): the two new roles and their presets.
 expect_jq '.roles | index("ordering") != null and index("workshop_manager") != null' "the roles include ordering and workshop_manager"
 expect_jq '.presets.ordering == ["board.view","jobs.view","design.view","photos.search","orders.view","orders.edit","orders.mark_ordered","orders.receive","tasks.use","messages.use","planner.view","planner.edit","stock.count","stock.order","notes.ordering","agent.ordering"]' "the ordering preset is as M10 section 3 plus M11's stock keys, notes.ordering and the Ordering helper (0.2.38)"

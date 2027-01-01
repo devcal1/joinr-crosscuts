@@ -47,6 +47,7 @@ const PAGE_ACCESS = {
   "/messages.html": "messages.use",
   "/reports.html": "accounts.view",
   "/availability.html": "leave.edit", // 0.2.61 (Todd, 2026-12-21): Scheduling > Leave; was Admin > Availability.
+  "/planleave.html": "login", // 0.2.73 (Todd, 2027-01-01): a person's own leave, from the menu under their name.
   "/intake.html": "design.view",
   "/planner.html": "planner.view",
   "/payruns.html": "accounts.view",

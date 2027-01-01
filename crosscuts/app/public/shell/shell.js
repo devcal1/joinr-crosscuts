@@ -464,6 +464,8 @@
     var menu = h("div", { class: "cc-menu", id: "cc-user-menu", role: "menu", "aria-label": "Account", hidden: true }, [
       h("div", { class: "cc-menu-head" }, [h("strong", { text: displayName }), "Signed in"]),
       h("hr", { class: "cc-menu-sep" }),
+      // Your own leave (0.2.73). Not the owner, who approves it, nor the workshop clock's login.
+      cc.me && !cc.me.isOwner && !(perms.size === 1 && perms.has("clock.use")) ? menuItem("Plan leave", function () { location.href = "/planleave.html"; }) : null,
       menuItem("Change password", function () { openPasswordDialog(); }), // not the click event as its note
     ].concat(themeItems(), [
       menuItem("Set PIN", openPinDialog),
@@ -848,6 +850,7 @@
   // exception in CLAUDE.md; only this shell sets it.
   var KIND_SECTION = {
     "job.issue": "issues",
+    "shift.state": "issues",
     "comment.new": "comments",
     "materials.in": "orders",
     "job.all_ordered": "orders",
@@ -1406,6 +1409,7 @@
 
     var finish = function (user, session, remote) {
       awayTabs = user && remote && !remote.full ? remote.tabs : null;
+      cc.away = !!awayTabs; // on a role's short list of pages, whose full board is view only
       cc.me = user;
       cc.session = session || null;
       // The login's saved choice wins over this browser's last one (a new device).

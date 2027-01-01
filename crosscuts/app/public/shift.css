@@ -23,6 +23,13 @@ a { color: var(--teal-tint); text-decoration: none; }
 .sh-card h2 { margin: 0; overflow-wrap: anywhere; font-size: 17px; color: var(--white); }
 .sh-sub { margin: 2px 0 8px; color: var(--label); font-size: 13px; }
 .sh-panel { display: inline-block; margin-right: 6px; }
+/* How was it left? Two to a line, the picked one filled. */
+.sh-ask { margin: 10px 0 8px; color: var(--white); font-weight: 700; }
+.sh-states .sh-h2 { margin: 10px 0 6px; font-size: 11px; }
+.sh-state-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sh-pick { min-height: 48px; padding: 6px; justify-content: center; text-align: center; font-size: 12px; line-height: 1.25; white-space: normal; }
+.sh-pick[aria-pressed="true"] { color: var(--white); background: var(--teal-16); border-color: var(--teal); }
+.sh-need { margin: 10px 0 0; padding: 8px 10px; color: var(--white); background: var(--orange-16); border-left: 3px solid var(--orange); font-size: 14px; }
 .sh-photos { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
 .sh-photos img { width: 76px; height: 76px; object-fit: cover; border-radius: var(--r-badge); display: block; }
 .sh-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
