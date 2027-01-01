@@ -375,7 +375,12 @@ a.pl-chip-static { cursor: pointer; }
 .pl-cell-add { cursor: default; }
 
 /* ---------- the phone (below 720 px): a week as a diary, two weeks, or the month ---------- */
-.pl-ph { display: none; }
+.pl-ph { display: none; touch-action: pan-y pinch-zoom; } /* sideways strokes are ours: planner.js swipePhone */
+.pl-ph-in-next { animation: pl-ph-next 160ms ease-out; }
+.pl-ph-in-prev { animation: pl-ph-prev 160ms ease-out; }
+@keyframes pl-ph-next { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes pl-ph-prev { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pl-ph-in-next, .pl-ph-in-prev { animation: none; } }
 .pl-ph button { font-family: var(--font); cursor: pointer; }
 .pl-ph button:focus-visible, .pl-ph-row:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .pl-ph-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -502,6 +507,7 @@ a.pl-chip-static { cursor: pointer; }
   .pl-head, .pl-viewbar, .pl-fort, .pl-month, .pl-page > .pl-layers { display: none !important; }
   .pl-dialog .hs-btn, .pl-sheet .hs-btn { min-height: 44px; }
   .pl-ph { display: block; }
+  .pl-page { overflow-x: clip; } /* no sideways scroll while the days slide in */
   .cc-dialog.pl-dialog:not(.pl-sheet), .cc-dialog.pl-formdlg { width: calc(100vw - 16px); max-width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
   .pl-fields { grid-template-columns: minmax(0, 1fr); }
   .pl-checkrow-field { min-height: 44px; }

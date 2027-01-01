@@ -4,9 +4,10 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 
 ## Start here (2027-01-01)
 
-- **Released: 0.2.72** (Todd's five rules of 2026-12-31, `decisions.md`). Migration 093, additive.
-- **Released: 0.2.71** (faster pages, bug fixes, quicker tests; history 2026-12-31) with 0.2.70. No migration. After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank.
-- **Also released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68 (pay run arrows). No migration.
+- **Built, not pushed: 0.2.73** (phone: opens on the Planner, swipe between weeks). Needs Todd's push yes.
+- **Released: 0.2.72** (five rules of 2026-12-31, `decisions.md`). Migration 093.
+- **Released: 0.2.71** (faster pages; history 2026-12-31). After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank.
+- **Also released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68.
 - **Next action:** Cloudflare is on since 2027-01-01 (`docs/cloudflare-access-setup.md`): installed on Todd's phone; other phones next (step 5). Then the plan for clocking on from a phone.
 
 - 0.2.59 still to check, signed in: the new invoice pages, the photo slider, migrations 087 to 090, the first nightly backup with any employee merge copies. Next migration **094**.

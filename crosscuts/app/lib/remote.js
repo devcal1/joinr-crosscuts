@@ -277,12 +277,28 @@ function routeAllowed(req, route) {
   return tabIds(req.user).some((id) => TABS[id].api.includes(name));
 }
 
+// The app being opened on a phone, rather than Dashboard being tapped in the menu: the browser says the home
+// page was asked for from outside Crosscuts (the icon, a typed address, Cloudflare's sign-in) or straight
+// after the login page.
+function opening(req) {
+  if (!/Mobile/.test(req.get("user-agent") || "")) return false;
+  const from = req.get("referer") || "";
+  if (/^https?:\/\/[^/]+\/login\.html(\?|$)/.test(from)) return true;
+  const site = req.get("sec-fetch-site");
+  return site ? site !== "same-origin" : !from;
+}
+
 // What a page request gets: null (carry on to the normal check), {to} (go there) or {away: true}.
 function pageRule(req, page) {
   if (!req.ccRemote) return null;
-  if (!req.user || isFull(req.user)) return null;
+  if (!req.user) return null;
+  const home = page === "/" || page === "/index.html";
+  if (isFull(req.user)) {
+    // The owner and Accounts keep the dashboard, but the phone app opens on the Planner (Todd, 2027-01-01).
+    return home && req.user.perms.has("planner.view") && opening(req) ? { to: TABS.planner.page } : null;
+  }
   const tabs = tabsOf(req.user);
-  if (page === "/" || page === "/index.html") return tabs.length ? { to: tabs[0].href } : { away: true };
+  if (home) return tabs.length ? { to: tabs[0].href } : { away: true };
   if (tabs.some((t) => t.href === page)) return null;
   // Links to the full job pages open the short job view.
   if ((page === "/job.html" || page === "/jobs.html") && tabs.some((t) => t.href === TABS.jobs.page)) {

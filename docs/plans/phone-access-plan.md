@@ -52,7 +52,7 @@ No router ports are opened. The connector on the Umbrel makes an outgoing link t
 - `clientIp()` and the direct `req.ip` reads in `lib/audit.js` and `lib/alarms.js` must all use the same real-address helper.
 - Cookies need `Secure` through the tunnel (https) but not on the LAN (http).
 - Remote lists follow roles, but permissions can also be granted one by one. Rule to build: a page needs both its normal permission and a place on one of the person's role lists.
-- Home (`/`) through the tunnel goes to the person's first tab: Planner for Design / PM, Board for Scheduling, Workshop manager and Workshop. Accounts and the owner keep the dashboard.
+- Home (`/`) through the tunnel goes to the person's first tab: Planner for Design / PM, Board for Scheduling, Workshop manager and Workshop. Accounts and the owner keep the dashboard, but on a phone the app opens on the Planner (0.2.73, Todd 2027-01-01); Dashboard in the menu still opens it.
 - The bell, Tasks and Messages are on nobody's phone list, so the phone bar leaves them out.
 - New role permissions: `shift.report` for Scheduling, `photos.search` for Workshop manager. These also apply on the LAN.
 - The board's phone layout replaces the grid only under the phone width, never in TV mode or print.

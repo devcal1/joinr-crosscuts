@@ -174,6 +174,21 @@ away GET /api/audit "$ADMIN"; expect_status 200 "the owner's audit log"
 away GET /invoices.html "$(PHJ acct)"; expect_status 200 "Accounts away: invoices"
 away GET / "$(PHJ acct)"; expect_status 200 "Accounts away: the dashboard"
 away GET /audit.html "$(PHJ acct)"; expect_status 403 "but not what the role doesn't allow"
+# The phone app opens on the Planner; Dashboard in the menu still works, and a computer gets the dashboard.
+PH_UA="Mozilla/5.0 (Linux; Android 16; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Mobile Safari/537.36"
+ph_home() { # jar, expected status, what, curl args
+  local jar=$1 want=$2 what=$3; shift 3
+  ph_raw GET / "$jar" -H "Cf-Access-Jwt-Assertion: $PH_TOK" -H "Cf-Connecting-IP: $PH_IP" "$@"
+  expect_status "$want" "$what"
+  [ "$want" = 200 ] || expect_eq "$(ph_loc)" /planner.html "$what: the Planner"
+}
+ph_home "$ADMIN" 302 "the owner opens the phone app" -A "$PH_UA" -H "Sec-Fetch-Site: none"
+ph_home "$(PHJ acct)" 302 "Accounts opens the phone app" -A "$PH_UA" -H "Sec-Fetch-Site: none"
+ph_home "$ADMIN" 302 "after Cloudflare's sign-in" -A "$PH_UA" -H "Sec-Fetch-Site: cross-site"
+ph_home "$ADMIN" 302 "after the login page" -A "$PH_UA" -H "Sec-Fetch-Site: same-origin" -H "Referer: https://$PH_HOST/login.html?next=/"
+ph_home "$ADMIN" 200 "Dashboard in the menu" -A "$PH_UA" -H "Sec-Fetch-Site: same-origin" -H "Referer: https://$PH_HOST/planner.html"
+ph_home "$ADMIN" 200 "a computer away" -H "Sec-Fetch-Site: none"
+ph_raw GET / "$ADMIN" -A "$PH_UA" -H "Sec-Fetch-Site: none"; expect_status 200 "a phone on the workshop network"
 
 echo "--- sign-in through the tunnel: Secure, marked remote, its own address, its own lockout ---"
 away GET /planner.html ""
