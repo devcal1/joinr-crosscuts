@@ -719,30 +719,6 @@
     else movePhone(addDays(phone.day, n * (phone.view === "two" ? 14 : 7)), null, slide);
   }
 
-  // Swipe left for the next week (two weeks, month), right for the one before. Only a quick, mostly
-  // sideways stroke of one finger counts; one from the screen's edge is the phone's own Back.
-  function swipePhone(box) {
-    var EDGE = 24, FAR = 50, SLOW_MS = 800;
-    var start = null;
-    box.addEventListener("touchstart", function (e) {
-      var t = e.touches[0];
-      var ok = e.touches.length === 1 && t.clientX > EDGE && t.clientX < window.innerWidth - EDGE;
-      start = ok ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null;
-    }, { passive: true });
-    box.addEventListener("touchcancel", function () { start = null; });
-    box.addEventListener("touchend", function (e) {
-      var s = start;
-      start = null;
-      if (!s || !phone.data || e.timeStamp - s.at > SLOW_MS) return;
-      var dx = e.changedTouches[0].clientX - s.x;
-      var dy = e.changedTouches[0].clientY - s.y;
-      if (Math.abs(dx) < FAR || Math.abs(dx) < 2 * Math.abs(dy)) return;
-      if (e.cancelable) e.preventDefault(); // not a tap on the day under the finger
-      var n = dx < 0 ? 1 : -1;
-      stepPhone(n, n);
-    });
-  }
-
   // The bottom sheets: a day's events, then one event with where it is and what to do about it.
   function openPhoneSheet(label) {
     var dlg = openDialogEl(label, "pl-sheet");
@@ -1731,7 +1707,7 @@
     // Phone: the week, two weeks or month, and the layers sheet.
     $("phPrev").addEventListener("click", function () { stepPhone(-1); });
     $("phNext").addEventListener("click", function () { stepPhone(1); });
-    swipePhone($("plPhone"));
+    swipeSteps($("plPhone"), function (n) { if (phone.data) stepPhone(n, n); });
     $("phToday").addEventListener("click", function () { movePhone(state.today); });
     document.querySelectorAll("[data-ph]").forEach(function (b) {
       b.addEventListener("click", function () {

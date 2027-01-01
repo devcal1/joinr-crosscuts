@@ -17,6 +17,8 @@
   let data = null; // {weeks: [4], backlog}
   let loadedAt = 0;
   let seq = 0;
+  let reading = null; // the week at the top of the screen
+  let going = null; // the week a swipe is on its way to
 
   function el(tag, cls, text) {
     const n = document.createElement(tag);
@@ -156,6 +158,7 @@
       const sec = document.getElementById("pb-" + w.start);
       if (sec && sec.getBoundingClientRect().top <= line) at = w.start;
     }
+    reading = at;
     mark(at);
   }
 
@@ -184,10 +187,26 @@
       const sec = document.getElementById("pb-" + week);
       if (week === from) window.scrollTo(0, 0);
       else if (sec) sec.scrollIntoView();
+      reading = week;
       mark(week);
     } catch (e) {
       fail(e);
     }
+  }
+
+  // A swipe: the week after the one being read, or the one before, sliding in from that side.
+  async function swipe(n) {
+    if (!data) return;
+    const week = add(going || reading || from, 7 * n);
+    going = week;
+    await go(week);
+    if (going !== week) return; // another swipe followed
+    going = null;
+    const sec = document.getElementById("pb-" + week);
+    if (!sec) return;
+    sec.classList.remove("pb-in-next", "pb-in-prev");
+    void sec.offsetWidth; // starts the animation again
+    sec.classList.add(n > 0 ? "pb-in-next" : "pb-in-prev");
   }
 
   // Phone width and not TV mode: load, then again every 5 minutes and when the phone is picked back up.
@@ -198,6 +217,7 @@
   }
 
   root.append(head(), el("p", "pb-msg", "Loading..."));
+  swipeSteps(root, swipe);
   wake();
   setInterval(wake, RELOAD_MS);
   document.addEventListener("visibilitychange", wake);

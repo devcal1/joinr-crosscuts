@@ -375,7 +375,7 @@ a.pl-chip-static { cursor: pointer; }
 .pl-cell-add { cursor: default; }
 
 /* ---------- the phone (below 720 px): a week as a diary, two weeks, or the month ---------- */
-.pl-ph { display: none; touch-action: pan-y pinch-zoom; } /* sideways strokes are ours: planner.js swipePhone */
+.pl-ph { display: none; touch-action: pan-y pinch-zoom; } /* sideways strokes are ours: shared.js swipeSteps */
 .pl-ph-in-next { animation: pl-ph-next 160ms ease-out; }
 .pl-ph-in-prev { animation: pl-ph-prev 160ms ease-out; }
 @keyframes pl-ph-next { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }

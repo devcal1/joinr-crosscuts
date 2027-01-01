@@ -7,7 +7,9 @@
   body:not(.tv-mode) > #main { display: none; }
   body:not(.tv-mode) > .pb { display: block; }
 
-  .pb { padding: 16px; font: 15px/1.45 var(--font); }
+  .pb { padding: 16px; overflow-x: clip; font: 15px/1.45 var(--font); touch-action: pan-y pinch-zoom; } /* sideways strokes: shared.js swipeSteps */
+  .pb-in-next { animation: pb-next 160ms ease-out; }
+  .pb-in-prev { animation: pb-prev 160ms ease-out; }
   .pb h1, .pb h2, .pb h3, .pb p { margin: 0; }
   .pb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .pb-head h1 { color: var(--white); font-size: 22px; line-height: 1.25; }
@@ -43,9 +45,13 @@
   .pb-chip.pb-away { color: var(--muted); background: var(--na); }
   .pb-chip.pb-over { outline: 2px solid var(--orange); outline-offset: -2px; }
 
-  /* Room below, so the last week can still come up to the top. */
-  .pb-start { margin-top: 24px; padding-bottom: 60vh; }
+  /* Room below, so the last week can still come up to the top, even an empty one. */
+  .pb-start { margin-top: 24px; min-height: calc(100vh - var(--pb-top, 58px)); }
   .pb-start h2 { color: var(--label); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
   .pb-start li { padding: 9px 0; color: var(--white); border-bottom: 1px solid var(--hairline); overflow-wrap: anywhere; }
   .pb-start ul { margin: 0; padding: 0; list-style: none; }
 }
+
+@keyframes pb-next { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes pb-prev { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pb-in-next, .pb-in-prev { animation: none; } }

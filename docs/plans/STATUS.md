@@ -4,7 +4,7 @@ Read this right after `CLAUDE.md`. Stages and clear points: `docs/plans/roadmap.
 
 ## Start here (2027-01-01)
 
-- **Built, not pushed: 0.2.73** (phone: opens on the Planner, swipe between weeks). Needs Todd's push yes.
+- **Built, not pushed: 0.2.73** (phone: opens on the Planner, swipe weeks on Planner and board). Needs Todd's push yes.
 - **Released: 0.2.72** (five rules of 2026-12-31, `decisions.md`). Migration 093.
 - **Released: 0.2.71** (faster pages; history 2026-12-31). After it, Todd: reload open pay run pages; check open pay runs for clocked days left blank.
 - **Also released: 0.2.69** (access away from the workshop, phone pages; `phone-access-plan.md` section 7) with 0.2.68.

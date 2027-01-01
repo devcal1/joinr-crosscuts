@@ -119,3 +119,27 @@ function hueChip(src) {
   const light = (document.documentElement.dataset.theme === "light" || document.documentElement.dataset.theme === "teal") && c.lbg && !window.ccPrinting;
   return light ? { bg: c.lbg, fg: c.lfg } : { bg: c.bg, fg: c.fg };
 }
+
+// Phones: swipe left for what comes next (step(1)), right for what came before (step(-1)); the phone
+// Planner and the phone board. Only a quick, mostly sideways stroke of one finger counts; one from the
+// screen's edge is the phone's own Back. The box needs touch-action: pan-y pinch-zoom.
+function swipeSteps(box, step) {
+  const EDGE = 24, FAR = 50, SLOW_MS = 800;
+  let start = null;
+  box.addEventListener("touchstart", (e) => {
+    const t = e.touches[0];
+    const ok = e.touches.length === 1 && t.clientX > EDGE && t.clientX < window.innerWidth - EDGE;
+    start = ok ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null;
+  }, { passive: true });
+  box.addEventListener("touchcancel", () => { start = null; });
+  box.addEventListener("touchend", (e) => {
+    const s = start;
+    start = null;
+    if (!s || e.timeStamp - s.at > SLOW_MS) return;
+    const dx = e.changedTouches[0].clientX - s.x;
+    const dy = e.changedTouches[0].clientY - s.y;
+    if (Math.abs(dx) < FAR || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (e.cancelable) e.preventDefault(); // not a tap on what is under the finger
+    step(dx < 0 ? 1 : -1);
+  });
+}
